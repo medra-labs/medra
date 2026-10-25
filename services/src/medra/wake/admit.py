@@ -144,12 +144,16 @@ def _phone_steps(routine: Any) -> list[Any]:
 def notes(routine: Any, has: Callable[[str], bool]) -> list[Problem]:
     """What the card says of [routine] without keeping it from being activated: Medra not exempt from battery
     optimisation when the routine needs the phone (a trigger the phone notices, or a phone step), and no push when a
-    step goes to the phone, which then fetches it with its background pass."""
+    step goes from the server to the phone, which then fetches it with its background pass (never for a routine that runs
+    on the phone alone)."""
     out: list[Problem] = []
     phone_steps = _phone_steps(routine)
     if (phone_steps or any(TRIGGERS[t.kind].where == PHONE for t in triggers_of(routine))) and not has("battery_exempt"):
         out.append(Problem("phone", NOTE, "battery_exempt", NEEDS["battery_exempt"]))
-    if phone_steps and not has("push"):
+    # A routine that runs on the phone alone has its steps there already: nothing is fetched, so push changes nothing.
+    from medra.wake.phone_plan import runs_on_phone
+
+    if phone_steps and not has("push") and not runs_on_phone(routine):
         out.append(Problem("steps", NOTE, "push", NEEDS["push"]))
     return out
 

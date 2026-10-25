@@ -224,3 +224,13 @@ def test_a_routine_with_problems_is_kept_as_a_draft_and_cannot_be_activated(tmp_
     book.access = access(s, lambda kind: kind == "calendar", lambda: False)
     active = book.update("general", draft.id, RoutineChange(paused=False))
     assert not active.paused and book.problems(active) == []
+
+
+def test_a_guard_whose_field_the_fact_already_names_says_it_once():
+    """"La hora: hora está entre…" reads as a stutter; the card says "La hora está entre 23:00 y 05:00"."""
+    from medra.wake.facts import Guard, guard_said
+
+    s = Settings()
+    between = Guard.model_validate({"fact": "time", "field": "now", "op": "between", "value": ["23:00", "05:00"]})
+    assert guard_said(between, s, "es") == "La hora está entre 23:00 y 05:00"
+    assert guard_said(between, s, "en").startswith("The time ") and ": time" not in guard_said(between, s, "en")

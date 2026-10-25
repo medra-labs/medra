@@ -97,7 +97,7 @@ def add_wake_routes(
     def in_words(run: dict[str, Any] | None, routine: Routine, lang: str | None) -> dict[str, Any] | None:
         if run is None or step_line is None:
             return run
-        return worded(run, routine, lambda step: step_line(step, lang))
+        return worded(run, routine, lambda step: step_line(step, lang), data_fields(routine, waker.settings, lang))
 
     def agent_of(agent_id: str) -> None:
         if book.get(agent_id) is None:

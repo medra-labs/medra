@@ -249,3 +249,50 @@ def test_the_data_a_text_may_use_is_named_for_the_card_and_the_ideas():
     tokens = [d["token"] for d in said]
     assert "{{trigger.ends}}" in tokens and "{{read.tiempo.rain_chance}}" in tokens and len(tokens) == len(set(tokens))
     assert next(d for d in said if d["token"] == "{{read.tiempo.rain_chance}}")["title"] == "probabilidad de lluvia"
+
+
+def test_the_card_shows_a_value_in_a_text_by_its_name_never_its_braces():
+    """A notice made with "+ dato" keeps `{{trigger.ends}}`; the card's step line shows "[hora de fin]", as the phone's field
+    does, and a brace the routine's fields do not name stays as written."""
+    from datetime import datetime
+
+    from medra.wake.plan import plan_of, shown_tokens
+    from medra.wake.routines import Routine, RoutineChange
+
+    s = Settings()
+    body = {
+        "name": "Clase",
+        "when": [{"kind": "calendar", "match": {"calendar": "Clases"}, "held": True}],
+        "steps": [{"kind": "phone", "action": "notice", "args": {"text": "Hasta las {{trigger.ends}} {{otro}}"}}],
+    }
+    now = datetime.now().astimezone()
+    routine = Routine(id="r", agent="general", conversation="c", created=now, since=now, **RoutineChange.model_validate(body).model_dump(exclude_none=True))
+    plan = plan_of(routine, {}, lambda e, a: "", lambda c: None, [], 80, s, "es")
+    line = next(r for r in plan["rows"] if r.get("phase") == "steps")
+    said = next(v for v in line.values() if isinstance(v, str) and "Hasta las" in v)
+    assert "[hora de fin]" in said and "{{trigger.ends}}" not in said and "{{otro}}" in said
+    assert shown_tokens("a {{x}}", [{"token": "{{x}}", "title": "equis"}]) == "a [equis]"
+
+
+def test_a_run_and_the_phone_plan_show_a_value_by_its_name():
+    """The runs on the card and the copy the phone runs from say "[hora de fin]", like the card: never a token."""
+    from datetime import datetime
+
+    from medra.wake.phone_plan import _step_copy
+    from medra.wake.plan import data_fields, worded
+    from medra.wake.routines import Routine, RoutineChange
+
+    s = Settings()
+    body = {
+        "name": "Clase",
+        "when": [{"kind": "calendar", "match": {"calendar": "Clases"}, "held": True}],
+        "steps": [{"kind": "phone", "action": "notice", "args": {"text": "Hasta las {{trigger.ends}}"}}],
+    }
+    now = datetime.now().astimezone()
+    routine = Routine(id="r", agent="general", conversation="c", created=now, since=now, **RoutineChange.model_validate(body).model_dump(exclude_none=True))
+    fields = data_fields(routine, s, "es")
+    run = {"steps": [{"phase": "steps", "index": 0, "tool": None, "line": "Aviso: «Hasta las {{trigger.ends}}»"}, {"phase": "gone", "index": 3, "line": "{{trigger.ends}}"}]}
+    lines = [r["line"] for r in worded(run, routine, lambda step: "Aviso: «Hasta las {{trigger.ends}}»", fields)["steps"]]
+    assert lines == ["Aviso: «Hasta las [hora de fin]»", "[hora de fin]"]
+    copy = _step_copy(routine.steps[0], s, "es", fields)
+    assert "[hora de fin]" in copy["line"] and copy["args"]["text"] == "Hasta las {{trigger.ends}}"

@@ -378,7 +378,13 @@ def guard_said(guard: Guard, settings: Any, language: str | None) -> str:
 
     w = words_of(settings, language)
     value = w["guard.and"].join(str(v) for v in guard.value) if isinstance(guard.value, list) else str(guard.value)
-    return w["guard.line"].format(fact=w.get(f"fact.{guard.fact}", guard.fact), field=w.get(f"field.{guard.fact}.{guard.field}", guard.field), op=w.get(f"op.{guard.op}", guard.op), value=value)
+    fact = w.get(f"fact.{guard.fact}", guard.fact)
+    field = w.get(f"field.{guard.fact}.{guard.field}", guard.field)
+    op = w.get(f"op.{guard.op}", guard.op)
+    # A field the fact's name already says ("La hora" and "hora") is said once: "La hora está entre 23:00 y 05:00".
+    if field.casefold() in fact.casefold().split():
+        return w["guard.line_same"].format(fact=fact, op=op, value=value)
+    return w["guard.line"].format(fact=fact, field=field, op=op, value=value)
 
 
 def only_if_said(only_if: OnlyIf | None, settings: Any, language: str | None) -> dict[str, Any] | None:

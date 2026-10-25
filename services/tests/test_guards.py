@@ -218,7 +218,7 @@ def test_the_api_shows_the_checks_and_tries_with_the_last_in_the_persons_words(t
         made = client.post("/agents/general/routines", params={"lang": "es"}, json={"name": "Noche", "prompt": "Hola.", "schedule": {"kind": "day", "at": "23:00"}, "only_if": late})
         assert made.status_code == 200, made.text
         shown = made.json()
-        assert shown["only_if_said"] == {"all": True, "said": "Todo esto", "lines": ["La hora: hora está entre 22:00 y 06:00"]}
+        assert shown["only_if_said"] == {"all": True, "said": "Todo esto", "lines": ["La hora está entre 22:00 y 06:00"]}
         assert shown["when_said"] == ["Cada día a las 23:00"] and shown["problems"] == []
         tried = client.post(f"/routines/general/{shown['id']}/try-last", params={"lang": "es"}).json()
         assert tried["would"] in ("holds", "held", "none") and tried["said"]

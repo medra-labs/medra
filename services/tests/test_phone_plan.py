@@ -323,3 +323,13 @@ def test_the_card_says_a_routine_runs_on_the_phone(tmp_path):
 
     assert words_of(s, "es")["runs.phone"] == "Se hace en el móvil, también sin conexión"
     assert words_of(s, "en")["runs.phone"]
+
+
+def test_the_phone_reads_its_plan_in_its_own_language(tmp_path):
+    """The lines the phone runs from, and so the ones its runs bring back to the log, are in the language the phone asks
+    for, whatever the server's own setting says."""
+    s, clock, book, waker, phone_plan = waker_of(tmp_path)
+    book.create("general", RoutineChange(name="A", when=[daily("18:30")], steps=[DND]))
+    line = lambda plan: plan["routines"][0]["steps"][0]["line"]  # noqa: E731
+    assert line(phone_plan.fetched("es")) == "No molestar: activado"
+    assert line(phone_plan.fetched("en")) == "Do not disturb: on"

@@ -108,10 +108,12 @@ def plan_of(
         rows.append(row_of("model", 0, None, None, first_line(prompt, model_chars), routine, entity_args))
     changes: list[str] = []
     reads: list[str] = []
+    # A value a text carries is shown by its name, as the "+ dato" chip put it: nobody reads braces on the card.
+    fields = data_fields(routine, settings, language) if settings is not None else []
     for phase, steps in (("steps", routine.steps), ("fallback", routine.fallback)):
         for i, step in enumerate(steps):
             entry = tools.get(step.tool or "") if step.tool else None
-            said = said_of(step, entry, line, language, settings)
+            said = shown_tokens(said_of(step, entry, line, language, settings), fields)
             row = row_of(phase, i, step, entry, said, routine, entity_args)
             if step.only_if is not None and settings is not None:
                 # The step's own "solo si", in the person's words.
@@ -128,6 +130,14 @@ def plan_of(
         # "Al terminar": the phone's settings go back as they were when the trigger that lasts ends.
         out["restore"] = words_of(settings, language)["restore.back"]
     return out
+
+
+def shown_tokens(text: str, fields: list[dict[str, Any]]) -> str:
+    """[text] with each token of [fields] (`{{trigger.slot}}`) shown as its title in brackets ("[hora prevista]"), the
+    way the phone's text field shows it. A token that is not among them stays as written."""
+    for f in fields:
+        text = text.replace(f["token"], "[" + f["title"] + "]")
+    return text
 
 
 def data_fields(routine: Any, settings: Any, language: str | None = None) -> list[dict[str, Any]]:
@@ -153,9 +163,10 @@ def data_fields(routine: Any, settings: Any, language: str | None = None) -> lis
     return out
 
 
-def worded(run: dict[str, Any], routine: Routine, line: Callable[[Step], str]) -> dict[str, Any]:
+def worded(run: dict[str, Any], routine: Routine, line: Callable[[Step], str], fields: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """[run] with each step's line said again from the routine's step ([line], in the reader's language): a run keeps the
-    words it was written in, and the person reads it in theirs. A step the routine no longer has keeps its line."""
+    words it was written in, and the person reads it in theirs. A step the routine no longer has keeps its line. Each
+    value of [fields] (`data_fields`) is shown by its name, as on the card."""
     steps = {"steps": routine.steps, "fallback": routine.fallback}
     out = []
     for record in run.get("steps", []):
@@ -163,6 +174,8 @@ def worded(run: dict[str, Any], routine: Routine, line: Callable[[Step], str]) -
         index = record.get("index")
         if isinstance(index, int) and 0 <= index < len(own) and own[index].tool == record.get("tool"):
             record = {**record, "line": line(own[index])}
+        if fields and isinstance(record.get("line"), str):
+            record = {**record, "line": shown_tokens(record["line"], fields)}
         out.append(record)
     return {**run, "steps": out}
 

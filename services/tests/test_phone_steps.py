@@ -188,6 +188,9 @@ def test_notes_say_battery_and_push_without_keeping_the_routine_off():
     charging = R([], when=[{"kind": "phone", "match": {"state": "charging"}}])
     assert [p.need for p in notes(charging, lambda need: False)] == ["battery_exempt"]
     assert notes(R([], when=[{"kind": "time", "schedule": {"kind": "day", "at": "07:00"}}]), lambda need: False) == []
+    # A routine that runs on the phone alone (a phone trigger, phone steps) has nothing to fetch: battery only, never push.
+    alone = R([{"kind": "phone", "action": "dnd", "args": {"on": True}}], when=[{"kind": "phone", "match": {"state": "charging"}, "while": True}])
+    assert [p.need for p in notes(alone, lambda need: False)] == ["battery_exempt"]
 
 
 def test_a_routine_with_a_missing_grant_stays_a_draft_and_restore_needs_a_trigger_that_lasts(tmp_path):

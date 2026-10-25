@@ -36,6 +36,7 @@ from medra.schedule import limit
 from medra.steps import Step, read_line, said_of
 from medra.wake.facts import FACTS
 from medra.wake.phone_steps import phone_line
+from medra.wake.plan import data_fields, shown_tokens
 from medra.wake.triggers import TRIGGERS, Trigger, slots_of, triggers_of
 from medra.wake.watch import resolve
 
@@ -130,7 +131,7 @@ def quiet_end(slot: datetime, hours: str | None) -> datetime | None:
     return end if end > slot else end + timedelta(days=1)
 
 
-def _step_copy(step: Step, settings: Any, language: str | None) -> dict[str, Any]:
+def _step_copy(step: Step, settings: Any, language: str | None, fields: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """A step as the phone runs it: its fields, its line in the person's words, and what it does on failure, how often it
     is tried again and the pause before, worked out from `steps.*` when it does not say."""
     s = settings.steps
@@ -142,6 +143,8 @@ def _step_copy(step: Step, settings: Any, language: str | None) -> dict[str, Any
         out["line"] = read_line(step, settings, language)
     else:
         out["line"] = said_of(step, None, lambda entry, args: "", language, settings)
+    # A value its text carries is shown by its name ("[hora prevista]"), as on the card; the args keep the token.
+    out["line"] = shown_tokens(out["line"], fields or [])
     out["on_fail"] = step.on_fail or s.on_fail
     out["retries"] = min(step.retries if step.retries is not None else s.retries, s.max_retries)
     out["backoff_s"] = step.backoff_s if step.backoff_s is not None else s.backoff_seconds
@@ -234,6 +237,7 @@ def plan_of(
         ordered = [slots[k] for k in sorted(slots, key=lambda k: slots[k]["at"])][: p.slots_max]
         copy = json.loads(routine.model_dump_json(exclude={"since", "created", "notes", "paused_for", "conversation"}))
         uses = facts_used(routine)
+        fields = data_fields(routine, settings, language)
         needs_day = needs_day or "day" in uses
         out_routines.append(
             {
@@ -243,8 +247,8 @@ def plan_of(
                 "version": version_of(copy),
                 "when": [_trigger_copy(i, t, places) for i, t in enumerate(triggers)],
                 "only_if": routine.only_if.model_dump(mode="json", exclude_none=True) if routine.only_if else None,
-                "steps": [_step_copy(s, settings, language) for s in routine.steps],
-                "fallback": [_step_copy(s, settings, language) for s in routine.fallback],
+                "steps": [_step_copy(s, settings, language, fields) for s in routine.steps],
+                "fallback": [_step_copy(s, settings, language, fields) for s in routine.fallback],
                 "restore": routine.restore,
                 "quiet_hours": hours,
                 "catch_up_minutes": catch_up.total_seconds() / 60,
@@ -354,7 +358,9 @@ class PhonePlan:
         facts = self.waker.facts
         return facts.day_of(day) if facts is not None else None
 
-    def plan(self) -> dict[str, Any]:
+    def plan(self, language: str | None = None) -> dict[str, Any]:
+        """The plan, its lines in [language] (the phone's, so its runs reach the log in the person's words), or in
+        `language` from the settings."""
         return plan_of(
             self.routines(),
             self.settings,
@@ -365,12 +371,12 @@ class PhonePlan:
             self._after,
             self._last_ran,
             self.active,
-            self.settings.language,
+            language or self.settings.language,
         )
 
-    def fetched(self) -> dict[str, Any]:
+    def fetched(self, language: str | None = None) -> dict[str, Any]:
         """The plan, as the phone reads it now: from here on the routines in it are the phone's to run."""
-        plan = self.plan()
+        plan = self.plan(language)
         held = {"version": plan["version"], "handed": [r["id"] for r in plan["routines"]], "at": self.waker.now().isoformat(timespec="seconds")}
         if self._held().get("handed") != held["handed"] or self._held().get("version") != held["version"]:
             write_atomic(self.file, json.dumps(held, indent=1))
@@ -466,9 +472,10 @@ def add_phone_plan_routes(app: Any, plan: PhonePlan, authorize: Callable[..., An
     from fastapi import Body, Depends, HTTPException
 
     @app.get("/routines/phone-plan", dependencies=[Depends(authorize)])
-    async def routines_phone_plan() -> dict[str, Any]:
-        """The routines that run on the phone by themselves: each with its copy, its next times and the day facts it needs."""
-        return plan.fetched()
+    async def routines_phone_plan(lang: str | None = None) -> dict[str, Any]:
+        """The routines that run on the phone by themselves: each with its copy, its next times and the day facts it needs,
+        its lines in the phone's language ([lang])."""
+        return plan.fetched(lang)
 
     @app.post("/routines/phone-runs", dependencies=[Depends(authorize)])
     async def routines_phone_runs(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
