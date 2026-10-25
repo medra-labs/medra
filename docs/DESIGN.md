@@ -76,13 +76,9 @@ A generated screen is something to look at before it is something to read. Text 
 
 ## Free-form parts
 
-A chat answer is catalogue pieces first. An app is designed for what it is (2026-10-19): its main experience, the one
-interaction that makes it that app, is often a `Sandbox` part with its own layout and motion, and catalogue pieces serve
-the standard bits (a figure, a list, a field). A part follows the same rules: Medra's tones and the one curve by
-default (it gets them as CSS variables), violet only for an agent, motion that explains and stops when the person asks
-for less, and a `title` that says what it is for people who cannot see it. It may go further than the pieces (an
-animated sky, text that appears over time, its own drawing, a look that fits its subject); the brand is the default,
-never a cap. A real thing in it gets a real picture (`data-find`). See `docs/SANDBOX.md` and the app-maker skill.
+A chat answer is catalogue pieces first. An app is designed for what it is (2026-10-19): its main experience, the one interaction that makes it that app, is often a `Sandbox` part with its own layout and motion, and catalogue pieces serve the standard bits (a figure, a list, a field).
+
+A part follows the same rules: Medra's tones and the one curve by default (it gets them as CSS variables), violet only for an agent, motion that explains and stops when the person asks for less, and a `title` that says what it is for people who cannot see it. It may go further than the pieces (an animated sky, text that appears over time, its own drawing, a look that fits its subject); the brand is the default, never a cap. A real thing in it gets a real picture (`data-find`). See `docs/SANDBOX.md` and the app-maker skill.
 
 ## Type
 
@@ -172,15 +168,7 @@ Settings and editors use the standard control for each kind of value, drawn in M
 
 **Accessible.** Touch targets of at least 48 dp. Every icon button has a name for TalkBack, and a long press shows it as a tooltip. A choice says its state (`selected`, `Role.RadioButton`, `Role.Switch`). Chosen is a tone, and in a list of options a check marks it as well, so it does not rest on the tone alone.
 
-**Current controls that break these rules.**
-- `ToneChoice` (`ui/agents/AgentControls.kt`): pills in a row that wrap, used for an agent's term, its autonomy and a routine's "Cuándo". Use a segmented button for up to 4 short options, and a row with its value that opens the list for more.
-- `ChoiceChip` (`ui/agents/ConnectionsScreen.kt`): three pills on every tool of a connection. The same Siempre, Preguntar and Nunca are a pill with a menu in `ChoicePill` (`ui/agents/UseList.kt`); use that one in both places.
-- `WayChip` in `SetupWays` and `SetupFields` (`ui/agents/ConnectorSetupViews.kt`): wrapping pills for any number of choices the server sends. Segmented button up to 4, a row that opens the list above that.
-- `TimeStepper` (`ui/home/MorningTray.kt`): a time moved by arrows 15 minutes at a time, so going from 07:00 to 22:00 takes 60 taps. Use a row with the time that opens the Material time picker.
-- `EventSwitch` (`ui/agents/RoutinesScreen.kt`): a second switch drawn by hand, besides `MedraSwitch` (`ui/actions/Switch.kt`). Use `MedraSwitch`, so a switch looks and reads the same everywhere.
-- `SettingRow` in Avanzado (`ui/settings/AdvancedScreen.kt`) and `ServerSettingRow` (`ui/settings/SettingsScreen.kt`): two lines of description under every row. Show the value under the name and the description once the row is open.
-- The routine editor (`ui/agents/RoutinesScreen.kt`) shows "Cuándo" twice, once above and once inside Avanzado. One choice, in one place.
-- `ChoiceOption` (`ui/settings/AdvancedScreen.kt`) and `Option` (`ui/profile/ProfileScreen.kt`) are the right pattern, a list that opens in its row, but mark the chosen one only by tone. Add the check.
+**In the app.** Ajustes has five groups: Tú, Agentes, Conexiones, Avanzado and Acerca de (`SettingsSection` in `ui/settings/SettingsLogic.kt`). The rows and controls are shared, in `ui/settings/StandardControls.kt`: `SettingsGroup`, `SettingRow`, `SwitchSetting`, `ChoiceSetting`, `Segmented`, `CheckOption` and `TimeSetting`. One function, `choiceKindOf`, picks the control for a choice from the table above (a segmented button, a list that opens in its row with a check, or a picker with search). The pills, chips, hand-drawn switch and time arrows these rules replaced are gone (2026-10-25).
 
 Sources: Android Developers, [Settings](https://developer.android.com/design/ui/mobile/guides/patterns/settings), [Segmented button](https://developer.android.com/develop/ui/compose/components/segmented-button) and [Make apps more accessible](https://developer.android.com/guide/topics/ui/accessibility/apps); [Material 3 components](https://m3.material.io/components); [Apple HIG, Pickers](https://developer.apple.com/design/human-interface-guidelines/pickers); Nielsen Norman Group, [Listboxes vs. dropdowns](https://www.nngroup.com/articles/listbox-dropdown/), [Toggle switch guidelines](https://www.nngroup.com/articles/toggle-switch-guidelines/), [Confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) and [Dropdowns](https://www.nngroup.com/articles/drop-down-menus/).
 
