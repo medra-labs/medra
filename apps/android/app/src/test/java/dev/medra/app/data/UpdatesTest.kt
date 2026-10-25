@@ -154,6 +154,36 @@ class UpdatesTest {
   }
 
   @Test
+  fun a_build_deployed_after_the_offer_is_checked_against_its_own_sha256() = runTest {
+    val apk = "the build deployed later".toByteArray()
+    val digest = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
+    var release = """{"version_code": 9, "size": 3, "sha256": "${"0".repeat(64)}"}"""
+    val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    fun route(path: String, body: () -> ByteArray) = http.createContext(path) { exchange ->
+      val bytes = body()
+      exchange.sendResponseHeaders(200, bytes.size.toLong())
+      exchange.responseBody.use { it.write(bytes) }
+    }
+    route("/app/latest.apk") { apk }
+    route("/app/latest") { release.toByteArray() }
+    http.start()
+    val folder = Files.createTempDirectory("updates").toFile()
+    try {
+      val installer = FakeInstaller(allowed = true)
+      val updater = Updater(connection(http), UpdateSettings(), installed = 8, folder, Clock(), installer, this)
+      updater.checkIfDue()
+      waitFor { updater.state.value is UpdateState.Available }
+      release = """{"version_code": 9, "size": ${apk.size}, "sha256": "$digest"}"""
+      updater.update()
+      waitFor { updater.state.value is UpdateState.Installing }
+      assertEquals(apk.size.toLong(), installer.installed.single().length())
+    } finally {
+      http.stop(0)
+      folder.deleteRecursively()
+    }
+  }
+
+  @Test
   fun the_same_version_is_not_offered_and_a_wrong_token_is_refused() = runTest {
     val http = serve(ByteArray(1), """{"version_code": 9, "sha256": "${"0".repeat(64)}"}""")
     try {

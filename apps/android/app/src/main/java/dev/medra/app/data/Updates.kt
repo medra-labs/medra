@@ -181,7 +181,7 @@ class Updater(
 
   /** The person said Update. */
   fun update() {
-    val release = when (val s = _state.value) {
+    val offered = when (val s = _state.value) {
       is UpdateState.Available -> s.release
       is UpdateState.Failed -> s.release
       is UpdateState.NeedsPermission -> {
@@ -190,9 +190,13 @@ class Updater(
       }
       else -> return
     }
-    // What it brings is shown once more on the first open after it is installed.
-    release.whatsNew?.let { notes?.keep(release.versionCode, it) }
     scope.launch {
+      _state.value = UpdateState.Downloading(offered, 0)
+      // The server may have been given a newer build since it was offered: its size and SHA-256 are read again, so the
+      // download is checked against the file the server serves now, never against a description kept from before.
+      val release = freshest(offered)
+      // What it brings is shown once more on the first open after it is installed.
+      release.whatsNew?.let { notes?.keep(release.versionCode, it) }
       _state.value = UpdateState.Downloading(release, 0)
       withContext(Dispatchers.IO) { folder.listFiles()?.forEach { it.delete() } }
       val file = File(folder, "medra-${release.versionCode}.apk")
@@ -208,6 +212,12 @@ class Updater(
       }
       install(release, file)
     }
+  }
+
+  private suspend fun freshest(offered: Release): Release {
+    val reply = runCatching { connection.request("GET", settings.latestPath) }.getOrNull()
+    val now = if (reply?.code == 200) parseRelease(reply.body) else null
+    return if (now != null && now.versionCode >= offered.versionCode) now else offered
   }
 
   private fun install(release: Release, file: File) {
