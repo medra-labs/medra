@@ -184,11 +184,11 @@ fun AgentsScreen(
       }
       when {
         seeAll == SEE_AGENTS && state.agents != null -> {
-          FullListHeader(stringResource(R.string.block_agents), query, { query = it }, state.yours.size >= lists.searchFrom, onBack = { seeAll = null }, Modifier.padding(top = 16.dp))
+          FullListHeader(stringResource(R.string.block_agents), query, { query = it }, state.yours.size >= lists.searchFrom, onBack = { seeAll = null }, modifier = Modifier.padding(top = 16.dp))
           AnimatedList(state.yours.filter { matchesQuery(query, it.name, it.role) }, key = { it.id }, spacing = 8.dp) { agentCard(it) }
         }
         seeAll == SEE_APPS -> {
-          FullListHeader(stringResource(R.string.apps_yours), query, { query = it }, state.apps.size >= lists.searchFrom, onBack = { seeAll = null }, Modifier.padding(top = 16.dp))
+          FullListHeader(stringResource(R.string.apps_yours), query, { query = it }, state.apps.size >= lists.searchFrom, onBack = { seeAll = null }, modifier = Modifier.padding(top = 16.dp))
           AppRows(state.apps.filter { matchesQuery(query, it.app.name) })
         }
         else -> {
