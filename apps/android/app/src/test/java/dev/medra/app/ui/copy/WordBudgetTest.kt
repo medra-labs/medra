@@ -2,6 +2,12 @@ package dev.medra.app.ui.copy
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.learning.AboutApi
+import dev.medra.app.ui.learning.KnownSections
+import dev.medra.app.ui.learning.LearningViewModel
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -45,6 +51,15 @@ abstract class WordBudgetChecks {
   @Test
   fun settings_stays_within_its_budget() = within("Ajustes", WordBudgets.SETTINGS) {
     SettingsContent(onBack = {}, onOpen = {}, onSetting = {}, server = null, onSearching = {}, version = {})
+  }
+
+  @Test
+  fun known_stays_within_its_budget_with_every_section_folded() {
+    val model = LearningViewModel(AboutApi())
+    within("Lo que sé de ti", WordBudgets.KNOWN) {
+      val state by model.state.collectAsState()
+      KnownSections(state, model, Removals(), onNote = {}, onNotes = {}, onPreferences = {})
+    }
   }
 
   @Test

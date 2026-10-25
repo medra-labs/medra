@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.components.FoldedGroup
 import dev.medra.app.data.KnownItem
 import dev.medra.app.data.KnownSection
 import dev.medra.app.settings.RemovalKind
@@ -133,7 +134,8 @@ fun KnownSections(
     val (holding, history) = holdingAndHistory(section.items)
     val forgottenHere = if (section.id == "facts") forgottenKinds else emptyList()
     if (holding.isEmpty() && history.isEmpty() && forgottenHere.isEmpty()) continue
-    Heading(section.title, Modifier.padding(top = 16.dp))
+    // Each section is folded with its count; its rows are a tap away.
+    FoldedGroup("known-${section.id}", section.title, holding.size, Modifier.padding(top = 8.dp)) {
     when (section.id) {
       // Facts by kind, as before: each kind can be forgotten whole, and a forgotten kind can be learned again.
       "facts" -> for ((kind, _) in FACT_KINDS) {
@@ -149,10 +151,10 @@ fun KnownSections(
             val detail = plan.detail?.let { stringResource(it) }
             MedraButton(
               { removals.remove(RemovalKind.FactKind, title, detail, hide = { model.hideKind(kind) }, restore = { model.restoreKind(kind) }) { model.forgetKind(kind) } },
-              label = stringResource(R.string.learning_forget_all),
+              icon = "eraser",
               description = stringResource(R.string.learning_forget_all_label, kindName),
               variant = ButtonVariant.Ghost,
-              size = ButtonSize.Sm,
+              size = ButtonSize.Icon,
               modifier = Modifier.testTag("forget-kind-$kind"),
             )
           }
@@ -175,6 +177,7 @@ fun KnownSections(
       else -> if (holding.isNotEmpty()) KnownCard(Modifier.testTag("known-${section.id}")) { Items(holding) }
     }
     if (history.isNotEmpty()) History(section, history) { Items(it) }
+    }
   }
   // Notes are written, renamed and started where they are kept.
   KnownCard(Modifier.padding(top = 16.dp)) {
@@ -184,10 +187,7 @@ fun KnownSections(
       horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       lucide("notebook-text")?.let { Icon(it, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(R.string.known_open_notes), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.known_open_notes_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      }
+      Text(stringResource(R.string.known_open_notes), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
       lucide("chevron-right")?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
   }
@@ -236,20 +236,25 @@ private fun History(section: KnownSection, items: List<KnownItem>, content: @Com
   if (open) KnownCard { content(items) }
 }
 
-/** One item: its words, then where it came from and while it held (or, for a place, who named it and how often it is visited), and its actions. */
+/**
+ * One item in one line: its words, and its actions. A tap on the words opens it in place, whole, with where it came from and
+ * while it held (or, for a place, who named it and how often it is visited); another tap folds it.
+ */
 @Composable
 private fun KnownRow(item: KnownItem, shown: String, onAction: (String, MemoryAction) -> Unit) {
   val gone = item.state == Known.INVALIDATED
   val heading = item.says("heading") == "true"
-  Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("known-${item.kind}-${item.id}"), verticalAlignment = Alignment.CenterVertically) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Text(
-        shown,
-        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (heading) FontWeight.SemiBold else null, textDecoration = if (gone) TextDecoration.LineThrough else null),
-        color = if (gone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-      )
+  var open by rememberSaveable(item.key) { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 2.dp).testTag("known-${item.kind}-${item.id}"), verticalAlignment = Alignment.CenterVertically) {
+    Column(
+      Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressTone(RoundedCornerShape(12.dp), role = Role.Button) { open = !open }.padding(horizontal = 8.dp, vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (heading) FontWeight.SemiBold else null, textDecoration = if (gone) TextDecoration.LineThrough else null)
+      val ink = if (gone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+      if (open) Text(shown, style = style, color = ink) else dev.medra.app.ui.components.FadingText(shown, style = style, color = ink)
       val parts = metaOf(item)
-      if (parts.isNotEmpty()) Meta(parts.joinToString(" · "))
+      if (open && parts.isNotEmpty()) Meta(parts.joinToString(" · "))
     }
     for ((name, action) in actionsOf(item)) {
       MedraButton({ onAction(name, action) }, icon = action.icon, description = stringResource(action.label), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("known-$name-${item.kind}-${item.id}"))
