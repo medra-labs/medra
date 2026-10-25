@@ -1,6 +1,7 @@
 package dev.medra.app.ui.agents
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.medra.app.R
 import dev.medra.app.data.EventRule
@@ -74,7 +75,7 @@ fun triggerText(trigger: Trigger): String =
   when (trigger.kind) {
     "time" -> {
       val at = dayTime(trigger.slot, LocalDate.now())?.time ?: trigger.slot.orEmpty()
-      if (trigger.missed > 0) stringResource(R.string.wake_by_time_missed, at, trigger.missed) else stringResource(R.string.wake_by_time, at)
+      if (trigger.missed > 0) pluralStringResource(R.plurals.wake_by_time_missed, trigger.missed, at, trigger.missed) else stringResource(R.string.wake_by_time, at)
     }
     "manual" -> stringResource(R.string.wake_by_hand)
     else -> {

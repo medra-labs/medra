@@ -19,7 +19,10 @@
     <string name="make_shorter">Más bajo</string>
     <string name="folder">Carpeta</string>
     <string name="folder_name">Nombre de la carpeta</string>
-    <string name="folder_of">%1$s, carpeta con %2$d apps</string>
+    <plurals name="folder_of">
+        <item quantity="one">%1$s, carpeta con %2$d app</item>
+        <item quantity="other">%1$s, carpeta con %2$d apps</item>
+    </plurals>
     <string name="open_folder">Abrir</string>
     <string name="remove_folder">Quitar la carpeta</string>
     <string name="take_out_of_folder">Sacar de la carpeta</string>

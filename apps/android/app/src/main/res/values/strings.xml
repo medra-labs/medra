@@ -51,7 +51,10 @@
     <string name="hide_apps">Hide apps</string>
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
-    <string name="steps_taken">Took %1$d steps</string>
+    <plurals name="steps_taken">
+        <item quantity="one">Took %1$d step</item>
+        <item quantity="other">Took %1$d steps</item>
+    </plurals>
     <string name="step_failed">did not work</string>
     <string name="step_failed_steps">ran out of steps</string>
     <string name="step_failed_timeout">ran out of time</string>
@@ -66,7 +69,10 @@
     <string name="agent_term_label">Term</string>
     <string name="agent_term_until">Until %1$s</string>
     <string name="agent_term_open">Until I stop it</string>
-    <string name="agent_term_days">For %1$d days</string>
+    <plurals name="agent_term_days">
+        <item quantity="one">For %1$d day</item>
+        <item quantity="other">For %1$d days</item>
+    </plurals>
     <string name="agent_autonomy_label">On its own</string>
     <string name="agent_autonomy_ask">Ask first</string>
     <string name="agent_autonomy_act">Act and tell me</string>

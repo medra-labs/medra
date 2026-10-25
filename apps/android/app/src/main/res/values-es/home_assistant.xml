@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_assistant_summary">Los aparatos de tu casa, para agentes y rutinas</string>
+    <string name="settings_home_assistant_words">home assistant, casa, luces, domótica, token, conectar, conexiones</string>
+    <string name="home_assistant_hint">Tu servidor habla con Home Assistant en su dirección, con un token de acceso de larga duración. El token se guarda cifrado en tu servidor y no vuelve a mostrarse.</string>
+    <string name="home_assistant_url">Dirección</string>
+    <string name="home_assistant_url_hint">http://homeassistant.local:8123</string>
+    <string name="home_assistant_token">Token de acceso</string>
+    <string name="home_assistant_token_hint">De tu perfil de Home Assistant, en Seguridad</string>
+    <string name="home_assistant_token_kept">Guardado en tu servidor. Escribe otro para cambiarlo.</string>
+    <string name="home_assistant_connect">Conectar</string>
+    <string name="home_assistant_connecting">Conectando…</string>
+    <string name="home_assistant_connected_done">Conectado</string>
+    <string name="home_assistant_connect_failed">No se conectó</string>
+    <string name="home_assistant_state_on">Conectado</string>
+    <string name="home_assistant_state_off">Sin conectar</string>
+    <string name="home_assistant_on_home">En tu red de casa</string>
+    <string name="home_assistant_on_internet">Por internet</string>
+    <string name="home_assistant_disconnect">Desconectar</string>
+    <string name="home_assistant_disconnect_confirm">Desconectarlo</string>
+    <string name="home_assistant_cancel">Cancelar</string>
+    <string name="home_assistant_unreachable">Tu servidor no ha respondido.</string>
+    <string name="home_assistant_disconnect_failed">No se desconectó.</string>
+    <string name="home_assistant_why_refused">Home Assistant no ha aceptado el token.</string>
+    <string name="home_assistant_why_unreachable">Tu servidor no llega a esa dirección.</string>
+    <string name="home_assistant_why_missing">Falta el token.</string>
+    <string name="home_assistant_why_invalid">La dirección o el token no son válidos.</string>
+    <string name="home_assistant_why_public_http">Esa dirección está en internet: usa su dirección https.</string>
+    <string name="home_assistant_why_not_home_assistant">Esa dirección no responde como Home Assistant.</string>
+    <string name="home_assistant_why_refused_address">Tu servidor no se conecta a esa dirección.</string>
+    <string name="home_assistant_why_taken">Esa dirección ya es otra conexión.</string>
+    <string name="home_assistant_why_no_key">Tu servidor no tiene clave para guardar el token cifrado.</string>
+    <string name="home_assistant_why_other">No se pudo conectar.</string>
+</resources>

@@ -184,7 +184,9 @@ def delegation_tools(settings: Settings, book: AgentBook, tools: dict[str, ToolE
             return settings.delegation.refused["unknown"].format(target=target, agents="none")
         task = " ".join(str(args.get("task", "")).split())[: settings.delegation.task_chars]
         title = first_line(" ".join(str(args.get("title") or "").split()), settings.delegation.title_chars)
-        return await hand_over(settings, book, tools, route_of, caller, agent, task, args.get("language"), title)
+        # The helper speaks in the person's conversation, so its lines ("Pensando") are in that conversation's language; the
+        # language the model wrote is only a fallback.
+        return await hand_over(settings, book, tools, route_of, caller, agent, task, calling.language or args.get("language"), title)
 
     def describe(args: dict[str, Any], language: str | None = None) -> Said:
         target = str(args.get("agent", ""))

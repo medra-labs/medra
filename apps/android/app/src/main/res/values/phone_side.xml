@@ -16,7 +16,10 @@
 
     <!-- %1$s is the signal, in lower case ("screen use"). -->
     <string name="signal_off_question">Also delete what was kept from %1$s?</string>
-    <string name="signal_off_keep_hint">If you keep it, it goes by itself after %1$d days.</string>
+    <plurals name="signal_off_keep_hint">
+        <item quantity="one">If you keep it, it goes by itself after %1$d day.</item>
+        <item quantity="other">If you keep it, it goes by itself after %1$d days.</item>
+    </plurals>
     <string name="signal_off_remember">Remember my answer</string>
     <string name="signal_off_delete">Delete</string>
     <string name="signal_off_keep">Keep</string>

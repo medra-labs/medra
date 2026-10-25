@@ -40,7 +40,7 @@ from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn, step_line
-from medra.net_rule import HostBook, grant_moves
+from medra.net_rule import HostBook, grant_moves, shown_place
 from medra.wake.plan import plan_of
 from medra.wake.propose import propose_tools
 from medra.harness.resume import snapshot, usable
@@ -99,7 +99,7 @@ from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
 from medra.wake.gate import Because, Gate
 from medra.wake.waker import Waker
-from medra.steps import PREPARING, StepRunner
+from medra.steps import PREPARING, Step, StepRunner, said_of
 
 log = logging.getLogger("medra")
 
@@ -373,15 +373,17 @@ def create_app(
         lang = language or settings.language
 
         def connection_of(url: str) -> str | None:
+            # The person's name for it ("Home Assistant"), or its host's name: never a bare address (net_rule.shown_place).
             found = hosts.find(url)
-            return found.name if found else None
+            return shown_place(url, found) if found else None
 
         return plan_of(routine, tools, lambda entry, args: step_line(entry, json.dumps(args), settings, lang), connection_of, settings.steps.entity_args, settings.steps.plan_model_chars)
     step_runner = StepRunner(
         settings,
         lambda: tools,
         step_permission,
-        line=lambda entry, args: step_line(entry, json.dumps(args), settings, settings.language),
+        # Nobody sends a language with a wake: a run's lines are in the phone's, as the last phone told the server.
+        line=lambda entry, args: step_line(entry, json.dumps(args), settings, settings.language or morning_book.choice().get("language")),
     )
 
     def keeper(turn: dict[str, Any]) -> Callable[..., None]:
@@ -876,7 +878,12 @@ def create_app(
     def refuse(error: AgentError, status: int = 409) -> HTTPException:
         return HTTPException(status, str(error))
 
-    add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan)
+    def routine_step_line(step: Step, lang: str | None) -> str:
+        """One step of a routine in its tool's own words, in [lang] or the phone's language (steps.said_of)."""
+        language = lang or settings.language or morning_book.choice().get("language")
+        return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language)
+
+    add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)

@@ -77,6 +77,8 @@ class Connection(BaseModel):
     private: bool = False
     path_prefixes: list[str] = Field(default_factory=list)
     headers: str | None = None
+    # The name the person knows it by ("Home Assistant"), for the lines that name it. Unset, its host name.
+    title: str | None = Field(default=None, max_length=80)
 
     @field_validator("host")
     @classmethod
@@ -142,6 +144,53 @@ def place_of(scheme: str, host: str, port: int) -> str:
     if (scheme, port) == ("https", DEFAULT_PORT["https"]):
         return host
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+PLACE = re.compile(r"^(?:\[(?P<v6>[0-9a-f:.]+)\]|(?P<host>[^\[\]:]+))(?::(?P<port>[0-9]{1,5}))?$")
+# A place an app may declare without a port is a name on the internet, such as api.open-meteo.com: a dotted name ending
+# in letters. With a port it may be any host the rule reads (a name, an IPv4 address, an IPv6 address in brackets).
+PUBLIC_NAME = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def declared_place(text: str) -> str | None:
+    """The one rule for a place an app declares to reach (`network:<place>`, `network:<place>:write`), written as the grant
+    a call there needs (`place_of`), or None when it is not one. `api.open-meteo.com` is https on 443; `ha.local:8123`,
+    `192.168.1.20:8123` and `[fd00::1]:8123` are one port of one of the person's hosts, reached through a connection;
+    port 443 written out is the host alone. tests/test_net_rule.py walks it over every kind of host, with and without a
+    port."""
+    found = PLACE.match(text.strip().lower())
+    if found is None:
+        return None
+    raw = found.group("v6") or found.group("host") or ""
+    host = parse_host(raw)
+    if host is None or (found.group("v6") is not None and ":" not in host[0]):
+        return None  # brackets hold an IPv6 address and nothing else
+    port = found.group("port")
+    if port is None:
+        return host[0] if not host[1] and PUBLIC_NAME.match(host[0]) else None
+    number = int(port)
+    if not 1 <= number <= 65535 or port != str(number):
+        return None
+    return place_of("https", host[0], number)
+
+
+def place_of_url(url: str) -> str | None:
+    """What a grant names of [url] (`place_of`), or None when the rule cannot read it."""
+    target = parse(url)
+    return place_of(target.scheme, target.host, target.port) if target else None
+
+
+def shown_place(url: str, connection: "Connection | None") -> str:
+    """How a step or a question names the place [url] reaches, for the person: the connection's title ("Home Assistant"),
+    else the host's name, else (a bare address) the connection's name. Never a raw IP when there is a name for it."""
+    target = parse(url)
+    if connection is not None and connection.title:
+        return connection.title
+    if target is not None and not target.literal:
+        return target.host
+    if connection is not None:
+        return connection.name.replace("_", " ")
+    return target.host if target is not None else url
 
 
 def grant_for(method: str, target: Target) -> str:

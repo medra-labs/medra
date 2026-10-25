@@ -66,7 +66,7 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
       val expandable = done.size > 1 || done.any { it.state == StepState.Error || it.children.isNotEmpty() }
       // One step that failed says so on its own line, so the failure shows before the line is opened.
       val only = done.singleOrNull()
-      val label = if (only == null) stringResource(R.string.steps_taken, done.size)
+      val label = if (only == null) pluralStringResource(R.plurals.steps_taken, done.size, done.size)
       else if (only.state == StepState.Error) "${only.label} · ${stringResource(failedWords(only.why))}"
       else only.label
       val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")

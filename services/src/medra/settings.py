@@ -1190,7 +1190,7 @@ def _away_words() -> dict[str, dict[str, str]]:
             "morning_failed": "Your morning summary could not be made",
             "steps_failed": "Failed: {step}",
             "steps_done": "Done, every step checked",
-            "routine_proposed": "Proposes this routine. It runs only if you turn it on",
+            "routine_proposed": "Proposes the routine “{name}”. It runs only if you turn it on",
             "proposals_title": "Changes to your notes",
             "proposal_one": "1 change waits for your answer",
             "proposals": "{count} changes wait for your answer",
@@ -1215,7 +1215,7 @@ def _away_words() -> dict[str, dict[str, str]]:
             "morning_failed": "No se pudo hacer tu resumen de la mañana",
             "steps_failed": "Falló: {step}",
             "steps_done": "Hecho, cada paso comprobado",
-            "routine_proposed": "Te propone esta rutina. Solo se pone en marcha si la activas",
+            "routine_proposed": "Te propone la rutina «{name}». Solo se pone en marcha si la activas",
             "proposals_title": "Cambios para tus notas",
             "proposal_one": "1 cambio espera tu respuesta",
             "proposals": "{count} cambios esperan tu respuesta",
@@ -1238,7 +1238,7 @@ class Away(Strict):
     line_chars: int = Field(default=140, ge=20, description="The longest line an entry shows; longer ones are cut at a word.")
     words: dict[str, dict[str, str]] = Field(
         default_factory=_away_words,
-        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line}, {step} and {count} are filled in.",
+        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name} and {count} are filled in.",
     )
 
 
@@ -1651,10 +1651,10 @@ def _learning_words() -> dict[str, dict[str, str]]:
             "hours_range": "from {start} to {end}",
             "and": " and ",
             "from": "from {count} {what}",
-            "what.sleep": "nights",
-            "what.routine": "visits",
-            "what.app": "days",
-            "what.day": "days",
+            "what.sleep": "{count, plural, one {night} other {nights}}",
+            "what.routine": "{count, plural, one {visit} other {visits}}",
+            "what.app": "{count, plural, one {day} other {days}}",
+            "what.day": "{count, plural, one {day} other {days}}",
             "weekdays": "Mondays,Tuesdays,Wednesdays,Thursdays,Fridays,Saturdays,Sundays",
         },
         "es": {
@@ -1667,10 +1667,10 @@ def _learning_words() -> dict[str, dict[str, str]]:
             "hours_range": "de {start} a {end}",
             "and": " y ",
             "from": "de {count} {what}",
-            "what.sleep": "noches",
-            "what.routine": "visitas",
-            "what.app": "días",
-            "what.day": "días",
+            "what.sleep": "{count, plural, one {noche} other {noches}}",
+            "what.routine": "{count, plural, one {visita} other {visitas}}",
+            "what.app": "{count, plural, one {día} other {días}}",
+            "what.day": "{count, plural, one {día} other {días}}",
             "weekdays": "lunes,martes,miércoles,jueves,viernes,sábados,domingos",
         },
     }
@@ -1838,7 +1838,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "feature.since_minutes": "{minutes} min after the last time it woke",
             "feature.since_hours": "{hours} h after the last time it woke",
             "feature.first": "The first time it woke",
-            "feature.today": "{count} times today before this",
+            "feature.today": "{count, plural, one {Once} other {# times}} today before this",
             "feature.screen.on": "Your screen had been on for {minutes} min",
             "feature.screen.off": "Your screen had been off for {minutes} min",
             "feature.place": "You were last at {place}",
@@ -1890,7 +1890,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "feature.since_minutes": "{minutes} min después de la última vez",
             "feature.since_hours": "{hours} h después de la última vez",
             "feature.first": "La primera vez que se despertaba",
-            "feature.today": "{count} veces hoy antes de esta",
+            "feature.today": "{count, plural, one {# vez} other {# veces}} hoy antes de esta",
             "feature.screen.on": "Tu pantalla llevaba {minutes} min encendida",
             "feature.screen.off": "Tu pantalla llevaba {minutes} min apagada",
             "feature.place": "Lo último fue en {place}",
@@ -2657,6 +2657,7 @@ class HomeAssistant(Strict):
     rule so agents and a routine's steps reach its REST API with net_fetch and net_send."""
 
     connection_name: str = Field(default="home_assistant", pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$", description="The name of its connection among the person's hosts, and of its token in the vault.")
+    title: str = Field(default="Home Assistant", max_length=80, description="How the steps and questions that reach it name it, instead of its address.")
     read_paths: list[str] = Field(default_factory=lambda: ["/api/states"], description="The paths its connection may read and, with the write grant, change, besides the services. `/api/states` covers the list of entities and each one's state.")
     service_domains: list[str] = Field(
         default_factory=lambda: ["light", "switch", "script", "scene", "media_player", "cover", "fan", "climate", "input_boolean", "input_number", "input_select", "button", "number", "select", "vacuum"],
@@ -2850,19 +2851,19 @@ def _form_shown_words() -> dict[str, dict[str, str]]:
 
 def _form_reasons() -> dict[str, dict[str, str]]:
     return {
-        "asked_shorter": {"en": "You asked for shorter {n} times", "es": "Pediste más corto {n} veces"},
-        "asked_longer": {"en": "You asked for longer {n} times", "es": "Pediste más largo {n} veces"},
-        "answer_cut": {"en": "You left {n} answers before the end", "es": "Dejaste {n} respuestas antes del final"},
-        "answer_read": {"en": "You read {n} answers to the end", "es": "Leíste {n} respuestas hasta el final"},
-        "asked_visual": {"en": "You asked for a table or a screen {n} times", "es": "Pediste una tabla o una pantalla {n} veces"},
-        "asked_text": {"en": "You asked for it in words {n} times", "es": "Pediste que te lo dijera en texto {n} veces"},
-        "screen_opened": {"en": "You opened and used {n} screens", "es": "Abriste y usaste {n} pantallas"},
-        "screen_skipped": {"en": "You skipped {n} screens to read the text", "es": "Te saltaste {n} pantallas para leer el texto"},
-        "notice_dismissed": {"en": "You dismissed {n} notices", "es": "Descartaste {n} avisos"},
-        "notice_muted": {"en": "You muted {n} notices", "es": "Silenciaste {n} avisos"},
-        "notice_opened": {"en": "You opened {n} notices", "es": "Abriste {n} avisos"},
-        "notice_acted": {"en": "You acted on {n} notices", "es": "Hiciste algo con {n} avisos"},
-        "annotated": {"en": "Read {n} times from what you said in a conversation", "es": "Leído {n} veces de lo que dijiste en una conversación"},
+        "asked_shorter": {"en": "You asked for shorter {n, plural, one {once} other {# times}}", "es": "Pediste más corto {n, plural, one {# vez} other {# veces}}"},
+        "asked_longer": {"en": "You asked for longer {n, plural, one {once} other {# times}}", "es": "Pediste más largo {n, plural, one {# vez} other {# veces}}"},
+        "answer_cut": {"en": "You left {n, plural, one {# answer} other {# answers}} before the end", "es": "Dejaste {n, plural, one {# respuesta} other {# respuestas}} antes del final"},
+        "answer_read": {"en": "You read {n, plural, one {# answer} other {# answers}} to the end", "es": "Leíste {n, plural, one {# respuesta} other {# respuestas}} hasta el final"},
+        "asked_visual": {"en": "You asked for a table or a screen {n, plural, one {once} other {# times}}", "es": "Pediste una tabla o una pantalla {n, plural, one {# vez} other {# veces}}"},
+        "asked_text": {"en": "You asked for it in words {n, plural, one {once} other {# times}}", "es": "Pediste que te lo dijera en texto {n, plural, one {# vez} other {# veces}}"},
+        "screen_opened": {"en": "You opened and used {n, plural, one {# screen} other {# screens}}", "es": "Abriste y usaste {n, plural, one {# pantalla} other {# pantallas}}"},
+        "screen_skipped": {"en": "You skipped {n, plural, one {# screen} other {# screens}} to read the text", "es": "Te saltaste {n, plural, one {# pantalla} other {# pantallas}} para leer el texto"},
+        "notice_dismissed": {"en": "You dismissed {n, plural, one {# notice} other {# notices}}", "es": "Descartaste {n, plural, one {# aviso} other {# avisos}}"},
+        "notice_muted": {"en": "You muted {n, plural, one {# notice} other {# notices}}", "es": "Silenciaste {n, plural, one {# aviso} other {# avisos}}"},
+        "notice_opened": {"en": "You opened {n, plural, one {# notice} other {# notices}}", "es": "Abriste {n, plural, one {# aviso} other {# avisos}}"},
+        "notice_acted": {"en": "You acted on {n, plural, one {# notice} other {# notices}}", "es": "Hiciste algo con {n, plural, one {# aviso} other {# avisos}}"},
+        "annotated": {"en": "Read {n, plural, one {once} other {# times}} from what you said in a conversation", "es": "Leído {n, plural, one {# vez} other {# veces}} de lo que dijiste en una conversación"},
     }
 
 

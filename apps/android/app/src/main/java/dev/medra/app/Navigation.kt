@@ -652,6 +652,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<SkillPage> { key -> SkillPageScreen(key.name, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<MemoryNotePage> { key -> MemoryNoteScreen(key.name, key.line, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Connections> { key -> dev.medra.app.ui.agents.ConnectionsScreen(key.agent, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), addEntry = key.add, openEntry = key.open) }
+              entry<HomeAssistantSettings> { dev.medra.app.ui.agents.HomeAssistantScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Routines> { key -> RoutinesScreen(key.agent, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding(), onExplain = { agent, say -> backStack.add(Chat(agent = agent, say = say)) }) }
               entry<WakeLog> { key ->
                 WakeLogScreen(
@@ -679,6 +680,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Personalization -> backStack.add(Profile)
                       SettingsPlace.Models -> backStack.add(Models)
                       SettingsPlace.Connections -> backStack.add(Connections())
+                      SettingsPlace.HomeAssistant -> backStack.add(HomeAssistantSettings)
                       SettingsPlace.Notifications -> backStack.add(NotificationSources)
                       SettingsPlace.Offers -> backStack.add(Offers)
                       SettingsPlace.Learning -> backStack.add(WhatIKnow)

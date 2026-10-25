@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -378,7 +379,7 @@ private fun OffQuestion(kind: SignalKind, name: String, retention: Int, onOff: (
   val label = stringResource(R.string.signal_off_remember)
   Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp).testTag("signal-off-${kind.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(stringResource(R.string.signal_off_question, name.lowercase()), style = MaterialTheme.typography.bodyMedium)
-    if (retention > 0) Meta(stringResource(R.string.signal_off_keep_hint, retention))
+    if (retention > 0) Meta(pluralStringResource(R.plurals.signal_off_keep_hint, retention, retention))
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       MedraSwitch(remember, { remember = it }, Modifier.testTag("signal-off-remember-${kind.id}").semantics { contentDescription = label })

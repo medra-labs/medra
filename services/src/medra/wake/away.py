@@ -25,6 +25,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from medra.plural import plural
 from medra.harness.agents import AgentBook
 from medra.harness.runs import ENDS, Runs, RunError
 from medra.notify.book import clip
@@ -91,7 +92,9 @@ class World:
         return {"agent": agent_id, "agent_name": agent.name if agent else agent_id, "agent_icon": agent.icon if agent else "bot"}
 
     def say(self, key: str, **values: Any) -> str:
-        return clip(self.words.get(key, key).format_map(_Blank({k: "" if v is None else v for k, v in values.items()})), self.settings.away.line_chars)
+        # A count is said in the form its number takes ("1 cambio espera", "2 cambios esperan"; medra/plural.py).
+        text = plural(self.words.get(key, key), values)
+        return clip(text.format_map(_Blank({k: "" if v is None else v for k, v in values.items()})), self.settings.away.line_chars)
 
 
 class _Blank(dict):
@@ -233,7 +236,7 @@ def proposed_entries(world: World) -> list[dict[str, Any]]:
     for routine in world.routines.every():
         if routine.proposed:
             at = routine.created.isoformat(timespec="seconds")
-            out.append(entry(Source.ROUTINE, Status.APPROVAL, f"proposed-{routine.id}", routine.name, world.say("routine_proposed"), at, world.face(routine.agent), {"kind": "routine", "id": routine.id}, routine=routine.id))
+            out.append(entry(Source.ROUTINE, Status.APPROVAL, f"proposed-{routine.id}", routine.name, world.say("routine_proposed", name=routine.name), at, world.face(routine.agent), {"kind": "routine", "id": routine.id}, routine=routine.id))
     return out
 
 

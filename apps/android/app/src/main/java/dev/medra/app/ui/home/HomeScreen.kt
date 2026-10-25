@@ -80,6 +80,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -787,7 +788,7 @@ private fun FolderTile(folder: HomeItem.Folder, env: PageEnv, onClick: () -> Uni
   val colors = MaterialTheme.colorScheme
   val size = env.iconSize
   val name = folder.name.ifBlank { stringResource(R.string.folder) }
-  val label = stringResource(R.string.folder_of, name, folder.apps.size)
+  val label = pluralStringResource(R.plurals.folder_of, folder.apps.size, name, folder.apps.size)
   val paint = iconPaint(env.look.iconStyle, env.look.tint)
   Column(
     Modifier.fillMaxSize().combinedClickable(onClickLabel = label, onClick = onClick, onLongClick = onLongClick).semantics(mergeDescendants = true) { contentDescription = label },

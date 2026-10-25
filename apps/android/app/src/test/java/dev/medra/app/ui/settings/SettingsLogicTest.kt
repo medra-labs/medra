@@ -100,6 +100,20 @@ class SettingsLogicTest {
   }
 
   @Test
+  fun texts_kept_by_language_are_named_by_their_languages_not_their_codes() {
+    // Avanzado listed a setting's texts as "en, es"; a person reads "inglés, español".
+    val es = java.util.Locale.forLanguageTag("es-ES")
+    val byLanguage = buildJsonObject { put("en", "Thinking"); put("es", "Pensando") }
+    assertEquals("inglés, español", shownValue(byLanguage, locale = es))
+    assertEquals("English, Spanish", shownValue(byLanguage, locale = java.util.Locale.ENGLISH))
+    assertEquals("inglés, portugués (Brasil)", shownValue(buildJsonObject { put("en", "x"); put("pt-BR", "y") }, locale = es))
+    // Keys that are not all languages, or with no English among them, are shown as they are.
+    assertEquals("en, default", shownValue(buildJsonObject { put("en", 1); put("default", 2) }, locale = es))
+    assertEquals("id, to", shownValue(buildJsonObject { put("id", 1); put("to", 2) }, locale = es))
+    assertNull(languageNames(listOf("en", "zz"), es))
+  }
+
+  @Test
   fun the_search_finds_settings_by_name_words_and_description_without_accents() {
     assertEquals("delegation · max depth", settingWords("delegation.max_depth"))
     assertTrue(matchesSetting(named("max_tool_rounds"), "tool rounds"))

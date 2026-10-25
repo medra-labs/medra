@@ -191,7 +191,7 @@ class AppTemplate(Strict):
     variants: dict[str, Programs] = Field(default_factory=dict, description="Other programs by name. The view's summary picks one with `variant`.")
     parts: dict[str, str] = Field(default_factory=dict, description="Free-form parts by name: an HTML file in apps/parts/ that a program puts in a Sandbox as {{part.name}}.")
     part_html: dict[str, str] = Field(default_factory=dict, exclude=True, description="The parts' HTML, read when the template is loaded.")
-    tools: list[str] = Field(default_factory=list, description="The tools its free-form parts use beyond its own data, from the one registry, or network:<host>. The person grants each.")
+    tools: list[str] = Field(default_factory=list, description="The tools its free-form parts use beyond its own data, from the one registry, or network:<host> (network:<host>:<port> for one of the person's own hosts on another port). The person grants each.")
     numbers: dict[str, float] = Field(default_factory=dict, description="The view's tunable figures, by name (millilitres a kilo of weight asks for, the weight a new exercise starts at).")
     reminder: Reminder | None = Field(default=None, description="When the app may remind the person, from its params. The phone schedules it.")
 

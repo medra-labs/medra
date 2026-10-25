@@ -52,6 +52,35 @@ def test_a_part_may_reach_only_the_hosts_it_declares():
     assert sandbox_faults(html, LIMIT, ["network:api.open-meteo.com"]) == []
     assert sandbox_faults(html, LIMIT, ["network:other.com"])
     assert sandbox_faults(html, LIMIT, ["network:not a host"])
+
+
+@pytest.mark.parametrize(
+    ("declared", "fine"),
+    [
+        # Every kind of host, without and with a port (net_rule.declared_place is the one rule; test_net_rule walks it).
+        ("network:api.example.com", True),
+        ("network:api.example.com:8443", True),
+        ("network:homeassistant.local:8123", True),
+        ("network:homeassistant.local:8123:write", True),
+        ("network:192.168.1.20:8123", True),
+        ("network:[fd00::1]:8123", True),
+        ("network:nas:9000", True),
+        ("network:nas", False),
+        ("network:192.168.1.20", False),
+        ("network:[fd00::1]", False),
+        ("network:ha.local:99999", False),
+        # Written another way than the grant it needs: the part is told how.
+        ("network:api.example.com:443", False),
+    ],
+)
+def test_an_app_declares_a_host_with_or_without_its_port(declared, fine):
+    assert (sandbox_faults("<b>x</b>", LIMIT, [declared]) == []) is fine
+
+
+def test_an_address_with_a_port_in_a_part_must_be_declared_with_that_port():
+    html = '<script>medra.fetch("https://ha.example:8443/api/states")</script>'
+    assert sandbox_faults(html, LIMIT, ["network:ha.example:8443"]) == []
+    assert any("ha.example:8443" in f for f in sandbox_faults(html, LIMIT, ["network:ha.example"]))
     assert sandbox_faults("<b>x</b>", LIMIT, ["weather", "nope"], known={"weather"}) == ["there is no tool called nope"]
     assert sandbox_faults("x" * 50, 10)
 
@@ -156,6 +185,22 @@ def test_a_declared_host_asks_first_then_follows_the_persons_answer(tmp_path):
         assert c.post(f"/apps/{made['id']}/tools/net_fetch", json={"args": {"url": "https://api.open-meteo.com/v1/x"}}).json()["detail"]["permission"] == "deny"
         assert c.post(f"/apps/{made['id']}/grants", json={"tool": "network:api.open-meteo.com"}).json()["grants"] == []
         assert c.post(f"/apps/{made['id']}/grants", json={"tool": "network:not-declared.com", "permission": "allow"}).status_code == 400
+
+
+def test_an_app_reaches_one_of_the_persons_hosts_on_its_port(tmp_path):
+    from medra.net_rule import Connection, HostBook
+
+    cfg = Settings(apps_dir=tmp_path / "apps", notes_dir=tmp_path / "notes", agents_dir=tmp_path / "agents", connectors_dir=tmp_path / "connectors")
+    HostBook(cfg.connectors_dir).add(Connection(name="home_assistant", scheme="http", host="ha.example", port=8123, private=True, path_prefixes=["/api/states"]))
+    book = AppBook(cfg, today=date(2026, 10, 19))
+    made = book.create("hydration", {}, lang="es")
+    book.set_screen(made["id"], book.get(made["id"])["program"], ["network:ha.example:8123"])
+    with TestClient(create_app(cfg)) as c:
+        ask = c.post(f"/apps/{made['id']}/tools/net_fetch", json={"args": {"url": "http://ha.example:8123/api/states"}})
+        assert ask.status_code == 403 and ask.json()["detail"]["permission"] == "ask" and ask.json()["detail"]["tool"] == "network:ha.example:8123"
+        # Another port of the same host is another place: never covered by this declaration, and refused.
+        other = c.post(f"/apps/{made['id']}/tools/net_fetch", json={"args": {"url": "http://ha.example:9000/x"}})
+        assert other.status_code in (400, 403)
 
 
 @pytest.mark.anyio

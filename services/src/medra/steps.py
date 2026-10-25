@@ -382,6 +382,19 @@ def prepare_tools(settings: Settings) -> list[ToolEntry]:
 # --- running ------------------------------------------------------------------------------------------------------------
 
 
+def said_of(step: Step, entry: ToolEntry | None, line: Callable[[ToolEntry, dict[str, Any]], str], language: str | None = None) -> str:
+    """The one line a step is shown with, on the plan card and in its runs: a wait's seconds, a call or a check in its
+    tool's own words ([line], in the person's language), or the tool's name when the registry has no such tool."""
+    if step.kind == "wait":
+        return f"{step.seconds:g} s"
+    if entry is None:
+        return step.tool or step.kind
+    try:
+        return line(entry, step.args)
+    except Exception:
+        return entry.title_in(language)
+
+
 class StepRunner:
     """Runs a routine's steps. [tools] gives the registry now; [permission] says what the agent may call now (a step the
     agent may no longer make fails rather than ask); [line] words one call for the log. [sleep] and [now] are the clock."""
@@ -429,15 +442,7 @@ class StepRunner:
 
     def _record(self, phase: str, index: int, step: Step) -> dict[str, Any]:
         entry = self.tools().get(step.tool or "") if step.tool else None
-        if step.kind == "wait":
-            line = f"{step.seconds:g} s"
-        elif entry is not None:
-            try:
-                line = self.line(entry, step.args)
-            except Exception:
-                line = entry.title_in(self.settings.language)
-        else:
-            line = step.tool or step.kind
+        line = said_of(step, entry, self.line, self.settings.language)
         return {"phase": phase, "index": index, "kind": step.kind, "tool": step.tool, "line": line, "status": "pending", "tries": 0, "polls": 0, "started": None, "ended": None, "error": None}
 
     def _rec(self, run: dict[str, Any], phase: str, index: int) -> dict[str, Any]:

@@ -12,7 +12,7 @@ from medra.steps import Step
 from medra.tools.registry import CALLING, Calling
 from medra.wake.away import World as AwayWorld
 from medra.wake.away import routine_entries, words_in
-from medra.wake.plan import MODEL, FIXED, last_run_of, plan_of, row_of, touch_of
+from medra.wake.plan import MODEL, FIXED, last_run_of, plan_of, row_of, touch_of, worded
 from medra.wake.propose import propose_tools
 from medra.wake.routines import RoutineChange, RoutineError, Schedule
 
@@ -81,6 +81,24 @@ async def test_the_last_run_says_when_and_the_step_that_failed(tmp_path):
     last = last_run_of(w.waker.steps.of("general", r.id, 1)[0])
     assert last["state"] == "failed" and last["failed"] and last["at"].startswith("2026-10-26T07:00")
     assert last_run_of(None) is None
+
+
+def test_a_run_is_read_in_the_readers_language_whatever_it_was_written_in(tmp_path):
+    w = World(tmp_path)
+    routine = w.routine([SUNRISE, WAIT])
+    run = {
+        "id": "r1",
+        "steps": [
+            {"phase": "steps", "index": 0, "tool": "net_send", "line": "Send something to 192.168.1.20"},
+            {"phase": "steps", "index": 1, "tool": None, "line": "600 s"},
+            # A step the routine no longer has, or another tool at its place, keeps the line it was written with.
+            {"phase": "steps", "index": 7, "tool": "net_send", "line": "kept"},
+            {"phase": "fallback", "index": 0, "tool": "net_fetch", "line": "kept too"},
+        ],
+    }
+    said = worded(run, routine, lambda step: f"es:{step.kind}")
+    assert [r["line"] for r in said["steps"]] == ["es:call", "es:wait", "kept", "kept too"]
+    assert run["steps"][0]["line"] == "Send something to 192.168.1.20", "the kept run is not changed"
 
 
 # --- a proposal -------------------------------------------------------------------------------------------------------
@@ -179,5 +197,7 @@ async def test_a_proposed_routine_waits_in_the_block_until_answered(tmp_path):
         CALLING.reset(token)
     [waiting] = [e for e in away(w) if e.get("routine") == made["proposed"]]
     assert waiting["status"] == "approval" and waiting["opens"] == {"kind": "routine", "id": made["proposed"]}
+    # The line names the routine it proposes, so it reads whole even where the block leaves out the title.
+    assert waiting["line"].startswith("Te propone la rutina «Luz».")
     w.book.update("general", made["proposed"], RoutineChange(paused=False, proposed=False))
     assert [e for e in away(w) if e.get("routine") == made["proposed"]] == []
