@@ -62,6 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.ui.settings.CheckOption
+import dev.medra.app.ui.settings.ChoiceSetting
+import dev.medra.app.ui.settings.SettingOption
 import dev.medra.app.data.Preference
 import dev.medra.app.settings.PersonalizationSettings
 import dev.medra.app.ui.actions.ActionButton
@@ -115,8 +118,7 @@ fun ProfileContent(
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     TopBack(TopBackScreen.Profile, onBack, Modifier.padding(top = 8.dp))
-    Text(stringResource(R.string.profile_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.profile_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.profile_title), stringResource(R.string.profile_hint), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     val listing = state.listing
     if (listing == null) {
       if (!state.loading) EmptyState(stringResource(R.string.profile_unreachable), icon = "cloud-off")
@@ -324,6 +326,26 @@ private fun PreferenceRow(
   onSave: suspend (String?) -> Boolean,
 ) {
   val colors = MaterialTheme.colorScheme
+  if (languages == null && (style || pref.kind == "choice")) {
+    val none = SettingOption(null, stringResource(if (style) R.string.profile_style_default else R.string.profile_none), if (style) stringResource(R.string.profile_style_default_hint) else null)
+    val options = listOf(none) + pref.choices.map { SettingOption(it, choiceText(pref.id, it), if (style) styleHintOf(it)?.let { h -> stringResource(h) } else null) }
+    val learned = pref.value?.takeIf { pref.source == "learned" }?.let { stringResource(R.string.profile_learned, choiceText(pref.id, it)) }
+    ChoiceSetting(
+      titleOf(pref.id)?.let { stringResource(it) } ?: pref.id,
+      options,
+      selected = pref.value,
+      onChoose = onChoose,
+      modifier = Modifier.testTag("pref:${pref.id}"),
+      valueText = learned,
+      unset = if (style) stringResource(R.string.profile_style_default) else stringResource(R.string.profile_unsaid),
+      valueTag = "value:${pref.id}",
+      optionTag = { if (it == null) "none:${pref.id}" else "option:${pref.id}:$it" },
+      open = open,
+      onToggle = onToggle,
+      below = if (failed) ({ Meta(stringResource(R.string.profile_not_saved), Modifier.padding(start = 12.dp), color = colors.error) }) else null,
+    )
+    return
+  }
   val motion = LocalMotion.current
   val t = LocalOpenMotion.current.timeline(motion)
   Column(Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).testTag("pref:${pref.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -408,22 +430,9 @@ private fun LanguagePicker(value: String?, languages: List<LanguageChoice>, onCh
   )
 }
 
-/** A choice: chosen is the fill tone (docs/DESIGN.md), the rest sit on a surface tone; a style says what it does under its name. */
+/** A choice in a list that opens in its row: the shared [CheckOption], chosen in the fill tone with a check. */
 @Composable
-internal fun Option(title: String, chosen: Boolean, tag: String, hint: String? = null, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "choice tone")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "choice ink")
-  Column(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(ground).semantics { selected = chosen }
-      .pressTone(RoundedCornerShape(16.dp), role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = if (hint != null) 10.dp else 12.dp).testTag(tag),
-    verticalArrangement = Arrangement.spacedBy(2.dp),
-  ) {
-    Text(title, style = MaterialTheme.typography.bodyLarge, color = ink)
-    if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.75f))
-  }
-}
+internal fun Option(title: String, chosen: Boolean, tag: String, hint: String? = null, onClick: () -> Unit) = CheckOption(title, chosen, tag, hint, onClick)
 
 /**
  * The person's words in a tray (elastic-ui: a field is a tray, no line at rest), with a check that keeps them and an x that

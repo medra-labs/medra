@@ -88,6 +88,9 @@ data class GeneratedPage(
 
 /** Funciones opcionales: every optional feature of the person's server, with its switches and what it sends outside. */
 @Serializable data object FeatureSettings : NavKey
+
+/** Autonomia: who may change each kind of Medra pieces. */
+@Serializable data object AutonomyPage : NavKey
 @Serializable data object HomeAssistantSettings : NavKey
 
 /** Avanzado: every setting of the person's server; [focus] opens one, found from the Ajustes search. */

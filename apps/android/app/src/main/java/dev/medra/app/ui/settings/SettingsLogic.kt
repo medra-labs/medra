@@ -11,12 +11,24 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
+enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Autonomy, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
 
-/** The parts of the Ajustes screen, in order: the main card has no heading. */
-enum class SettingsSection { Main, Data, Advanced, About }
+/**
+ * The groups of the Ajustes screen, in order, each with its heading: the person, their agents, what Medra connects to, what
+ * is rare or technical, and about the app.
+ */
+enum class SettingsSection(@StringRes val heading: Int) {
+  You(R.string.settings_group_you),
+  Agents(R.string.settings_group_agents),
+  Connections(R.string.settings_group_connections),
+  Advanced(R.string.settings_advanced_title),
+  About(R.string.settings_about),
+}
 
-/** One row of the Ajustes screen: where it goes, its icon, its name, a line that says what is there, and words it is found by. */
+/**
+ * One row of the Ajustes screen: where it goes, its icon and its name. The row shows only those; [summary] and [keywords]
+ * are words it is found by in the search, never shown under it.
+ */
 data class SettingsEntry(
   val place: SettingsPlace,
   val icon: String,
@@ -29,19 +41,20 @@ data class SettingsEntry(
 /** Every row of the Ajustes screen (docs/DECISIONS.md, "Personalization and one settings screen with everything"). */
 val SETTINGS_ENTRIES: List<SettingsEntry> =
   listOf(
-    SettingsEntry(SettingsPlace.Personalization, "user", R.string.profile_title, R.string.settings_personalization_summary, R.string.settings_personalization_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Models, "cpu", R.string.models_title, R.string.settings_models_summary, R.string.settings_models_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Connections, "plug", R.string.connections, R.string.settings_connections_summary, R.string.settings_connections_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.HomeAssistant, "house", R.string.home_assistant_title, R.string.settings_home_assistant_summary, R.string.settings_home_assistant_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Offers, "circle-plus", R.string.offers_title, R.string.settings_offers_summary, R.string.settings_offers_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Agents, "users", R.string.agents_and_apps, R.string.settings_agents_summary, R.string.settings_agents_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Skills, "book-open", R.string.skills_title, R.string.settings_skills_summary, R.string.settings_skills_words, SettingsSection.Main),
-    SettingsEntry(SettingsPlace.Learning, "sprout", R.string.learning_title, R.string.settings_learning_summary, R.string.settings_learning_words, SettingsSection.Data),
-    SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Data),
+    SettingsEntry(SettingsPlace.Personalization, "user", R.string.profile_title, R.string.settings_personalization_summary, R.string.settings_personalization_words, SettingsSection.You),
+    SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.You),
+    SettingsEntry(SettingsPlace.Learning, "sprout", R.string.learning_title, R.string.settings_learning_summary, R.string.settings_learning_words, SettingsSection.You),
+    SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.You),
+    SettingsEntry(SettingsPlace.Agents, "users", R.string.agents_and_apps, R.string.settings_agents_summary, R.string.settings_agents_words, SettingsSection.Agents),
+    SettingsEntry(SettingsPlace.Skills, "book-open", R.string.skills_title, R.string.settings_skills_summary, R.string.settings_skills_words, SettingsSection.Agents),
+    SettingsEntry(SettingsPlace.Offers, "circle-plus", R.string.offers_title, R.string.settings_offers_summary, R.string.settings_offers_words, SettingsSection.Agents),
+    SettingsEntry(SettingsPlace.Autonomy, "shield-half", R.string.settings_autonomy, R.string.settings_autonomy_words, R.string.settings_autonomy_words, SettingsSection.Agents),
+    SettingsEntry(SettingsPlace.Connections, "plug", R.string.connections, R.string.settings_connections_summary, R.string.settings_connections_words, SettingsSection.Connections),
+    SettingsEntry(SettingsPlace.HomeAssistant, "house", R.string.home_assistant_title, R.string.settings_home_assistant_summary, R.string.settings_home_assistant_words, SettingsSection.Connections),
+    SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Connections),
+    SettingsEntry(SettingsPlace.Models, "cpu", R.string.models_title, R.string.settings_models_summary, R.string.settings_models_words, SettingsSection.Advanced),
     SettingsEntry(SettingsPlace.Features, "toggle-right", R.string.settings_features_title, R.string.settings_features_summary, R.string.settings_features_words, SettingsSection.Advanced),
-    SettingsEntry(SettingsPlace.Advanced, "sliders-horizontal", R.string.settings_advanced_title, R.string.settings_advanced_summary, R.string.settings_advanced_words, SettingsSection.Advanced),
+    SettingsEntry(SettingsPlace.Advanced, "sliders-horizontal", R.string.settings_advanced_row, R.string.settings_advanced_summary, R.string.settings_advanced_words, SettingsSection.Advanced),
     SettingsEntry(SettingsPlace.WhatsNew, "sparkles", R.string.settings_whats_new, R.string.settings_whats_new_summary, R.string.settings_whats_new_words, SettingsSection.About),
     SettingsEntry(SettingsPlace.Welcome, "door-open", R.string.settings_welcome, R.string.settings_welcome_summary, R.string.settings_welcome_words, SettingsSection.About),
     SettingsEntry(SettingsPlace.Privacy, "shield-check", R.string.settings_privacy, R.string.settings_privacy_summary, R.string.settings_privacy_words, SettingsSection.About),

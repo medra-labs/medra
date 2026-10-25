@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.actions.ActionSize
+import dev.medra.app.ui.settings.ChoiceSetting
+import dev.medra.app.ui.settings.SettingOption
 import dev.medra.app.data.Agent
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.UseKind
@@ -82,11 +85,11 @@ fun AgentControls(
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     // The agent that is always there has no terms.
     if (!agent.core) {
-      ToneChoice(
+      OptionChoice(
         stringResource(R.string.agent_term_label),
         termOptions(agent).map { o -> termLabel(o, agent) to o.selected },
       ) { i -> termOptions(agent)[i].let { if (termChange(it)) onTerms(null, it.days, true) } }
-      ToneChoice(
+      OptionChoice(
         stringResource(R.string.agent_autonomy_label),
         settings.autonomyModes.map { autonomyLabel(it) to (it == agent.autonomy) },
       ) { i -> settings.autonomyModes[i].let { if (it != agent.autonomy) onTerms(it, null, false) } }
@@ -117,25 +120,24 @@ private fun autonomyLabel(mode: String): String =
     else -> mode
   }
 
-/** A small choice among a few words, as pills: the chosen one takes the strong tone and the tone moves when the choice does. */
+/**
+ * A choice among a few words, as the standard control for its count and length ([ChoiceSetting]): a segmented button, or a
+ * row with the chosen one that opens the list in place. [options] are each one's words and whether it is chosen; [tag]
+ * names each for tests as `[tag]:[index]`.
+ */
 @Composable
-fun ToneChoice(label: String, options: List<Pair<String, Boolean>>, modifier: Modifier = Modifier, onChoose: (Int) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Meta(label)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      options.forEachIndexed { i, (text, selected) ->
-        val fill by animateColorAsState(if (selected) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "choice")
-        val ink by animateColorAsState(if (selected) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "choiceInk")
-        Box(Modifier.height(34.dp).clip(CircleShape).background(fill).pressTone(CircleShape, role = Role.RadioButton) { onChoose(i) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-          Text(text, style = MaterialTheme.typography.labelLarge, color = ink)
-        }
-      }
-    }
-  }
+fun OptionChoice(label: String, options: List<Pair<String, Boolean>>, modifier: Modifier = Modifier, tag: String = "option", onChoose: (Int) -> Unit) {
+  ChoiceSetting(
+    label,
+    options.mapIndexed { i, (text, _) -> SettingOption("$i", text) },
+    selected = options.indexOfFirst { it.second }.takeIf { it >= 0 }?.toString(),
+    onChoose = { key -> key?.toIntOrNull()?.let(onChoose) },
+    modifier = modifier,
+    optionTag = { "$tag:$it" },
+  )
 }
 
-/** An agent that could be hired: one action, which hires it where it is and says how it went. */
+/** An agent that could be hired: one icon action (its name on a long press), which hires it where it is and says how it went. */
 @Composable
 fun HireButton(onHire: suspend () -> Boolean, modifier: Modifier = Modifier) {
   ActionButton(
@@ -146,6 +148,7 @@ fun HireButton(onHire: suspend () -> Boolean, modifier: Modifier = Modifier) {
     modifier = modifier,
     icon = "user-plus",
     variant = ActionVariant.Solid,
+    size = ActionSize.Icon,
     action = onHire,
   )
 }

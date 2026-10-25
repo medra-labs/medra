@@ -80,8 +80,7 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
   val sources = state.sources
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     TopBack(TopBackScreen.Notifications, onBack, Modifier.padding(top = 8.dp))
-    Text(stringResource(R.string.sources_title), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp), style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.sources_hint), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.sources_title), stringResource(R.string.sources_hint), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     PhoneMayNotify()
     AlarmFallbackCard(Modifier.padding(top = 4.dp))
     if (sources == null && !state.loading) EmptyState(stringResource(R.string.sources_unreachable), icon = "cloud-off")

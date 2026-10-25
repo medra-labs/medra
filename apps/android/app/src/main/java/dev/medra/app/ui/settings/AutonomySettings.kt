@@ -7,6 +7,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import dev.medra.app.ui.actions.TopBack
+import dev.medra.app.ui.actions.TopBackScreen
+import dev.medra.app.ui.feedback.scrollIndicator
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +49,6 @@ import dev.medra.app.ui.motion.close
 import dev.medra.app.ui.motion.open
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.motion.timeline
-import dev.medra.app.ui.profile.Option
 import dev.medra.app.ui.render.lucide
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,7 +132,7 @@ fun AutonomyGroup(model: AutonomyModel = viewModel { AutonomyModel() }) {
   AutonomyRows(state, model::toggle, model::pick)
 }
 
-/** A row per kind: its name and who may change it; open, the three choices with a line each, kept on tap. */
+/** A row per kind: its icon, its name and who may change it; open, the three choices with a line each, kept on tap. */
 @Composable
 fun AutonomyRows(state: AutonomyState, onToggle: (String) -> Unit, onPick: (String, String) -> Unit) {
   val colors = MaterialTheme.colorScheme
@@ -136,29 +141,30 @@ fun AutonomyRows(state: AutonomyState, onToggle: (String) -> Unit, onPick: (Stri
     Text(stringResource(R.string.autonomy_unreachable), Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     return
   }
-  val motion = LocalMotion.current
-  val t = LocalOpenMotion.current.timeline(motion)
   for (row in orderedKinds(kinds)) {
-    val open = state.open == row.kind
-    Column(Modifier.fillMaxWidth().animateContentSize(if (open) motion.open() else motion.close()).testTag("autonomy:${row.kind}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).pressTone(RoundedCornerShape(16.dp), role = Role.Button) { onToggle(row.kind) }.padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-      ) {
-        lucide(autonomyIcon(row.kind))?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text(stringResource(autonomyTitle(row.kind)), style = MaterialTheme.typography.bodyLarge)
-          Text(stringResource(whoText(row.who)), Modifier.testTag("who:${row.kind}"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
-        lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
-      }
-      AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          for (who in WHO_CHOICES) Option(stringResource(whoText(who)), chosen = row.who == who, tag = "who:${row.kind}:$who", hint = stringResource(whoHint(who))) { onPick(row.kind, who) }
-          if (state.failed == row.kind) Text(stringResource(R.string.autonomy_unreachable), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall, color = colors.error)
-        }
-      }
-    }
+    ChoiceSetting(
+      stringResource(autonomyTitle(row.kind)),
+      WHO_CHOICES.map { SettingOption(it, stringResource(whoText(it)), stringResource(whoHint(it))) },
+      selected = row.who,
+      onChoose = { who -> if (who != null) onPick(row.kind, who) },
+      modifier = Modifier.testTag("autonomy:${row.kind}"),
+      icon = autonomyIcon(row.kind),
+      valueTag = "who:${row.kind}",
+      optionTag = { "who:${row.kind}:$it" },
+      open = state.open == row.kind,
+      onToggle = { onToggle(row.kind) },
+      below = if (state.failed == row.kind) ({ Text(stringResource(R.string.autonomy_unreachable), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall, color = colors.error) }) else null,
+    )
+  }
+}
+
+/** Autonomía, a screen of its own from Ajustes: who may change each kind of Medra's own pieces. */
+@Composable
+fun AutonomyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+  val scroll = rememberScrollState()
+  Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp)) {
+    TopBack(TopBackScreen.Autonomy, onBack, Modifier.padding(top = 8.dp))
+    Text(stringResource(R.string.settings_autonomy), Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineMedium)
+    SettingsGroup(null) { AutonomyGroup() }
   }
 }

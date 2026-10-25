@@ -47,7 +47,6 @@ import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.components.PickerItem
 import dev.medra.app.ui.components.PickerSearch
 import dev.medra.app.ui.components.SearchPicker
-import dev.medra.app.ui.home.TimeStepper
 import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.press
@@ -94,7 +93,7 @@ internal fun SlotField(slot: IdeaSlot, value: JsonElement?, problem: SlotProblem
       SlotKind.Bluetooth -> NamePicker(label, choices.bluetooth.orEmpty().map { PickerItem(it, it) }, text, typed = true) { onChange(JsonPrimitive(it)) }
       SlotKind.Wifi -> NamePicker(label, choices.wifi.orEmpty().map { PickerItem(it, it) }, text, typed = true) { onChange(JsonPrimitive(it)) }
       SlotKind.Contact -> ContactPicker(label, text) { onChange(JsonPrimitive(it)) }
-      SlotKind.Time -> TimeStepper(label, text.ifBlank { SLOT_TIME_START }, "slot-time-${slot.name}") { onChange(JsonPrimitive(it)) }
+      SlotKind.Time -> dev.medra.app.ui.settings.TimeSetting(label, text.ifBlank { SLOT_TIME_START }, "slot-time-${slot.name}") { onChange(JsonPrimitive(it)) }
       SlotKind.Minutes -> MinutesPicker(label, slot, (value as? JsonPrimitive)?.intOrNull ?: slot.min ?: 0) { onChange(JsonPrimitive(it)) }
       SlotKind.Text -> DataTextField(label, text, data, "slot-text-${slot.name}") { onChange(JsonPrimitive(it)) }
       null -> Meta(label)

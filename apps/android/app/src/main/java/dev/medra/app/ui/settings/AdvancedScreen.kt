@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import dev.medra.app.ui.components.TitleWithNote
 import dev.medra.app.data.ServerSetting
 import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionSize
@@ -119,8 +120,7 @@ fun AdvancedContent(
     item("head") {
       Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TopBack(TopBackScreen.Advanced, onBack, Modifier.padding(top = 8.dp))
-        Text(stringResource(R.string.settings_advanced_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.advanced_hint), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        TitleWithNote(stringResource(R.string.settings_advanced_row), stringResource(R.string.advanced_hint), Modifier.padding(start = 8.dp, top = 8.dp))
         SearchMorph(query, { query = it }, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), label = stringResource(R.string.advanced_search))
       }
     }
@@ -135,7 +135,7 @@ fun AdvancedContent(
         Text(setting.shown(), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
         return@items
       }
-      SettingRow(
+      ServerRow(
         setting,
         open = state.open == setting.name,
         failed = state.failed?.takeIf { it.first == setting.name }?.second,
@@ -149,9 +149,13 @@ fun AdvancedContent(
   }
 }
 
-/** One server setting: its name, its value and what it is for; open, the way to change it, or why it is changed elsewhere. */
+/**
+ * One server setting: its name and its value; open, what it is for and the way to change it, or why it is changed elsewhere
+ * (docs/DESIGN.md, "Settings and standard controls": the description shows once the row is open). A choice is the standard
+ * [ChoiceSetting].
+ */
 @Composable
-private fun SettingRow(
+private fun ServerRow(
   setting: ServerSetting,
   open: Boolean,
   failed: String?,
@@ -165,6 +169,30 @@ private fun SettingRow(
   val t = LocalOpenMotion.current.timeline(motion)
   val control = controlOf(setting)
   val value = if (setting.reason == "secret") stringResource(if (setting.set == true) R.string.advanced_secret_set else R.string.advanced_secret_unset) else shownValue(setting.value)
+  if (control is SettingControl.Choice) {
+    ChoiceSetting(
+      setting.shown(),
+      control.choices.map { SettingOption(it, it) },
+      selected = inputOf(setting.value),
+      onChoose = { choice -> if (choice != null) onPick(JsonPrimitive(choice)) },
+      modifier = modifier.clip(RoundedCornerShape(18.dp)).background(colors.surfaceVariant).testTag("setting:${setting.name}"),
+      unset = stringResource(R.string.advanced_no_value),
+      valueTag = "value:${setting.name}",
+      optionTag = { "choice:${setting.name}:$it" },
+      open = open,
+      onToggle = onToggle,
+      below = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          if (setting.description.isNotBlank()) Text(setting.description, Modifier.padding(horizontal = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+          if (setting.changed) {
+            MedraButton(onClick = { onPick(JsonNull) }, icon = "rotate-ccw", label = stringResource(R.string.advanced_reset, shownValue(setting.base) ?: stringResource(R.string.advanced_no_value)), variant = ButtonVariant.Ghost, size = ButtonSize.Sm, modifier = Modifier.testTag("reset:${setting.name}"))
+          }
+          if (failed != null) Meta(failed.ifBlank { stringResource(R.string.profile_not_saved) }, Modifier.padding(start = 6.dp), color = colors.error)
+        }
+      },
+    )
+    return
+  }
   Column(
     modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceVariant).animateContentSize(if (open) motion.open() else motion.close()).testTag("setting:${setting.name}"),
   ) {
@@ -189,13 +217,13 @@ private fun SettingRow(
         else -> lucide(if (open) "chevron-up" else "chevron-down")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
       }
     }
-    if (setting.description.isNotBlank()) {
-      Text(setting.description, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = if (open) Int.MAX_VALUE else 2)
+    if (open && setting.description.isNotBlank()) {
+      Text(setting.description, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
       Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (control) {
-          is SettingControl.Choice -> for (choice in control.choices) ChoiceOption(choice, chosen = inputOf(setting.value) == choice, tag = "choice:${setting.name}:$choice") { onPick(JsonPrimitive(choice)) }
+          is SettingControl.Choice -> Unit
           is SettingControl.Field -> ValueEditor(setting, control.kind, onChange, onToggle)
           is SettingControl.ReadOnly -> Row(Modifier.padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(control.reason), Modifier.testTag("why:${setting.name}"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
@@ -211,19 +239,6 @@ private fun SettingRow(
     // A switch says why it was not kept even though it never opens.
     if (control is SettingControl.Switch && failed != null) Meta(failed.ifBlank { stringResource(R.string.profile_not_saved) }, Modifier.padding(start = 14.dp, bottom = 10.dp), color = colors.error)
   }
-}
-
-@Composable
-private fun ChoiceOption(title: String, chosen: Boolean, tag: String, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  val ground by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, motion.press(), label = "choice tone")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, motion.press(), label = "choice ink")
-  Box(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(ground).semantics { selected = chosen }
-      .pressTone(RoundedCornerShape(14.dp), role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp).testTag(tag),
-    contentAlignment = Alignment.CenterStart,
-  ) { Text(title, style = MaterialTheme.typography.bodyLarge, color = ink) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

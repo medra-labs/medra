@@ -257,14 +257,16 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
       }
       return@Box
     }
-    // The offer goes last, after everything agents did, and is the first to give way when the block is short.
+    // The offer goes last, after everything agents did, and is the first to give way when the block is short. However tall
+    // the block, it lists at most ListSettings.shown entries; the rest are a tap away in the sheet.
+    val listed = minOf(away.size, dev.medra.app.settings.LocalListSettings.current.shown)
     FitColumn(
-      away.size + (if (offer != null) 1 else 0),
+      listed + (if (offer != null) 1 else 0),
       Modifier.fillMaxWidth(),
       head = { fit ->
-        val left = fit?.let { away.size - it.shown } ?: 0
+        val left = fit?.let { away.size - minOf(it.shown, listed) } ?: 0
         if (fit != null) {
-          val ids = away.take(fit.shown).map { it.id }
+          val ids = away.take(minOf(fit.shown, listed)).map { it.id }
           LaunchedEffect(ids) { actions.onAwayShown(ids) }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +276,7 @@ private fun AwayBlock(away: List<AwayEntry>, editing: Boolean, actions: BlockAct
           if (left > 0) MoreLink(left, enabled = !editing, none = fit?.shown == 0) { all = true }
         }
       },
-    ) { i, compact -> if (i < away.size) key(away[i].id) { AwayRow(away[i], editing, actions, compact) } else offer?.let { key(it.id) { OfferLine(it, editing, actions) } } }
+    ) { i, compact -> if (i < listed) key(away[i].id) { AwayRow(away[i], editing, actions, compact) } else offer?.let { key(it.id) { OfferLine(it, editing, actions) } } }
   }
   HomeSheet(all && !editing, stringResource(R.string.block_away), onDismiss = { all = false }) {
     LaunchedEffect(away.map { it.id }) { actions.onAwayShown(away.map { it.id }) }
@@ -306,7 +308,7 @@ private fun OfferLine(offer: dev.medra.app.data.AddOffer, editing: Boolean, acti
       Box(Modifier.size(LocalAvatarSettings.current.lineDp.dp + 4.dp), contentAlignment = Alignment.Center) {
         lucide(dev.medra.app.ui.learning.offerIcon(offer))?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
       }
-      FadingLines(line, maxLines = 2, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+      FadingLines(line, maxLines = 1, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
     if (!editing) AwayIcon("x", stringResource(R.string.offer_dismiss), stringResource(R.string.offer_failed)) { actions.onOfferDismiss(offer) }
   }
@@ -327,13 +329,13 @@ private fun MoreLink(left: Int, enabled: Boolean, none: Boolean = false, onClick
 }
 
 /**
- * One entry: its agent's avatar, what it was and when, and its line in up to [lines] lines (the sheet that lists them all
- * shows it whole), with what can be done in place.
+ * One entry: its agent's avatar, what it was and when, and its line in [lines] lines, one in the block (the sheet that
+ * lists them all shows it whole), with what can be done in place.
  * [compact], for a block too short to hold the entry whole, leaves out the line of what and when (TalkBack still says it),
  * so the line keeps its two lines.
  */
 @Composable
-private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, compact: Boolean, lines: Int = 2) {
+private fun AwayRow(entry: AwayEntry, editing: Boolean, actions: BlockActions, compact: Boolean, lines: Int = 1) {
   val colors = MaterialTheme.colorScheme
   val who = entry.agentName ?: entry.agent
   val meta = listOf(entry.title.ifBlank { who }, whenText(entry.at)).joinToString(" · ")

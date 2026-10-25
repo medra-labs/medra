@@ -700,6 +700,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
                       SettingsPlace.Agents -> backStack.add(Agents)
                       SettingsPlace.Skills -> backStack.add(Skills)
+                      SettingsPlace.Autonomy -> backStack.add(AutonomyPage)
                       SettingsPlace.Server -> backStack.add(Connect())
                       SettingsPlace.Features -> backStack.add(FeatureSettings)
                       SettingsPlace.Advanced -> backStack.add(AdvancedSettings())
@@ -731,6 +732,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(WhatIKnow) }) }
+              entry<AutonomyPage> { dev.medra.app.ui.settings.AutonomyScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<FeatureSettings> { dev.medra.app.ui.settings.FeaturesScreen(onBack = { backStack.pop() }, onSetting = { backStack.add(AdvancedSettings(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
               entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }

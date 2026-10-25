@@ -34,7 +34,7 @@ import org.junit.Test
 
 // What `GET /memory/about` answers for an invented person with no facts yet: two places, one named and one waiting, a note
 // line and the same note's line that no longer holds.
-private const val ABOUT = """{"sections": [
+internal const val ABOUT = """{"sections": [
   {"id": "facts", "kind": "fact", "kinds": ["fact"], "title": "Lo que he aprendido", "items": [], "total": 0, "more": false},
   {"id": "places", "kind": "place", "kinds": ["place"], "title": "Lugares", "total": 2, "more": false, "items": [
     {"kind": "place", "id": "p1.0", "text": "Cafe Example", "origin": {"kind": "signal", "id": null, "agent": "places"}, "valid_from": "2026-10-20T09:00:00+02:00",
@@ -52,7 +52,7 @@ private const val ABOUT = """{"sections": [
   ]}
 ]}"""
 
-private class AboutApi(var about: About? = LearningClient.json.decodeFromString<About>(ABOUT)) : LearningApi {
+internal class AboutApi(var about: About? = LearningClient.json.decodeFromString<About>(ABOUT)) : LearningApi {
   val calls = mutableListOf<String>()
   /** What the server reads back after an action; by default, what a server that took it would. */
   var answer: (KnownItem, String) -> Acted? = { item, action ->

@@ -55,6 +55,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
+import androidx.compose.runtime.saveable.rememberSaveable
+import dev.medra.app.settings.LocalListSettings
+import dev.medra.app.ui.actions.ButtonSize
+import dev.medra.app.ui.actions.ButtonVariant
+import dev.medra.app.ui.actions.MedraButton
+import dev.medra.app.ui.components.FullListHeader
+import dev.medra.app.ui.components.SeeAllRow
+import dev.medra.app.ui.components.capped
+import dev.medra.app.ui.settings.matchesQuery
 import dev.medra.app.data.Agent
 import dev.medra.app.data.AppLevel
 import dev.medra.app.data.Given
@@ -128,77 +137,120 @@ fun AgentsScreen(
   // A question asked inside a card is taken back by a touch anywhere else on the screen.
   AskHostScope(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(stringResource(R.string.agents_and_apps), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
-      if (state.agents == null) {
-        // Nothing to show yet: the first load holds the shape of the cards to come, and a failed one says so.
-        FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
-          // Without a connection the line at the top says so, and the list comes back by itself; this is a server that failed.
-          if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
-        }
-      } else {
-        if (state.yours.isNotEmpty()) Meta(stringResource(R.string.agents_yours), Modifier.padding(start = 12.dp))
-        AnimatedList(
-          state.yours,
-          key = { it.id },
-          spacing = 8.dp,
-          empty = if (state.offers.isEmpty()) ({ EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint)) }) else null,
-        ) { agent ->
-          AgentCard(
-            agent,
-            settings,
-            open = state.open == agent.id,
-            onToggle = { viewModel.toggle(agent.id) },
-            onTalk = { onTalk(agent.id) },
-            onRoutines = { onRoutines(agent.id) },
-            onMemory = { onMemory(agent.id) },
-            onConnections = { onConnections(agent.id) },
-            onMute = { viewModel.mute(agent.id, !agent.muted) },
-            // A pause takes effect now and offers Undo; letting go leaves the list now and is made once its Undo is over
-            // (ui/actions/Removals.kt), so neither asks a second time.
-            onPause = {
-              scope.launch {
-                if (viewModel.setPaused(agent.id, true)) {
-                  val plan = removalPlan(RemovalKind.AgentPaused)
-                  Removals.shared.made(RemovalKind.AgentPaused, context.getString(plan.words, agent.name), plan.detail?.let(context::getString)) { viewModel.setPaused(agent.id, false) }
-                }
+      val lists = LocalListSettings.current
+      // "Ver todo" opens one whole list in place of the screen, with a search when it is long; back returns.
+      var seeAll by rememberSaveable { mutableStateOf<String?>(null) }
+      var query by rememberSaveable(seeAll) { mutableStateOf("") }
+      val agentCard: @Composable (Agent) -> Unit = { agent ->
+        AgentCard(
+          agent,
+          settings,
+          open = state.open == agent.id,
+          onToggle = { viewModel.toggle(agent.id) },
+          onTalk = { onTalk(agent.id) },
+          onRoutines = { onRoutines(agent.id) },
+          onMemory = { onMemory(agent.id) },
+          onConnections = { onConnections(agent.id) },
+          onMute = { viewModel.mute(agent.id, !agent.muted) },
+          // A pause takes effect now and offers Undo; letting go leaves the list now and is made once its Undo is over
+          // (ui/actions/Removals.kt), so neither asks a second time.
+          onPause = {
+            scope.launch {
+              if (viewModel.setPaused(agent.id, true)) {
+                val plan = removalPlan(RemovalKind.AgentPaused)
+                Removals.shared.made(RemovalKind.AgentPaused, context.getString(plan.words, agent.name), plan.detail?.let(context::getString)) { viewModel.setPaused(agent.id, false) }
               }
-            },
-            onResume = { scope.launch { viewModel.setPaused(agent.id, false) } },
-            onLetGo = {
-              val plan = removalPlan(RemovalKind.Agent)
-              Removals.shared.remove(
-                RemovalKind.Agent,
-                context.getString(plan.words, agent.name),
-                plan.detail?.let(context::getString),
-                hide = { viewModel.hide(agent.id, true) },
-                restore = { viewModel.hide(agent.id, false) },
-                commit = { viewModel.releaseForGood(agent.id) },
-              )
-            },
-            onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
-            uses = state.uses,
-            onUse = { kind, key, level -> viewModel.setUse(agent.id, kind, key, level).await() },
-            onOpenUse = { kind, key -> if (kind == UseKind.Skills) onSkill(key) else if (kind == UseKind.Connections) onConnection(agent.id, key) },
-            tools = state.tools[agent.id],
-            onTool = { tool, permission -> viewModel.setTool(agent.id, tool, permission).await() },
-          )
+            }
+          },
+          onResume = { scope.launch { viewModel.setPaused(agent.id, false) } },
+          onLetGo = {
+            val plan = removalPlan(RemovalKind.Agent)
+            Removals.shared.remove(
+              RemovalKind.Agent,
+              context.getString(plan.words, agent.name),
+              plan.detail?.let(context::getString),
+              hide = { viewModel.hide(agent.id, true) },
+              restore = { viewModel.hide(agent.id, false) },
+              commit = { viewModel.releaseForGood(agent.id) },
+            )
+          },
+          onTerms = { autonomy, days, changeTerm -> viewModel.terms(agent.id, autonomy, days, changeTerm) },
+          uses = state.uses,
+          onUse = { kind, key, level -> viewModel.setUse(agent.id, kind, key, level).await() },
+          onOpenUse = { kind, key -> if (kind == UseKind.Skills) onSkill(key) else if (kind == UseKind.Connections) onConnection(agent.id, key) },
+          tools = state.tools[agent.id],
+          onTool = { tool, permission -> viewModel.setTool(agent.id, tool, permission).await() },
+        )
+      }
+      when {
+        seeAll == SEE_AGENTS && state.agents != null -> {
+          FullListHeader(stringResource(R.string.block_agents), query, { query = it }, state.yours.size >= lists.searchFrom, onBack = { seeAll = null }, modifier = Modifier.padding(top = 16.dp))
+          AnimatedList(state.yours.filter { matchesQuery(query, it.name, it.role) }, key = { it.id }, spacing = 8.dp) { agentCard(it) }
         }
-        if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
-        // What agents made for the person: each app opens in place out of its row.
-        if (state.apps.isNotEmpty()) {
-          Meta(stringResource(R.string.apps_yours), Modifier.padding(start = 12.dp, top = 16.dp))
-          AppRows(state.apps)
+        seeAll == SEE_APPS -> {
+          FullListHeader(stringResource(R.string.apps_yours), query, { query = it }, state.apps.size >= lists.searchFrom, onBack = { seeAll = null }, modifier = Modifier.padding(top = 16.dp))
+          AppRows(state.apps.filter { matchesQuery(query, it.app.name) })
         }
-        if (state.offers.isNotEmpty()) {
-          Meta(stringResource(R.string.agents_offers), Modifier.padding(start = 12.dp, top = 16.dp))
-          // An offer that is hired leaves here and comes in above as one of yours.
-          AnimatedList(state.offers, key = { it.id }, spacing = 8.dp) { offer ->
-            OfferCard(offer, state.uses[UseKind.Apps].orEmpty(), onHire = { given, others -> viewModel.hire(offer.id, given, others).await() }, onNotNow = { viewModel.dismiss(offer.id) })
+        else -> {
+          Text(stringResource(R.string.agents_and_apps), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 12.dp, top = 24.dp, bottom = 8.dp))
+          if (state.agents == null) {
+            // Nothing to show yet: the first load holds the shape of the cards to come, and a failed one says so.
+            FirstLoad(loading = state.loading, placeholder = { AgentsSkeleton() }) {
+              // Without a connection the line at the top says so, and the list comes back by itself; this is a server that failed.
+              if (reach !is Reach.Unreachable) EmptyState(stringResource(R.string.agents_unreachable), Modifier.clickable { viewModel.load() }, icon = "cloud-off", description = stringResource(R.string.agents_unreachable_hint))
+            }
+          } else {
+            val agents = capped(state.yours, lists.shown)
+            if (state.yours.isNotEmpty()) Meta(stringResource(R.string.block_agents), Modifier.padding(start = 12.dp))
+            AnimatedList(
+              agents.shown,
+              key = { it.id },
+              spacing = 8.dp,
+              empty = if (state.offers.isEmpty()) ({ EmptyState(stringResource(R.string.agents_empty), icon = "bot", description = stringResource(R.string.agents_empty_hint)) }) else null,
+            ) { agentCard(it) }
+            if (agents.more > 0) SeeAllRow(state.yours.size, { seeAll = SEE_AGENTS }, tag = "see-all-agents")
+            if (state.failed) Meta(stringResource(R.string.agent_action_failed), color = MaterialTheme.colorScheme.error)
+            // What agents made for the person: each app opens in place out of its row.
+            if (state.apps.isNotEmpty()) {
+              val apps = capped(state.apps, lists.shown)
+              Meta(stringResource(R.string.apps_yours), Modifier.padding(start = 12.dp, top = 16.dp))
+              AppRows(apps.shown)
+              if (apps.more > 0) SeeAllRow(state.apps.size, { seeAll = SEE_APPS }, tag = "see-all-apps")
+            }
+            if (state.offers.isNotEmpty()) {
+              // One offer at a time: an offer that is hired leaves here and comes in above as one of yours.
+              OfferPager(state.offers) { offer ->
+                OfferCard(offer, state.uses[UseKind.Apps].orEmpty(), onHire = { given, others -> viewModel.hire(offer.id, given, others).await() }, onNotNow = { viewModel.dismiss(offer.id) })
+              }
+            }
           }
         }
       }
     }
   }
+}
+
+private const val SEE_AGENTS = "agents"
+private const val SEE_APPS = "apps"
+
+/**
+ * The offers one at a time, under their heading: the one in view, and beside the heading where it is among them ("2 de 5")
+ * with the previous and the next as icons. When the one in view leaves (hired or put away), the next takes its place.
+ */
+@Composable
+private fun OfferPager(offers: List<Agent>, card: @Composable (Agent) -> Unit) {
+  var at by rememberSaveable { mutableStateOf(0) }
+  val index = at.coerceIn(0, offers.lastIndex)
+  Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Meta(stringResource(R.string.agents_offers), Modifier.weight(1f))
+    if (offers.size > 1) {
+      Meta(stringResource(R.string.offers_position, index + 1, offers.size), Modifier.testTag("offers-position"))
+      MedraButton({ at = (index - 1).coerceAtLeast(0) }, icon = "chevron-left", description = stringResource(R.string.offers_previous), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, enabled = index > 0, modifier = Modifier.testTag("offers-previous"))
+      MedraButton({ at = (index + 1).coerceAtMost(offers.lastIndex) }, icon = "chevron-right", description = stringResource(R.string.offers_next), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, enabled = index < offers.lastIndex, modifier = Modifier.testTag("offers-next"))
+    }
+  }
+  val offer = offers[index]
+  androidx.compose.runtime.key(offer.id) { card(offer) }
 }
 
 /**
@@ -297,14 +349,6 @@ private fun Facts(facts: List<Fact>, agent: Agent? = null) {
         Meta(factText(f, agent))
       }
     }
-  }
-}
-
-/** A round icon button on a card, the size and tone of the scenario's profile actions. */
-@Composable
-private fun CardIcon(icon: String, description: String, onClick: () -> Unit) {
-  Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.surfaceContainer, CircleShape).pressTone(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-    lucide(icon)?.let { Icon(it, description, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
   }
 }
 
@@ -435,8 +479,8 @@ private fun AgentCard(
           modifier = Modifier.testTag("agent-menu-${agent.id}"),
         ) { lucide("settings")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) } }
       }
-      agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
-      if (!open) Facts(termFacts(agent), agent)
+      // What it last said waits in the open card; closed, the card is its name and its role.
+      if (open) agent.said?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
     }
     // The size is the card's to animate, so the controls only fade: after the card on opening, before it on closing.
     AnimatedVisibility(open, enter = fadeIn(tween(t.contentOpen, t.contentDelay, MedraEase)), exit = fadeOut(tween(t.contentLeave, easing = MedraEase))) {
@@ -464,7 +508,7 @@ private fun OfferCard(agent: Agent, apps: List<UseItem>, onHire: suspend (Map<St
       }
       // Every other app is sent only when the person changed it, so the server's default for a hire holds otherwise.
       HireButton({ onHire(given.levels.mapNotNull { (k, v) -> AppLevel.of(v)?.let { k to it } }.toMap(), AppLevel.of(given.others).takeIf { given.others != settings.hireOthers }) })
-      CardIcon("x", stringResource(R.string.offer_not_now), onNotNow)
+      MedraButton(onNotNow, icon = "x", description = stringResource(R.string.offer_not_now), variant = ButtonVariant.Ghost, size = ButtonSize.Icon, modifier = Modifier.testTag("offer-not-now-${agent.id}"))
     }
     agent.offer?.let { Facts(offerFacts(it)) }
     if (apps.isNotEmpty()) {

@@ -66,7 +66,7 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
       // The whole row is the switch, with its name said once (the switch's own label would print it a second time).
       Box(Modifier.testTag("morning-on")) { ToggleRow(stringResource(R.string.morning_every_day), state.on) { change(MorningChange(on = it)) } }
     }
-    TimeStepper(stringResource(R.string.morning_time), state.at, "morning-at") { change(MorningChange(at = it)) }
+    dev.medra.app.ui.settings.TimeSetting(stringResource(R.string.morning_time), state.at, "morning-at") { change(MorningChange(at = it)) }
     if (state.on && state.moved) clockOf(state.next)?.let { Meta(stringResource(R.string.morning_moved, it)) }
     Box(Modifier.testTag("morning-notify")) { ToggleRow(stringResource(R.string.morning_notify), state.notify) { change(MorningChange(notify = it)) } }
     onRefresh?.let { refresh ->
@@ -79,23 +79,3 @@ fun MorningTray(state: MorningState, onChange: suspend (MorningChange) -> Boolea
   }
 }
 
-/**
- * A time of day chosen with two arrows, [MORNING_STEP_MINUTES] at a time: the one way Medra asks for a time (the morning
- * summary, a routine's hour, the hours a routine runs between), so a time is never typed by hand as HH:MM.
- */
-@Composable
-fun TimeStepper(label: String, at: String, tag: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
-  Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    StepIcon("chevron-left", stringResource(R.string.morning_earlier)) { onChange(shiftTime(at, -MORNING_STEP_MINUTES)) }
-    Text(at, Modifier.widthIn(min = 56.dp).testTag(tag), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    StepIcon("chevron-right", stringResource(R.string.morning_later)) { onChange(shiftTime(at, MORNING_STEP_MINUTES)) }
-  }
-}
-
-@Composable
-private fun StepIcon(name: String, label: String, onClick: () -> Unit) {
-  Box(Modifier.size(40.dp).semantics { contentDescription = label }.pressTone(CircleShape, onClick = onClick), contentAlignment = Alignment.Center) {
-    lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-  }
-}

@@ -187,9 +187,9 @@ private fun WakeRow(wake: Wake, onOpen: (Wake) -> Unit, onCorrect: suspend (Wake
         FadingText(wake.name.ifBlank { wake.routine }, Modifier.weight(1f), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         Meta(whenText(wake.at))
       }
-      Meta(triggerText(wake.trigger))
-      Text(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome, maxLines = 3)
-      if (wake.did.isNotEmpty()) Meta(wake.did.joinToString(" · "))
+      // One line for how it went, one for what woke it and what it did; the run itself is a tap away.
+      FadingText(outcomeText(wake), style = MaterialTheme.typography.bodyMedium, color = outcome)
+      FadingText((listOf(triggerText(wake.trigger)) + wake.did).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
       val features by dev.medra.app.features.Features.states.collectAsState()
       wake.correct?.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.RouterCorrections, features) }?.let { c -> CorrectRow(c) { to -> onCorrect(wake, to) } }
     }
@@ -212,7 +212,7 @@ private fun EarlierRow(entry: AwayEntry, onOpen: (AwayEntry) -> Unit) {
         FadingText(entry.title.ifBlank { entry.agentName ?: entry.agent }, Modifier.weight(1f), MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
         Meta(whenText(entry.at))
       }
-      Text(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurfaceVariant, maxLines = 2)
+      FadingText(entry.line, style = MaterialTheme.typography.bodyMedium, color = awayTone(entry)?.let { toneColor(it) } ?: colors.onSurfaceVariant)
     }
   }
 }

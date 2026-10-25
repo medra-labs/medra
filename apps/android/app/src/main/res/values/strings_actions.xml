@@ -14,4 +14,11 @@
     <string name="hire_done">Hired</string>
     <string name="hire_failed">Not hired</string>
     <string name="let_go_failed">Not let go</string>
+    <string name="note_show">What this is</string>
+    <string name="note_hide">Hide the note</string>
+    <string name="see_all">See all</string>
+    <string name="see_all_count">See all (%1$d)</string>
+    <string name="offers_position">%1$d of %2$d</string>
+    <string name="offers_previous">Previous offer</string>
+    <string name="offers_next">Next offer</string>
 </resources>

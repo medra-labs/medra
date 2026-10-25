@@ -176,7 +176,7 @@ fun LearningScreen(
     // A switch for each signal: on asks Android first, off stops its collector at once.
     val signals = state.signals
     if (signals != null) {
-      Heading(stringResource(R.string.learning_uses), Modifier.padding(top = 16.dp))
+      dev.medra.app.ui.components.FoldedGroup("signals", stringResource(R.string.learning_uses), signals.kinds.count { it.on }, Modifier.padding(top = 8.dp)) {
       Card(Modifier.testTag("signals")) {
         for (kind in SignalKind.entries) {
           val row = signals.kinds.firstOrNull { it.kind == kind.id } ?: continue
@@ -205,13 +205,15 @@ fun LearningScreen(
           )
         }
       }
+      }
     }
     if (learning != null) {
-      Heading(stringResource(R.string.learning_learns), Modifier.padding(top = 16.dp))
-      Card(Modifier.testTag("learners")) {
-        learning.learners.forEach { learner ->
-          LearnerRowView(learner) { on ->
-            if (on) { val turn = model.learnerOn(learner.name); flow.ask(turn.needs) { model.finish(turn) } } else model.learnerOff(learner.name)
+      dev.medra.app.ui.components.FoldedGroup("learners", stringResource(R.string.learning_learns), learning.learners.count { it.on }, Modifier.padding(top = 8.dp)) {
+        Card(Modifier.testTag("learners")) {
+          learning.learners.forEach { learner ->
+            LearnerRowView(learner) { on ->
+              if (on) { val turn = model.learnerOn(learner.name); flow.ask(turn.needs) { model.finish(turn) } } else model.learnerOff(learner.name)
+            }
           }
         }
       }

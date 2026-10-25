@@ -54,7 +54,6 @@ import dev.medra.app.ui.actions.ActionButton
 import dev.medra.app.ui.actions.ActionVariant
 import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.MedraButton
-import dev.medra.app.ui.home.TimeStepper
 import dev.medra.app.ui.motion.Disclosure
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.press
@@ -290,7 +289,7 @@ internal fun ValueChip(text: String, open: Boolean, onClick: () -> Unit) {
 private fun HourEditor(at: String, onSave: suspend (String) -> Boolean) {
   var draft by remember(at) { mutableStateOf(at) }
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    TimeStepper(stringResource(R.string.routine_at), draft, "plan-hour") { draft = it }
+    dev.medra.app.ui.settings.TimeSetting(stringResource(R.string.routine_at), draft, "plan-hour") { draft = it }
     SaveButton(enabled = draft != at) { onSave(draft) }
   }
 }

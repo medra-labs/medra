@@ -172,8 +172,7 @@ fun HomeAssistantScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
   var token by remember { mutableStateOf("") }
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     TopBack(TopBackScreen.HomeAssistant, onBack, Modifier.padding(top = 8.dp))
-    Text(stringResource(R.string.home_assistant_title), Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium)
-    Text(stringResource(R.string.home_assistant_hint), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    dev.medra.app.ui.components.TitleWithNote(stringResource(R.string.home_assistant_title), stringResource(R.string.home_assistant_hint), Modifier.padding(start = 8.dp, top = 8.dp))
     if (state == null && !ui.loading) {
       EmptyState(stringResource(R.string.home_assistant_unreachable), icon = "cloud-off")
       return@Column
