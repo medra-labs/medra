@@ -64,6 +64,19 @@ def next_slot(routine: Routine, now: datetime, quiet_hours: str | None, sources:
     return min(found).isoformat(timespec="minutes") if found else None
 
 
+def status_said(routine: Routine, waker: Any, lang: str | None) -> str | None:
+    """The card's one line on the routine's state, in [lang]: ended by itself, paused for what stayed missing, or on hold
+    for what is missing now. None when it runs as usual or the person paused it."""
+    w = words_of(waker.settings, lang)
+    named = lambda needs: "; ".join(w.get(f"need.{n}", n) for n in needs)  # noqa: E731
+    if routine.finished is not None:
+        return w["status.finished"]
+    if routine.paused_for:
+        return w["missing.paused"].format(hours=f"{waker.settings.routines.missing_hold_hours:g}", needs=named(routine.paused_for))
+    missing = waker.missing(routine) if not routine.paused else []
+    return w["missing.held"].format(needs=named(missing)) if missing else None
+
+
 def add_wake_routes(
     app: FastAPI,
     waker: Waker,
@@ -103,6 +116,9 @@ def add_wake_routes(
             # The plan card and its one line after it runs (wake/plan.py), for a routine with steps.
             "plan": plan(routine, lang) if plan is not None else None,
             "last_run": last_run_of(run),
+            # "Terminada", or why it paused itself, or what it waits for (wake/turn.py, wake/waker.py).
+            "status_said": status_said(routine, waker, lang),
+            "until_said": words_of(waker.settings, lang)["until"].format(date=routine.until.isoformat()) if routine.until else None,
         }
 
     def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

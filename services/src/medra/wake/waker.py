@@ -34,10 +34,12 @@ from medra.steps import DONE as STEPS_DONE
 from medra.steps import FAILED as STEPS_FAILED
 from medra.steps import PREPARING, StepRunner
 from medra.wake.facts import Checked, FactReader, UnknownBook, evaluate
-from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict, rules
+from medra.wake.admit import NEEDS_ACCESS, admit
+from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Rule, Then, Verdict, rules
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, held, route
 from medra.wake.triggers import TRIGGERS, Sources, slots_of, triggers_of
 from medra.wake.triggers import due as latest_due
+from medra.wake.turn import TURN, TurnScope, is_silent, message, run_data, streak, thinks
 
 log = logging.getLogger("medra")
 
@@ -158,6 +160,15 @@ class Waker:
         # The steps read facts and follow the same rule.
         self.steps.facts = lambda fact, args, routine_id: self.facts.read(fact, args, routine_id) if self.facts is not None else _none()
         self.steps.unknown = self.heard_unknown
+        # How the person is told a routine failed `routines.fail_streak` times in a row (routine, how many, the newest
+        # error), and that it paused itself for what stayed missing (routine, the needs). The server sends a notice.
+        self.tell_failing: Callable[[Routine, int, str], None] | None = None
+        self.tell_missing: Callable[[Routine, list[str]], None] | None = None
+        # The failures already told, by routine (the error said), and since when each routine waits for what it needs.
+        self.failing_file = settings.wake_dir / "failing.json"
+        self.missing_file = settings.wake_dir / "missing.json"
+        # The pause before a turn that could not start is tried again (routines.retry); a test gives one that does not wait.
+        self.sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -178,7 +189,7 @@ class Waker:
         every = self.routines.every()
         woken: list[dict[str, Any]] = []
         for routine in every:
-            if routine.paused:
+            if routine.paused or self._expired(routine, now):
                 continue
             after = routine.since.astimezone(now.tzinfo)
             kept = state.get(routine.id)
@@ -207,11 +218,27 @@ class Waker:
             state[routine.id] = slot.isoformat()
             self._save_state(state)
             woken.append(await self._act(routine, trigger, row, verdict))
+            if by == "time" and once_at(routine, slot):
+                # A one-off slot came: the routine ends ("Terminada"), whatever the gate said of it.
+                self._end(routine)
         known = {r.id for r in every}
         if any(k not in known for k in state):
             # A routine that was deleted leaves no slot behind.
             self._save_state({k: v for k, v in state.items() if k in known})
         return woken
+
+    def _expired(self, routine: Routine, now: datetime) -> bool:
+        """Whether [routine]'s last day (`until`) has passed: then it ends by itself, once, and wakes for nothing more."""
+        if routine.until is None or now.date() <= routine.until:
+            return False
+        self._end(routine)
+        return True
+
+    def _end(self, routine: Routine) -> None:
+        try:
+            self.routines.end(routine.agent, routine.id)
+        except (RoutineError, OSError):
+            log.exception("ending a routine failed")
 
     def due(self, routine: Routine, after: datetime, now: datetime) -> tuple[datetime, int, str, dict[str, str]] | None:
         """The latest slot of any of [routine]'s scheduled triggers (wake/triggers.py) after [after] and not after [now]: the
@@ -464,8 +491,48 @@ class Waker:
             cap=self.cap(routine.agent),
             running=bool(self.runs.running(routine.conversation)) or routine.id in self._stepping,
             guard=checked.state if checked is not None and checked.state != "holds" else None,
+            missing=bool(self.missing(routine)),
         )
         return kind, facts
+
+    def missing(self, routine: Routine) -> list[str]:
+        """What [routine] needs that is not there now (wake/admit.py, the same `access` the card reads): a connection that
+        went away, a signal turned off. Empty when the server does not say (`RoutineBook.access` unset)."""
+        has = self.routines.access
+        if has is None:
+            return []
+        return list(dict.fromkeys(str(p.need) for p in admit(routine, has) if p.code == NEEDS_ACCESS))
+
+    def _heard_missing(self, routine: Routine, verdict: Verdict) -> None:
+        """A wake held because something [routine] needs is missing starts a wait; after `routines.missing_hold_hours` of
+        it the routine pauses itself and says why, once. Once nothing is missing the wait ends."""
+        waiting = _read_json(self.missing_file)
+        now = self.now()
+        if verdict.rule is not Rule.MISSING:
+            if routine.id in waiting and not self.missing(routine):
+                waiting.pop(routine.id)
+                write_atomic(self.missing_file, json.dumps(waiting))
+            return
+        since = _moment(waiting.get(routine.id))
+        if since is None:
+            waiting[routine.id] = now.isoformat()
+            write_atomic(self.missing_file, json.dumps(waiting))
+            return
+        if now - since < timedelta(hours=self.settings.routines.missing_hold_hours):
+            return
+        needs = self.missing(routine)
+        waiting.pop(routine.id)
+        write_atomic(self.missing_file, json.dumps(waiting))
+        try:
+            self.routines.end(routine.agent, routine.id, why=needs or ["unknown"])
+        except (RoutineError, OSError):
+            log.exception("pausing a routine that waited too long failed")
+            return
+        if self.tell_missing is not None:
+            try:
+                self.tell_missing(routine, needs)
+            except Exception:
+                log.exception("telling the person a routine paused itself failed")
 
     def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None, checked: Checked | None = None) -> Verdict:
         """The gate's decision on waking [routine] for [trigger] now, with what the rules look at; [checked] is what its
@@ -480,7 +547,12 @@ class Waker:
         if trigger.get("routing"):
             # The router's scores, so the log says why this agent got the event (wake/router.py).
             context["routing"] = trigger["routing"]
-        return self.gate.decide(kind, facts, agent=routine.agent, subject=routine.id, because=because, occasion=occasion, context=context)
+        verdict = self.gate.decide(kind, facts, agent=routine.agent, subject=routine.id, because=because, occasion=occasion, context=context)
+        try:
+            self._heard_missing(routine, verdict)
+        except OSError:
+            log.exception("keeping what a routine waits for failed")
+        return verdict
 
     async def _act(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], verdict: Verdict) -> dict[str, Any]:
         """Does what the gate decided: starts the run, or logs why not."""
@@ -502,25 +574,64 @@ class Waker:
         """Starts the routine's run for its [row], already written as running."""
         if routine.steps:
             return self._start_steps(routine, row)
-        message = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(row["trigger"]), time=self.now().strftime("%H:%M"))
+        base = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(row["trigger"]), time=self.now().strftime("%H:%M"))
+        # Its prompt and this run's data, quoted; its last runs and notes only for an agent that thinks (wake/turn.py).
+        text = message(self.settings, base, run_data(row["trigger"]), routine.agent, self.routine_rows(routine), routine.notes)
+        return await self._begin_turn(routine, row, text, 0)
+
+    async def _begin_turn(self, routine: Routine, row: dict[str, Any], text: str, attempt: int) -> dict[str, Any]:
+        """Starts the routine's model turn with [text]. A turn the server is too busy to start is tried again, up to
+        `routines.retry.max` times: nothing was called or changed yet."""
         token = current_routine.set(routine.id)
+        scope = TURN.set(TurnScope(routine.agent, routine.id, thinks(routine.agent, self.settings)))
         if row.get("decision"):
             self._deciding[routine.id] = row["decision"]
 
         def ended() -> None:
             if self._deciding.get(routine.id) == row.get("decision"):
                 self._deciding.pop(routine.id, None)
-            self._ended(row["id"], routine.conversation)
+            self._ended(row["id"], routine.conversation, routine.agent)
 
         try:
-            run = await self.begin(routine, message, ended)
+            run = await self.begin(routine, text, ended)
         except RunError as error:
-            self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": "busy" if error.status == 429 else "still_running"})
+            busy = error.status == 429
+            self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": "busy" if busy else "still_running"})
+            if busy and attempt < self.settings.routines.retry.max:
+                self._retry(routine, row, text, attempt + 1)
             return {**row, "outcome": SKIPPED}
         finally:
+            TURN.reset(scope)
             current_routine.reset(token)
-        self.log.write({"id": row["id"], "run": run})
+        # After a retry the row said skipped: it runs now. Otherwise only the run is added, so a turn that already ended
+        # keeps how it ended.
+        self.log.write({"id": row["id"], "run": run, **({"outcome": RUNNING, "retry": attempt} if attempt else {})})
         return {**row, "run": run}
+
+    def _retry(self, routine: Routine, row: dict[str, Any], text: str, attempt: int) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        async def later() -> None:
+            await self.sleep(self.settings.routines.retry.wait_seconds)
+            try:
+                now = self.routines.get(routine.agent, routine.id)
+            except RoutineError:
+                return
+            # Paused, deleted or already running meanwhile: nothing is tried again.
+            if held(now, str(row["trigger"].get("kind"))) is not None or self.runs.running(now.conversation):
+                return
+            await self._begin_turn(now, row, text, attempt)
+
+        task = loop.create_task(later(), context=contextvars.Context())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def routine_rows(self, routine: Routine) -> list[dict[str, Any]]:
+        """[routine]'s wake rows, newest first."""
+        return [r for r in self.log.rows() if r.get("routine") == routine.id]
 
     # --- fixed steps -----------------------------------------------------------------------------------------------
 
@@ -552,6 +663,7 @@ class Waker:
         try:
             done = await self.steps.run(routine, run, lambda r: self.log.write({"id": row["id"], **said_by(r)}))
             self.log.write({"id": row["id"], **said_by(done), **ended_as(done), "ended": self.now().isoformat(timespec="seconds")})
+            self.heard_end(routine)
             return done
         finally:
             self._stepping.discard(routine.id)
@@ -567,13 +679,21 @@ class Waker:
             await self.steps.sleep(offset * 60)
         prompt = turn_prompt(routine) or ""
         at = self.now().strftime("%H:%M")
+        # What started the run and what its read steps have read by now, quoted (wake/turn.py).
+        kept = self.steps.store.get(run["id"]) or run
+        data = run_data(row["trigger"], dict(kept.get("read") or {}))
+        rows = self.routine_rows(routine)
         if routine.prepare is not None:
-            message = self.settings.prompts.wake_prepare.format(prompt=prompt, name=routine.name, time=at, key=routine.prepare.key)
+            base = self.settings.prompts.wake_prepare.format(prompt=prompt, name=routine.name, time=at, key=routine.prepare.key)
+            # Its answer is the text it keeps: there is nothing to keep silent.
+            text = message(self.settings, base, data, routine.agent, rows, routine.notes, silent=False)
             preparing = PREPARING.set((routine.id, run["id"], routine.prepare.key))
         else:
-            message = self.settings.prompts.wake.format(prompt=prompt, name=routine.name, why=self.why(row["trigger"]), time=at)
+            base = self.settings.prompts.wake.format(prompt=prompt, name=routine.name, why=self.why(row["trigger"]), time=at)
+            text = message(self.settings, base, data, routine.agent, rows, routine.notes)
             preparing = None
         token = current_routine.set(routine.id)
+        scope = TURN.set(TurnScope(routine.agent, routine.id, thinks(routine.agent, self.settings)))
 
         def ended() -> None:
             try:
@@ -582,12 +702,13 @@ class Waker:
                 log.exception("marking the routine's prepared text as ended failed")
 
         try:
-            model_run = await self.begin(routine.model_copy(update={"prompt": prompt}), message, ended)
+            model_run = await self.begin(routine.model_copy(update={"prompt": prompt}), text, ended)
         except RunError as error:
             ended()
             self.log.write({"id": row["id"], "prepare": "busy" if error.status == 429 else "not_started"})
             return
         finally:
+            TURN.reset(scope)
             current_routine.reset(token)
             if preparing is not None:
                 PREPARING.reset(preparing)
@@ -625,13 +746,48 @@ class Waker:
         """A wake's run that went on after a restart (harness/resume.py) ended: its row says how, as any wake's does."""
         row = next((r for r in self.log.rows() if r.get("run") == run), None)
         if row is not None:
-            self._ended(row["id"], conversation)
+            self._ended(row["id"], conversation, str(row.get("agent") or ""))
 
-    def _ended(self, wake_id: str, conversation: str) -> None:
+    def _ended(self, wake_id: str, conversation: str, agent: str = "") -> None:
         try:
-            self.log.write({"id": wake_id, **self.result(conversation)})
+            out = self.result(conversation)
+            if not thinks(agent, self.settings):
+                # Only a thinking agent's routine is sent its earlier runs: the others keep no text of them.
+                out.pop("text", None)
+            self.log.write({"id": wake_id, **out})
         except Exception:  # the log must never break a run's end
             log.exception("recording the end of a wake failed")
+            return
+        row = next((r for r in self.log.rows() if r.get("id") == wake_id), None)
+        try:
+            routine = self.routines.get(str((row or {}).get("agent")), str((row or {}).get("routine")))
+        except RoutineError:
+            return
+        self.heard_end(routine)
+
+    def heard_end(self, routine: Routine) -> None:
+        """A run of [routine] ended: after `routines.fail_streak` failures in a row the person is told once; the same error
+        again is not told again, and a run that ends well starts the count over."""
+        try:
+            count, error = streak(self.routine_rows(routine))
+            told = _read_json(self.failing_file)
+            if count == 0:
+                if routine.id in told:
+                    told.pop(routine.id)
+                    write_atomic(self.failing_file, json.dumps(told, ensure_ascii=False))
+                return
+            if count < self.settings.routines.fail_streak or told.get(routine.id) == error:
+                return
+            told[routine.id] = error
+            write_atomic(self.failing_file, json.dumps(told, ensure_ascii=False))
+        except OSError:
+            log.exception("keeping a routine's failures failed")
+            return
+        if self.tell_failing is not None:
+            try:
+                self.tell_failing(routine, count, error)
+            except Exception:
+                log.exception("telling the person a routine keeps failing failed")
 
     def result(self, conversation: str, run: str | None = None) -> dict[str, Any]:
         """How the latest run of [conversation] (or [run]) went: its end, the first line it said and the steps it took."""
@@ -649,6 +805,13 @@ class Waker:
         else:
             out["outcome"] = {"done": DONE, "error": ERROR, "stopped": STOPPED}[end["type"]]
             out["summary"] = first_line(end["text"], self.settings.report_max_chars) if end["type"] == "done" else ""
+            if end["type"] == "done" and is_silent(end["text"], self.settings):
+                # The one answer that sends nothing (wake/turn.py): logged, shown nowhere.
+                out["summary"], out["silent"] = "", True
+            elif end["type"] == "done":
+                out["text"] = str(end["text"])[: self.settings.routines.turn.previous_run_chars]
+            elif end["type"] == "error":
+                out["error"] = first_line(end["text"], self.settings.report_max_chars)
             out["ended"] = self.now().isoformat(timespec="seconds")
         return out
 
@@ -707,6 +870,30 @@ class Waker:
 
 async def _none() -> None:
     return None
+
+
+def _read_json(file: Any) -> dict[str, Any]:
+    try:
+        found = json.loads(file.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _moment(value: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def once_at(routine: Routine, slot: datetime) -> bool:
+    """Whether [slot] is a slot of one of [routine]'s `once` time triggers."""
+    for trigger in routine.when:
+        if trigger.kind == "time" and trigger.once and trigger.schedule is not None:
+            if next(iter(CronSim(cron_of(trigger.schedule), slot - timedelta(minutes=1))), None) == slot:
+                return True
+    return False
 
 
 def given_by(trigger: dict[str, Any]) -> dict[str, str]:

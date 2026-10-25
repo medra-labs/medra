@@ -104,6 +104,7 @@ from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
 from medra.wake.gate import Because, Gate
 from medra.wake.waker import Waker
+from medra.wake.turn import TURN, is_silent, turn_tools
 from medra.steps import PREPARING, Step, StepRunner, said_of
 
 log = logging.getLogger("medra")
@@ -463,18 +464,26 @@ def create_app(
             raise RunError("too many conversations at once", 429)
         provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+        # A routine's turn never has the routine tools: a run does not propose, run or read routines (wake/turn.py).
+        agent = agent.model_copy(update={"tools": turn_tools(agent.tools, settings)})
         if PREPARING.get() is not None and "routine_prepare" in tools:
             # The model turn beside a routine's steps keeps its text for them (medra/steps.py), and only here.
             agent = agent.model_copy(update={"tools": [*agent.tools, "routine_prepare"], "grants": [*agent.grants, Grant(tool="routine_prepare", permission=Permission.ALLOW)]})
+        scope = TURN.get()
+        if scope is not None and scope.thinks and "routine_notes" in tools:
+            # An agent that thinks about the person rewrites its routine's notes, and only in that routine's turn.
+            agent = agent.model_copy(update={"tools": [*agent.tools, "routine_notes"], "grants": [*agent.grants, Grant(tool="routine_notes", permission=Permission.ALLOW)]})
 
         # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
         locale = settings.language or morning_book.choice().get("language")
         keep = keeper({"kind": "routine", "agent": agent.id, "locale": locale})
 
         async def turn(history: list[Message], _: str):
-            # The model is told why it woke; the log keeps the routine's own words, which the person sees as the message.
-            async for event in run_turn(agent, patient, provider, history, message, check, locale, tools, approvals, role="routines", checkpoint=keep):
-                if event.type == "done":
+            # The model is told why it woke, with this run's data; the log keeps the routine's own words, which the person
+            # sees as the message. It is not sent the conversation's earlier turns: what it keeps between runs is in
+            # [message] (wake/turn.py), so a routine that wakes often does not grow its cost with every run.
+            async for event in run_turn(agent, patient, provider, [], message, check, locale, tools, approvals, role="routines", checkpoint=keep):
+                if event.type == "done" and not is_silent(event.text, settings):
                     book.remember(agent.id, event.text)
                 yield event.type, event.text
 
@@ -734,6 +743,21 @@ def create_app(
         server_notify(routine.agent, w["unknown.title"].format(name=routine.name), w["unknown.line"].format(facts=named), "routine")
 
     waker.tell = tell_unknown
+
+    def tell_failing(routine: Routine, count: int, error: str) -> None:
+        """A routine that failed `routines.fail_streak` times in a row: one notice, as the routine's agent."""
+        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        server_notify(routine.agent, w["failing.title"].format(name=routine.name, count=count), w["failing.line"].format(error=error), "routine")
+
+    def tell_missing(routine: Routine, needs: list[str]) -> None:
+        """A routine that paused itself because what it needs stayed missing: one notice, saying what."""
+        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        named = "; ".join(w.get(f"need.{n}", n) for n in needs)
+        line = w["missing.paused"].format(hours=f"{settings.routines.missing_hold_hours:g}", needs=named)
+        server_notify(routine.agent, w["missing.title"].format(name=routine.name), line, "routine")
+
+    waker.tell_failing = tell_failing
+    waker.tell_missing = tell_missing
     # When tonight's alarm changes (a new evening, a check marking it), the phone is told to read it again.
     alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
     # The Despertador app reads the plan through its view (apps/alarm.py) and changes the next morning with alarm_clock_set.

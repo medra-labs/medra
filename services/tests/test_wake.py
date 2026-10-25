@@ -487,7 +487,8 @@ KINDS_SHOWN = {
     "day": ({"kind": "day", "at": "08:00"}, False),
     "weekdays": ({"kind": "weekdays", "at": "07:30"}, False),
     "hours": ({"kind": "hours", "every": 2, "start": "08:00", "end": "20:00"}, False),
-    "cron": ({"kind": "cron", "cron": "*/15 9-17 * * 1-5"}, True),
+    # Hourly: a routine with a prompt starts at most once every routines.turn.min_interval_minutes.
+    "cron": ({"kind": "cron", "cron": "0 9-17 * * 1-5"}, True),
 }
 
 

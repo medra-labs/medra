@@ -4210,5 +4210,81 @@
  "routines.home.for_max_minutes": {
   "title": "Duración máxima de un cambio",
   "description": "Lo más que puede tener que durar un cambio antes de poner en marcha una rutina (\"durante N minutos\"), en minutos."
+ },
+ "prompts.notify_per_run": {
+  "title": "Notificación de más en una rutina",
+  "description": "Por qué no se envió una notificación de una rutina: esa ejecución ya envió las que puede."
+ },
+ "prompts.wake_data": {
+  "title": "Datos de la ejecución",
+  "description": "Cómo le llegan al modelo de una rutina lo que la puso en marcha y lo que leyeron sus pasos: entre comillas, como datos. {data} es JSON."
+ },
+ "prompts.wake_previous": {
+  "title": "Ejecuciones anteriores",
+  "description": "Cómo se le cuentan al modelo de una rutina sus últimas ejecuciones, si su agente piensa en la persona."
+ },
+ "prompts.wake_notes": {
+  "title": "Notas de la rutina",
+  "description": "Cómo se le dan al modelo de una rutina sus notas, si su agente piensa en la persona."
+ },
+ "prompts.wake_silent": {
+  "title": "Respuesta en silencio",
+  "description": "Cómo se le dice al modelo de una rutina la única respuesta que no envía nada. {silent} es routines.turn.silent."
+ },
+ "routines.turn": {
+  "title": "El turno del modelo",
+  "description": "Lo que recibe el modelo de una rutina y lo que puede hacer."
+ },
+ "routines.turn.silent": {
+  "title": "Respuesta en silencio",
+  "description": "Lo que responde el modelo de una rutina cuando no hay nada que contar: la ejecución queda en el registro y no se envía ni se muestra nada."
+ },
+ "routines.turn.notify_max_per_run": {
+  "title": "Notificaciones por ejecución",
+  "description": "Cuántas notificaciones puede enviar una ejecución de una rutina."
+ },
+ "routines.turn.thinking_roles": {
+  "title": "Agentes que piensan en ti",
+  "description": "Los agentes cuyo papel es pensar en la persona: solo sus rutinas reciben sus últimas ejecuciones y sus notas. Las demás reciben solo sus indicaciones y los datos de esta ejecución."
+ },
+ "routines.turn.previous_runs": {
+  "title": "Ejecuciones anteriores",
+  "description": "Cuántas de sus últimas ejecuciones con algo que decir recibe la rutina de un agente que piensa en ti."
+ },
+ "routines.turn.previous_run_chars": {
+  "title": "Largo de cada ejecución anterior",
+  "description": "Cuánto se guarda y se envía de la respuesta de cada ejecución anterior, en caracteres."
+ },
+ "routines.turn.notes_max_chars": {
+  "title": "Largo de las notas",
+  "description": "Lo más que pueden ocupar las notas de una rutina, en caracteres."
+ },
+ "routines.turn.min_interval_minutes": {
+  "title": "Intervalo mínimo",
+  "description": "Una rutina con indicaciones no puede empezar más a menudo que esto, en minutos; una rutina solo de pasos no tiene mínimo. 0 es sin mínimo."
+ },
+ "routines.turn.never_tools": {
+  "title": "Herramientas que nunca tiene",
+  "description": "Herramientas que el modelo de una rutina nunca tiene, tenga las que tenga su agente: una ejecución no propone, lanza ni lee rutinas."
+ },
+ "routines.retry": {
+  "title": "Reintentos",
+  "description": "Volver a intentar el turno de una rutina tras un error pasajero, antes de llamar al modelo."
+ },
+ "routines.retry.max": {
+  "title": "Reintentos máximos",
+  "description": "Cuántas veces se vuelve a intentar el turno de una rutina que no pudo empezar porque el servidor estaba ocupado."
+ },
+ "routines.retry.wait_seconds": {
+  "title": "Espera entre reintentos",
+  "description": "Cuánto espera antes de cada intento, en segundos."
+ },
+ "routines.missing_hold_hours": {
+  "title": "Espera por lo que falta",
+  "description": "Cuánto espera una rutina a algo que necesita y que ha dejado de estar (Home Assistant, una señal del móvil) antes de pausarse sola y decir por qué, en horas."
+ },
+ "routines.fail_streak": {
+  "title": "Fallos seguidos",
+  "description": "Tras tantas ejecuciones fallidas seguidas se avisa una vez; el mismo error no se vuelve a avisar."
  }
 }

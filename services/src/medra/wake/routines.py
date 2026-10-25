@@ -11,7 +11,7 @@ scheduler reads them all. Routines are kept with the agents, one JSON file per a
 import json
 import re
 import secrets
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any, Literal
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
-from medra.wake.admit import Problem, admit
+from medra.wake.admit import TOO_OFTEN, Problem, admit
 from medra.wake.facts import OnlyIf
 from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
@@ -88,6 +88,15 @@ class Routine(Strict):
     created: datetime
     # When the schedule was last set: slots before it never count as missed.
     since: datetime
+    # The last day it runs ("Hasta el"): after it the routine ends by itself.
+    until: date | None = None
+    # When it ended by itself: its `once` slot ran or its `until` passed. The card says "Terminada"; it is also paused.
+    finished: datetime | None = None
+    # What it paused itself for: the needs that stayed missing longer than `routines.missing_hold_hours` (wake/admit.py).
+    paused_for: list[str] = Field(default_factory=list)
+    # What the turn of a routine whose agent thinks about the person keeps between runs (wake/turn.py). The person reads,
+    # edits or clears it on the card; any other routine keeps none.
+    notes: str = ""
 
 
 class RoutineChange(Strict):
@@ -108,6 +117,8 @@ class RoutineChange(Strict):
     # Only the person activates a proposed routine, with `proposed: false` (and `paused: false`); nothing proposes here.
     proposed: Literal[False] | None = None
     away: Literal["failures", "always"] | None = None
+    until: date | None = None
+    notes: str | None = None
 
 
 def change_of(body: Any) -> RoutineChange:
@@ -235,6 +246,8 @@ class RoutineBook:
             raise RoutineError("an agent proposed this routine: the person activates it, with proposed false")
         if routine.prepare and not (routine.prepare.prompt or routine.prompt):
             raise RoutineError("prepare needs a prompt, its own or the routine's")
+        if len(routine.notes) > self.settings.routines.turn.notes_max_chars:
+            raise RoutineError(f"the notes are longer than {self.settings.routines.turn.notes_max_chars} characters")
         try:
             validate(routine, self.settings)
         except ValueError as error:
@@ -246,9 +259,14 @@ class RoutineBook:
                 raise RoutineError(why)
         if len(routine.events) > self.settings.routine_max_events:
             raise RoutineError("the routine listens to too many events")
+        if not routine.paused and self.access is None:
+            # Unset, only the minimum interval of a routine with a prompt is asked: it needs nothing turned on.
+            problems = [p for p in admit(routine, lambda need: True, self.settings.routines.turn.min_interval_minutes) if p.code == TOO_OFTEN]
+            if problems:
+                raise RoutineError("it cannot be activated yet: " + problems[0].shown(self.settings, self.settings.language)["text"], 409)
         if not routine.paused and self.access is not None:
             # What it needs is asked now (wake/admit.py): a routine that cannot run yet is kept only as a draft.
-            problems = admit(routine, self.access)
+            problems = admit(routine, self.access, self.settings.routines.turn.min_interval_minutes)
             if problems:
                 said = [p.shown(self.settings, self.settings.language)["text"] for p in problems]
                 raise RoutineError("it cannot be activated yet: " + "; ".join(dict.fromkeys(said)), 409)
@@ -256,7 +274,7 @@ class RoutineBook:
 
     def problems(self, routine: Routine) -> list[Problem]:
         """What keeps [routine] from being activated now (wake/admit.py), for the card."""
-        return admit(routine, self.access or (lambda need: True))
+        return admit(routine, self.access or (lambda need: True), self.settings.routines.turn.min_interval_minutes)
 
     def create(self, agent: str, change: RoutineChange, proposed: bool = False) -> Routine:
         """A new routine. [proposed]: an agent proposes it (routine_propose), so it is kept paused until the person
@@ -284,6 +302,8 @@ class RoutineBook:
                 prepare=change.prepare,
                 quiet=change.quiet or "respect",
                 catch_up_minutes=change.catch_up_minutes,
+                until=change.until,
+                notes=(change.notes or "").strip(),
                 conversation=f"w_{Path(agent).name[:40]}_{routine_id}",
                 created=now,
                 since=now,
@@ -310,15 +330,39 @@ class RoutineBook:
         ):
             # A new start is a new beginning: slots before it never count as missed.
             values["since"] = self._now().isoformat()
+        if "notes" in given:
+            values["notes"] = values["notes"] or ""
         if old.paused and given.get("paused") is False:
-            # Coming back from a pause is a new start: what was missed while paused is not made up for.
+            # Coming back from a pause is a new start: what was missed while paused is not made up for. One that had ended
+            # or paused itself starts again as the person's own.
             values["since"] = self._now().isoformat()
+            values["finished"] = None
+            values["paused_for"] = []
         try:
             routine = self._checked(Routine.model_validate(values))
         except ValidationError as error:
             raise RoutineError(_first(error)) from error
         self._save(agent, [routine if r.id == routine_id else r for r in routines])
         return routine
+
+    def keep_notes(self, agent: str, routine_id: str, notes: str) -> Routine:
+        """Its turn rewrote [routine_id]'s notes: kept as they are, cut at `routines.turn.notes_max_chars`, and nothing
+        else checked or changed."""
+        cut = notes.strip()[: self.settings.routines.turn.notes_max_chars]
+        return self._set(agent, routine_id, notes=cut)
+
+    def end(self, agent: str, routine_id: str, why: list[str] | None = None) -> Routine:
+        """[routine_id] stops by itself: paused, and either ended ("Terminada": its `once` slot ran or its `until`
+        passed) or, with [why], paused for what stayed missing (`paused_for`)."""
+        if why:
+            return self._set(agent, routine_id, paused=True, paused_for=list(why))
+        return self._set(agent, routine_id, paused=True, finished=self._now())
+
+    def _set(self, agent: str, routine_id: str, **fields: Any) -> Routine:
+        routines = self.of(agent)
+        changed = self.get(agent, routine_id).model_copy(update=fields)
+        self._save(agent, [changed if r.id == routine_id else r for r in routines])
+        return changed
 
     def delete(self, agent: str, routine_id: str) -> None:
         self.get(agent, routine_id)

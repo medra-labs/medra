@@ -29,6 +29,8 @@ from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
 from medra.tools.web import web_tools
 from medra.wake.signals import Signals
+from medra.wake.routines import RoutineBook
+from medra.wake.turn import notes_tools as routine_notes_tools
 
 
 def build_tools(
@@ -78,6 +80,8 @@ def build_tools(
     entries += ask_tools(settings)
     # The model turn beside a routine's fixed steps keeps its text with it; only that turn is given it (medra/steps.py).
     entries += prepare_tools(settings)
+    # A thinking agent's routine rewrites its own notes (wake/turn.py); only inside such a turn.
+    entries += routine_notes_tools(settings, lambda agent, routine, text: RoutineBook(settings).keep_notes(agent, routine, text))
     entries += nudge_tools(settings)
     # What an agent does on the phone through its intents: for agents only, like asking and notifying.
     # Opening an app finds the person's own apps too; an action the phone cannot do at once waits in its queue; the first
