@@ -11,6 +11,8 @@ frame is refused with the reasons, as a screen with faults is.
 import json
 import re
 
+from medra.net_rule import declared_place, place_of_url
+
 # Each rule is a pattern and what it means, in words the model can correct the part from.
 RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:http|wss?|ftp|file|content|intent|blob|filesystem)://(?!www\.w3\.org/)|\bjavascript:", re.I), "it names an address that is not https (http:, file:, javascript:...)"),
@@ -32,8 +34,7 @@ RULES: list[tuple[re.Pattern[str], str]] = [
 ]
 
 
-HTTPS = re.compile(r"https://([a-z0-9.-]+)", re.I)
-DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+HTTPS = re.compile(r"https://(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?", re.I)
 TOOL = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 NETWORK = "network:"
 APP = "app:"  # app:<id>: its parts read the data of another of the person's apps (apps/reach.py)
@@ -52,10 +53,17 @@ def reads_of(tools: list[str], write: bool = False) -> list[str]:
 
 
 def hosts_of(tools: list[str], write: bool = False) -> list[str]:
-    """The https hosts among a part's tools: "network:api.open-meteo.com" is api.open-meteo.com, which its parts read.
-    With [write], the hosts declared as "network:<host>:write", which they change with medra.send."""
+    """The places among a part's tools, as they are written: "network:api.open-meteo.com" is api.open-meteo.com and
+    "network:ha.local:8123" is ha.local:8123 (net_rule.declared_place reads them), which its parts read. With [write], the
+    places declared as "network:<place>:write", which they change with medra.send."""
     found = [t[len(NETWORK) :].lower() for t in tools if t.startswith(NETWORK)]
     return [h[: -len(WRITE)] for h in found if h.endswith(WRITE)] if write else [h for h in found if not h.endswith(WRITE)]
+
+
+def web_hosts(places: list[str]) -> list[str]:
+    """The places a page reaches by itself, over https on 443: a host with a port is reached through the server
+    (medra.fetch), never from the page."""
+    return [p for p in places if declared_place(p) == p and ":" not in p and not p.startswith("[")]
 
 
 def routines_of(tools: list[str]) -> list[str]:
@@ -92,7 +100,12 @@ def sandbox_faults(
     every_host = list(dict.fromkeys(hosts + hosts_of(declared, write=True)))
     if len(every_host) > max_domains:
         faults.append(f"it declares {len(every_host)} hosts and may declare {max_domains}")
-    faults += [f"{h!r} is not a host name such as api.open-meteo.com" for h in every_host if not DOMAIN.match(h)]
+    for h in every_host:
+        place = declared_place(h)
+        if place is None:
+            faults.append(f"{h!r} is not a host name such as api.open-meteo.com, or one of the person's hosts with its port such as homeassistant.local:8123")
+        elif place != h:
+            faults.append(f"declare {h!r} as network:{place}")
     runs = routines_of(declared)
     if len(runs) > max_routines:
         faults.append(f"it runs {len(runs)} routines and may run {max_routines}")
@@ -116,7 +129,7 @@ def sandbox_faults(
     faults += [f"{t!r} is not a tool name" for t in names if not TOOL.match(t)]
     if known is not None:
         faults += [f"there is no tool called {t}" for t in names if TOOL.match(t) and t not in known]
-    undeclared = sorted({h.lower() for h in HTTPS.findall(html)} - set(every_host))
+    undeclared = sorted({p for p in (place_of_url(u) for u in HTTPS.findall(html)) if p} - {declared_place(h) or h for h in every_host})
     if undeclared:
         faults.append("it reaches " + ", ".join(undeclared) + ", which it does not declare in tools as network:<host>")
     if not html.strip():

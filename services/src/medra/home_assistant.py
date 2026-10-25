@@ -175,7 +175,7 @@ class Home:
         if target.scheme == "http" and not private:
             raise HomeError("public_http", "This address is on the internet; give its https address. Plain http only goes to the home network.")
         name = self.settings.home_assistant.connection_name
-        probe = Connection(name=name, scheme=target.scheme, host=target.host, port=target.port, private=private, path_prefixes=["/api/"], headers=name)
+        probe = Connection(name=name, scheme=target.scheme, host=target.host, port=target.port, private=private, path_prefixes=["/api/"], headers=name, title=self.settings.home_assistant.title or None)
         net = self._net(OneHost(probe), lambda ref: bearer(token))
         first = await net.exchange("GET", base + "/api/")
         if first.status in (401, 403):

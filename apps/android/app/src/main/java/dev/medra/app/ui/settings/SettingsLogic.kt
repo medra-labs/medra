@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, Notifications, Offers, Learning, Appearance, Agents, Skills, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
+enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
 
 /** The parts of the Ajustes screen, in order: the main card has no heading. */
 enum class SettingsSection { Main, Data, Advanced, About }
@@ -32,6 +32,7 @@ val SETTINGS_ENTRIES: List<SettingsEntry> =
     SettingsEntry(SettingsPlace.Personalization, "user", R.string.profile_title, R.string.settings_personalization_summary, R.string.settings_personalization_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Models, "cpu", R.string.models_title, R.string.settings_models_summary, R.string.settings_models_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Connections, "plug", R.string.connections, R.string.settings_connections_summary, R.string.settings_connections_words, SettingsSection.Main),
+    SettingsEntry(SettingsPlace.HomeAssistant, "house", R.string.home_assistant_title, R.string.settings_home_assistant_summary, R.string.settings_home_assistant_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Offers, "circle-plus", R.string.offers_title, R.string.settings_offers_summary, R.string.settings_offers_words, SettingsSection.Main),
     SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.Main),
@@ -127,14 +128,37 @@ fun inputOf(value: JsonElement?): String = (value as? JsonPrimitive)?.takeUnless
 /** A switch's state. */
 fun isOn(value: JsonElement?): Boolean = (value as? JsonPrimitive)?.booleanOrNull == true
 
-/** A value in a line: a primitive as it is, a list by its items and a map by its keys, at most [max] characters (the row fades what does not fit). Null is none. */
-fun shownValue(value: JsonElement?, max: Int = 200): String? {
+/**
+ * A value in a line: a primitive as it is, a list by its items and a map by its keys, at most [max] characters (the row
+ * fades what does not fit). A map kept by language (`{"en": ..., "es": ...}`, the texts of a setting) is named by its
+ * languages in the person's words ("inglés, español"), not by their codes. Null is none.
+ */
+fun shownValue(value: JsonElement?, max: Int = 200, locale: java.util.Locale = java.util.Locale.getDefault()): String? {
   val text =
     when (value) {
       null, JsonNull -> return null
       is JsonPrimitive -> value.content
-      is JsonArray -> value.joinToString(", ") { shownValue(it, max) ?: "—" }
-      is JsonObject -> value.keys.joinToString(", ")
+      is JsonArray -> value.joinToString(", ") { shownValue(it, max, locale) ?: "—" }
+      // Texts by language always have English, the server's fallback: that tells them from a map whose keys only look like codes.
+      is JsonObject -> value.keys.takeIf { "en" in it }?.let { languageNames(it, locale) } ?: value.keys.joinToString(", ")
     }
   return text.take(max)
+}
+
+private val LANGUAGE_CODE = Regex("^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})?$")
+
+/**
+ * [codes] as the names of their languages in [locale] ("es" is "español" on a phone in Spanish), or null when one of them
+ * is not a language code the phone knows: then they are not languages, and are shown as they are.
+ */
+fun languageNames(codes: Collection<String>, locale: java.util.Locale): String? {
+  if (codes.isEmpty()) return null
+  val known = java.util.Locale.getISOLanguages().toSet()
+  val names = codes.map { code ->
+    if (!LANGUAGE_CODE.matches(code)) return null
+    val language = java.util.Locale.forLanguageTag(code.replace('_', '-'))
+    if (language.language !in known) return null
+    language.getDisplayName(locale).takeIf { it.isNotBlank() && it != code } ?: return null
+  }
+  return names.joinToString(", ")
 }

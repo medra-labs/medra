@@ -66,7 +66,10 @@
     <string name="wake_log_empty">Nothing has woken yet</string>
     <string name="wake_log_empty_hint">Each time a routine wakes, or does not and why, it is written here.</string>
     <string name="wake_by_time">On its schedule, for %1$s</string>
-    <string name="wake_by_time_missed">On its schedule, for %1$s (%2$d missed while your Medra was off)</string>
+    <plurals name="wake_by_time_missed">
+        <item quantity="one">On its schedule, for %1$s (%2$d missed while your Medra was off)</item>
+        <item quantity="other">On its schedule, for %1$s (%2$d missed while your Medra was off)</item>
+    </plurals>
     <string name="wake_by_hand">You woke it</string>
     <string name="wake_by_note_written">The note %1$s was written</string>
     <string name="wake_by_note_written_any">A note was written</string>

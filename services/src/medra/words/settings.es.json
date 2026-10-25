@@ -85,7 +85,7 @@
  },
  "away.words": {
   "title": "Textos de las entradas",
-  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line}, {step} y {count} se rellenan."
+  "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name} y {count} se rellenan."
  },
  "adapting": {
   "title": "Adaptación",
@@ -4022,6 +4022,10 @@
  "home_assistant.discovery_service": {
   "title": "Servicio mDNS",
   "description": "El servicio mDNS que anuncia Home Assistant."
+ },
+ "home_assistant.title": {
+  "title": "Nombre",
+  "description": "Cómo lo nombran los pasos y las preguntas que llegan a él, en lugar de su dirección."
  },
  "home_assistant.discovery_seconds": {
   "title": "Tiempo de búsqueda",

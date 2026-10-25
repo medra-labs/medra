@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from medra.connector_auth import Vault
 from medra.features import Send, destinations
-from medra.net_rule import Connection, HostBook, Net, decide, grant_moves
+from medra.net_rule import Connection, HostBook, Net, decide, declared_place, grant_for, grant_moves, parse, shown_place
 from medra.server import create_app
 from medra.settings import Settings
 from medra.tools.net import net_tools
@@ -251,7 +251,7 @@ def test_the_hosts_endpoints_keep_headers_in_the_vault_and_never_show_them(tmp_p
         assert c.get("/network/hosts").json() == []
         added = c.post("/network/hosts", json={"name": "home", "url": "http://ha.example:8123", "private": True, "path_prefixes": ["/api/states/"], "headers": {"Authorization": "Bearer abcdef123456"}})
         assert added.status_code == 200, added.text
-        assert added.json() == [{"name": "home", "scheme": "http", "host": "ha.example", "port": 8123, "private": True, "path_prefixes": ["/api/states/"], "headers": ["Authorization"]}]
+        assert added.json() == [{"name": "home", "scheme": "http", "host": "ha.example", "port": 8123, "private": True, "path_prefixes": ["/api/states/"], "title": None, "headers": ["Authorization"]}]
         assert "abcdef123456" not in (tmp_path / "connectors" / "hosts.json").read_text() + (tmp_path / "connectors" / "sign-ins.enc").read_text()
         assert c.post("/network/hosts", json={"name": "again", "url": "http://ha.example:8123"}).status_code == 409
         assert c.post("/network/hosts", json={"name": "bad", "url": "http://0177.0.0.1/"}).status_code == 400
@@ -284,3 +284,66 @@ def test_a_hosts_headers_stay_with_its_address_and_a_refused_change_changes_noth
             assert next(r for r in moved.json() if r["name"] == "lan")["headers"] == []
             assert Vault(cfg).host_headers("lan") == {}
             c.post("/network/hosts", json={**lan, "url": url})
+
+
+# Every kind of host an app may declare, without and with a port: (declared, the place it is, a URL it then reaches).
+PLACES = [
+    # A name on the internet: alone it is https on 443; with a port it is one of the person's hosts on that port.
+    ("api.open-meteo.com", "api.open-meteo.com", "https://api.open-meteo.com/v1/x"),
+    ("api.open-meteo.com:8443", "api.open-meteo.com:8443", "https://api.open-meteo.com:8443/v1/x"),
+    ("API.Open-Meteo.com", "api.open-meteo.com", "https://api.open-meteo.com/"),
+    ("api.open-meteo.com:443", "api.open-meteo.com", "https://api.open-meteo.com/"),
+    # A name on the home network (.local, a tailnet name), with its port.
+    ("homeassistant.local:8123", "homeassistant.local:8123", "http://homeassistant.local:8123/api/states"),
+    ("tv.example.ts.net:8080", "tv.example.ts.net:8080", "http://tv.example.ts.net:8080/launch"),
+    # A name of one label: never alone (it is not a place on the internet), fine with a port.
+    ("nas", None, None),
+    ("nas:9000", "nas:9000", "http://nas:9000/x"),
+    # An IPv4 address: never alone, fine with a port.
+    ("192.168.1.20", None, None),
+    ("192.168.1.20:8123", "192.168.1.20:8123", "http://192.168.1.20:8123/api/states"),
+    # An IPv6 address: only in brackets and with a port.
+    ("[fd00::1]", None, None),
+    ("fd00::1", None, None),
+    ("[fd00::1]:8123", "[fd00::1]:8123", "http://[fd00::1]:8123/api/states"),
+    ("[ha.local]:8123", None, None),
+    # Ambiguous hosts and bad ports, with and without a port.
+    ("2130706433", None, None),
+    ("2130706433:80", None, None),
+    ("0x7f.1:8123", None, None),
+    ("ha.local:0", None, None),
+    ("ha.local:65536", None, None),
+    ("ha.local:08123", None, None),
+    ("ha.local:", None, None),
+    ("not a host", None, None),
+    ("not a host:80", None, None),
+    ("user@ha.local:8123", None, None),
+]
+
+
+@pytest.mark.parametrize(("declared", "place", "url"), PLACES)
+def test_a_declared_place_is_the_grant_a_call_there_needs(declared, place, url):
+    assert declared_place(declared) == place
+    if url is not None:
+        # What the app declares is exactly what a call to that address is decided by, so the person's one answer covers it.
+        assert grant_for("GET", parse(url)) == f"network:{place}"
+
+
+def test_a_place_is_named_for_the_person_and_never_by_a_bare_address():
+    ha = Connection(name="home_assistant", scheme="http", host="192.168.1.20", port=8123, private=True, title="Home Assistant")
+    bare = ha.model_copy(update={"title": None})
+    assert shown_place("http://192.168.1.20:8123/api/states", ha) == "Home Assistant"
+    assert shown_place("http://192.168.1.20:8123/api/states", bare) == "home assistant"
+    assert shown_place("http://ha.example:8123/api/states", HOME) == "ha.example"
+    assert shown_place("https://api.example.com/x", None) == "api.example.com"
+
+
+def test_a_step_names_the_persons_host_and_not_its_address(tmp_path):
+    from medra.harness.loop import step_line
+
+    hosts = HostBook(tmp_path)
+    hosts.add(Connection(name="home_assistant", scheme="http", host="192.168.1.20", port=8123, private=True, title="Home Assistant"))
+    fetch, send = net_tools(5, 1000, hosts=hosts)[:2]
+    url = "http://192.168.1.20:8123/api/states/light.bedroom"
+    assert step_line(fetch, json.dumps({"url": url}), Settings(), "es") == "Abrir Home Assistant"
+    assert step_line(send, json.dumps({"url": url, "method": "POST"}), Settings(), "es") == "Enviar algo a Home Assistant"

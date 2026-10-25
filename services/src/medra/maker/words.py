@@ -233,7 +233,7 @@ TOOLS: dict[str, str] = {
         "(\"water glass\", \"boxing glove\"); icon sets one by its name. Give each app the icon of what it is about, never a generic one such as sparkles."
     ),
     "app_tools": (
-        "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch, and app:<id> for each of the person's "
+        "Set the tools the app's parts use beyond its own data: network:<host> for each https host they fetch (network:<host>:<port> for one of the person's own hosts on another port, such as network:homeassistant.local:8123), and app:<id> for each of the person's "
         "other apps whose data they read, when the plan says the app uses it (a part reads it with medra.tools.call(\"app_data\", {app: \"<id>\", action: \"read\"})), "
         "and app:<id>:write only when the plan says the app adds to that other app (a meals app that logs a glass in Agua: action \"add\"), "
         "and cap:<id> for each thing the phone can do that the job lists as on and a part uses (cap:ocr for medra.ocr), "

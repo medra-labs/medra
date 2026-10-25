@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from medra import net_rule
 from medra.harness.manifest import Effect
 from medra.net_rule import WRITE, HostBook, Net, Resolver
 from medra.tools.registry import Failed, Said, ToolEntry, define
@@ -28,8 +29,13 @@ def host_of(url: str) -> str | None:
     return parts.hostname.lower()
 
 
-def shown_host(args: dict[str, Any]) -> str:
-    return urlsplit(str(args.get("url", ""))).hostname or str(args.get("url", ""))
+def shown_host(args: dict[str, Any], hosts: HostBook | None = None) -> str:
+    """The place a call reaches as the person reads it (net_rule.shown_place): a connection's title, else the host's name."""
+    url = str(args.get("url", ""))
+    connection = hosts.find(url) if hosts is not None else None
+    if connection is None and net_rule.parse(url) is None:
+        return urlsplit(url).hostname or url
+    return net_rule.shown_place(url, connection)
 
 
 def net_tools(
@@ -70,7 +76,7 @@ def net_tools(
             fetch,
             ["url"],
             scope=lambda args: net.grant("GET", str(args.get("url", ""))),
-            describe=lambda args, language=None: Said("net_fetch", {"host": shown_host(args)}, [str(args.get("url", ""))]),
+            describe=lambda args, language=None: Said("net_fetch", {"host": shown_host(args, hosts)}, [str(args.get("url", ""))]),
         ),
         define(
             "net_send",
@@ -86,6 +92,6 @@ def net_tools(
             send,
             ["url", "method"],
             scope=send_scope,
-            describe=lambda args, language=None: Said("net_send", {"host": shown_host(args)}, [f"{method_of(args)} {args.get('url', '')}"]),
+            describe=lambda args, language=None: Said("net_send", {"host": shown_host(args, hosts)}, [f"{method_of(args)} {args.get('url', '')}"]),
         ),
     ]

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from medra.apps.sandbox import hosts_of
+from medra.apps.sandbox import hosts_of, web_hosts
 from medra.maker.pieces import CSS, screen_body, widget_body
 from medra.settings import ROOT, MakerMeasure, Settings
 
@@ -339,7 +339,7 @@ def host_js(context: dict[str, Any], taps: list[str], wait: int, theme: str, ima
 def shell(fragment: str, context: dict[str, Any], theme: str, tools: list[str], taps: list[str], wait: int, network: bool, top: bool, images: dict[str, str | None] | None = None, measure: MakerMeasure | None = None, css: str | None = None) -> str:
     """A free-form part in the real sandbox shell, with the stand-in host before the bridge."""
     template = (SANDBOX / "shell.html").read_text()
-    hosts = hosts_of(tools)  # the hosts a part reads; one it only changes (network:<host>:write) goes through the server
+    hosts = web_hosts(hosts_of(tools))  # the hosts a part reads from the page; a port or a change (network:<host>:write) goes through the server
     allowed = " ".join(f"https://{h}" for h in hosts) if network else ""
     host = host_js(context, taps, wait, theme, images, measure, css)
     head = ("window.__medraTop = true;" if top else "") + "window.__medraPart = true;"

@@ -19,6 +19,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from medra.plural import plural
 from medra.atomic import append_line, write_atomic
 from medra.schedule import missed
 from medra.settings import Settings
@@ -697,7 +698,7 @@ class Gate:
         else:
             known.append(words["feature.since_hours"].format(hours=round(since / 60)))
         if features.get("wakes_today"):
-            known.append(words["feature.today"].format(count=features["wakes_today"]))
+            known.append(plural(words["feature.today"], {"count": features["wakes_today"]}).format(count=features["wakes_today"]))
         if features.get("screen") in ("on", "off") and features.get("screen_minutes") is not None:
             known.append(words[f"feature.screen.{features['screen']}"].format(minutes=features["screen_minutes"]))
         if features.get("place"):

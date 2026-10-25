@@ -416,3 +416,29 @@ def test_an_agent_offers_nudges_that_the_log_keeps(tmp_path):
         events = until(client, conversation, "done")
     nudges = data(next(e for e in events if e["type"] == "nudges"))["options"]
     assert nudges[0] == "Mañanas primero" and len(nudges) == 3 and all(len(n) <= 32 for n in nudges)
+
+
+@pytest.mark.anyio
+async def test_a_helper_speaks_in_the_conversations_language_not_the_one_the_model_wrote(tmp_path, monkeypatch):
+    # A helper's lines ("Pensando") went out in English when the model gave no language or wrote it as a name.
+    from medra.harness import delegation
+    from medra.tools.registry import CALLING, Calling
+
+    heard = {}
+
+    async def hand_over(settings, book, tools, route_of, caller, agent, task, language, title):
+        heard["language"] = language
+        return "ok"
+
+    monkeypatch.setattr(delegation, "hand_over", hand_over)
+    monkeypatch.setattr(delegation, "refusal", lambda *a: None)
+    monkeypatch.setattr(delegation, "find", lambda book, target: object())
+    cfg = settings(tmp_path)
+    [tool] = [t for t in delegation.delegation_tools(cfg, AgentBook(cfg), {}, lambda *a: None) if t.tool.name == "delegate"]
+    for given in ("English", None):
+        token = CALLING.set(Calling(agent=AgentManifest(id="general", name="Medra", icon="bot", description="d"), language="es"))
+        try:
+            await tool.run({"agent": "planner", "task": "x", "language": given})
+        finally:
+            CALLING.reset(token)
+        assert heard["language"] == "es"

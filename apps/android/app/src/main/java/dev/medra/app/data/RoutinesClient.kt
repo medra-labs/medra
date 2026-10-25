@@ -194,7 +194,7 @@ class RoutinesClient(private val connection: Connection = Connection.shared()) {
   suspend fun delete(agent: String, id: String): Boolean = connection.request("DELETE", "/agents/$agent/routines/$id")?.code in 200..299
 
   /** The runs of its steps, newest first; null when the server cannot be reached. */
-  suspend fun runs(agent: String, id: String): List<StepRun>? = get("/routines/$agent/$id/runs")?.let { runCatching { json.decodeFromString<StepRuns>(it).runs }.getOrNull() }
+  suspend fun runs(agent: String, id: String): List<StepRun>? = get(runsPath(agent, id, java.util.Locale.getDefault().language))?.let { runCatching { json.decodeFromString<StepRuns>(it).runs }.getOrNull() }
 
   /** "Probar ahora": runs it for real through the gate and answers the run as it stands when the server stops waiting. */
   suspend fun tryNow(agent: String, id: String): StepRun? =
@@ -230,5 +230,8 @@ class RoutinesClient(private val connection: Connection = Connection.shared()) {
     fun routines(text: String): List<Routine> = json.decodeFromString(text)
 
     fun wakes(text: String): List<Wake> = json.decodeFromString(text)
+
+    /** Where a routine's runs are read, in the phone's [language]: the server says each step again in it (wake/plan.worded). */
+    fun runsPath(agent: String, id: String, language: String): String = "/routines/$agent/$id/runs?lang=$language"
   }
 }

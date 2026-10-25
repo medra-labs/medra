@@ -14,7 +14,7 @@ from collections.abc import Callable
 from typing import Any
 
 from medra.harness.manifest import NETWORK, Effect, effect_of
-from medra.steps import Step
+from medra.steps import Step, said_of
 from medra.tools.registry import ToolEntry, scope_of
 from medra.wake.routines import Routine
 
@@ -103,15 +103,7 @@ def plan_of(
     for phase, steps in (("steps", routine.steps), ("fallback", routine.fallback)):
         for i, step in enumerate(steps):
             entry = tools.get(step.tool or "") if step.tool else None
-            if step.kind == "wait":
-                said = f"{step.seconds:g} s"
-            elif entry is None:
-                said = step.tool or step.kind
-            else:
-                try:
-                    said = line(entry, step.args)
-                except Exception:
-                    said = entry.title_in(None)
+            said = said_of(step, entry, line)
             rows.append(row_of(phase, i, step, entry, said, routine, entity_args))
             touched = touch_of(step, entry, connection_of)
             if touched is not None:
@@ -120,6 +112,20 @@ def plan_of(
                 if name not in bucket:
                     bucket.append(name)
     return {"rows": rows, "changes": changes, "reads": [r for r in reads if r not in changes]}
+
+
+def worded(run: dict[str, Any], routine: Routine, line: Callable[[Step], str]) -> dict[str, Any]:
+    """[run] with each step's line said again from the routine's step ([line], in the reader's language): a run keeps the
+    words it was written in, and the person reads it in theirs. A step the routine no longer has keeps its line."""
+    steps = {"steps": routine.steps, "fallback": routine.fallback}
+    out = []
+    for record in run.get("steps", []):
+        own = steps.get(str(record.get("phase")), [])
+        index = record.get("index")
+        if isinstance(index, int) and 0 <= index < len(own) and own[index].tool == record.get("tool"):
+            record = {**record, "line": line(own[index])}
+        out.append(record)
+    return {**run, "steps": out}
 
 
 def last_run_of(run: dict[str, Any] | None) -> dict[str, Any] | None:

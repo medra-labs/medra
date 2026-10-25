@@ -87,6 +87,33 @@ class TranslationsTest {
     assertEquals("texts in values-es/ that are still English", emptyList<String>(), still.map { "${it.first}: ${it.second}" })
   }
 
+  /**
+   * A count beside a word that changes with it is a plural, so one is "1 paso dado" and not "1 pasos dados". A plain
+   * string may put a number before a word only when the word stays the same for one and many: a unit ("min", "h"), "más",
+   * "por ver", or [alwaysMany] (counts that are never one).
+   */
+  @Test
+  fun aCountBesideAWordIsAPlural() {
+    // A number that names one thing ("Línea 3 añadida", "Página 2 del inicio") is not a count either.
+    val same = setOf("más", "min", "h", "s", "por", "de", "del", "of", "more", "waiting", "added", "changed", "deleted", "añadida", "cambiada", "borrada")
+    // The app is built from dozens of libraries in several groups: neither count is ever one.
+    val alwaysMany = setOf("credits_libraries_count")
+    val counted = Regex("%(\\d+\\$)?d ([\\p{L}.]+)")
+    val wrong = ArrayList<String>()
+    for (folder in listOf("values", "values-es")) {
+      for (file in File(res, folder).listFiles { f -> f.extension == "xml" }.orEmpty()) {
+        val kids = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement.childNodes
+        for (i in 0 until kids.length) {
+          val e = kids.item(i) as? Element ?: continue
+          if (e.tagName != "string" || e.getAttribute("name") in alwaysMany) continue
+          val words = counted.findAll(e.textContent).map { it.groupValues[2].lowercase() }.filter { it !in same && it.first().isLowerCase() }
+          if (words.any()) wrong += "$folder/${e.getAttribute("name")}: ${e.textContent}"
+        }
+      }
+    }
+    assertEquals("counts beside a word that is not a plural", emptyList<String>(), wrong)
+  }
+
   @Test
   fun spanishHasNothingEnglishLacks() {
     val stale = entries("values-es").keys - entries("values").keys

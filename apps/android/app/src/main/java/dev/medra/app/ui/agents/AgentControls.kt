@@ -104,7 +104,7 @@ fun AgentControls(
 @Composable
 private fun termLabel(option: TermOption, agent: Agent): String =
   when (option.key) {
-    "days" -> stringResource(R.string.agent_term_days, option.days ?: 0)
+    "days" -> (option.days ?: 0).let { pluralStringResource(R.plurals.agent_term_days, it, it) }
     "until" -> day(agent.ends)?.let { stringResource(R.string.agent_term_until, it) } ?: stringResource(R.string.agent_term_open)
     else -> stringResource(R.string.agent_term_open)
   }

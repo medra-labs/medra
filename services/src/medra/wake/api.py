@@ -11,7 +11,8 @@ from fastapi import Body, Depends, FastAPI, HTTPException
 from medra.harness.agents import AgentBook
 from medra.wake.away import Seen, World, block
 from medra.wake.corrections import CorrectionError, RouterMemory, common_words
-from medra.wake.plan import last_run_of
+from medra.steps import Step
+from medra.wake.plan import last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.waker import Waker, quiet
@@ -58,9 +59,16 @@ def add_wake_routes(
     book: AgentBook,
     authorize: Callable[..., Any],
     plan: Callable[[Routine, str | None], dict[str, Any] | None] | None = None,
+    step_line: Callable[[Step, str | None], str] | None = None,
 ) -> None:
     """Registered before the agent routes that take any action name, so /agents/{id}/routines is not read as one. [plan]
-    words a routine with steps as its plan card (wake/plan.py), in a language."""
+    words a routine with steps as its plan card (wake/plan.py), in a language; [step_line] words one of its steps, so a
+    run is read in the reader's language whatever it was written in."""
+
+    def in_words(run: dict[str, Any] | None, routine: Routine, lang: str | None) -> dict[str, Any] | None:
+        if run is None or step_line is None:
+            return run
+        return worded(run, routine, lambda step: step_line(step, lang))
 
     def agent_of(agent_id: str) -> None:
         if book.get(agent_id) is None:
@@ -68,7 +76,7 @@ def add_wake_routes(
 
     def shown(routine: Routine, lang: str | None = None) -> dict[str, Any]:
         last = next(iter(waker.rows(routine=routine.id, limit=1)), None)
-        run = next(iter(waker.steps.of(routine.agent, routine.id, 1)), None) if routine.steps else None
+        run = in_words(next(iter(waker.steps.of(routine.agent, routine.id, 1)), None), routine, lang) if routine.steps else None
         return {
             **routine.model_dump(mode="json", exclude={"since"}),
             "cron": cron_of(routine.schedule) if routine.schedule else None,
@@ -179,16 +187,17 @@ def add_wake_routes(
         return {"wake": row, "run": run}
 
     @app.get("/routines/{agent_id}/{routine_id}/runs", dependencies=[Depends(authorize)])
-    async def routine_runs(agent_id: str, routine_id: str, limit: int = 20) -> dict[str, Any]:
+    async def routine_runs(agent_id: str, routine_id: str, limit: int = 20, lang: str | None = None) -> dict[str, Any]:
         """The runs of a routine's fixed steps, newest first (medra/steps.py): each step with its line in the tool's own
         words, how it ended, how many tries and polls it took and why it failed; whether the fallback ran and how the run
         ended (`done`, `failed`, `interrupted` or still `running`)."""
         agent_of(agent_id)
         try:
-            routines.get(agent_id, routine_id)
+            routine = routines.get(agent_id, routine_id)
         except RoutineError as error:
             raise failed(error) from error
-        return {"runs": waker.steps.of(agent_id, routine_id, max(1, min(limit, waker.settings.steps.keep_runs)))}
+        runs = waker.steps.of(agent_id, routine_id, max(1, min(limit, waker.settings.steps.keep_runs)))
+        return {"runs": [in_words(run, routine, lang) for run in runs]}
 
     def why(rows: list[dict[str, Any]], lang: str | None) -> list[dict[str, Any]]:
         """Each wake with `why`: the gate's decision, the rule that made it and what was known then, as data and in the

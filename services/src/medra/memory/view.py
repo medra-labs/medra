@@ -18,6 +18,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from medra.plural import plural
 from medra.learning.facts import FACT_KINDS, FactBook, FactError
 from medra.learning.naming import CONFIRMED, FORGOTTEN, NAME_MODEL, NOT_PLACE, PlacesError, answer_place, asks_now
 from medra.learning.visits import PLACE_MODEL
@@ -314,7 +315,7 @@ class MemoryView:
         for signal, n in counts:
             words = in_language(self.settings.form.reasons.get(signal, {}), lang)
             if words:
-                out.append(words.replace("{n}", str(n)))
+                out.append(plural(words, {"n": n}).replace("{n}", str(n)))
         return out
 
     def _where(self, key: str, lang: str | None) -> str:

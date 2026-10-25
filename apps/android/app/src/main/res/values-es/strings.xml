@@ -12,7 +12,10 @@
     <string name="making_page">Preparando esta página…</string>
     <string name="copy">Copiar</string>
     <string name="copied">Copiado</string>
-    <string name="steps_taken">%1$d pasos dados</string>
+    <plurals name="steps_taken">
+        <item quantity="one">%1$d paso dado</item>
+        <item quantity="other">%1$d pasos dados</item>
+    </plurals>
     <string name="step_failed">no funcionó</string>
     <string name="step_failed_steps">se quedó sin pasos</string>
     <string name="step_failed_timeout">se quedó sin tiempo</string>
@@ -31,7 +34,10 @@
     <string name="agent_term_label">Plazo</string>
     <string name="agent_term_until">Hasta el %1$s</string>
     <string name="agent_term_open">Hasta que lo pare</string>
-    <string name="agent_term_days">%1$d días</string>
+    <plurals name="agent_term_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
     <string name="agent_autonomy_label">Por su cuenta</string>
     <string name="agent_autonomy_ask">Preguntar antes</string>
     <string name="agent_autonomy_act">Actuar y avisarme</string>

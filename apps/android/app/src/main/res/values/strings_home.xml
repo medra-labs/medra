@@ -20,7 +20,10 @@
     <string name="make_shorter">Make shorter</string>
     <string name="folder">Folder</string>
     <string name="folder_name">Folder name</string>
-    <string name="folder_of">%1$s, folder of %2$d apps</string>
+    <plurals name="folder_of">
+        <item quantity="one">%1$s, folder of %2$d app</item>
+        <item quantity="other">%1$s, folder of %2$d apps</item>
+    </plurals>
     <string name="open_folder">Open</string>
     <string name="remove_folder">Remove folder</string>
     <string name="take_out_of_folder">Take out of the folder</string>

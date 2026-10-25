@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from medra.plural import plural
 from medra.learning.store import write_atomic
 from medra.memory.book import MemoryBook, NoteError, plain
 from medra.settings import Settings
@@ -82,7 +83,9 @@ def say(fact: dict[str, Any], words: dict[str, str]) -> str:
 
 
 def said_from(fact: dict[str, Any], words: dict[str, str]) -> str:
-    return words["from"].format(count=fact.get("evidence", 0), what=words.get(f"what.{fact.get('kind')}", ""))
+    count = fact.get("evidence", 0)
+    what = plural(words.get(f"what.{fact.get('kind')}", ""), {"count": count})
+    return plural(words["from"], {"count": count}).format(count=count, what=what)
 
 
 def now_iso(now: datetime) -> str:

@@ -63,7 +63,10 @@
     <string name="wake_log_empty">Todavía no ha despertado nada</string>
     <string name="wake_log_empty_hint">Cada vez que una rutina despierta, o no y por qué, queda aquí.</string>
     <string name="wake_by_time">Por su horario, las %1$s</string>
-    <string name="wake_by_time_missed">Por su horario, las %1$s (%2$d perdidas con tu Medra apagado)</string>
+    <plurals name="wake_by_time_missed">
+        <item quantity="one">Por su horario, las %1$s (%2$d perdida con tu Medra apagado)</item>
+        <item quantity="other">Por su horario, las %1$s (%2$d perdidas con tu Medra apagado)</item>
+    </plurals>
     <string name="wake_by_hand">La despertaste tú</string>
     <string name="wake_by_note_written">Se escribió la nota %1$s</string>
     <string name="wake_by_note_written_any">Se escribió una nota</string>

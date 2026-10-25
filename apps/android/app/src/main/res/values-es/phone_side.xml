@@ -12,7 +12,10 @@
     <string name="tool_deny">Nunca</string>
 
     <string name="signal_off_question">¿Borrar también lo que se guardó de %1$s?</string>
-    <string name="signal_off_keep_hint">Si lo guardas, se borra solo a los %1$d días.</string>
+    <plurals name="signal_off_keep_hint">
+        <item quantity="one">Si lo guardas, se borra solo al %1$d día.</item>
+        <item quantity="other">Si lo guardas, se borra solo a los %1$d días.</item>
+    </plurals>
     <string name="signal_off_remember">Recordar mi respuesta</string>
     <string name="signal_off_delete">Borrar</string>
     <string name="signal_off_keep">Guardar</string>

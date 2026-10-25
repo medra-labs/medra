@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_assistant_title" translatable="false">Home Assistant</string>
+    <string name="settings_home_assistant_summary">Your home\'s devices, for agents and routines</string>
+    <string name="settings_home_assistant_words">home assistant, home, lights, smart home, token, connect, connections</string>
+    <string name="home_assistant_hint">Your server talks to Home Assistant at its address with a long-lived access token. The token is kept encrypted on your server and is never shown again.</string>
+    <string name="home_assistant_url">Address</string>
+    <string name="home_assistant_url_hint">http://homeassistant.local:8123</string>
+    <string name="home_assistant_token">Access token</string>
+    <string name="home_assistant_token_hint">From your Home Assistant profile, under Security</string>
+    <string name="home_assistant_token_kept">Kept on your server. Type another one to change it.</string>
+    <string name="home_assistant_connect">Connect</string>
+    <string name="home_assistant_connecting">Connecting…</string>
+    <string name="home_assistant_connected_done">Connected</string>
+    <string name="home_assistant_connect_failed">Not connected</string>
+    <string name="home_assistant_state_on">Connected</string>
+    <string name="home_assistant_state_off">Not connected</string>
+    <string name="home_assistant_on_home">On your home network</string>
+    <string name="home_assistant_on_internet">Over the internet</string>
+    <string name="home_assistant_disconnect">Disconnect</string>
+    <string name="home_assistant_disconnect_confirm">Disconnect it</string>
+    <string name="home_assistant_cancel">Cancel</string>
+    <string name="home_assistant_unreachable">Your server did not answer.</string>
+    <string name="home_assistant_disconnect_failed">It was not disconnected.</string>
+    <string name="home_assistant_why_refused">Home Assistant did not take the token.</string>
+    <string name="home_assistant_why_unreachable">Your server cannot reach that address.</string>
+    <string name="home_assistant_why_missing">The token is missing.</string>
+    <string name="home_assistant_why_invalid">The address or the token is not valid.</string>
+    <string name="home_assistant_why_public_http">That address is on the internet: use its https address.</string>
+    <string name="home_assistant_why_not_home_assistant">That address does not answer as Home Assistant does.</string>
+    <string name="home_assistant_why_refused_address">Your server does not connect to that address.</string>
+    <string name="home_assistant_why_taken">That address is already another connection.</string>
+    <string name="home_assistant_why_no_key">Your server has no key to keep the token encrypted.</string>
+    <string name="home_assistant_why_other">It could not be connected.</string>
+</resources>
