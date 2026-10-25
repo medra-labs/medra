@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.ui.actions.ButtonSize
@@ -41,7 +43,7 @@ fun TitleWithNote(title: String, note: String?, modifier: Modifier = Modifier) {
   val motion = LocalMotion.current
   Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.headlineMedium)
+      Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
       if (!note.isNullOrBlank()) {
         MedraButton(
           { open = !open },

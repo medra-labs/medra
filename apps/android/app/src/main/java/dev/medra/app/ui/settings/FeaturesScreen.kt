@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,13 +90,18 @@ private fun FeatureCard(row: FeatureRow, byId: Map<String, FeatureRow>, state: F
     modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surfaceVariant).padding(horizontal = 14.dp, vertical = 10.dp).testTag("feature:${row.id}"),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // What the feature is for shows once its name is tapped (docs/DESIGN.md: a description once the row is open).
+    var about by androidx.compose.runtime.saveable.rememberSaveable(row.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val description = row.settings.firstOrNull()?.description?.takeIf { it.isNotBlank() }
+    Row(
+      Modifier.heightIn(min = 40.dp).then(if (description != null) Modifier.pressTone(RoundedCornerShape(12.dp), role = Role.Button) { about = !about } else Modifier),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
       FadingText(row.shown(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
       Meta(stringResource(if (row.on) R.string.features_on else R.string.features_off), Modifier.testTag("state:${row.id}"), color = if (row.on) colors.primary else colors.onSurfaceVariant)
     }
-    row.settings.firstOrNull()?.description?.takeIf { it.isNotBlank() }?.let {
-      Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 3)
-    }
+    if (about && description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     for (setting in row.settings) {
       if (controlOf(setting) == SettingControl.Switch) {
         val name = setting.shown()

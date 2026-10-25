@@ -82,8 +82,7 @@ private fun AboutPage(screen: TopBackScreen, title: String, hint: String, onBack
   val scroll = rememberScrollState()
   Column(modifier.fillMaxSize().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     TopBack(screen, onBack, Modifier.padding(top = 8.dp))
-    Text(title, Modifier.padding(start = 8.dp, top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-    Text(hint, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    dev.medra.app.ui.components.TitleWithNote(title, hint, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     content()
     Box(Modifier.heightIn(min = 24.dp))
   }
