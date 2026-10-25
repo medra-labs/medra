@@ -35,6 +35,8 @@ from medra.steps import FAILED as STEPS_FAILED
 from medra.steps import PREPARING, StepRunner
 from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, held, route
+from medra.wake.triggers import TRIGGERS, Sources, slots_of, triggers_of
+from medra.wake.triggers import due as latest_due
 
 log = logging.getLogger("medra")
 
@@ -145,6 +147,8 @@ class Waker:
         self.steps = steps or StepRunner(settings, lambda: {}, now=self.now)
         # The routines whose steps run now.
         self._stepping: set[str] = set()
+        # What a moment or a calendar trigger reads to know when it falls (wake/triggers.py); the server gives them.
+        self.sources = Sources(sun=lambda: (settings.routines.sun.latitude, settings.routines.sun.longitude) if settings.routines.sun.latitude is not None and settings.routines.sun.longitude is not None else None)
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -165,7 +169,7 @@ class Waker:
         every = self.routines.every()
         woken: list[dict[str, Any]] = []
         for routine in every:
-            if routine.schedule is None or routine.paused:
+            if routine.paused:
                 continue
             after = routine.since.astimezone(now.tzinfo)
             kept = state.get(routine.id)
@@ -174,10 +178,14 @@ class Waker:
                     after = max(after, datetime.fromisoformat(kept).astimezone(now.tzinfo))
                 except ValueError:
                     pass
-            slot, count = due_slot(cron_of(routine.schedule), after, now)
-            if slot is None:
+            found = self.due(routine, after, now)
+            if found is None:
                 continue
-            trigger = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
+            slot, count, by, given = found
+            trigger: dict[str, Any] = {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "missed": count - 1}
+            if by != "time":
+                # A moment or a calendar event: which kind, and what it gives a step ({{trigger.*}}).
+                trigger.update(by=by, detail={k: v for k, v in given.items() if k != "slot"})
             row = self._row(routine, trigger)
             verdict = self.consider(routine, trigger, row, missed=missed(self.settings, job_of(routine), now, slot, shorter(routine)))
             if verdict.then is Then.HOLD:
@@ -192,6 +200,29 @@ class Waker:
             # A routine that was deleted leaves no slot behind.
             self._save_state({k: v for k, v in state.items() if k in known})
         return woken
+
+    def due(self, routine: Routine, after: datetime, now: datetime) -> tuple[datetime, int, str, dict[str, str]] | None:
+        """The latest slot of any of [routine]'s scheduled triggers (wake/triggers.py) after [after] and not after [now]: the
+        slot, how many fell in between, the trigger's kind and what it gives a step. A time reads its cron, as before; a moment
+        or a calendar event reads its source back to `routines.look_back_hours`."""
+        start = max(after, now - timedelta(hours=self.settings.routines.look_back_hours))
+        best: tuple[datetime, int, str, dict[str, str]] | None = None
+        for trigger in triggers_of(routine):
+            if not TRIGGERS[trigger.kind].scheduled:
+                continue
+            if trigger.kind == "time" and trigger.schedule is not None:
+                slot, count = due_slot(cron_of(trigger.schedule), after, now)
+                given: dict[str, str] = {}
+            else:
+                slot, count, given = latest_due(slots_of(trigger, self.sources, start, now))
+            if slot is None:
+                continue
+            total = count + (best[1] if best else 0)
+            if best is None or slot > best[0]:
+                best = (slot, total, trigger.kind, given)
+            else:
+                best = (best[0], total, best[2], best[3])
+        return best
 
     async def run(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
         """The scheduler: a tick now (what was missed while the server was down), then one every `wake_tick_seconds`."""

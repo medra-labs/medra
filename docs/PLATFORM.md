@@ -349,10 +349,11 @@ needs, and how the card says it.
 | `notification` | Renfe posts one; with kept text, it contains «retraso» | the phone's listener | seconds for a watched app | notification access |
 | `event` | today's server events: a note, an app entry, a conversation ended, a visit ended, a routed notification | the server | none | as today |
 
-- **One scheduler.** `time`, `moment` and `calendar` all become slots in `schedule.py`'s `JOBS`. A `moment` asks its
-  source for the next one (`next_moment(trigger)`), and the slot is worked out again when the source changes (a new
-  night of the Despertador, a new calendar batch). Case 1 becomes `{"kind": "moment", "source": "alarm_clock",
-  "offset_min": -30}` and the template loses its stand-in cron.
+- **One scheduler.** `time`, `moment` and `calendar` all become slots of the routines' rows in `schedule.py`'s `JOBS`,
+  under the one catch-up rule. Each tick reads every scheduled trigger's slots from its source (`slots_of`), so a new
+  night of the Despertador or a new calendar batch moves the slot. Case 1 becomes `{"kind": "moment", "source":
+  "alarm_clock"}`, which falls when the Despertador's steps start (its wake time less its own lead), and the template
+  loses its stand-in cron.
 - **The phone watches only what is asked.** `GET /routines/watch` gives the phone the list `watched(routines)` works
   out: the places, Wi-Fi names, Bluetooth devices, apps and phone states some active routine listens to. The phone
   registers those geofences and receivers and nothing else, and sends a match at once (`POST /routines/fired`), outside

@@ -4134,5 +4134,37 @@
  "panel.max_days": {
   "title": "Días atrás como máximo",
   "description": "Cuántos días atrás cubre una lectura como mucho, en una app o en GET /panel/{view}."
+ },
+ "routines": {
+  "title": "Cuándo empiezan las rutinas",
+  "description": "Lo que pone en marcha una rutina, las comprobaciones de las que depende y lo que necesita antes de poder ejecutarse."
+ },
+ "routines.max_triggers": {
+  "title": "Máximo de comienzos por rutina",
+  "description": "Con cuántas cosas distintas puede empezar una misma rutina."
+ },
+ "routines.look_back_hours": {
+  "title": "Cuánto mira hacia atrás",
+  "description": "Hasta dónde busca el programador un momento o un evento del calendario con el que empieza una rutina, en horas. Un comienzo más antiguo que el margen de recuperación de la rutina se salta igualmente."
+ },
+ "routines.look_ahead_days": {
+  "title": "Cuánto mira hacia delante",
+  "description": "Hasta cuántos días por delante se busca el siguiente comienzo de una rutina para mostrarlo en su tarjeta."
+ },
+ "routines.sun": {
+  "title": "Sol",
+  "description": "Dónde se calcula el sol para el amanecer y el anochecer."
+ },
+ "routines.sun.latitude": {
+  "title": "Latitud",
+  "description": "La latitud de donde vive la persona, en grados. Sin ella, ninguna rutina puede empezar al amanecer o al anochecer."
+ },
+ "routines.sun.longitude": {
+  "title": "Longitud",
+  "description": "La longitud de donde vive la persona, en grados, positiva hacia el este."
+ },
+ "routines.words": {
+  "title": "Textos de las rutinas",
+  "description": "Cómo se le dicen a la persona los comienzos de una rutina, lo que necesita y dónde activarlo, por idioma; el inglés es el texto de reserva."
  }
 }

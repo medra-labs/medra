@@ -30,6 +30,8 @@ class Job:
 
 
 JOBS: tuple[Job, ...] = (
+    # A routine's slots: a time, a moment worked out from something else (the Despertador, the sun, an event) and a calendar
+    # event all fall here (wake/triggers.py), under the one catch-up rule.
     Job("routines", "wake_catch_up_hours", "wake/waker.py"),
     # A routine with fixed steps (medra/steps.py): a short window, since an alarm two hours late is no use.
     Job("steps", "steps.catch_up_hours", "wake/waker.py"),

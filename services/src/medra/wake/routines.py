@@ -1,8 +1,9 @@
 """Routines: what wakes an agent with nobody talking to it (docs/DECISIONS.md, "An agent can be woken in several ways").
 
 A routine belongs to one agent and has its own prompt, since it runs without a conversation's context, fixed steps the
-server runs with no model (medra/steps.py), or both: a wake is a wake. It wakes on a schedule, on events on the server,
-or both. A schedule is a cron expression or one of three simple forms (every day at a
+server runs with no model (medra/steps.py), or both: a wake is a wake. It wakes on any of its triggers (`when`,
+wake/triggers.py): a time, a moment worked out from something else, the calendar, events on the server. The older
+`schedule` and `events` still say a time and server events, and triggers_of reads them as triggers. A schedule is a cron expression or one of three simple forms (every day at a
 time, weekdays at a time, every few hours between two times); every form becomes a cron expression in `cron_of`, so one
 scheduler reads them all. Routines are kept with the agents, one JSON file per agent in `routines/` of the agents' folder.
 """
@@ -11,18 +12,19 @@ import json
 import re
 import secrets
 from datetime import datetime
-from enum import StrEnum
 from pathlib import Path
 from collections.abc import Callable
 from typing import Any, Literal
 
-from cronsim import CronSim, CronSimError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
+from medra.wake.admit import Problem, admit
+from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
-CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+__all__ = ["CLOCK", "MATCH_KEYS", "ROUTED", "SCHEDULE_KINDS", "EventKind", "Schedule", "Trigger", "cron_of", "triggers_of"]
+
 ROUTINE_ID = re.compile(r"^[a-z0-9]{1,24}$")
 
 
@@ -32,87 +34,6 @@ class RoutineError(Exception):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-class EventKind(StrEnum):
-    """The changes on the server an agent can be woken by."""
-
-    NOTE_WRITTEN = "note_written"  # a note was written or changed: {note}
-    APP_ENTRY = "app_entry"  # an entry was added in an app: {app}
-    CONVERSATION_ENDED = "conversation_ended"  # a turn the person started ended: {agent, conversation}
-    LIVE_APP_REFRESHED = "live_app_refreshed"  # a live app made its screen again: {app}
-    VISIT_ENDED = "visit_ended"  # the person left a place (learning/visit_events.py): {place, name, category, where, minutes, ...}
-    NOTIFICATION = "notification"  # a notification reached the person's phone (wake/router.py): {app, label, category}
-
-
-# What an event of each kind may be narrowed by. A rule names none (any) or some of them.
-MATCH_KEYS: dict[EventKind, tuple[str, ...]] = {
-    EventKind.NOTE_WRITTEN: ("note",),
-    EventKind.APP_ENTRY: ("app",),
-    EventKind.CONVERSATION_ENDED: ("agent",),
-    EventKind.LIVE_APP_REFRESHED: ("app",),
-    EventKind.VISIT_ENDED: ("place", "name", "category"),
-    EventKind.NOTIFICATION: ("app", "category"),
-}
-
-# The kinds the router scores against the agents (wake/router.py). A `routed` rule of one of them wakes its routine only
-# when the router sent the event to the routine's agent.
-ROUTED: frozenset[EventKind] = frozenset({EventKind.NOTIFICATION})
-
-
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-def _clock(value: str | None, field: str) -> tuple[int, int]:
-    found = CLOCK.match(value or "")
-    if not found:
-        raise ValueError(f"{field} must be a time as HH:MM")
-    return int(found.group(1)), int(found.group(2))
-
-
-# Every kind of schedule, in the order the phone offers them, with the fields each takes (Schedule).
-SCHEDULE_KINDS: dict[str, list[str]] = {"day": ["at"], "weekdays": ["at"], "hours": ["every", "start", "end"], "cron": ["cron"]}
-
-
-class Schedule(Strict):
-    """When a routine wakes. `day` and `weekdays` take `at`; `hours` takes `every` hours from `start` to `end`, both included;
-    `cron` takes a five-field cron expression in the server's time zone."""
-
-    kind: Literal["day", "weekdays", "hours", "cron"]
-    at: str | None = None
-    every: int | None = Field(default=None, ge=1, le=23)
-    start: str | None = None
-    end: str | None = None
-    cron: str | None = Field(default=None, max_length=120)
-
-    @model_validator(mode="after")
-    def _check(self) -> "Schedule":
-        cron_of(self)
-        return self
-
-
-def cron_of(schedule: Schedule) -> str:
-    """The cron expression a schedule stands for. Every form goes through here, so the scheduler reads only cron."""
-    if schedule.kind in ("day", "weekdays"):
-        hour, minute = _clock(schedule.at, "at")
-        return f"{minute} {hour} * * {'*' if schedule.kind == 'day' else '1-5'}"
-    if schedule.kind == "hours":
-        if not schedule.every:
-            raise ValueError("every must say how many hours")
-        first, minute = _clock(schedule.start, "start")
-        last, last_minute = _clock(schedule.end, "end")
-        if (last, last_minute) < (first, minute):
-            raise ValueError("end must come after start")
-        return f"{minute} {first}-{last}/{schedule.every} * * *"
-    expression = (schedule.cron or "").strip()
-    if len(expression.split()) != 5:
-        raise ValueError("cron must have five fields: minute, hour, day of month, month, day of week")
-    try:
-        CronSim(expression, datetime(2026, 1, 1))
-    except CronSimError as error:
-        raise ValueError(f"cron is not valid: {error}") from error
-    return expression
 
 
 class EventRule(Strict):
@@ -140,6 +61,9 @@ class Routine(Strict):
     name: str = Field(min_length=1, max_length=80)
     # What its model turn is told. A routine has a prompt, steps or both.
     prompt: str | None = None
+    # What starts it: any of these triggers (wake/triggers.py). `schedule` and `events` are the older way to say a time
+    # and server events; triggers_of reads all three.
+    when: list[Trigger] = Field(default_factory=list)
     schedule: Schedule | None = None
     events: list[EventRule] = Field(default_factory=list)
     paused: bool = False
@@ -168,6 +92,7 @@ class RoutineChange(Strict):
 
     name: str | None = None
     prompt: str | None = None
+    when: list[Trigger] | None = None
     schedule: Schedule | None = None
     events: list[EventRule] | None = None
     paused: bool | None = None
@@ -205,10 +130,12 @@ def listens(routine: Routine, event: Event) -> bool:
     for a `routed` rule, the router sent the event to the routine's agent."""
     if event.by is not None:
         return False
-    for rule in routine.events:
+    for rule in triggers_of(routine):
+        if rule.kind != "event":
+            continue
         if rule.routed and routine.agent not in (event.routed or []):
             continue
-        if rule.kind is event.kind and all(event.detail.get(k, "").casefold() == v.casefold() for k, v in rule.match.items()):
+        if rule.event is event.kind and all(event.detail.get(k, "").casefold() == v.casefold() for k, v in rule.match.items()):
             return True
     return False
 
@@ -251,6 +178,8 @@ class RoutineBook:
         # only what steps must be whatever the tools is checked.
         self.tools: Callable[[], dict[str, Any]] | None = None
         self.permission: Callable[[str, Any, dict[str, Any]], Any] | None = None
+        # Whether the person has each thing a trigger needs on now (wake/admit.py, `access`). Unset, nothing is asked.
+        self.access: Callable[[str], bool] | None = None
 
     def _file(self, agent: str) -> Path:
         # In a folder of their own, so the agents' folder still holds only manifests.
@@ -286,8 +215,10 @@ class RoutineBook:
         temporary.replace(file)
 
     def _checked(self, routine: Routine) -> Routine:
-        if routine.schedule is None and not routine.events:
-            raise RoutineError("a routine needs a schedule, an event or both")
+        if not triggers_of(routine):
+            raise RoutineError("a routine needs something that starts it: when, a schedule or an event")
+        if len(routine.when) > self.settings.routines.max_triggers:
+            raise RoutineError("the routine starts on too many things")
         if not routine.prompt and not routine.steps:
             raise RoutineError("a routine needs a prompt, steps or both")
         if len(routine.prompt or "") > self.settings.routine_prompt_max_chars or len((routine.prepare.prompt if routine.prepare else None) or "") > self.settings.routine_prompt_max_chars:
@@ -309,7 +240,17 @@ class RoutineBook:
                 raise RoutineError(why)
         if len(routine.events) > self.settings.routine_max_events:
             raise RoutineError("the routine listens to too many events")
+        if not routine.paused and self.access is not None:
+            # What it needs is asked now (wake/admit.py): a routine that cannot run yet is kept only as a draft.
+            problems = admit(routine, self.access)
+            if problems:
+                said = [p.shown(self.settings, self.settings.language)["text"] for p in problems]
+                raise RoutineError("it cannot be activated yet: " + "; ".join(dict.fromkeys(said)), 409)
         return routine
+
+    def problems(self, routine: Routine) -> list[Problem]:
+        """What keeps [routine] from being activated now (wake/admit.py), for the card."""
+        return admit(routine, self.access or (lambda need: True))
 
     def create(self, agent: str, change: RoutineChange, proposed: bool = False) -> Routine:
         """A new routine. [proposed]: an agent proposes it (routine_propose), so it is kept paused until the person
@@ -325,6 +266,7 @@ class RoutineBook:
                 agent=agent,
                 name=(change.name or "").strip(),
                 prompt=(change.prompt or "").strip() or None,
+                when=change.when or [],
                 schedule=change.schedule,
                 events=change.events or [],
                 paused=bool(change.paused) or proposed,
@@ -353,10 +295,13 @@ class RoutineBook:
             values[key] = value.strip() if isinstance(value, str) else value
         if "prompt" in given:
             values["prompt"] = values["prompt"] or None
-        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect")):
+        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect"), ("when", []), ("events", [])):
             if key in given and given[key] is None:
                 values[key] = empty
-        if "schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None):
+        if ("schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None)) or (
+            "when" in given and [Trigger.model_validate(x) for x in given["when"] or []] != old.when
+        ):
+            # A new start is a new beginning: slots before it never count as missed.
             values["since"] = self._now().isoformat()
         if old.paused and given.get("paused") is False:
             # Coming back from a pause is a new start: what was missed while paused is not made up for.

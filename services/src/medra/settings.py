@@ -2652,6 +2652,99 @@ class Steps(Strict):
     app_runs: int = Field(default=5, ge=1, description="How many of a routine's last runs an app reads with medra.routines.runs.")
 
 
+def _routine_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "schedule.day": "Every day at {at}",
+            "schedule.weekdays": "On weekdays at {at}",
+            "schedule.hours": "Every {every} h from {start} to {end}",
+            "schedule.cron": "On the schedule {cron}",
+            "moment.alarm_clock": "When the Despertador starts",
+            "moment.sunrise": "At sunrise",
+            "moment.sunset": "At sunset",
+            "moment.calendar": "At an event of {match}",
+            "offset.before": "{minutes} min before",
+            "offset.after": "{minutes} min after",
+            "calendar.start": "When an event of {match} starts",
+            "calendar.end": "When an event of {match} ends",
+            "calendar.while": "While an event of {match} lasts",
+            "calendar.any": "your calendar",
+            "trigger.place": "When you arrive at or leave a place",
+            "trigger.phone": "When something changes on your phone",
+            "trigger.notification": "When a notification reaches your phone",
+            "trigger.event": "When something happens in Medra",
+            "late.none": "On time",
+            "late.calendar": "As late as the calendar your phone last sent",
+            "late.minutes": "Up to a few minutes late",
+            "late.seconds": "Within seconds",
+            "need.calendar": "Medra needs to read your calendar",
+            "need.alarm_clock": "The Despertador needs to be on",
+            "need.sun_place": "Medra needs to know where you live to work out the sun",
+            "need.home_assistant": "Medra needs your Home Assistant connected",
+            "need.location": "Medra needs your location",
+            "need.notifications": "Medra needs to read your notifications",
+            "where.signals": "Turn it on in what Medra learns about you",
+            "where.settings": "Set it in Avanzado",
+            "where.alarm_clock": "Turn it on in the Despertador",
+            "where.home_assistant": "Connect it in Ajustes, Home Assistant",
+            "problem.not_built": "Medra cannot start a routine on this yet",
+        },
+        "es": {
+            "schedule.day": "Cada día a las {at}",
+            "schedule.weekdays": "Los días laborables a las {at}",
+            "schedule.hours": "Cada {every} h de {start} a {end}",
+            "schedule.cron": "Según el horario {cron}",
+            "moment.alarm_clock": "Cuando empieza el Despertador",
+            "moment.sunrise": "Al amanecer",
+            "moment.sunset": "Al anochecer",
+            "moment.calendar": "A la hora de un evento de {match}",
+            "offset.before": "{minutes} min antes",
+            "offset.after": "{minutes} min después",
+            "calendar.start": "Cuando empiece un evento de {match}",
+            "calendar.end": "Cuando acabe un evento de {match}",
+            "calendar.while": "Mientras dure un evento de {match}",
+            "calendar.any": "tu calendario",
+            "trigger.place": "Al llegar a un lugar o al salir de él",
+            "trigger.phone": "Cuando algo cambia en tu móvil",
+            "trigger.notification": "Cuando llega una notificación a tu móvil",
+            "trigger.event": "Cuando pasa algo en Medra",
+            "late.none": "A su hora",
+            "late.calendar": "Con el retraso del último calendario que envió el móvil",
+            "late.minutes": "Hasta unos minutos tarde",
+            "late.seconds": "En segundos",
+            "need.calendar": "Medra necesita leer tu calendario",
+            "need.alarm_clock": "El Despertador tiene que estar activado",
+            "need.sun_place": "Medra necesita saber dónde vives para calcular el sol",
+            "need.home_assistant": "Medra necesita tu Home Assistant conectado",
+            "need.location": "Medra necesita tu ubicación",
+            "need.notifications": "Medra necesita leer tus notificaciones",
+            "where.signals": "Actívalo en lo que Medra aprende de ti",
+            "where.settings": "Ponlo en Avanzado",
+            "where.alarm_clock": "Actívalo en el Despertador",
+            "where.home_assistant": "Conéctalo en Ajustes, Home Assistant",
+            "problem.not_built": "Medra todavía no sabe empezar una rutina con esto",
+        },
+    }
+
+
+class RoutineSun(Strict):
+    """Where the sun is worked out for a routine that starts at sunrise or sunset (wake/triggers.py)."""
+
+    latitude: float | None = Field(default=None, ge=-90, le=90, description="The latitude of where the person lives, in degrees. Unset, no routine can start at sunrise or sunset.")
+    longitude: float | None = Field(default=None, ge=-180, le=180, description="The longitude of where the person lives, in degrees, east positive.")
+
+
+class Routines(Strict):
+    """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
+    "Routines for many people")."""
+
+    max_triggers: int = Field(default=8, ge=1, description="How many things one routine may start on.")
+    look_back_hours: float = Field(default=48.0, gt=0, description="How far back the scheduler looks for a moment or a calendar event a routine starts on, in hours. A start older than the routine's catch-up window is skipped anyway.")
+    look_ahead_days: int = Field(default=7, ge=1, le=60, description="How far ahead the next start of a routine is looked for, in days, to show it on the card.")
+    sun: RoutineSun = Field(default_factory=RoutineSun, description="Where the sun is worked out for sunrise and sunset.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
+
+
 PANEL_VIEWS = ("sleep", "workouts", "code", "home", "correlations")
 
 
@@ -3053,6 +3146,7 @@ class Settings(Strict):
     alarm_clock: AlarmClock = Field(default_factory=AlarmClock, description="The Despertador: tomorrow's wake time, worked out each evening from the calendar and the sleep learned.")
     backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
     steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
+    routines: Routines = Field(default_factory=Routines, description="What starts a routine, the checks it runs only if, and what it needs before it may run.")
     home_assistant: HomeAssistant = Field(default_factory=HomeAssistant, description="The person's Home Assistant as one of their own hosts, with its token kept once in the vault.")
     panel: Panel = Field(default_factory=Panel, description="The person's own figures as apps: sleep, workouts, code, home and correlations (apps/panel.py).")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")

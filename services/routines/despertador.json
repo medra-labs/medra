@@ -20,7 +20,7 @@
     "goals_note": {"about": "The note with the person's goals, one vision line each; the speech only lets their direction be felt.", "default": "Goals"},
     "speech_prompt": {"about": "What the routine's model turn is told to write the speech. It ends with routine_prepare(\"speech\", text).", "default": "Write the short good-morning that the TV will say aloud to ${person_name} when they wake up, in ${language}. First read what you need: how they slept last night (learning_read), today's weather where they live (weather_forecast: now, the low and the high), today's events in their calendar (learning_read), and the vision line of each of their goals in the note \"${goals_note}\", which is background only. Three or four warm sentences with some body: greet them by name, say how long they slept as a plain fact and move on, say what day it is, and give the weather in a useful way, so they know what to expect and how many layers to wear, without naming a specific garment. Never use the sleep as a reason to slow down, and never say so. Close with a brief, real push, as a friend would say it, not a coach: nothing cheesy, epic or poster-like, and never quote their goals literally; at most let their direction be felt. Never tell them to take it easy. Do not mention their calendar, and do not give them tasks. Concrete and natural, no metaphors, no stock phrases, no dashes, different every day. Then keep only the text with routine_prepare(\"speech\", text)."},
     "speech_default": {"about": "What the TV says when the speech is not written in time. It may hold {{wake.time}}.", "default": "Good morning. It is {{wake.time}}."},
-    "start_cron": {"about": "When the steps start, as a cron expression. Until a routine can start at the Despertador's own time each night, this is a fixed time.", "default": "30 6 * * 1-5"},
+    "start_offset_minutes": {"about": "Minutes after the Despertador's start (its wake time less `alarm_clock.after_sleep.start_lead_minutes`) when the steps start; negative is before it.", "default": 0},
     "catch_up_minutes": {"about": "A start missed while the server was down still runs if it is at most this many minutes late.", "default": 20}
   },
   "needs": {
@@ -33,7 +33,7 @@
     "paused": true,
     "quiet": "ignore",
     "catch_up_minutes": "${catch_up_minutes}",
-    "schedule": {"kind": "cron", "cron": "${start_cron}"},
+    "when": [{"kind": "moment", "source": "alarm_clock", "offset_min": "${start_offset_minutes}"}],
     "prepare": {"key": "speech", "prompt": "${speech_prompt}", "at_offset_min": "${speech_offset_minutes}"},
     "steps": [
       {"kind": "call", "tool": "net_send", "args": {"url": "${home_assistant_url}/api/services/script/turn_on", "method": "POST", "body": {"entity_id": "${sunrise_script}", "variables": "${sunrise_variables}"}}, "timeout_s": 10, "retries": 1, "on_fail": "continue"},

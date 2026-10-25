@@ -31,7 +31,7 @@ from medra.apps.versions import authored
 from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
-from medra.home_assistant import Home, add_home_assistant_routes
+from medra.home_assistant import Home, add_home_assistant_routes, the_connection
 from medra.net_api import add_network_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import ALWAYS, NEVER, Approvals
@@ -95,6 +95,7 @@ from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts
 from medra.notify.book import clip
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
+from medra.wake.admit import access
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
@@ -713,6 +714,11 @@ def create_app(
     # The Despertador (medra/alarm_clock.py): each evening tomorrow's wake time, kept; in this batch it never fires.
     alarm_clock = AlarmClock(settings, learner, waker.now)
     learner.alarm_clock = alarm_clock
+    # A routine may start at the Despertador's hour or on the phone's calendar (wake/triggers.py), and what each trigger
+    # needs is asked when it is activated (wake/admit.py).
+    waker.sources.nights = alarm_clock.nights
+    waker.sources.calendar = learner.calendar
+    routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None)
     # When tonight's alarm changes (a new evening, a check marking it), the phone is told to read it again.
     alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
     # The Despertador app reads the plan through its view (apps/alarm.py) and changes the next morning with alarm_clock_set.

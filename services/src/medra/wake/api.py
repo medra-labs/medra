@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from cronsim import CronSim
@@ -15,6 +15,7 @@ from medra.steps import Step
 from medra.wake.plan import last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
+from medra.wake.triggers import TRIGGER_KINDS, TRIGGERS, Sources, said, slots_of, triggers_of
 from medra.wake.waker import Waker, quiet
 
 
@@ -41,15 +42,25 @@ def add_away_routes(app: FastAPI, world_in: Callable[[str | None], World], seen:
         return {"ok": True}
 
 
-def next_slot(routine: Routine, now: datetime, quiet_hours: str | None) -> str | None:
-    """When the routine's schedule wakes it next, after any quiet hours. None without a schedule or while it is paused."""
-    if routine.schedule is None or routine.paused:
+def next_slot(routine: Routine, now: datetime, quiet_hours: str | None, sources: Sources | None = None, look_ahead_days: int = 7) -> str | None:
+    """When one of the routine's scheduled triggers wakes it next, after any quiet hours (unless it ignores them). A time
+    looks as far as its cron goes; a moment or a calendar event [look_ahead_days] ahead, from [sources]. None without one,
+    or while it is paused."""
+    if routine.paused:
         return None
     start = max(now, routine.since.astimezone(now.tzinfo))
-    for i, slot in enumerate(CronSim(cron_of(routine.schedule), start)):
-        if not quiet(slot, quiet_hours) or i > 2000:
-            return slot.isoformat(timespec="minutes")
-    return None
+    hush = None if routine.steps and routine.quiet == "ignore" else quiet_hours
+    found: list[datetime] = []
+    for trigger in triggers_of(routine):
+        if trigger.kind == "time" and trigger.schedule is not None:
+            for i, slot in enumerate(CronSim(cron_of(trigger.schedule), start)):
+                if not quiet(slot, hush) or i > 2000:
+                    found.append(slot)
+                    break
+        elif TRIGGERS[trigger.kind].scheduled and sources is not None:
+            later = [slot for slot, _ in slots_of(trigger, sources, start, start + timedelta(days=look_ahead_days)) if not quiet(slot, hush)]
+            found += later[:1]
+    return min(found).isoformat(timespec="minutes") if found else None
 
 
 def add_wake_routes(
@@ -81,7 +92,10 @@ def add_wake_routes(
             **routine.model_dump(mode="json", exclude={"since"}),
             "cron": cron_of(routine.schedule) if routine.schedule else None,
             "advanced": advanced(routine.schedule.kind if routine.schedule else None),
-            "next": next_slot(routine, waker.now(), waker.settings.wake_quiet_hours),
+            "next": next_slot(routine, waker.now(), waker.settings.wake_quiet_hours, waker.sources, waker.settings.routines.look_ahead_days),
+            # Each of its triggers as the card's "Cuándo" says it, and what keeps it from being activated (wake/admit.py).
+            "when_said": [said(t, waker.settings, lang) for t in triggers_of(routine)],
+            "problems": [p.shown(waker.settings, lang) for p in routines.problems(routine)],
             "last": last,
             # The plan card and its one line after it runs (wake/plan.py), for a routine with steps.
             "plan": plan(routine, lang) if plan is not None else None,

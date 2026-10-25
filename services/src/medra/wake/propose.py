@@ -13,7 +13,7 @@ from medra.tools.registry import CALLING, Failed, Said, ToolEntry, define
 from medra.wake.routines import RoutineBook, RoutineError, change_of
 
 # What a proposal may carry: the routine's own fields, never `paused` or `proposed`.
-FIELDS = ("name", "prompt", "schedule", "events", "steps", "fallback", "prepare", "quiet", "catch_up_minutes", "away")
+FIELDS = ("name", "prompt", "when", "schedule", "events", "steps", "fallback", "prepare", "quiet", "catch_up_minutes", "away")
 
 
 def propose_tools(routines: RoutineBook) -> list[ToolEntry]:
@@ -39,12 +39,15 @@ def propose_tools(routines: RoutineBook) -> list[ToolEntry]:
         define(
             "routine_propose",
             {"en": "Proposing a routine", "es": "Proponiendo una rutina"},
-            "Propose a routine of fixed steps the server runs with no model: `name`, a `schedule` ({kind: day|weekdays, "
-            "at: HH:MM}) or `events`, `steps` (each {kind: call|check|wait, ...}), and optionally `fallback`, `prepare` "
+            "Propose a routine of fixed steps the server runs with no model: `name`, what starts it in `when` (a list, any "
+            "of them starts it: {kind: time, schedule: {kind: day|weekdays, at: HH:MM}}, {kind: moment, source: "
+            "alarm_clock|sunrise|sunset|calendar, offset_min, match: {calendar, title}}, {kind: calendar, match: {calendar, "
+            "title}, edge: start|end} or {kind: calendar, match, while: true}), or the older `schedule` or `events`, `steps` (each {kind: call|check|wait, ...}), and optionally `fallback`, `prepare` "
             "and `prompt`. It is kept off: the person activates it or not. Never say it is on.",
             {
                 "name": {"type": "string", "maxLength": 80},
                 "prompt": {"type": "string"},
+                "when": {"type": "array", "items": {"type": "object"}},
                 "schedule": {"type": "object"},
                 "events": {"type": "array", "items": {"type": "object"}},
                 "steps": {"type": "array", "items": {"type": "object"}},
