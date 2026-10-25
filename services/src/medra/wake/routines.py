@@ -223,6 +223,8 @@ class RoutineBook:
             raise RoutineError("a routine needs something that starts it: when, a schedule or an event")
         if len(routine.when) > self.settings.routines.max_triggers:
             raise RoutineError("the routine starts on too many things")
+        if any((t.for_min or 0) > self.settings.routines.home.for_max_minutes for t in routine.when):
+            raise RoutineError(f"a change at home holds at most {self.settings.routines.home.for_max_minutes} minutes before it starts a routine")
         if not routine.prompt and not routine.steps:
             raise RoutineError("a routine needs a prompt, steps or both")
         if len(routine.prompt or "") > self.settings.routine_prompt_max_chars or len((routine.prepare.prompt if routine.prepare else None) or "") > self.settings.routine_prompt_max_chars:

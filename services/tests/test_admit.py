@@ -18,6 +18,7 @@ SAMPLES: dict[str, list[dict]] = {
     "place": [{"kind": "place", "match": {"place": "Gimnasio"}, "edge": "arrive"}],
     "phone": [{"kind": "phone", "match": {"state": "charging"}}],
     "notification": [{"kind": "notification", "match": {"app": "Renfe", "contains": "retraso"}}],
+    "home": [{"kind": "home", "entity": "sensor.living_humidity", "above": 70, "for_min": 30}, {"kind": "home", "entity": "binary_sensor.front_door", "to": "on"}, {"kind": "home", "entity": "person.ana"}],
     "event": [{"kind": "event", "event": "app_entry", "match": {"app": "agua"}}],
 }
 

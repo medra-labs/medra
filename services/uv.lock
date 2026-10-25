@@ -1096,6 +1096,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "segno" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -1130,6 +1131,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.6" },
     { name = "segno", specifier = ">=1.6.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
+    { name = "websockets", specifier = ">=15" },
 ]
 provides-extras = ["search"]
 

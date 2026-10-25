@@ -40,6 +40,7 @@ def build_tools(
     pusher: Pusher | None = None,
     conversation_exists: Callable[[str], bool] | None = None,
     memory: MemoryBook | None = None,
+    heard: Callable[[str, str], None] | None = None,
 ) -> dict[str, ToolEntry]:
     """Every tool this backend can run, by name: one registry for agents and apps. Each has only the ones it lists, as the person grants them.
     [signals] is told what the tools change that can wake an agent (a note written). With [provider_of], agents can also
@@ -59,6 +60,8 @@ def build_tools(
         vault=vault.host_headers,
         max_body_bytes=settings.net_send_max_body_bytes,
         mask_min_chars=settings.net_mask_min_chars,
+        # Told what each change sent brought back: the server's own changes in Home Assistant (wake/home.py).
+        heard=heard,
     )
     if settings.web_enabled:
         entries += web_tools(settings)

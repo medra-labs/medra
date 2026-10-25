@@ -267,42 +267,54 @@ class Waker:
             if produced:
                 self.gate.produced(self._deciding.get(event.by), produced)
             return []
-        now = self.now()
         woken = []
         for routine in route(event, self.routines.every()):
-            last = self._last_event.get(routine.id)
-            cooling = last is not None and (now - last).total_seconds() < self.settings.wake_event_cooldown_seconds
             trigger = {"kind": "event", "event": event.kind.value, "detail": event.detail, **({"routing": routing.context()} if routing is not None else {})}
-            try:
-                loop = asyncio.get_running_loop()
-            except RuntimeError:  # no loop: nothing can run now
-                loop = None
-            row = self._row(routine, trigger)
-            occasion = last.isoformat() if cooling and last else now.date().isoformat()
-            if routine.only_if is not None and loop is not None and self._would_go(routine, trigger, cooling=cooling):
-                # Its checks need reading first: decided in a task of its own, before anything runs.
-                self._last_event[routine.id] = now
+            if self._event_wake(routine, trigger):
                 woken.append(routine)
-                task = loop.create_task(self._guarded(routine, trigger, row, cooling, occasion), context=contextvars.Context())
-                self._tasks.add(task)
-                task.add_done_callback(self._tasks.discard)
-                continue
-            # Decided now, and its row written now, so a burst for two routines of one agent counts the first in the cap.
-            verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=occasion)
-            if verdict.then is Then.DROP:
-                continue
+        return woken
+
+    def fire(self, routine: Routine, detail: dict[str, str]) -> bool:
+        """A change at home started [routine] (wake/home.py): the same wake as an event on the server, through the same
+        gate, cooldown and checks. Whether it woke."""
+        if held(routine, "event") is not None:
+            return False
+        return self._event_wake(routine, {"kind": "event", "event": "home", "detail": dict(detail)})
+
+    def _event_wake(self, routine: Routine, trigger: dict[str, Any]) -> bool:
+        """One routine woken by something that happened: decided now (or, with checks to read, in a task of its own) and
+        started in a task of its own. Whether it counts as woken (a drop does not)."""
+        now = self.now()
+        last = self._last_event.get(routine.id)
+        cooling = last is not None and (now - last).total_seconds() < self.settings.wake_event_cooldown_seconds
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:  # no loop: nothing can run now
+            loop = None
+        row = self._row(routine, trigger)
+        occasion = last.isoformat() if cooling and last else now.date().isoformat()
+        if routine.only_if is not None and loop is not None and self._would_go(routine, trigger, cooling=cooling):
+            # Its checks need reading first: decided in a task of its own, before anything runs.
             self._last_event[routine.id] = now
-            woken.append(routine)
-            if loop is None:
-                continue
-            if verdict.then is not Then.GO:
-                self._skip_row(row, verdict)
-                continue
-            row = self._running(row, verdict)
-            task = loop.create_task(self._start(routine, row), context=contextvars.Context())
+            task = loop.create_task(self._guarded(routine, trigger, row, cooling, occasion), context=contextvars.Context())
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
-        return woken
+            return True
+        # Decided now, and its row written now, so a burst for two routines of one agent counts the first in the cap.
+        verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=occasion)
+        if verdict.then is Then.DROP:
+            return False
+        self._last_event[routine.id] = now
+        if loop is None:
+            return True
+        if verdict.then is not Then.GO:
+            self._skip_row(row, verdict)
+            return True
+        row = self._running(row, verdict)
+        task = loop.create_task(self._start(routine, row), context=contextvars.Context())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return True
 
     # --- one wake --------------------------------------------------------------------------------------------------
 

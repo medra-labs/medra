@@ -22,6 +22,8 @@ dependencies = [
   "python-multipart>=0.0.32",
   "scikit-learn>=1.6",
   "numpy>=2",
+  # Listening to Home Assistant for routines that start on a change at home (medra/wake/home.py).
+  "websockets>=15",
 ]
 
 [project.optional-dependencies]

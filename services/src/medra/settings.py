@@ -626,6 +626,7 @@ class PromptTexts(Strict):
             "live_app_refreshed": "because the live app {app} was refreshed",
             "visit_ended": "because the person left a place ({where}) after {minutes} min",
             "notification": "because a notification from {label} reached the person's phone",
+            "home": "because {name} in the person's home changed to {state}",
         },
         description="Why a routine woke, by event kind, as the model is told. Its {fields} are the event's detail.",
     )
@@ -1832,6 +1833,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "rule.interrupt": "You usually prefer fewer interruptions at this time",
             "rule.guard": "One of the checks it runs only if did not hold",
             "rule.unknown": "Medra could not read what it checks, so it did not guess",
+            "event.home": "something changed at home",
             "decision.go": "It went ahead",
             "decision.skip": "It did not go ahead",
             "decision.hold": "It waited for the quiet hours to end",
@@ -1886,6 +1888,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "rule.interrupt": "A esta hora sueles preferir que te interrumpan menos",
             "rule.guard": "No se cumplía una de las condiciones de las que depende",
             "rule.unknown": "Medra no pudo leer lo que comprueba y no ha querido adivinar",
+            "event.home": "algo cambió en casa",
             "decision.go": "Siguió adelante",
             "decision.skip": "No siguió adelante",
             "decision.hold": "Esperó a que acabaran las horas de silencio",
@@ -2755,6 +2758,13 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "try.holds": "It would have run",
             "try.held": "It would not have run: {guard}",
             "try.unknown": "It would not have run: Medra could not read {facts}",
+            "home.to": "When {entity} becomes {to}",
+            "home.above": "When {entity} goes above {above}",
+            "home.below": "When {entity} goes below {below}",
+            "home.between": "When {entity} is between {above} and {below}",
+            "home.any": "When {entity} changes",
+            "home.attribute": "{attribute} of {entity}",
+            "home.for": "for {minutes} min",
         },
         "es": {
             "schedule.day": "Cada día a las {at}",
@@ -2853,6 +2863,13 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "try.holds": "Se habría hecho",
             "try.held": "No se habría hecho: {guard}",
             "try.unknown": "No se habría hecho: Medra no pudo leer {facts}",
+            "home.to": "Cuando {entity} pase a {to}",
+            "home.above": "Cuando {entity} suba de {above}",
+            "home.below": "Cuando {entity} baje de {below}",
+            "home.between": "Cuando {entity} esté entre {above} y {below}",
+            "home.any": "Cuando {entity} cambie",
+            "home.attribute": "{attribute} de {entity}",
+            "home.for": "durante {minutes} min",
         },
     }
 
@@ -2874,6 +2891,18 @@ class RoutineFacts(Strict):
     weather_place: str = Field(default="", max_length=120, description="The place the weather is read for, as a town's name. Empty, a routine cannot check the weather.")
 
 
+class RoutineHome(Strict):
+    """How the server listens to Home Assistant for a routine that starts on a change at home (wake/home.py)."""
+
+    on: bool = Field(default=True, description="Whether the server listens to Home Assistant's changes while some active routine starts on one. Off, no routine starts on a change at home.")
+    tick_seconds: float = Field(default=5.0, gt=0, description="How often, while listening, it looks whether a change held long enough and which entities the routines watch, in seconds.")
+    reconnect_seconds: float = Field(default=5.0, gt=0, description="How long it waits before connecting again after the connection drops, in seconds; it doubles each time it fails again.")
+    reconnect_max_seconds: float = Field(default=300.0, gt=0, description="The longest wait between two tries to connect again, in seconds.")
+    echo_wait_seconds: float = Field(default=2.0, ge=0, description="How long a change waits before it starts a routine, in seconds, so a change the server itself caused is known as its own and starts nothing.")
+    echo_keep: int = Field(default=500, ge=10, description="How many of the changes the server caused it remembers, to tell them from the person's.")
+    for_max_minutes: int = Field(default=720, ge=1, description="The longest a change may have to hold before it starts a routine (\"durante N minutos\"), in minutes.")
+
+
 class Routines(Strict):
     """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
     "Routines for many people")."""
@@ -2883,6 +2912,7 @@ class Routines(Strict):
     look_ahead_days: int = Field(default=7, ge=1, le=60, description="How far ahead the next start of a routine is looked for, in days, to show it on the card.")
     sun: RoutineSun = Field(default_factory=RoutineSun, description="Where the sun is worked out for sunrise and sunset.")
     facts: RoutineFacts = Field(default_factory=RoutineFacts, description="What a routine's checks and read steps read.")
+    home: RoutineHome = Field(default_factory=RoutineHome, description="How the server listens to Home Assistant for routines that start on a change at home.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
 
 

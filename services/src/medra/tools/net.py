@@ -48,7 +48,10 @@ def net_tools(
     resolver: Resolver | None = None,
     max_body_bytes: int = 100_000,
     mask_min_chars: int = 8,
+    heard: Callable[[str, str], None] | None = None,
 ) -> list[ToolEntry]:
+    """[heard] is told the address and the answer of every change sent that went through, so what the server itself
+    caused can be told apart (wake/home.py, EchoBook)."""
     net = Net(timeout, max_bytes, max_body_bytes, mask_min_chars, hosts, secrets, vault, resolver, transport)
 
     def method_of(args: dict[str, Any]) -> str:
@@ -61,7 +64,14 @@ def net_tools(
         method = method_of(args)
         if method not in WRITE:
             return Failed("The method must be POST, PUT, PATCH or DELETE.")
-        return await net.call(method, str(args.get("url", "")), args.get("body"))
+        url = str(args.get("url", ""))
+        answer = await net.call(method, url, args.get("body"))
+        if heard is not None and not isinstance(answer, Failed):
+            try:
+                heard(url, answer)
+            except Exception:  # hearing the answer never changes it
+                pass
+        return answer
 
     def send_scope(args: dict[str, Any]) -> str | None:
         return net.grant(method_of(args), str(args.get("url", ""))) if method_of(args) in WRITE else None

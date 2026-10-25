@@ -4178,5 +4178,37 @@
  "routines.facts.weather_place": {
   "title": "Lugar del tiempo",
   "description": "El lugar del que se lee el tiempo, por el nombre de la localidad. Vacío, una rutina no puede comprobar el tiempo."
+ },
+ "routines.home": {
+  "title": "Cambios en casa",
+  "description": "Cómo escucha el servidor a Home Assistant para las rutinas que empiezan con un cambio en casa."
+ },
+ "routines.home.on": {
+  "title": "Escuchar a Home Assistant",
+  "description": "Si el servidor escucha los cambios de Home Assistant mientras alguna rutina activa empieza con uno. Apagado, ninguna rutina empieza con un cambio en casa."
+ },
+ "routines.home.tick_seconds": {
+  "title": "Cada cuánto mira",
+  "description": "Cada cuánto, mientras escucha, mira si un cambio ya ha durado lo suficiente y qué dispositivos vigilan las rutinas, en segundos."
+ },
+ "routines.home.reconnect_seconds": {
+  "title": "Espera para reconectar",
+  "description": "Cuánto espera antes de volver a conectar cuando se corta la conexión, en segundos; se duplica cada vez que vuelve a fallar."
+ },
+ "routines.home.reconnect_max_seconds": {
+  "title": "Espera máxima para reconectar",
+  "description": "Lo más que espera entre dos intentos de volver a conectar, en segundos."
+ },
+ "routines.home.echo_wait_seconds": {
+  "title": "Espera ante un cambio",
+  "description": "Cuánto espera un cambio antes de poner en marcha una rutina, en segundos, para reconocer como suyo un cambio que causó el propio servidor y no empezar nada."
+ },
+ "routines.home.echo_keep": {
+  "title": "Cambios propios que recuerda",
+  "description": "Cuántos de los cambios que causó el servidor recuerda, para distinguirlos de los de la persona."
+ },
+ "routines.home.for_max_minutes": {
+  "title": "Duración máxima de un cambio",
+  "description": "Lo más que puede tener que durar un cambio antes de poner en marcha una rutina (\"durante N minutos\"), en minutos."
  }
 }

@@ -19,6 +19,7 @@ Assistant answers goes through the rule's mask.
 import asyncio
 import ipaddress
 import json
+import re
 import logging
 import socket
 import struct
@@ -42,6 +43,7 @@ log = logging.getLogger(__name__)
 
 KIND = "home_assistant"
 SERVICES = "/api/services/"
+ENTITY_ID = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 
 
 class HomeError(Exception):
@@ -197,6 +199,19 @@ class Home:
 
     def forget_cache(self) -> None:
         self._cache = None
+
+    async def states(self, entity: str | None = None) -> Any:
+        """One entity's state (`GET /api/states/<entity>`), or every state, through the kept connection: what a routine's
+        `home` and `entity` facts read when the server is not listening (wake/home.py). None when it cannot be read."""
+        connection = the_connection(self.settings)
+        if connection is None or (entity is not None and not ENTITY_ID.match(entity)):
+            return None
+        net = self._net(HostBook(self.settings.connectors_dir), Vault(self.settings).host_headers)
+        path = "/api/states" + (f"/{entity}" if entity else "")
+        reply = await net.exchange("GET", f"{connection.scheme}://{_host(connection.host)}:{connection.port}{path}")
+        if reply.status != 200:
+            return None
+        return _json(reply.text, {} if entity else [])
 
     async def entities(self, domains: list[str]) -> list[dict[str, Any]]:
         """The person's entities by name, from `GET /api/states` through the kept connection."""

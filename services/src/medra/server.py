@@ -41,7 +41,7 @@ from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn, step_line
-from medra.net_rule import HostBook, grant_moves, shown_place
+from medra.net_rule import HostBook, grant_moves, same_place, shown_place
 from medra.wake.plan import plan_of
 from medra.wake.propose import propose_tools
 from medra.harness.resume import snapshot, usable
@@ -97,6 +97,7 @@ from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.admit import access
 from medra.wake.facts import FactReader
+from medra.wake.home import EchoBook, HomeFacts, HomeWatch, connector
 from medra.wake.triggers import words_of
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.router import Notifications, Router, asker, candidates_of
@@ -305,8 +306,10 @@ def create_app(
     except OSError:
         log.exception("the notes' memory could not be brought up to version 2; each note is when it is next read")
 
+    # The changes the server itself causes in Home Assistant, so a routine's own call never starts a routine (wake/home.py).
+    home_echo = EchoBook(settings.routines.home.echo_keep, lambda url: same_place(the_connection(settings), url))
     if tools is None:
-        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory)
+        tools = build_tools(settings, apps, signals, provider_of=provider_of, notices=notices, pusher=pusher, conversation_exists=conversation_exists, memory=memory, heard=home_echo.heard)
     book = AgentBook(settings, tools=tools)
     if settings.apps_enabled:
         # Reach and the apps' answers for changes from before levels become each agent's level in each app, once.
@@ -847,6 +850,9 @@ def create_app(
         # It looks each tick whether it is due, so turning it on from the phone needs no restart.
         tasks.append(asyncio.create_task(sycophancy.loop()))
         tasks.append(asyncio.create_task(alarm_clock.loop()))
+        if settings.wake_enabled:
+            # Listens to Home Assistant only while some active routine starts on a change at home (wake/home.py).
+            tasks.append(asyncio.create_task(home_watch.run()))
         tasks.append(asyncio.create_task(backups.loop()))
         # Conversations from before titles existed are named once, in the background, so startup never waits for the titler.
         tasks.append(asyncio.create_task(titles.backfill()))
@@ -947,6 +953,11 @@ def create_app(
     add_network_routes(app, settings, authorize)
     home = Home(settings)
     add_home_assistant_routes(app, home, authorize, connectors)
+    # A routine may start on a change at home and check the home's facts (wake/home.py), through the same connection.
+    home_watch = HomeWatch(settings, routines.every, waker.fire, waker.now, home_echo, connect=connector(settings), connected=lambda: the_connection(settings) is not None)
+    waker.heard_last = home_watch.last_for
+    if waker.facts is not None:
+        waker.facts.home = HomeFacts(home_watch, home.states)
     # The person's own figures as apps (apps/panel.py): the panel apps and GET /panel/{view} read through the same sources.
     live.panel = PanelSources(settings, learner.inferred, home, connectors, tools, waker.now)
     add_panel_routes(app, live.panel, lambda: apps.templates, authorize)

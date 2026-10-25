@@ -137,6 +137,7 @@ TRIGGERS: dict[str, TriggerKind] = {
         TriggerKind("place", PHONE, "minutes", ("location",), ("match", "edge", "held"), ("place",), ("place",), False),
         TriggerKind("phone", PHONE, "seconds", (), ("match", "held"), ("state", "wifi", "bluetooth"), ("state",), False),
         TriggerKind("notification", PHONE, "seconds", ("notifications",), ("match",), ("app", "contains"), ("app", "label", "text"), False),
+        TriggerKind("home", SERVER, "seconds", ("home_assistant",), ("entity", "to", "above", "below", "attribute", "for_min", "held"), (), ("entity", "name", "state", "from"), True),
         TriggerKind("event", SERVER, "none", (), ("event", "match", "routed"), tuple(sorted({k for keys in MATCH_KEYS.values() for k in keys})), tuple(sorted({k for keys in MATCH_KEYS.values() for k in keys})), True),
     )
 }
@@ -153,7 +154,7 @@ class Trigger(BaseModel):
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
 
-    kind: Literal["time", "moment", "calendar", "place", "phone", "notification", "event"]
+    kind: Literal["time", "moment", "calendar", "place", "phone", "notification", "home", "event"]
     # time
     schedule: Schedule | None = None
     # moment: what the time is worked out from, and minutes after it (before it when negative)
@@ -167,6 +168,14 @@ class Trigger(BaseModel):
     # event
     event: EventKind | None = None
     routed: bool = False
+    # home: a Home Assistant entity (picked by name on the card) that becomes `to`, goes above or below a number (its state,
+    # or its `attribute`), or changes at all when none is said; `for_min` holds it that long before it counts.
+    entity: str | None = Field(default=None, pattern=r"^[a-z_]+\.[a-z0-9_]+$", max_length=255)
+    to: str | None = Field(default=None, max_length=255)
+    above: float | None = None
+    below: float | None = None
+    attribute: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,64}$")
+    for_min: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def _check(self) -> "Trigger":
@@ -194,6 +203,13 @@ class Trigger(BaseModel):
             raise ValueError(f"a {self.kind} trigger's edge is one of {', '.join(EDGES.get(self.kind, ())) or 'none'}")
         if self.held and self.edge is not None:
             raise ValueError("a trigger that lasts has no edge: it starts when the state begins")
+        if self.kind == "home":
+            if self.entity is None:
+                raise ValueError("a home trigger names its entity")
+            if self.to is not None and (self.above is not None or self.below is not None):
+                raise ValueError("a home trigger says a state to become, or a number to cross, not both")
+            if self.above is not None and self.below is not None and self.above >= self.below:
+                raise ValueError("above must be below below: the state is between the two")
         return self
 
 
@@ -357,4 +373,21 @@ def said(trigger: Trigger, settings: Any, language: str | None) -> str:
         return line
     if trigger.kind == "calendar":
         return w["calendar.while" if trigger.held else f"calendar.{trigger.edge or 'start'}"].format(match=match)
+    if trigger.kind == "home":
+        what = trigger.entity or ""
+        if trigger.attribute:
+            what = w["home.attribute"].format(attribute=trigger.attribute, entity=what)
+        if trigger.to is not None:
+            line = w["home.to"].format(entity=what, to=trigger.to)
+        elif trigger.above is not None and trigger.below is not None:
+            line = w["home.between"].format(entity=what, above=f"{trigger.above:g}", below=f"{trigger.below:g}")
+        elif trigger.above is not None:
+            line = w["home.above"].format(entity=what, above=f"{trigger.above:g}")
+        elif trigger.below is not None:
+            line = w["home.below"].format(entity=what, below=f"{trigger.below:g}")
+        else:
+            line = w["home.any"].format(entity=what)
+        if trigger.for_min:
+            line += ", " + w["home.for"].format(minutes=trigger.for_min)
+        return line
     return w.get(f"trigger.{trigger.kind}", trigger.kind)
