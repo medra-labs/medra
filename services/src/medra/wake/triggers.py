@@ -141,7 +141,7 @@ MOMENTS: tuple[str, ...] = ("unlock",)
 TRIGGERS: dict[str, TriggerKind] = {
     row.kind: row
     for row in (
-        TriggerKind("time", SERVER, "none", (), ("schedule",), (), ("slot",), True, scheduled=True),
+        TriggerKind("time", SERVER, "none", (), ("schedule", "once"), (), ("slot",), True, scheduled=True),
         TriggerKind("moment", SERVER, "none", (), ("source", "offset_min", "match"), ("calendar", "title"), ("slot", "title", "starts", "ends"), True, scheduled=True),
         TriggerKind("calendar", SERVER, "calendar", ("calendar",), ("match", "edge", "held"), ("calendar", "title"), ("slot", "title", "starts", "ends"), True, scheduled=True),
         TriggerKind("place", PHONE, "minutes", ("background_location",), ("match", "edge", "held"), ("place",), ("place", "edge"), True),
@@ -167,8 +167,9 @@ class Trigger(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True, serialize_by_alias=True)
 
     kind: Literal["time", "moment", "calendar", "place", "phone", "notification", "home", "event"]
-    # time
+    # time; `once`: only its next slot, then the routine ends ("Terminada")
     schedule: Schedule | None = None
+    once: bool = False
     # moment: what the time is worked out from, and minutes after it (before it when negative)
     source: Literal["alarm_clock", "sunrise", "sunset", "calendar"] | None = None
     offset_min: int | None = Field(default=None, ge=-1440, le=1440)
@@ -395,7 +396,8 @@ def said(trigger: Trigger, settings: Any, language: str | None) -> str:
     match = "«" + (trigger.match.get("title") or trigger.match.get("calendar") or "") + "»" if trigger.match else w["calendar.any"]
     if trigger.kind == "time" and trigger.schedule is not None:
         s = trigger.schedule
-        return w[f"schedule.{s.kind}"].format(at=s.at or "", every=s.every or "", start=s.start or "", end=s.end or "", cron=s.cron or "")
+        line = w[f"schedule.{s.kind}"].format(at=s.at or "", every=s.every or "", start=s.start or "", end=s.end or "", cron=s.cron or "")
+        return w["once"].format(line=line) if trigger.once else line
     if trigger.kind == "moment":
         line = w[f"moment.{trigger.source}"].format(match=match)
         if trigger.offset_min:

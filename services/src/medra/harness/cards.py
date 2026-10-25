@@ -129,6 +129,8 @@ CARDS: dict[str, Callable[[dict[str, Any], Facts], Card | None]] = {
     "skill_write": change_card,
     # A routine's model turn keeps its text for the steps; nobody watches that turn, so there is nothing to show.
     "routine_prepare": lambda _args, _facts: None,
+    # The notes show on the routine's card, not in the conversation (wake/turn.py).
+    "routine_notes": lambda _args, _facts: None,
 }
 
 

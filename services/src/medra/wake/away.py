@@ -177,6 +177,9 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
             if outcome in ("error", "interrupted"):
                 out.append(entry(Source.ROUTINE, Status.FAILED, str(row["id"]), row.get("name") or "", world.say("morning_failed"), row["at"], face, {"kind": "home", "id": None}))
             continue
+        if row.get("silent"):
+            # Its turn had nothing worth telling (wake/turn.py): the run is in the log and shows nowhere.
+            continue
         opens = {"kind": "conversation", "id": conversation}
         retry = {"agent": row.get("agent"), "routine": row.get("routine")}
         common = {"conversation": conversation, "routine": row.get("routine")}

@@ -12,10 +12,13 @@ since nobody is there to say yes when it runs.
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
+from cronsim import CronSim
+
 from medra.wake.facts import FACTS
-from medra.wake.triggers import TRIGGERS, needs_of, triggers_of, words_of
+from medra.wake.triggers import TRIGGERS, cron_of, needs_of, triggers_of, words_of
 
 # Each thing a trigger (or a fact) may need, and where the person turns it on.
 NEEDS: dict[str, str] = {
@@ -37,7 +40,10 @@ SIGNAL_OF: dict[str, str] = {"calendar": "calendar", "location": "location", "no
 # them (POST /routines/grants, wake/watch.py).
 ANDROID: tuple[str, ...] = ("background_location", "nearby_devices", "notification_access")
 
-NEEDS_ACCESS, NOT_BUILT = "needs", "not_built"
+NEEDS_ACCESS, NOT_BUILT, TOO_OFTEN = "needs", "not_built", "too_often"
+# A fixed week the gaps between a routine's times are measured over: every cron repeats within it, months aside.
+_WEEK_FROM = datetime(2026, 1, 5)
+_MAX_SLOTS = 4000
 
 
 @dataclass(frozen=True)
@@ -49,18 +55,40 @@ class Problem:
     code: str
     need: str | None = None
     where: str | None = None
+    # For `too_often`: the minimum interval, in minutes.
+    minutes: int | None = None
 
     def shown(self, settings: Any, language: str | None) -> dict[str, Any]:
         """The problem as the card shows it: its data and its words in [language]."""
         w = words_of(settings, language)
-        text = w.get(f"need.{self.need}", self.need or "") if self.code == NEEDS_ACCESS else w.get(f"problem.{self.code}", self.code)
+        text = w.get(f"need.{self.need}", self.need or "") if self.code == NEEDS_ACCESS else w.get(f"problem.{self.code}", self.code).format(minutes=self.minutes or "")
         return {**asdict(self), "text": text, "fix": w.get(f"where.{self.where}") if self.where else None}
 
 
-def admit(routine: Any, has: Callable[[str], bool]) -> list[Problem]:
+def shortest_gap(routine: Any) -> float | None:
+    """The shortest time between two starts of [routine]'s `time` triggers together, in minutes, over a week; None when it
+    has none, or only one start in a week. A moment, the calendar or an event has no period to measure: an event is held
+    by `wake_event_cooldown_seconds` and the daily cap."""
+    crons = [cron_of(t.schedule) for t in triggers_of(routine) if t.kind == "time" and t.schedule is not None]
+    if not crons:
+        return None
+    end = _WEEK_FROM + timedelta(days=8)
+    slots: set[datetime] = set()
+    for cron in crons:
+        for i, slot in enumerate(CronSim(cron, _WEEK_FROM)):
+            if slot > end or i >= _MAX_SLOTS:
+                break
+            slots.add(slot)
+    ordered = sorted(slots)
+    gaps = [(b - a).total_seconds() / 60 for a, b in zip(ordered, ordered[1:])]
+    return min(gaps) if gaps else None
+
+
+def admit(routine: Any, has: Callable[[str], bool], min_interval_minutes: int = 0) -> list[Problem]:
     """Every problem that keeps [routine] from being activated, in order: each trigger, each guard of its `only_if`, and
     each step that reads a fact (a read step, or a step's own `only_if`), through its kind's row (TRIGGERS, FACTS): a kind
-    not built yet, then each of its needs [has] says the person has not turned on. Empty when it may run."""
+    not built yet, then each of its needs [has] says the person has not turned on. Last, a routine with a model turn (a
+    prompt, its own or its prepare's) that would start more often than [min_interval_minutes]. Empty when it may run."""
     out: list[Problem] = []
 
     def through(part: str, built: bool, kind: str, needs: tuple[str, ...]) -> None:
@@ -83,6 +111,11 @@ def admit(routine: Any, has: Callable[[str], bool]) -> list[Problem]:
             facts += [g.fact for g in (step.only_if.guards if step.only_if else [])]
             for fact in dict.fromkeys(facts):
                 through(f"{name} {i}", FACTS[fact].built, fact, FACTS[fact].needs)
+    prepare = getattr(routine, "prepare", None)
+    if min_interval_minutes and (getattr(routine, "prompt", None) or (prepare and prepare.prompt)):
+        gap = shortest_gap(routine)
+        if gap is not None and gap < min_interval_minutes:
+            out.append(Problem("when", TOO_OFTEN, minutes=min_interval_minutes))
     return out
 
 

@@ -10,6 +10,7 @@ from medra.notify.push import Pusher
 from medra.settings import Settings
 from medra.tools.registry import CALLING, Told, ToolEntry, define, says
 from medra.wake.gate import Because
+from medra.wake.turn import TURN
 from medra.wake.waker import current_routine
 
 OPENS = ("conversation", "app", "home")
@@ -46,6 +47,12 @@ def notify_tools(
                 return f"There is no app with the id {target or '(none)'}. Give the id of one of the person's apps."
         else:
             target = ""
+        turn = TURN.get()
+        most = settings.routines.turn.notify_max_per_run
+        if turn is not None and turn.notified >= most:
+            # A routine's run tells the person at most this often (wake/turn.py); the rest goes in its answer.
+            why = words.notify_per_run.format(max=most)
+            return Told(words.notify_held.format(why=why), facts={"title": title, "line": line, "sent": False, "reason": "per_run"})
         calling = CALLING.get()
         agent = calling.agent if calling else None
         agent_id = getattr(agent, "id", None)
@@ -80,6 +87,8 @@ def notify_tools(
         # Read back from the log: what a phone will fetch is what the log says, not what was meant.
         if not verdict.send or row.get("outcome") != "sent":
             return Told(words.notify_held.format(why=words.notify_why.get(str(verdict.reason), str(verdict.reason))), facts=facts)
+        if turn is not None:
+            turn.notified += 1
         if pusher is not None:
             pusher.ping(book.endpoints())
         where = {"conversation": "this conversation" if target == (scope.conversation if scope else None) else f"the conversation {target}", "app": f"the app {target}", "home": "Medra's home"}[opens]
