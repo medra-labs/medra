@@ -30,8 +30,45 @@ fun scheduleText(schedule: Schedule): String =
     "day" -> stringResource(R.string.routine_schedule_day, schedule.at.orEmpty())
     "weekdays" -> stringResource(R.string.routine_schedule_weekdays, schedule.at.orEmpty())
     "hours" -> stringResource(R.string.routine_schedule_hours, schedule.every ?: 1, schedule.start.orEmpty(), schedule.end.orEmpty())
-    else -> stringResource(R.string.routine_schedule_cron, schedule.cron.orEmpty())
+    else -> cronWords(schedule.cron)?.let { w ->
+      when (w.days) {
+        ALL_DAYS -> stringResource(R.string.routine_schedule_day, w.at)
+        WORK_DAYS -> stringResource(R.string.routine_schedule_weekdays, w.at)
+        else -> {
+          val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+          val names = w.days.sorted().joinToString(", ") { java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, locale) }
+          stringResource(R.string.routine_schedule_days, names, w.at)
+        }
+      }
+    } ?: stringResource(R.string.routine_schedule_cron, schedule.cron.orEmpty())
   }
+
+/** A cron a person can read: one time ([at], HH:MM) on some days of the week ([days], 1 for Monday to 7 for Sunday). */
+data class CronWords(val at: String, val days: Set<Int>)
+
+private val ALL_DAYS = (1..7).toSet()
+private val WORK_DAYS = (1..5).toSet()
+
+/**
+ * [cron] in words when it is one minute and one hour on whole days ("30 6 * * 1-5"), with days of the week as `*`, a
+ * list, ranges or both (0 and 7 are Sunday). Anything else (steps, several hours, a day of the month) is null, and the
+ * cron is shown as it is.
+ */
+fun cronWords(cron: String?): CronWords? {
+  val f = cron?.trim()?.split(Regex("\\s+")) ?: return null
+  if (f.size != 5 || f[2] != "*" || f[3] != "*") return null
+  val minute = f[0].toIntOrNull()?.takeIf { it in 0..59 } ?: return null
+  val hour = f[1].toIntOrNull()?.takeIf { it in 0..23 } ?: return null
+  val days = if (f[4] == "*") ALL_DAYS else f[4].split(',').flatMap { part ->
+    val ends = part.split('-').map { it.toIntOrNull()?.takeIf { d -> d in 0..7 } ?: return null }
+    when (ends.size) {
+      1 -> listOf(ends[0])
+      2 -> if (ends[0] <= ends[1]) (ends[0]..ends[1]).toList() else return null
+      else -> return null
+    }
+  }.map { if (it == 0) 7 else it }.toSet()
+  return CronWords(String.format(Locale.ROOT, "%02d:%02d", hour, minute), days)
+}
 
 @Composable
 fun eventName(event: WakeEvent): String =

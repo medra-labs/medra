@@ -62,6 +62,11 @@ class AwayLogicTest {
   }
 
   @Test
+  fun `a routine's line opens its agent's routines with that routine brought into view`() {
+    assertEquals(dev.medra.app.Routines("alarm-clock", focus = "016aadeb"), routinesKey(AwayTarget.Routine("016aadeb", "alarm-clock")))
+  }
+
+  @Test
   fun `the avatar, the colour and the action follow the status`() {
     val ask = AwayAsk("ask_1", "Guardar en Compra", inPlace = true)
     val waiting = entry("a", "routine", "approval", "Espera tu sí", ask = ask)

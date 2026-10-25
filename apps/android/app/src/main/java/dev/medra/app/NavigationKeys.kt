@@ -56,7 +56,8 @@ data class GeneratedPage(
 @Serializable data object Agents : NavKey
 
 /** An agent's routines: what wakes it with nobody talking to it, made and changed here. */
-@Serializable data class Routines(val agent: String) : NavKey
+/** An agent's routines; [focus] is one of them to bring into view, such as the one a line of "Mientras no estabas" names. */
+@Serializable data class Routines(val agent: String, val focus: String? = null) : NavKey
 
 /** The log of every wake, of one agent or (null) all of them. */
 @Serializable data class WakeLog(val agent: String? = null) : NavKey

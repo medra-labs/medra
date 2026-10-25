@@ -47,6 +47,7 @@
     <string name="routine_schedule_day">Every day at %1$s</string>
     <string name="routine_schedule_weekdays">Weekdays at %1$s</string>
     <string name="routine_schedule_hours">Every %1$d h from %2$s to %3$s</string>
+    <string name="routine_schedule_days">%1$s at %2$s</string>
     <string name="routine_schedule_cron">Cron %1$s</string>
     <string name="routine_on_event">When: %1$s</string>
     <string name="routine_next">Next: %1$s</string>

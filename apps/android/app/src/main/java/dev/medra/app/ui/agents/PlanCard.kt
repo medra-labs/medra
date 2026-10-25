@@ -169,7 +169,7 @@ private fun PlanRowView(row: PlanRow, editing: String?, entities: List<HomeEntit
         }
         row.expect?.let { e ->
           val field = e.pointer.orEmpty().substringAfterLast('/')
-          val op = when (e.op) { "eq" -> "="; "in" -> "∈"; "gte" -> "≥"; "lte" -> "≤"; else -> e.op.orEmpty() }
+          val op = checkSymbol(e.op)
           Meta(stringResource(R.string.plan_check, field, op, textOf(e.value).ifEmpty { e.value.toString() }))
         }
         if (row.values.isNotEmpty()) {
@@ -377,3 +377,8 @@ internal fun rememberRunWords(): RunWords {
     }
   }
 }
+
+/** Every operator a check step can have (`op` in services' steps.py), as a symbol that reads the same in any language. */
+val CHECK_SYMBOLS: Map<String, String> = mapOf("eq" to "=", "in" to "∈", "has" to "∋", "gte" to "≥", "lte" to "≤")
+
+fun checkSymbol(op: String?): String = CHECK_SYMBOLS[op] ?: op.orEmpty()

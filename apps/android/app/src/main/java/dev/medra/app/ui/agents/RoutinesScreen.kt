@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -94,6 +95,8 @@ fun RoutinesScreen(
   onBack: () -> Unit,
   onLog: () -> Unit,
   modifier: Modifier = Modifier,
+  /** A routine to bring into view once the list is there, such as the one a line of "Mientras no estabas" names. */
+  focus: String? = null,
   /** "Ver qué pasó": a new conversation with [agent] that starts by asking about a run, its log in [say]. */
   onExplain: (agent: String, say: String) -> Unit = { _, _ -> },
 ) {
@@ -121,7 +124,11 @@ fun RoutinesScreen(
       EmptyState(stringResource(R.string.routines_unreachable), icon = "cloud-off")
     }
     val context = LocalContext.current
+    val focused = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val focusShown = routines?.any { it.id == focus } == true
+    androidx.compose.runtime.LaunchedEffect(focusShown) { if (focusShown) runCatching { focused.bringIntoView() } }
     AnimatedList(routines.orEmpty().filter { it.id !in state.hidden }, key = { it.id }, spacing = 8.dp) { routine ->
+      Box(if (routine.id == focus) Modifier.bringIntoViewRequester(focused) else Modifier) {
       RoutineCard(
         routine,
         open = state.open == routine.id,
@@ -157,6 +164,7 @@ fun RoutinesScreen(
           )
         },
       )
+      }
     }
     if (routines != null) {
       if (state.open == NEW_ROUTINE) {

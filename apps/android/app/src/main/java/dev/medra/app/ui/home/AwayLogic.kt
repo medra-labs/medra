@@ -29,6 +29,9 @@ fun awayTarget(entry: AwayEntry): AwayTarget {
   }
 }
 
+/** Where a routine's line goes: its agent's routines, with that routine brought into view. */
+fun routinesKey(target: AwayTarget.Routine): dev.medra.app.Routines = dev.medra.app.Routines(target.agent, focus = target.id)
+
 /** The agent's avatar is the state, with no badge: it waits for the person, it failed, it is still at it, or it is done. */
 fun awayAvatar(entry: AwayEntry): AvatarState = when (entry.status) {
   "approval" -> AvatarState.Waiting
