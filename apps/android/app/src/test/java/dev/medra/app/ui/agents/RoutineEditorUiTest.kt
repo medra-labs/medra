@@ -59,17 +59,20 @@ class RoutineEditorUiTest {
     show()
     rule.onNodeWithTag("routine-name").performTextInput("Agua")
     rule.onNodeWithTag("routine-prompt").performTextInput("Mira cómo voy con el agua.")
+    // "When" opens in its row, the chosen one with a check.
+    rule.onNodeWithText("When").performClick()
     rule.onNodeWithText("Weekdays").performClick()
-    // The time moves in steps with its arrows, never typed: from 08:00 to 09:30.
-    rule.onNodeWithTag("routine-at").assertTextEquals("08:00")
-    repeat(6) { rule.onNodeWithContentDescription("15 minutes later").performClick() }
-    rule.onNodeWithTag("routine-at").assertTextEquals("09:30")
+    // The time is a row that opens the system's time picker; Done keeps what it shows.
+    rule.onNodeWithTag("routine-at", useUnmergedTree = true).assertTextEquals("08:00")
+    rule.onNodeWithTag("routine-at-row").performScrollTo().performClick()
+    rule.onNodeWithTag("routine-at-done").performClick()
+    rule.onNodeWithTag("routine-at", useUnmergedTree = true).assertTextEquals("08:00")
     rule.onNodeWithText("An entry is added in an app").performScrollTo().performClick()
     rule.onNodeWithTag("routine-match-app_entry").performScrollTo().performTextInput("agua")
     rule.onNodeWithTag("routine-save").performScrollTo().performClick()
     rule.waitUntil(3_000) { saved.isNotEmpty() }
     val draft = saved.single()
-    assertEquals(Schedule("weekdays", at = "09:30"), draft.schedule())
+    assertEquals(Schedule("weekdays", at = "08:00"), draft.schedule())
     assertEquals(listOf(EventRule("app_entry", mapOf("app" to "agua"))), draft.rules())
     assertEquals("Agua", draft.name)
   }
@@ -77,6 +80,7 @@ class RoutineEditorUiTest {
   @Test
   fun `a routine with nothing to wake it is not saved and says why`() {
     show(RoutineDraft(name = "Agua", prompt = "p"))
+    rule.onNodeWithText("When").performClick()
     rule.onNodeWithText("No time").performClick()
     rule.onNodeWithTag("routine-save").performScrollTo().performClick()
     rule.onNodeWithText("Choose a time or an event that wakes it.").performScrollTo()
@@ -110,6 +114,7 @@ class RoutineEditorUiTest {
   @Test
   fun `every few hours keeps its own fields`() {
     show(RoutineDraft(name = "Agua", prompt = "p"))
+    rule.onNodeWithText("When").performClick()
     rule.onNodeWithText("Every few hours").performClick()
     rule.onNodeWithTag("routine-every").performTextClearance()
     rule.onNodeWithTag("routine-every").performTextInput("3")

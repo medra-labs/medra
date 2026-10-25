@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.R
-import dev.medra.app.ui.home.TimeStepper
+import dev.medra.app.ui.settings.SwitchSetting
 import dev.medra.app.contract.Tone
 import dev.medra.app.data.Routine
 import dev.medra.app.data.RouterView
@@ -145,7 +145,18 @@ fun RoutinesScreen(
     val openMillis = LocalMotion.current.openMillis.toLong()
     // The cards come in with the opening motion, so it is brought into view once they have landed.
     androidx.compose.runtime.LaunchedEffect(focusShown) { if (focusShown) { kotlinx.coroutines.delay(openMillis); runCatching { focused.bringIntoView() } } }
-    AnimatedList(routines.orEmpty().filter { it.id !in state.hidden }, key = { it.id }, spacing = 8.dp) { routine ->
+    // The first few routines, with the one opened or asked for always among them; "Ver todo" lists them all, with a search.
+    val lists = dev.medra.app.settings.LocalListSettings.current
+    var seeAll by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val all = routines.orEmpty().filter { it.id !in state.hidden }
+    val listed =
+      if (seeAll) all.filter { dev.medra.app.ui.settings.matchesQuery(query, it.name) }
+      else dev.medra.app.ui.components.capped(all, lists.shown).shown.let { first -> first + all.filter { r -> r !in first && (r.id == focus || r.id == state.open) } }
+    if (seeAll) {
+      dev.medra.app.ui.components.FullListHeader(stringResource(R.string.routines_all), query, { query = it }, all.size >= lists.searchFrom, onBack = { seeAll = false; query = "" })
+    }
+    AnimatedList(listed, key = { it.id }, spacing = 8.dp) { routine ->
       Box(if (routine.id == focus) Modifier.bringIntoViewRequester(focused) else Modifier) {
       RoutineCard(
         routine,
@@ -188,6 +199,7 @@ fun RoutinesScreen(
       )
       }
     }
+    if (!seeAll && all.size > listed.size) dev.medra.app.ui.components.SeeAllRow(all.size, { seeAll = true }, tag = "see-all-routines")
     if (routines != null) {
       if (state.open == NEW_ROUTINE) {
         CardShell(open = true) {
@@ -393,32 +405,25 @@ internal fun RoutineEditor(
     )
     TrayField(stringResource(R.string.routine_name), draft.name, "routine-name") { draft = draft.copy(name = it) }
     TrayField(stringResource(R.string.routine_prompt), draft.prompt, "routine-prompt", lines = 3) { draft = draft.copy(prompt = it) }
-    // An advanced kind is not a choice here: a routine that uses one shows no choice taken, a line that says so, and its
-    // fields in Avanzado. Which kinds are advanced is the server's word, not the phone's.
-    OptionChoice(stringResource(R.string.routine_when), choices.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = choices[i]) }
-    if (draft.whenKind in extra) Meta(stringResource(R.string.routine_when_cron_in_use)) else WhenFields(draft, initial, choices) { draft = it }
+    // "Cuándo" is one choice in one place: the plain kinds and any other the server calls advanced, except cron, which is
+    // written under Avanzado. A routine that uses cron shows no choice taken and a line that says so.
+    val kinds = choices + extra.filter { it != WhenKind.Cron }
+    OptionChoice(stringResource(R.string.routine_when), kinds.map { whenLabel(it) to (it == draft.whenKind) }, tag = "routine-when") { i -> draft = draft.copy(whenKind = kinds[i]) }
+    if (draft.whenKind == WhenKind.Cron && WhenKind.Cron in extra) Meta(stringResource(R.string.routine_when_cron_in_use)) else WhenFields(draft, initial, choices) { draft = it }
     Meta(stringResource(R.string.routine_events))
     WakeEvent.entries.forEach { event ->
       val on = event in draft.events
-      EventSwitch(eventName(event), on) { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }
+      SwitchSetting(eventName(event), on, { draft = draft.copy(events = if (it) draft.events + (event to "") else draft.events - event) }, switchTag = "routine-event-${event.key}")
       if (on) TrayField(matchLabel(event), draft.events[event].orEmpty(), "routine-match-${event.key}") { draft = draft.copy(events = draft.events + (event to it)) }
     }
-    // Avanzado: the advanced kinds, folded away unless the routine already uses one. Cron is written, and writing it
-    // chooses it; any other advanced kind is a choice of its own there, with its fields.
-    if (extra.isNotEmpty()) {
-      var open by remember(initial) { mutableStateOf(startAdvanced || initial.whenKind in extra) }
+    // Avanzado: a cron expression, folded away unless the routine already uses one. Writing it chooses it.
+    if (WhenKind.Cron in extra) {
+      var open by remember(initial) { mutableStateOf(startAdvanced || initial.whenKind == WhenKind.Cron) }
       AdvancedToggle(open) { open = !open }
       Disclosure(open) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          val others = extra.filter { it != WhenKind.Cron }
-          if (others.isNotEmpty()) {
-            OptionChoice(stringResource(R.string.routine_when), others.map { whenLabel(it) to (it == draft.whenKind) }) { i -> draft = draft.copy(whenKind = others[i]) }
-            if (draft.whenKind in others) WhenFields(draft, initial, choices) { draft = it }
-          }
-          if (WhenKind.Cron in extra) {
-            TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.withCron(it, choices) }
-            Meta(stringResource(R.string.routine_cron_hint))
-          }
+          TrayField(stringResource(R.string.routine_cron), draft.cron, "routine-cron") { draft = draft.withCron(it, choices) }
+          Meta(stringResource(R.string.routine_cron_hint))
         }
       }
     }
@@ -431,13 +436,13 @@ internal fun RoutineEditor(
 @Composable
 private fun WhenFields(draft: RoutineDraft, initial: RoutineDraft, choices: List<WhenKind>, onChange: (RoutineDraft) -> Unit) {
   when (draft.whenKind) {
-    WhenKind.Day, WhenKind.Weekdays -> TimeStepper(stringResource(R.string.routine_at), draft.at, "routine-at") { onChange(draft.copy(at = it)) }
+    WhenKind.Day, WhenKind.Weekdays -> dev.medra.app.ui.settings.TimeSetting(stringResource(R.string.routine_at), draft.at, "routine-at") { onChange(draft.copy(at = it)) }
     WhenKind.Hours -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       // The text is kept as typed, so clearing the field leaves it empty rather than a 0 to type after.
       var every by remember(initial) { mutableStateOf(draft.every.toString()) }
       TrayField(stringResource(R.string.routine_every), every, "routine-every", number = true) { every = it; onChange(draft.copy(every = it.trim().toIntOrNull() ?: 0)) }
-      TimeStepper(stringResource(R.string.routine_from), draft.start, "routine-start") { onChange(draft.copy(start = it)) }
-      TimeStepper(stringResource(R.string.routine_to), draft.end, "routine-end") { onChange(draft.copy(end = it)) }
+      dev.medra.app.ui.settings.TimeSetting(stringResource(R.string.routine_from), draft.start, "routine-start") { onChange(draft.copy(start = it)) }
+      dev.medra.app.ui.settings.TimeSetting(stringResource(R.string.routine_to), draft.end, "routine-end") { onChange(draft.copy(end = it)) }
     }
     // Cron as a plain choice, when the server does not call it advanced.
     WhenKind.Cron -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -506,24 +511,3 @@ private fun TrayField(label: String, value: String, tag: String, modifier: Modif
   }
 }
 
-/**
- * A switch for one event. The card it sits on has the tone the form's switch uses for its track, so here the track takes
- * the tone of the fields, a step off the card, and when on the fill tone.
- */
-@Composable
-private fun EventSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val motion = LocalMotion.current
-  val track by animateColorAsState(if (on) colors.primary else colors.surfaceContainerHigh, motion.press(), label = "track")
-  val knob by animateColorAsState(if (on) colors.onPrimary else colors.onSurfaceVariant, motion.press(), label = "knob")
-  val x by animateDpAsState(if (on) 24.dp else 4.dp, motion.close(), label = "knob x")
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 44.dp).toggleable(on, role = Role.Switch, interactionSource = null, indication = null, onValueChange = onChange),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-    Box(Modifier.size(52.dp, 32.dp).background(track, RoundedCornerShape(16.dp))) {
-      Box(Modifier.offset(x = x, y = 4.dp).size(24.dp).background(knob, RoundedCornerShape(12.dp)))
-    }
-  }
-}

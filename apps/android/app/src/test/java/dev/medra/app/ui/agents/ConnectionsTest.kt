@@ -277,11 +277,12 @@ class ConnectionsScreenUiTest {
     rule.onNodeWithText("Create event").performScrollTo().assertExists()
     // Each tool shows its Always, Ask or Never, grouped by what it does; a tap sets it for every agent and shows what the server kept.
     rule.onNodeWithText("Changes things").assertExists()
-    rule.onNodeWithTag("tool-calendar-create-event-ask").assertIsSelected()
-    rule.onNodeWithTag("tool-calendar-create-event-allow").performScrollTo().performClick()
+    rule.onNodeWithTag("tool-calendar-create-event").performScrollTo().assert(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Ask")))
+    rule.onNodeWithTag("tool-calendar-create-event").performClick()
+    rule.onNodeWithTag("tool-calendar-create-event-option-allow").performClick()
     rule.waitUntil(3_000) { server.chosen.isNotEmpty() }
     assertEquals(Triple("calendar", "create-event", "allow"), server.chosen.single())
-    rule.onNodeWithTag("tool-calendar-create-event-allow").assertIsSelected()
+    rule.onNodeWithTag("tool-calendar-create-event").assert(androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Always")))
     rule.onNodeWithText("Planner").performScrollTo().performClick()
     rule.waitUntil(3_000) { server.changes.isNotEmpty() }
     assertEquals(Triple("calendar", null, listOf("general", "planner")), server.changes.last())

@@ -353,7 +353,7 @@ private fun LevelMenu(kind: UseKind, title: String, level: String, canFollow: Bo
  * [options] (key and words), [chosen] checked, and [follow] (when given) to take the person's choice back.
  */
 @Composable
-private fun ChoicePill(title: String, options: List<Pair<String, String>>, chosen: String, follow: String?, quiet: Boolean, tag: String, onChoose: (String?) -> Unit) {
+internal fun ChoicePill(title: String, options: List<Pair<String, String>>, chosen: String, follow: String?, quiet: Boolean, tag: String, onChoose: (String?) -> Unit) {
   val colors = MaterialTheme.colorScheme
   val words = options.firstOrNull { it.first == chosen }?.second ?: chosen
   val items = options.map { (key, said) -> MenuItem(said, if (key == chosen) "check" else "", tag = "$tag-option-$key") { onChoose(key) } } +

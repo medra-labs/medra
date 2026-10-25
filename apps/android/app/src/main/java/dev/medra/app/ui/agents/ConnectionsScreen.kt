@@ -405,33 +405,19 @@ private fun ConnectorCard(
   }
 }
 
-/** One tool: its name, "new" while it asks the first time, and its Siempre, Preguntar or Nunca as three choices in a row. */
+/**
+ * One tool: its name, "new" while it asks the first time, and its Siempre, Preguntar or Nunca as the same pill with a menu
+ * an agent's phone actions use ([ChoicePill]).
+ */
 @Composable
 private fun ToolRow(connector: String, tool: ConnectorTool, onChoose: (String) -> Unit) {
-  Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(tool.title, style = MaterialTheme.typography.bodyMedium)
-    if (tool.new) Meta(stringResource(R.string.connector_tool_new), color = toneColor(Tone.Warn))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      listOf("allow" to R.string.connector_choice_allow, "ask" to R.string.connector_choice_ask, "deny" to R.string.connector_choice_deny).forEach { (value, words) ->
-        val label = stringResource(words)
-        val described = stringResource(R.string.connector_choice_for, tool.title, label)
-        ChoiceChip(label, tool.choice == value, Modifier.weight(1f).testTag("tool-$connector-${tool.name}-$value").semantics { contentDescription = described }) { onChoose(value) }
-      }
+  val options = listOf("allow" to R.string.connector_choice_allow, "ask" to R.string.connector_choice_ask, "deny" to R.string.connector_choice_deny).map { (value, words) -> value to stringResource(words) }
+  Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(tool.title, style = MaterialTheme.typography.bodyMedium)
+      if (tool.new) Meta(stringResource(R.string.connector_tool_new), color = toneColor(Tone.Warn))
     }
-  }
-}
-
-/** One of three: chosen is the fill tone, the others sit on the surface tone, as a choice is elsewhere. */
-@Composable
-private fun ChoiceChip(label: String, chosen: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val fill by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "choice")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "choiceInk")
-  Box(
-    modifier.height(36.dp).clip(CircleShape).background(fill).selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(horizontal = 8.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+    ChoicePill(tool.title, options, tool.choice, follow = null, quiet = false, tag = "tool-$connector-${tool.name}") { value -> if (value != null) onChoose(value) }
   }
 }
 

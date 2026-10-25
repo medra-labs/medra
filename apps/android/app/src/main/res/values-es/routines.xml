@@ -110,4 +110,5 @@
     <string name="router_keyword">%1$s · %2$d %%</string>
     <string name="router_set">Puesto en ajustes: %1$s</string>
     <string name="router_forget">Borrar %1$s</string>
+    <string name="routines_all">Todas las rutinas</string>
 </resources>

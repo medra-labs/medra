@@ -6,6 +6,19 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import android.text.format.DateFormat
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import dev.medra.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -256,5 +269,48 @@ fun CheckOption(title: String, chosen: Boolean, tag: String, hint: String? = nul
       if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.75f))
     }
     if (chosen) lucide("check")?.let { Icon(it, null, Modifier.size(18.dp), tint = ink) }
+  }
+}
+
+/** "HH:MM" as hour and minute, or 08:00 when it is not a time. */
+fun timeParts(at: String): Pair<Int, Int> {
+  val parts = at.trim().split(':')
+  val h = parts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..23 }
+  val m = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..59 }
+  return if (h == null || m == null) 8 to 0 else h to m
+}
+
+/** An hour and a minute as "HH:MM". */
+fun timeText(hour: Int, minute: Int): String = "%02d:%02d".format(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+
+/**
+ * A time of day (docs/DESIGN.md, "Settings and standard controls"): the row shows it, and a tap opens Material's time
+ * picker, with its toggle to type it. Done keeps it, Cancel leaves it. [tag] is on the time the row shows.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeSetting(label: String, at: String, tag: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+  var open by rememberSaveable(tag) { mutableStateOf(false) }
+  SettingRow(label, modifier.testTag("$tag-row"), value = at, valueTag = tag, onClick = { open = true }) {
+    lucide("clock")?.let { Icon(it, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+  }
+  if (open) {
+    val (hour, minute) = timeParts(at)
+    val state = rememberTimePickerState(hour, minute, is24Hour = DateFormat.is24HourFormat(LocalContext.current))
+    var mode by remember { mutableStateOf(TimePickerDisplayMode.Picker) }
+    TimePickerDialog(
+      onDismissRequest = { open = false },
+      confirmButton = { TextButton({ open = false; onChange(timeText(state.hour, state.minute)) }, Modifier.testTag("$tag-done")) { Text(stringResource(R.string.done)) } },
+      title = { TimePickerDialogDefaults.Title(displayMode = mode) },
+      modeToggleButton = {
+        TimePickerDialogDefaults.DisplayModeToggle(
+          onDisplayModeChange = { mode = if (mode == TimePickerDisplayMode.Picker) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker },
+          displayMode = mode,
+        )
+      },
+      dismissButton = { TextButton({ open = false }, Modifier.testTag("$tag-cancel")) { Text(stringResource(R.string.cancel)) } },
+    ) {
+      if (mode == TimePickerDisplayMode.Picker) TimePicker(state) else TimeInput(state)
+    }
   }
 }

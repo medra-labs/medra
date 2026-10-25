@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
+import dev.medra.app.ui.settings.ChoiceSetting
+import dev.medra.app.ui.settings.SettingOption
 import dev.medra.app.contract.Tone
 import dev.medra.app.data.Connector
 import dev.medra.app.data.SetupField
@@ -178,31 +180,26 @@ fun GuideView(guide: SetupGuide, language: String, open: Boolean, tag: String) {
   }
 }
 
-/** The ways an entry or a connector can be set up, as choices in a row: chosen is the fill tone. */
+/**
+ * The ways an entry or a connector can be set up, as the standard choice for their count ([ChoiceSetting]): a segmented
+ * button for a few short ones, a list that opens in its row for more.
+ */
 @Composable
 fun SetupWays(kind: String, alternatives: List<String>, tag: String, onPick: (String) -> Unit) {
   if (alternatives.isEmpty()) return
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Meta(stringResource(R.string.setup_way))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      (listOf(kind) + alternatives).distinct().forEach { way -> WayChip(stringResource(setupWay(way)), way == kind, "$tag-$way") { onPick(way) } }
-    }
-  }
-}
-
-@Composable
-private fun WayChip(label: String, chosen: Boolean, tag: String, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val fill by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainer, LocalMotion.current.open(), label = "way")
-  val ink by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurfaceVariant, LocalMotion.current.open(), label = "wayInk")
-  Box(Modifier.height(36.dp).clip(CircleShape).background(fill).selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(horizontal = 14.dp).testTag(tag), contentAlignment = Alignment.Center) {
-    Text(label, style = MaterialTheme.typography.labelLarge, color = ink)
-  }
+  val ways = (listOf(kind) + alternatives).distinct()
+  ChoiceSetting(
+    stringResource(R.string.setup_way),
+    ways.map { SettingOption(it, stringResource(setupWay(it))) },
+    selected = kind,
+    onChoose = { way -> if (way != null) onPick(way) },
+    optionTag = { "$tag-$it" },
+  )
 }
 
 /**
  * The fields a setup asks for. A secret one is typed hidden, with an eye to show it, and once the server keeps one it says
- * so instead of showing it: the value never comes back. A field with choices is a row of choices. What is typed is only in
+ * so instead of showing it: the value never comes back. A field with choices is the standard choice for its count. What is typed is only in
  * [values] until it is sent.
  */
 @Composable
@@ -211,13 +208,14 @@ fun SetupFields(fields: List<SetupField>, values: Map<String, String>, language:
     fields.forEach { field ->
       val value = values[field.name] ?: ""
       if (field.choices.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Meta(field.labelIn(language))
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val current = value.ifEmpty { field.value ?: field.default.orEmpty() }
-            field.choices.forEach { choice -> WayChip(choice, choice == current, "$tag-${field.name}-$choice") { onChange(field.name, choice) } }
-          }
-        }
+        val current = value.ifEmpty { field.value ?: field.default.orEmpty() }
+        ChoiceSetting(
+          field.labelIn(language),
+          field.choices.map { SettingOption(it, it) },
+          selected = current,
+          onChoose = { choice -> if (choice != null) onChange(field.name, choice) },
+          optionTag = { "$tag-${field.name}-$it" },
+        )
       } else {
         SecretField(field, value, language, "$tag-${field.name}") { onChange(field.name, it) }
       }
