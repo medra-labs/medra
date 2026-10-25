@@ -1,11 +1,11 @@
 {
-  "title": "Rutinas que hacen cosas en tu casa",
+  "title": "El Despertador y tus paneles, como apps",
   "items": [
-    {"icon": "list-checks", "text": "Una rutina puede llevar pasos fijos: encender una luz, comprobar que se encendió, esperar, llamar a otro servicio. Los hace tu servidor aunque el móvil esté cerrado, y si algo falla, prueba el plan B."},
-    {"icon": "play", "text": "Cada rutina con pasos se ve como una tarjeta en palabras. Puedes cambiar la hora ahí mismo, probarla con «Probar ahora» y ver cómo fue cada vez."},
-    {"icon": "house", "text": "Medra puede conectarse a Home Assistant con un token tuyo, y lista tus aparatos por su nombre."},
-    {"icon": "alarm-clock", "text": "Alarma de respaldo: si una rutina que te despierta falla, el móvil suena como un despertador. En modo prueba no suena."},
-    {"icon": "wifi-off", "text": "Sin conexión, cada pantalla enseña lo último que tenía y te dice qué no se pudo hacer."}
+    {"icon": "alarm-clock", "text": "La app Despertador enseña a qué hora te despierta mañana, por qué y qué hará la casa. Toca la hora para moverla solo esa mañana, y «Como la calcula» la devuelve. Por ahora está en prueba: no suena nada."},
+    {"icon": "moon", "text": "Sueño, Entrenos, Código, Casa y Correlaciones son apps nuevas con los mismos datos que el panel de brainserver. Mientras no hay datos, cada una dice qué le falta."},
+    {"icon": "house", "text": "Home Assistant se conecta desde Ajustes, con su dirección y un token. Si algo falla, te dice qué fue."},
+    {"icon": "list-checks", "text": "Los pasos de una rutina nombran tus aparatos y servidores por su nombre, y su horario se lee como «Entre semana a las 06:30». Una rutina que te propone un agente se abre desde «Mientras no estabas»."},
+    {"icon": "gauge", "text": "La app arranca y se desplaza más rápido, y los avatares en reposo gastan menos batería."}
   ],
   "images": []
 }
