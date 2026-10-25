@@ -1,5 +1,6 @@
 {
   "about": "The Despertador's routine of fixed steps (docs/PLATFORM.md, Phase 6 P3). A sunrise on the bedroom light through Home Assistant, the TV turned on and its app opened, the TV bridge checked, the morning page opened on the TV, and the speech written at the hour by the routine's model turn. Every ${name} is a slot: the person's value comes from `alarm_clock.routine.slots`, else the default here; a slot with neither keeps its ${name} and the routine is not ready. The server never installs it: it only fills it, shows it and, in shadow, logs what it would do. It is always paused. If the house does not wake the person, the phone's own alarm rings (GET /alarm-clock/tonight): that is the fallback, so the routine's own fallback list is empty.",
+  "idea": {"id": "despertador", "name": "Wake up with the light and the TV", "about": "At the hour the Despertador works out from your first event, the bedroom light dawns, the TV turns on and says good morning. It is set up in the Despertador.", "needs": ["alarm_clock", "home_assistant"], "opens": "alarm_clock"},
   "slots": {
     "home_assistant_url": {"about": "The address of the person's Home Assistant, as its connection among their hosts has it (scheme, host and port, no path).", "default": null},
     "sunrise_script": {"about": "The Home Assistant script that makes the light dawn.", "default": null},

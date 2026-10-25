@@ -246,33 +246,8 @@ def by_hand(row: dict[str, Any], hand: dict[str, Any] | None, settings: Settings
 
 # --- the routine's template (services/routines/despertador.json) -------------------------------------------------------
 
-SLOT = re.compile(r"\$\{([a-z][a-z0-9_]{0,63})\}")
-
-
-def slotted(value: Any, values: dict[str, Any], missing: set[str]) -> Any:
-    """[value] with each ${name} filled from [values]: a string that is one slot alone takes the value as it is (a number,
-    an object), one inside a text takes it as text. A slot with no value stays and is added to [missing]."""
-    if isinstance(value, str):
-        alone = SLOT.fullmatch(value)
-        if alone:
-            if values.get(alone.group(1)) is None:
-                missing.add(alone.group(1))
-                return value
-            return values[alone.group(1)]
-
-        def one(found: re.Match) -> str:
-            got = values.get(found.group(1))
-            if got is None:
-                missing.add(found.group(1))
-                return found.group(0)
-            return got if isinstance(got, str) else json.dumps(got, ensure_ascii=False)
-
-        return SLOT.sub(one, value)
-    if isinstance(value, dict):
-        return {k: slotted(v, values, missing) for k, v in value.items()}
-    if isinstance(value, list):
-        return [slotted(v, values, missing) for v in value]
-    return value
+# One way to fill a ${name} for every template (wake/templates.py).
+from medra.wake.templates import slotted  # noqa: E402
 
 
 def filled_routine(settings: Settings) -> dict[str, Any]:

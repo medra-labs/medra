@@ -32,6 +32,7 @@ from medra.check import library_check, library_reader
 from medra.connectors import SUGGEST, Connectors
 from medra.connectors_api import add_connector_routes
 from medra.home_assistant import Home, add_home_assistant_routes, the_connection
+from medra.home_assistant import _host as home_host
 from medra.net_api import add_network_routes
 from medra.harness.agents import AgentBook, AgentError, load_templates
 from medra.harness.approvals import ALWAYS, NEVER, Approvals
@@ -44,6 +45,8 @@ from medra.harness.loop import Check, run_turn, step_line
 from medra.net_rule import HostBook, grant_moves, same_place, shown_place
 from medra.wake.plan import plan_of
 from medra.wake.propose import propose_tools
+from medra.wake.repeats import RepeatDetector
+from medra.wake.templates import Templates
 from medra.harness.resume import snapshot, usable
 from medra.harness.runs import CURRENT, ID, RunError, Runs
 from medra.harness.titles import Source, Titles
@@ -374,7 +377,10 @@ def create_app(
     routines.tools = lambda: tools
     routines.permission = step_permission
     # An agent proposes a routine of steps; only the person turns it on (wake/propose.py).
-    for entry in propose_tools(routines):
+    # The templates a routine is set up from, with typed slots (wake/templates.py): from the ideas, from words, and from a
+    # repeat Medra noticed.
+    templates = Templates(settings)
+    for entry in propose_tools(routines, templates):
         tools.setdefault(entry.tool.name, entry)
     hosts = HostBook(settings.connectors_dir)
 
@@ -730,6 +736,19 @@ def create_app(
     # The Despertador (medra/alarm_clock.py): each evening tomorrow's wake time, kept; in this batch it never fires.
     alarm_clock = AlarmClock(settings, learner, waker.now)
     learner.alarm_clock = alarm_clock
+
+    def repeat_allowed(kind: str) -> bool:
+        """Whether the repeat detector may read [kind]: the server takes signals and the person allowed it; visits also
+        come from the points when Medra finds places in them."""
+        if not settings.learning.enabled:
+            return False
+        if kind == "location":
+            return learner.store.kind_on("location") or learner.finds_visits()
+        return learner.store.kind_on(kind)
+
+    # Medra notices a repeat (wake/repeats.py) each night after the learners, over the signals the person allowed.
+    repeats = RepeatDetector(settings, routines, templates, lambda since: learner.store.read("app_use", since), learner.routine_visits, repeat_allowed, waker.now)
+    learner.repeats = repeats
     # A routine may start at the Despertador's hour or on the phone's calendar (wake/triggers.py), and what each trigger
     # needs is asked when it is activated (wake/admit.py).
     waker.sources.nights = alarm_clock.nights
@@ -966,7 +985,7 @@ def create_app(
 
     add_watch_routes(app, phone_triggers, authorize)
     add_phone_step_routes(app, phone_steps, authorize)
-    add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line)
+    add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line, templates=templates, repeats=repeats)
     add_router_routes(app, waker, router, router_memory, book, authorize)
     add_away_routes(app, away_world, away_seen, authorize)
     add_change_routes(app, changes, authorize)
@@ -1008,6 +1027,28 @@ def create_app(
     add_network_routes(app, settings, authorize)
     home = Home(settings)
     add_home_assistant_routes(app, home, authorize, connectors)
+
+    def template_context() -> dict[str, Any]:
+        """Where the person's Home Assistant is, for a template that calls it (wake/templates.py)."""
+        c = the_connection(settings)
+        return {"home_assistant_url": f"{c.scheme}://{home_host(c.host)}:{c.port}"} if c is not None else {}
+
+    async def template_known() -> dict[str, Any]:
+        """What a template's slot is checked against now: Home Assistant's entities when it is connected, and the person's
+        places when Medra knows any."""
+        out: dict[str, Any] = {}
+        if the_connection(settings) is not None:
+            try:
+                out["device"] = await home.entities([])
+            except Exception:
+                pass
+        places = [p["name"] for p in known_places(learner.inferred, settings, waker.now().date())]
+        if places:
+            out["place"] = places
+        return out
+
+    templates.context = template_context
+    templates.known = template_known
     # A routine may start on a change at home and check the home's facts (wake/home.py), through the same connection.
     home_watch = HomeWatch(settings, routines.every, waker.fire, waker.now, home_echo, connect=connector(settings), connected=lambda: the_connection(settings) is not None)
     # "Probar con lo último" finds the last change at home or on the phone that started a routine, whichever came later.

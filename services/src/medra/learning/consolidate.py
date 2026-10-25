@@ -70,6 +70,7 @@ class Learner:
         self.form: Any = None  # medra/form.py's FormStore; the server gives it, and `reading` signals move the learned form
         self.form_compare: Any = None  # medra/form_compare.py; the server gives it, and the comparison is in the summary
         self.alarm_clock: Any = None  # medra/alarm_clock.py; the server gives it, and the last night it worked out is in the summary
+        self.repeats: Any = None  # wake/repeats.py; the server gives it, and after the learners it looks for repeats to propose
         self.coverage = Coverage(store)
         self.inferred = InferredStore(settings, self.now)
         # Which places provider names new places, by name (naming.py); tests give a fake one so nothing goes out.
@@ -320,6 +321,14 @@ class Learner:
                 refined = await self.refine_segments()
                 if refined:
                     result["inferred"]["segment_refined"] = refined
+                if self.repeats is not None:
+                    # After the learners: the same change near the same trigger, proposed as a routine or, in shadow, only
+                    # written down (wake/repeats.py). A detector that fails does not fail the night.
+                    try:
+                        result["repeats"] = self.repeats.night()
+                    except Exception as error:
+                        log.warning("the repeat detector failed: %s", error)
+                        result["repeats"] = []
                 if self.digesting():
                     # After the learners: each finished conversation summed up (memory/digest.py), decided by the gate.
                     result["digests"] = await self.digests.night(by_hand=trigger != "time")

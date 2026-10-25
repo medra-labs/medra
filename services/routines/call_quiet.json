@@ -1,0 +1,38 @@
+{
+  "id": "call_quiet",
+  "version": 1,
+  "name": "Do not disturb during calls",
+  "about": "While an event with some words in its title lasts, Do not disturb is on; when it ends, the phone goes back as it was.",
+  "cases": [
+    12
+  ],
+  "slots": {
+    "words": {
+      "type": "text",
+      "label": "Words in the event",
+      "default": "call",
+      "max_chars": 80
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "calendar",
+        "match": {
+          "title": "${words}"
+        },
+        "while": true
+      }
+    ],
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "dnd",
+        "args": {
+          "on": true
+        }
+      }
+    ],
+    "restore": true
+  }
+}

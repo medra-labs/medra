@@ -107,7 +107,7 @@ def test_a_run_is_read_in_the_readers_language_whatever_it_was_written_in(tmp_pa
 @pytest.mark.anyio
 async def test_an_agent_proposes_and_never_turns_it_on(tmp_path):
     w = World(tmp_path)
-    [tool] = propose_tools(w.book)
+    [tool] = [e for e in propose_tools(w.book) if e.tool.name == "routine_propose"]
     token = CALLING.set(Calling(agent=w.agent))
     try:
         said = await tool.run({"name": "Despertador", "schedule": {"kind": "day", "at": "07:00"}, "steps": [SUNRISE], "paused": False})
@@ -189,7 +189,7 @@ async def test_a_failed_run_shows_with_its_step_and_a_good_one_only_when_asked(t
 @pytest.mark.anyio
 async def test_a_proposed_routine_waits_in_the_block_until_answered(tmp_path):
     w = World(tmp_path)
-    [tool] = propose_tools(w.book)
+    [tool] = [e for e in propose_tools(w.book) if e.tool.name == "routine_propose"]
     token = CALLING.set(Calling(agent=AgentManifest(id="general", name="Medra", icon="bot", description="d", tools=["net_send"], grants=w.agent.grants)))
     try:
         made = json.loads(await tool.run({"name": "Luz", "schedule": {"kind": "day", "at": "07:00"}, "steps": [SUNRISE]}))

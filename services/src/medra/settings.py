@@ -1222,6 +1222,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "steps_failed": "Failed: {step}",
             "steps_done": "Done, every step checked",
             "routine_proposed": "Proposes the routine “{name}”. It runs only if you turn it on",
+            "routine_repeat_nights": "You did this {seen} of the last {of} nights. It runs only if you turn it on",
+            "routine_repeat_days": "You did this {seen} of the last {of} days. It runs only if you turn it on",
+            "routine_repeat_visits": "You did this {seen} of the last {of} times you arrived at “{place}”. It runs only if you turn it on",
             "proposals_title": "Changes to your notes",
             "proposal_one": "1 change waits for your answer",
             "proposals": "{count} changes wait for your answer",
@@ -1247,6 +1250,9 @@ def _away_words() -> dict[str, dict[str, str]]:
             "steps_failed": "Falló: {step}",
             "steps_done": "Hecho, cada paso comprobado",
             "routine_proposed": "Te propone la rutina «{name}». Solo se pone en marcha si la activas",
+            "routine_repeat_nights": "Lo has hecho {seen} de las últimas {of} noches. Solo se pone en marcha si la activas",
+            "routine_repeat_days": "Lo has hecho {seen} de los últimos {of} días. Solo se pone en marcha si la activas",
+            "routine_repeat_visits": "Lo has hecho {seen} de las últimas {of} veces que llegaste a «{place}». Solo se pone en marcha si la activas",
             "proposals_title": "Cambios para tus notas",
             "proposal_one": "1 cambio espera tu respuesta",
             "proposals": "{count} cambios esperan tu respuesta",
@@ -1269,7 +1275,7 @@ class Away(Strict):
     line_chars: int = Field(default=140, ge=20, description="The longest line an entry shows; longer ones are cut at a word.")
     words: dict[str, dict[str, str]] = Field(
         default_factory=_away_words,
-        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name} and {count} are filled in.",
+        description="What an entry says, by language code; English is the fallback. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name}, {count}, {seen}, {of} and {place} are filled in.",
     )
 
 
@@ -2871,6 +2877,16 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "touch.ring": "Alarm",
             "touch.speak": "Voice",
             "restore.back": "Goes back as it was",
+            "slot.device": "Device",
+            "slot.place": "Place",
+            "slot.app": "App",
+            "slot.contact": "Contact",
+            "slot.calendar": "Calendar",
+            "slot.wifi": "Wi-Fi network",
+            "slot.bluetooth": "Bluetooth device",
+            "slot.time": "Time",
+            "slot.minutes": "Minutes",
+            "slot.text": "Text",
         },
         "es": {
             "schedule.day": "Cada día a las {at}",
@@ -3038,6 +3054,89 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "touch.ring": "Alarma",
             "touch.speak": "Voz",
             "restore.back": "Vuelve como estaba",
+            "slot.device": "Dispositivo",
+            "slot.place": "Lugar",
+            "slot.app": "App",
+            "slot.contact": "Contacto",
+            "slot.calendar": "Calendario",
+            "slot.wifi": "Red Wi-Fi",
+            "slot.bluetooth": "Dispositivo Bluetooth",
+            "slot.time": "Hora",
+            "slot.minutes": "Minutos",
+            "slot.text": "Texto",
+            "template.class_quiet.name": "Móvil en silencio en clase",
+            "template.class_quiet.about": "Mientras dura un evento de un calendario, No molestar está activado; al acabar, el móvil vuelve como estaba.",
+            "template.class_quiet.slot.calendar": "Calendario",
+            "template.exam_eve.name": "Recordatorio la tarde antes",
+            "template.exam_eve.about": "A una hora cada tarde, solo si mañana hay un evento con ciertas palabras en el título, un aviso te lo recuerda.",
+            "template.exam_eve.slot.time": "Hora",
+            "template.exam_eve.slot.words": "Palabras del evento",
+            "template.exam_eve.slot.text": "Aviso",
+            "template.exam_eve.default.words": "examen",
+            "template.exam_eve.default.text": "Mañana tienes examen: hora de repasar.",
+            "template.workday_notice.name": "Dicho en voz alta los días laborables",
+            "template.workday_notice.about": "Los días laborables, no los festivos, el móvil dice un texto en voz alta a una hora.",
+            "template.workday_notice.slot.time": "Hora",
+            "template.workday_notice.slot.text": "Lo que dice",
+            "template.workday_notice.default.text": "Salimos en diez minutos.",
+            "template.last_one_out.name": "Luces apagadas cuando no queda nadie",
+            "template.last_one_out.about": "Cuando la última persona sale de casa, según Home Assistant, se apagan las luces.",
+            "template.last_one_out.slot.lights": "Luces",
+            "template.charging_night.name": "No molestar al cargar por la noche",
+            "template.charging_night.about": "Cuando el móvil empieza a cargar entre dos horas, se activa No molestar.",
+            "template.charging_night.slot.after": "Desde",
+            "template.charging_night.slot.until": "Hasta",
+            "template.call_quiet.name": "No molestar en las llamadas",
+            "template.call_quiet.about": "Mientras dura un evento con ciertas palabras en el título, No molestar está activado; al acabar, el móvil vuelve como estaba.",
+            "template.call_quiet.slot.words": "Palabras del evento",
+            "template.call_quiet.default.words": "llamada",
+            "template.day_close.name": "Cerrar el día si estás en casa",
+            "template.day_close.about": "Los días laborables a una hora, solo si hay alguien en casa según Home Assistant, un aviso te pide tus líneas de cierre.",
+            "template.day_close.slot.time": "Hora",
+            "template.day_close.slot.text": "Aviso",
+            "template.day_close.default.text": "¿Tres líneas para cerrar el día?",
+            "template.arrive_open_app.name": "Una app al llegar",
+            "template.arrive_open_app.about": "Al llegar a un lugar, un aviso con un botón abre tu app. Android no deja que Medra la abra por su cuenta.",
+            "template.arrive_open_app.slot.place": "Lugar",
+            "template.arrive_open_app.slot.app": "App",
+            "template.arrive_open_app.slot.app_name": "Nombre de la app",
+            "template.arrive_open_app.slot.text": "Aviso",
+            "template.arrive_open_app.slot.button": "Botón",
+            "template.arrive_open_app.default.app_name": "Tu app",
+            "template.arrive_open_app.default.text": "Has llegado a {{trigger.place}}.",
+            "template.arrive_open_app.default.button": "Abrir",
+            "template.morning_rain.name": "Aviso de lluvia por la mañana",
+            "template.morning_rain.about": "La primera vez que desbloqueas el móvil cada día, solo si puede llover, un aviso dice la probabilidad.",
+            "template.morning_rain.slot.text": "Aviso",
+            "template.morning_rain.default.text": "Hoy puede llover: {{read.weather.rain_chance}} %.",
+            "template.car_maps.name": "Mapas al subir al coche",
+            "template.car_maps.about": "Cuando el móvil se conecta al coche por Bluetooth a partir de una hora, un aviso con un botón abre tu app de mapas.",
+            "template.car_maps.slot.car": "El coche",
+            "template.car_maps.slot.after": "A partir de",
+            "template.car_maps.slot.app": "App de mapas",
+            "template.car_maps.slot.text": "Aviso",
+            "template.car_maps.slot.button": "Botón",
+            "template.car_maps.default.text": "¿Vas a casa?",
+            "template.car_maps.default.button": "Abrir Maps",
+            "template.pill_reminder.name": "Un recordatorio diario con Hecho",
+            "template.pill_reminder.about": "Cada día a una hora, un aviso con un botón Hecho.",
+            "template.pill_reminder.slot.time": "Hora",
+            "template.pill_reminder.slot.text": "Aviso",
+            "template.pill_reminder.slot.button": "Botón",
+            "template.pill_reminder.default.text": "Hora de la pastilla.",
+            "template.pill_reminder.default.button": "Hecho",
+            "template.app_at_time.name": "Una app a su hora de siempre",
+            "template.app_at_time.about": "Cada día a la hora a la que sueles abrir una app, un aviso con un botón la abre.",
+            "template.app_at_time.slot.time": "Hora",
+            "template.app_at_time.slot.app": "App",
+            "template.app_at_time.slot.app_name": "Nombre de la app",
+            "template.app_at_time.slot.text": "Aviso",
+            "template.app_at_time.slot.button": "Botón",
+            "template.app_at_time.default.app_name": "Tu app",
+            "template.app_at_time.default.text": "Tu hora de siempre.",
+            "template.app_at_time.default.button": "Abrir",
+            "template.despertador.name": "Despertar con la luz y la tele",
+            "template.despertador.about": "A la hora que calcula el Despertador según tu primera cita, la luz del dormitorio amanece, la tele se enciende y te da los buenos días. Se prepara en el Despertador.",
         },
     }
 
@@ -3130,6 +3229,32 @@ class RoutinePhone(Strict):
     check_seconds: float = Field(default=60.0, gt=0, description="How often the server looks whether a calendar event a routine lasts for has ended, in seconds, to put its settings back.")
 
 
+class RoutineTemplates(Strict):
+    """The templates a routine is set up from (wake/templates.py, "Ideas de rutinas")."""
+
+    dir: Path = Field(default=ROOT / "services" / "routines", description="The folder of templates: one JSON file each, a routine with typed slots where the person's values go.")
+    agent: str = Field(default="general", description="The agent a routine made from a template belongs to, when the person makes it from the ideas.")
+
+
+class RoutineRepeat(Strict):
+    """The repeat detector (wake/repeats.py): the same change near the same trigger on enough of the last days, proposed
+    as a routine filled from its template."""
+
+    shadow: bool = Field(default=True, description="Whether the detector only writes what it would propose, without proposing it. It stays on until its log shows it finds the right repeats.")
+    window_days: int = Field(default=14, ge=2, le=90, description="How many of the last days it looks at.")
+    min_days: int = Field(default=5, ge=1, description="On how many different days the same change must happen near the same trigger before it is a repeat.")
+    min_share: float = Field(default=0.7, gt=0, le=1, description="The share of the days the trigger happened (the phone sent signals, or the person arrived at the place) on which the change followed.")
+    near_minutes: int = Field(default=30, ge=1, le=180, description="How far from the usual time a change still counts as the same, in minutes, on each side.")
+    min_focus: float = Field(default=0.5, gt=0, le=1, description="The share of an app's openings in the window that must fall near that time, so an app opened all day long is not a repeat at any hour.")
+    after_arrival_minutes: int = Field(default=15, ge=1, le=120, description="How soon after arriving at a place an app opened counts as opened on arriving, in minutes.")
+    night_start: str = Field(default="20:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="From when a time counts as night, so the proposal says nights and not days.")
+    night_end: str = Field(default="05:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="Until when a time counts as night.")
+    ignore_apps: list[str] = Field(default_factory=lambda: ["dev.medra.app", "com.android.systemui", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"], description="Apps never taken as a repeat: Medra itself, and the phone's own screens.")
+    max_per_night: int = Field(default=1, ge=0, description="The most routines it proposes in one night, so proposals come one at a time.")
+    agent: str = Field(default="general", description="The agent whose card proposes a repeat.")
+    dir: Path | None = Field(default=None, description="Where what it would propose and what it already proposed are kept. Unset, `repeats` inside wake_dir.")
+
+
 class Routines(Strict):
     """What starts a routine and what it needs before it may run (wake/triggers.py, wake/admit.py, docs/PLATFORM.md
     "Routines for many people")."""
@@ -3147,6 +3272,8 @@ class Routines(Strict):
     missing_hold_hours: float = Field(default=72.0, gt=0, description="How long a routine waits for something it needs that went missing (Home Assistant, a phone signal) before it pauses itself and says why, in hours.")
     fail_streak: int = Field(default=3, ge=1, description="After this many failed runs in a row the person is told once; the same error again is not told again.")
     phone: RoutinePhone = Field(default_factory=RoutinePhone, description="How a routine's steps reach the phone and come back.")
+    templates: RoutineTemplates = Field(default_factory=RoutineTemplates, description="The templates a routine is set up from.")
+    repeat: RoutineRepeat = Field(default_factory=RoutineRepeat, description="Noticing a change the person repeats, and proposing it as a routine.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
 
 
@@ -3693,6 +3820,7 @@ class Settings(Strict):
             "net_send": {"en": "send something to {host}", "es": "enviar algo a {host}"},
             "routine_prepare": {"en": "keep the text its routine delivers", "es": "guardar el texto que entrega su rutina"},
             "routine_propose": {"en": "propose the routine {name}, which stays off until you activate it", "es": "proponerte la rutina {name}, que no se activa hasta que tú lo hagas"},
+            "routine_ideas": {"en": "look at the routine templates", "es": "mirar las plantillas de rutinas"},
             "routine_run": {"en": "run your routine {name}", "es": "lanzar tu rutina {name}"},
             "routine_runs": {"en": "look at how your routine {name} went", "es": "mirar cómo fue tu rutina {name}"},
             "alarm_clock_set": {"en": "wake you at {time} on the next morning", "es": "despertarte a las {time} la próxima mañana"},

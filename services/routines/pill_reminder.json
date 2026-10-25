@@ -1,0 +1,54 @@
+{
+  "id": "pill_reminder",
+  "version": 1,
+  "name": "A daily reminder with Done",
+  "about": "Every day at a time, a notice with a Done button.",
+  "cases": [
+    4
+  ],
+  "slots": {
+    "time": {
+      "type": "time",
+      "label": "Time",
+      "default": "09:00"
+    },
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "Time for your pill.",
+      "max_chars": 300
+    },
+    "button": {
+      "type": "text",
+      "label": "Button",
+      "default": "Done",
+      "max_chars": 24
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "time",
+        "schedule": {
+          "kind": "day",
+          "at": "${time}"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}",
+          "buttons": [
+            {
+              "label": "${button}",
+              "does": "done"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

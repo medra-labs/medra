@@ -239,7 +239,11 @@ def proposed_entries(world: World) -> list[dict[str, Any]]:
     for routine in world.routines.every():
         if routine.proposed:
             at = routine.created.isoformat(timespec="seconds")
-            out.append(entry(Source.ROUTINE, Status.APPROVAL, f"proposed-{routine.id}", routine.name, world.say("routine_proposed", name=routine.name), at, world.face(routine.agent), {"kind": "routine", "id": routine.id}, routine=routine.id))
+            # One proposed by Medra on seeing a repeat says how often it saw it (wake/repeats.py): "Lo has hecho 9 de las
+            # últimas 10 noches".
+            origin = routine.origin
+            line = world.say(f"routine_repeat_{origin.period}", seen=origin.seen, of=origin.of, place=origin.place) if origin else world.say("routine_proposed", name=routine.name)
+            out.append(entry(Source.ROUTINE, Status.APPROVAL, f"proposed-{routine.id}", routine.name, line, at, world.face(routine.agent), {"kind": "routine", "id": routine.id}, routine=routine.id))
     return out
 
 

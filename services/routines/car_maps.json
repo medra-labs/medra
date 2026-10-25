@@ -1,0 +1,77 @@
+{
+  "id": "car_maps",
+  "version": 1,
+  "name": "Maps when you get in the car",
+  "about": "When the phone connects to the car by Bluetooth after a time, a notice with one button opens your maps app.",
+  "cases": [
+    18
+  ],
+  "slots": {
+    "car": {
+      "type": "bluetooth",
+      "label": "The car"
+    },
+    "after": {
+      "type": "time",
+      "label": "After",
+      "default": "17:00"
+    },
+    "app": {
+      "type": "app",
+      "label": "Maps app",
+      "default": "com.google.android.apps.maps"
+    },
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "On your way home?",
+      "max_chars": 300
+    },
+    "button": {
+      "type": "text",
+      "label": "Button",
+      "default": "Open Maps",
+      "max_chars": 24
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "phone",
+        "match": {
+          "bluetooth": "${car}"
+        },
+        "edge": "start"
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "time",
+          "field": "now",
+          "op": "between",
+          "value": [
+            "${after}",
+            "23:59"
+          ]
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}",
+          "buttons": [
+            {
+              "label": "${button}",
+              "does": "open",
+              "app": "${app}"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

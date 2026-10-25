@@ -1,0 +1,54 @@
+{
+  "id": "charging_night",
+  "version": 1,
+  "name": "Do not disturb when charging at night",
+  "about": "When the phone starts charging between two times, Do not disturb goes on.",
+  "cases": [
+    10
+  ],
+  "slots": {
+    "after": {
+      "type": "time",
+      "label": "From",
+      "default": "23:00"
+    },
+    "until": {
+      "type": "time",
+      "label": "Until",
+      "default": "05:00"
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "phone",
+        "match": {
+          "state": "charging"
+        },
+        "edge": "start"
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "time",
+          "field": "now",
+          "op": "between",
+          "value": [
+            "${after}",
+            "${until}"
+          ]
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "dnd",
+        "args": {
+          "on": true
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "morning_rain",
+  "version": 1,
+  "name": "Rain warning in the morning",
+  "about": "The first time you unlock the phone each day, only if it may rain, a notice says the chance.",
+  "cases": [
+    15
+  ],
+  "slots": {
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "It may rain today: {{read.weather.rain_chance}} %.",
+      "max_chars": 300
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "phone",
+        "match": {
+          "state": "unlock"
+        }
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "weather",
+          "field": "rain_chance",
+          "op": "gte",
+          "value": 50,
+          "args": {
+            "day": "today"
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "read",
+        "fact": "weather",
+        "args": {
+          "day": "today"
+        },
+        "keep": "weather"
+      },
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}"
+        }
+      }
+    ]
+  }
+}

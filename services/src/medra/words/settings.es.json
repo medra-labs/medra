@@ -85,7 +85,7 @@
   },
   "away.words": {
     "title": "Textos de las entradas",
-    "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name} y {count} se rellenan."
+    "description": "Lo que dice una entrada, por código de idioma; el inglés es el idioma de reserva. {question}, {agent}, {title}, {app}, {note}, {line}, {step}, {name}, {count}, {seen}, {of} y {place} se rellenan."
   },
   "adapting": {
     "title": "Adaptación",
@@ -4330,6 +4330,74 @@
   "routines.fail_streak": {
     "title": "Fallos seguidos",
     "description": "Tras tantas ejecuciones fallidas seguidas se avisa una vez; el mismo error no se vuelve a avisar."
+  },
+  "routines.templates": {
+    "title": "Plantillas",
+    "description": "Las plantillas desde las que se prepara una rutina."
+  },
+  "routines.templates.dir": {
+    "title": "Carpeta de plantillas",
+    "description": "La carpeta de plantillas: un archivo JSON cada una, una rutina con huecos de tipo fijo donde van los valores de la persona."
+  },
+  "routines.templates.agent": {
+    "title": "Agente",
+    "description": "El agente al que pertenece una rutina hecha desde una plantilla, cuando la persona la hace desde las ideas."
+  },
+  "routines.repeat": {
+    "title": "Repeticiones",
+    "description": "Notar un cambio que la persona repite y proponerlo como rutina."
+  },
+  "routines.repeat.shadow": {
+    "title": "En la sombra",
+    "description": "Si el detector solo apunta lo que propondría, sin proponerlo. Sigue así hasta que su registro muestre que encuentra las repeticiones correctas."
+  },
+  "routines.repeat.window_days": {
+    "title": "Días que mira",
+    "description": "Cuántos de los últimos días mira."
+  },
+  "routines.repeat.min_days": {
+    "title": "Días mínimos",
+    "description": "En cuántos días distintos tiene que pasar el mismo cambio cerca del mismo disparador para ser una repetición."
+  },
+  "routines.repeat.min_share": {
+    "title": "Proporción mínima",
+    "description": "La parte de los días en que pasó el disparador (el móvil mandó señales, o la persona llegó al lugar) en los que siguió el cambio."
+  },
+  "routines.repeat.near_minutes": {
+    "title": "Margen de hora",
+    "description": "A cuántos minutos de la hora de siempre un cambio sigue contando como el mismo, a cada lado."
+  },
+  "routines.repeat.min_focus": {
+    "title": "Concentración mínima",
+    "description": "La parte de las aperturas de una app en el periodo que tiene que caer cerca de esa hora, para que una app que se abre todo el día no sea una repetición a ninguna hora."
+  },
+  "routines.repeat.after_arrival_minutes": {
+    "title": "Tras llegar",
+    "description": "En cuántos minutos después de llegar a un lugar una app abierta cuenta como abierta al llegar."
+  },
+  "routines.repeat.night_start": {
+    "title": "Empieza la noche",
+    "description": "Desde qué hora cuenta como noche, para que la propuesta diga noches y no días."
+  },
+  "routines.repeat.night_end": {
+    "title": "Acaba la noche",
+    "description": "Hasta qué hora cuenta como noche."
+  },
+  "routines.repeat.ignore_apps": {
+    "title": "Apps que no cuentan",
+    "description": "Apps que nunca se toman como repetición: Medra y las pantallas propias del móvil."
+  },
+  "routines.repeat.max_per_night": {
+    "title": "Propuestas por noche",
+    "description": "Cuántas rutinas propone como mucho en una noche, para que las propuestas lleguen de una en una."
+  },
+  "routines.repeat.agent": {
+    "title": "Agente",
+    "description": "El agente cuya tarjeta propone una repetición."
+  },
+  "routines.repeat.dir": {
+    "title": "Carpeta",
+    "description": "Dónde se guarda lo que propondría y lo que ya propuso. Sin ella, `repeats` dentro de wake_dir."
   },
   "routines.phone": {
     "title": "Pasos en el móvil",

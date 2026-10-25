@@ -22,6 +22,7 @@ from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
 from medra.wake.admit import TOO_OFTEN, Problem, admit, notes
 from medra.wake.facts import OnlyIf
+from medra.wake.templates import TemplateRef
 from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
 __all__ = ["CLOCK", "MATCH_KEYS", "ROUTED", "SCHEDULE_KINDS", "EventKind", "Schedule", "Trigger", "cron_of", "triggers_of"]
@@ -54,6 +55,19 @@ class EventRule(Strict):
         if self.routed and self.kind not in ROUTED:
             raise ValueError(f"a {self.kind.value} event is not routed")
         return self
+
+
+class Origin(Strict):
+    """Why Medra proposed a routine by itself: the repeat detector saw the person do the same change near the same trigger
+    on [seen] of the last [of] days, nights or visits to [place] (wake/repeats.py)."""
+
+    kind: Literal["repeat"] = "repeat"
+    pattern: str
+    key: str
+    seen: int = Field(ge=1)
+    of: int = Field(ge=1)
+    period: Literal["nights", "days", "visits"]
+    place: str | None = None
 
 
 class Routine(Strict):
@@ -100,6 +114,11 @@ class Routine(Strict):
     # What the turn of a routine whose agent thinks about the person keeps between runs (wake/turn.py). The person reads,
     # edits or clears it on the card; any other routine keeps none.
     notes: str = ""
+    # The template it was made from (wake/templates.py): its id, its version and the values given. The routine is its own
+    # copy; a newer version is offered on the card, never applied by itself.
+    template: TemplateRef | None = None
+    # Why Medra proposed it by itself, when it did (wake/repeats.py).
+    origin: Origin | None = None
 
 
 class RoutineChange(Strict):
@@ -286,9 +305,9 @@ class RoutineBook:
         """What the card says of [routine] without keeping it from being activated (wake/admit.py, `notes`)."""
         return notes(routine, self.access or (lambda need: True))
 
-    def create(self, agent: str, change: RoutineChange, proposed: bool = False) -> Routine:
+    def create(self, agent: str, change: RoutineChange, proposed: bool = False, template: TemplateRef | None = None, origin: Origin | None = None) -> Routine:
         """A new routine. [proposed]: an agent proposes it (routine_propose), so it is kept paused until the person
-        activates it."""
+        activates it. [template]: the template it was filled from; [origin]: why Medra proposed it by itself."""
         routines = self.of(agent)
         if self.settings.routines_max_per_agent and len(routines) >= self.settings.routines_max_per_agent:
             raise RoutineError("this agent already has as many routines as are allowed", 409)
@@ -315,6 +334,8 @@ class RoutineBook:
                 catch_up_minutes=change.catch_up_minutes,
                 until=change.until,
                 notes=(change.notes or "").strip(),
+                template=template,
+                origin=origin,
                 conversation=f"w_{Path(agent).name[:40]}_{routine_id}",
                 created=now,
                 since=now,
@@ -361,6 +382,10 @@ class RoutineBook:
         else checked or changed."""
         cut = notes.strip()[: self.settings.routines.turn.notes_max_chars]
         return self._set(agent, routine_id, notes=cut)
+
+    def retemplate(self, agent: str, routine_id: str, ref: TemplateRef) -> Routine:
+        """[routine_id] was filled again from a newer version of its template: it keeps that version now."""
+        return self._set(agent, routine_id, template=ref)
 
     def end(self, agent: str, routine_id: str, why: list[str] | None = None) -> Routine:
         """[routine_id] stops by itself: paused, and either ended ("Terminada": its `once` slot ran or its `until`

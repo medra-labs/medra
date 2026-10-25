@@ -1,0 +1,71 @@
+{
+  "id": "app_at_time",
+  "version": 1,
+  "name": "An app at its usual time",
+  "about": "Every day at the time you usually open an app, a notice with one button opens it.",
+  "cases": [],
+  "slots": {
+    "time": {
+      "type": "time",
+      "label": "Time"
+    },
+    "app": {
+      "type": "app",
+      "label": "App"
+    },
+    "app_name": {
+      "type": "text",
+      "label": "App name",
+      "default": "Your app",
+      "max_chars": 80
+    },
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "Your usual time.",
+      "max_chars": 300
+    },
+    "button": {
+      "type": "text",
+      "label": "Button",
+      "default": "Open",
+      "max_chars": 24
+    }
+  },
+  "repeat": {
+    "pattern": "app_at_time",
+    "slots": {
+      "time": "time",
+      "app": "app",
+      "app_name": "label"
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "time",
+        "schedule": {
+          "kind": "day",
+          "at": "${time}"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}",
+          "title": "${app_name}",
+          "buttons": [
+            {
+              "label": "${button}",
+              "does": "open",
+              "app": "${app}"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

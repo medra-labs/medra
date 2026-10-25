@@ -26,6 +26,7 @@
     "app_rollback",
     "app_copy",
     "net_fetch",
+    "routine_ideas",
     "routine_propose",
     "net_send",
     "notify",

@@ -1,0 +1,52 @@
+{
+  "id": "day_close",
+  "version": 1,
+  "name": "Close the day if you are home",
+  "about": "On weekdays at a time, only if someone is home as Home Assistant sees it, a notice asks for your closing lines.",
+  "cases": [
+    13
+  ],
+  "slots": {
+    "time": {
+      "type": "time",
+      "label": "Time",
+      "default": "18:00"
+    },
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "Three lines to close the day?",
+      "max_chars": 300
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "time",
+        "schedule": {
+          "kind": "weekdays",
+          "at": "${time}"
+        }
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "home",
+          "field": "someone_home",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "last_one_out",
+  "version": 1,
+  "name": "Lights off when nobody is home",
+  "about": "When the last person leaves home, as Home Assistant sees it, the lights go off.",
+  "cases": [
+    8
+  ],
+  "slots": {
+    "lights": {
+      "type": "device",
+      "label": "Lights",
+      "domain": [
+        "light"
+      ]
+    }
+  },
+  "context": [
+    "home_assistant_url"
+  ],
+  "routine": {
+    "when": [
+      {
+        "kind": "home",
+        "entity": "zone.home",
+        "below": 1
+      }
+    ],
+    "steps": [
+      {
+        "kind": "call",
+        "tool": "net_send",
+        "args": {
+          "url": "${home_assistant_url}/api/services/light/turn_off",
+          "method": "POST",
+          "body": {
+            "entity_id": "${lights}"
+          }
+        },
+        "timeout_s": 10,
+        "retries": 1
+      }
+    ]
+  }
+}

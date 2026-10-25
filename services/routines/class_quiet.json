@@ -1,0 +1,36 @@
+{
+  "id": "class_quiet",
+  "version": 1,
+  "name": "Quiet phone in class",
+  "about": "While an event of a calendar lasts, Do not disturb is on; when it ends, the phone goes back as it was.",
+  "cases": [
+    5
+  ],
+  "slots": {
+    "calendar": {
+      "type": "calendar",
+      "label": "Calendar"
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "calendar",
+        "match": {
+          "calendar": "${calendar}"
+        },
+        "while": true
+      }
+    ],
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "dnd",
+        "args": {
+          "on": true
+        }
+      }
+    ],
+    "restore": true
+  }
+}

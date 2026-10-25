@@ -1,0 +1,55 @@
+{
+  "id": "workday_notice",
+  "version": 1,
+  "name": "Said aloud on workdays",
+  "about": "On workdays, not on holidays, the phone says a text aloud at a time.",
+  "cases": [
+    7
+  ],
+  "slots": {
+    "time": {
+      "type": "time",
+      "label": "Time",
+      "default": "08:05"
+    },
+    "text": {
+      "type": "text",
+      "label": "What it says",
+      "default": "We leave in ten minutes.",
+      "max_chars": 300
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "time",
+        "schedule": {
+          "kind": "weekdays",
+          "at": "${time}"
+        }
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "day",
+          "field": "kind",
+          "op": "eq",
+          "value": "workday",
+          "args": {
+            "day": "today"
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "speak",
+        "args": {
+          "text": "${text}"
+        }
+      }
+    ]
+  }
+}

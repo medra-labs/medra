@@ -16,6 +16,7 @@ from medra.wake.plan import last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.facts import catalog, guard_said, only_if_said
+from medra.wake.templates import TemplateError, Templates, fill, ideas, newer
 from medra.wake.triggers import TRIGGERS, Sources, said, slots_of, triggers_of, words_of
 from medra.wake.waker import Waker, quiet
 
@@ -85,6 +86,8 @@ def add_wake_routes(
     authorize: Callable[..., Any],
     plan: Callable[[Routine, str | None], dict[str, Any] | None] | None = None,
     step_line: Callable[[Step, str | None], str] | None = None,
+    templates: Templates | None = None,
+    repeats: Any = None,
 ) -> None:
     """Registered before the agent routes that take any action name, so /agents/{id}/routines is not read as one. [plan]
     words a routine with steps as its plan card (wake/plan.py), in a language; [step_line] words one of its steps, so a
@@ -121,6 +124,8 @@ def add_wake_routes(
             # "Terminada", or why it paused itself, or what it waits for (wake/turn.py, wake/waker.py).
             "status_said": status_said(routine, waker, lang),
             "until_said": words_of(waker.settings, lang)["until"].format(date=routine.until.isoformat()) if routine.until else None,
+            # A newer version of the template it was made from, offered and never applied by itself (wake/templates.py).
+            "template_newer": newer(routine.template, templates) if templates is not None else None,
         }
 
     def faces(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -174,6 +179,73 @@ def add_wake_routes(
         else:
             text = w["try.holds"]
         return {**out, "said": text}
+
+    async def known() -> dict[str, Any] | None:
+        from medra.wake.propose import known_of
+
+        return await known_of(templates)
+
+    @app.get("/routines/ideas", dependencies=[Depends(authorize)])
+    async def routine_ideas(lang: str | None = None) -> dict[str, Any]:
+        """"Ideas de rutinas": every template with its typed slots and whether its needs are met, what works now first,
+        then what is one place to turn something on away with what that unlocks (wake/templates.py, `ideas`)."""
+        if templates is None:
+            return {"ideas": []}
+        return {"ideas": ideas(templates, routines.access or (lambda need: True), waker.settings, lang)}
+
+    @app.post("/routines/from-template", dependencies=[Depends(authorize)])
+    async def from_template(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
+        """A routine made from a template: `template`, `values` (each slot's value, checked by its type on the server),
+        and optionally `name` and `agent` (`routines.templates.agent`). It is kept as a draft, off until the person
+        activates it, with the template's id and version."""
+        if templates is None:
+            raise HTTPException(404, "there are no templates")
+        agent_id = str(body.get("agent") or waker.settings.routines.templates.agent)
+        agent_of(agent_id)
+        values = body.get("values") if isinstance(body.get("values"), dict) else {}
+        try:
+            made, ref = fill(templates.get(str(body.get("template") or "")), values, waker.settings, lang, await known(), templates.context())
+        except TemplateError as error:
+            raise HTTPException(400, str(error)) from error
+        if body.get("name"):
+            made["name"] = str(body["name"])
+        try:
+            routine = routines.create(agent_id, change_of({**made, "paused": True}), template=ref)
+        except RoutineError as error:
+            raise failed(error) from error
+        return shown(routines.get(agent_id, routine.id), lang)
+
+    @app.post("/agents/{agent_id}/routines/{routine_id}/template", dependencies=[Depends(authorize)])
+    async def take_template_version(agent_id: str, routine_id: str, lang: str | None = None) -> dict[str, Any]:
+        """The person takes the newer version of the template the routine was made from: filled again with the values it
+        kept. Its pause stays as it was; nothing else does this."""
+        agent_of(agent_id)
+        if templates is None:
+            raise HTTPException(404, "there are no templates")
+        try:
+            routine = routines.get(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        if routine.template is None:
+            raise HTTPException(409, "this routine was not made from a template")
+        try:
+            made, ref = fill(templates.get(routine.template.id), dict(routine.template.values), waker.settings, lang, await known(), templates.context())
+        except TemplateError as error:
+            raise HTTPException(400, str(error)) from error
+        made["name"] = routine.name
+        try:
+            routines.update(agent_id, routine_id, change_of(made))
+            routines.retemplate(agent_id, routine_id, ref)
+        except RoutineError as error:
+            raise failed(error) from error
+        return shown(routines.get(agent_id, routine_id), lang)
+
+    @app.get("/routines/repeats", dependencies=[Depends(authorize)])
+    async def repeat_log(limit: int = 200) -> dict[str, Any]:
+        """What the repeat detector found, newest first, with what it did or, in shadow, would do (wake/repeats.py)."""
+        if repeats is None:
+            return {"shadow": waker.settings.routines.repeat.shadow, "rows": []}
+        return {"shadow": waker.settings.routines.repeat.shadow, "rows": repeats.shadow_rows(max(1, min(limit, 1000)))}
 
     @app.get("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
     async def list_routines(agent_id: str, lang: str | None = None) -> list[dict[str, Any]]:

@@ -1,0 +1,62 @@
+{
+  "id": "exam_eve",
+  "version": 1,
+  "name": "Reminder the evening before",
+  "about": "At a time each evening, only if tomorrow has an event with some words in its title, a notice reminds you.",
+  "cases": [
+    6
+  ],
+  "slots": {
+    "time": {
+      "type": "time",
+      "label": "Time",
+      "default": "21:00"
+    },
+    "words": {
+      "type": "text",
+      "label": "Words in the event",
+      "default": "exam",
+      "max_chars": 80
+    },
+    "text": {
+      "type": "text",
+      "label": "Notice",
+      "default": "Tomorrow you have an exam: time to review.",
+      "max_chars": 300
+    }
+  },
+  "routine": {
+    "when": [
+      {
+        "kind": "time",
+        "schedule": {
+          "kind": "day",
+          "at": "${time}"
+        }
+      }
+    ],
+    "only_if": {
+      "all": [
+        {
+          "fact": "calendar",
+          "field": "has_event",
+          "op": "eq",
+          "value": true,
+          "args": {
+            "day": "tomorrow",
+            "title": "${words}"
+          }
+        }
+      ]
+    },
+    "steps": [
+      {
+        "kind": "phone",
+        "action": "notice",
+        "args": {
+          "text": "${text}"
+        }
+      }
+    ]
+  }
+}
