@@ -607,8 +607,10 @@ class AlarmClock:
         return {str(k): v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
 
     def next_morning(self) -> date:
-        """The morning the app shows and may change: the newest one worked out, while it is not past; else tomorrow."""
-        today = self.now().date()
+        """The morning the app shows and may change: the newest one worked out, while it is not past; else today, before
+        that morning's plan (`after_sleep.plan_at`) has run; else tomorrow."""
+        now = self.now()
+        today = now.date()
         nights = self.nights()
         if nights:
             try:
@@ -617,6 +619,8 @@ class AlarmClock:
                 newest = None
             if newest is not None and newest >= today:
                 return newest
+        if now.strftime("%H:%M") < self.settings.alarm_clock.after_sleep.plan_at:
+            return today
         return today + timedelta(days=1)
 
     def set_time(self, morning: date, hm: str | None, undo: bool = False) -> dict[str, Any]:

@@ -197,6 +197,14 @@ def test_before_any_evening_the_next_morning_is_tomorrow_and_a_change_is_kept_fo
     assert clock.set_time(MONDAY, "06:55")["time"] == "06:55" and clock.nights()[0]["by_rule"]["time"] == "06:40"
 
 
+
+@pytest.mark.parametrize(("hm", "morning"), [("04:51", date(2026, 10, 25)), ("05:59", date(2026, 10, 25)), ("06:00", date(2026, 10, 26)), ("15:00", date(2026, 10, 26))])
+def test_before_the_mornings_plan_has_run_the_next_morning_is_today(tmp_path, hm, morning):
+    hour, minute = (int(p) for p in hm.split(":"))
+    clock = planned(tmp_path)
+    clock.now = lambda: datetime(2026, 10, 25, hour, minute, tzinfo=ZONE)
+    assert clock.next_morning() == morning
+
 # --- through the server: the endpoint, and the app's tool asked of the person ---------------------------------------
 
 
