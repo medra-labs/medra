@@ -1,0 +1,222 @@
+<!--
+Design brief: the Despertador's face, the screen the person approved (docs/PLATFORM.md, "What the person sees").
+- The next wake time leads, big, in tabular figures, with the morning above it ("Mañana, martes"). A quiet line at the
+  top says it is in trial while the Despertador only watches; there is no mode switch here (that is a setting).
+- Tapping the time opens a tray in place under it: minus and plus by a step (numbers adjust_step, and twice that), the time it would be with "solo esta mañana", and Guardar, the one strong tone while it is open. Guardar calls
+  alarm_clock_set, reads the answer back and says it worked only when the plan shows the asked time. "Como la calcula"
+  takes a change back. Skip this morning is a soft button that takes the strong tone while the morning is skipped.
+- Why that time is one or two plain sentences from the server's rule (a "Despertar" in the calendar, the after_sleep
+  rule, the usual time), and "Dormirías 7 h 20" colours only its figure with the better-or-worse scale.
+- What happens: the light, the TV and the morning words, each at its time; a step the routine cannot do yet is muted
+  with "Sin configurar". The week is seven tiles, the next morning on the raised tone; under a day, the other alarm's time.
+- Reduced motion: the tray opens without travelling (medra.css stops the transitions).
+Remix: a sunrise picture behind the time, a ring of the night's sleep, a hold-to-change dial.
+-->
+<style>
+  .wrap { display: flex; flex-direction: column; gap: 18px; padding: 8px 2px 24px; }
+  .quiet { font-size: var(--t12); color: var(--muted); }
+  .when { font-size: var(--t14); color: var(--fg2); margin-bottom: -10px; }
+  .time { align-self: flex-start; font-size: 72px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; transition: opacity var(--close) var(--ease); }
+  .time.skipped { opacity: 0.35; text-decoration: line-through; text-decoration-thickness: 3px; }
+  .time:disabled { cursor: default; }
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--close) var(--ease); }
+  .fold { margin-top: -18px; transition-property: grid-template-rows, margin-top; }
+  .fold.open { grid-template-rows: 1fr; margin-top: 0; transition-duration: var(--open); }
+  .fold > div { overflow: hidden; min-height: 0; }
+  .tray { background: var(--surface); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .adjust { display: flex; align-items: center; gap: 6px; }
+  .adjust button { flex: 0 0 48px; height: 44px; border-radius: var(--radius-s); background: var(--raised); font-size: var(--t14); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .adjust .v { flex: 1; text-align: center; font-size: var(--t14); font-variant-numeric: tabular-nums; }
+  .adjust .v b { font-size: var(--t20); font-weight: 600; }
+  .row2 { display: flex; gap: 8px; justify-content: flex-end; }
+  .m-button:disabled { opacity: 0.4; cursor: default; }
+  .why { font-size: var(--t16); color: var(--fg2); }
+  .why .sleep { display: block; margin-top: 4px; }
+  .why .sleep b { font-weight: 500; }
+  .status { font-size: var(--t14); color: var(--fg2); }
+  .status:empty, .quiet:empty, .routine:empty { display: none; }
+  h2 { margin: 0 4px -8px; font-size: var(--t12); font-weight: 500; color: var(--muted); }
+  .steps { background: var(--surface); border-radius: var(--radius); padding: 2px 14px; }
+  .step { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .step + .step { border-top: 1px solid var(--line); }
+  .step svg { width: 20px; height: 20px; flex-shrink: 0; stroke: var(--fg2); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .step .what { flex: 1; display: flex; flex-direction: column; font-size: var(--t14); }
+  .step em { font-style: normal; color: var(--fg2); font-size: var(--t14); font-variant-numeric: tabular-nums; }
+  .step.missing .what > span, .step.missing svg, .step.missing em { opacity: 0.5; }
+  .routine { font-size: var(--t12); color: var(--muted); margin: -10px 4px 0; }
+  .skip { align-self: stretch; padding: 13px; border-radius: 999px; background: var(--surface); font-size: var(--t14); font-weight: 500; transition: background var(--close) var(--ease), color var(--close) var(--ease); }
+  .skip[aria-pressed="true"] { background: var(--fill); color: var(--fill-ink); }
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .day { background: var(--surface); border-radius: var(--radius-s); padding: 8px 2px; text-align: center; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px; }
+  .day .d { font-size: var(--t12); color: var(--muted); }
+  .day .t { font-size: var(--t12); font-weight: 600; }
+  .day .o { font-size: 11px; color: var(--muted); min-height: 14px; }
+  .day.next { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+  .day.ahead .t { font-weight: 400; color: var(--fg2); }
+  .day.skipped .t { text-decoration: line-through; color: var(--muted); }
+  .legend { font-size: var(--t12); color: var(--muted); margin: -10px 4px 0; }
+  .made { display: flex; flex-direction: column; }
+  .made > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 4px; font-size: var(--t14); }
+  .made .l { display: flex; flex-direction: column; }
+  .made .l span { color: var(--muted); font-size: var(--t12); font-variant-numeric: tabular-nums; }
+  .made b { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .hide { display: none !important; }
+</style>
+<div class="wrap">
+  <div class="quiet" id="quiet"></div>
+  <div class="when" id="when"></div>
+  <button class="time" id="time" aria-expanded="false"></button>
+  <div class="fold" id="fold" data-back>
+    <div>
+      <div class="tray">
+        <div class="adjust">
+          <button id="m2"></button><button id="m1"></button>
+          <div class="v" id="v" aria-live="polite"></div>
+          <button id="p1"></button><button id="p2"></button>
+        </div>
+        <div class="row2">
+          <button class="m-button soft" id="rule"></button>
+          <button class="m-button" id="save"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="why" id="why"></p>
+  <div class="status" id="status" aria-live="polite"></div>
+  <h2 id="stepsTitle"></h2>
+  <div class="steps" id="steps"></div>
+  <div class="routine" id="routine"></div>
+  <button class="skip" id="skip" aria-pressed="false"></button>
+  <h2 id="weekTitle"></h2>
+  <div class="week" id="week"></div>
+  <div class="legend" id="legend"></div>
+  <h2 id="madeTitle"></h2>
+  <div class="made" id="made"></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ICONS = {
+    light: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+    tv: '<rect x="2" y="7" width="20" height="13" rx="2"/><path d="m17 2-5 5-5-5"/>',
+    speech: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>'
+  };
+  let ctx = null, shift = 0, open = false, busy = false;
+  const fmt = (m) => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+  const S = () => (ctx && ctx.data && ctx.data.summary) || {};
+  const W = () => (ctx && ctx.words) || {};
+  const say = (key, time) => (W()[key] || "").replace("{time}", time || "");
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fold(on) {
+    open = on && S().state === "on" && S().hand !== "skip";
+    $("fold").classList.toggle("open", open);
+    $("fold").setAttribute("aria-hidden", String(!open));
+    $("time").setAttribute("aria-expanded", String(open));
+    if (!open) shift = 0;
+    drawAdjust();
+  }
+  function drawAdjust() {
+    const s = S(), w = W(), step = s.step_minutes || 5;
+    const t = (s.base_minutes || 0) + shift;
+    $("m2").textContent = "−" + 2 * step; $("m1").textContent = "−" + step;
+    $("p1").textContent = "+" + step; $("p2").textContent = "+" + 2 * step;
+    $("m2").setAttribute("aria-label", (w.earlier || "") + " " + 2 * step + " min"); $("m1").setAttribute("aria-label", (w.earlier || "") + " " + step + " min");
+    $("p1").setAttribute("aria-label", (w.later || "") + " " + step + " min"); $("p2").setAttribute("aria-label", (w.later || "") + " " + 2 * step + " min");
+    const v = $("v"); v.textContent = "";
+    v.appendChild(el("b", null, fmt(t)));
+    v.appendChild(document.createTextNode(" · " + ((shift || s.hand) ? w.only_this : w.as_worked_out)));
+    $("save").textContent = w.save || ""; $("save").disabled = busy || shift === 0;
+    $("rule").textContent = w.back_to_rule || ""; $("rule").disabled = busy;
+    $("rule").classList.toggle("hide", !s.hand);
+  }
+  function draw() {
+    const s = S(), w = W(), on = s.state === "on";
+    $("quiet").textContent = s.quiet_text || "";
+    $("when").textContent = s.when_text || "";
+    $("time").textContent = s.time_text || "";
+    $("time").disabled = !on || s.hand === "skip";
+    $("time").classList.toggle("skipped", s.hand === "skip");
+    $("time").setAttribute("aria-label", (s.when_text || "") + " " + (s.time_text || "") + ". " + (on && s.hand !== "skip" ? w.hint || "" : ""));
+    const why = $("why"); why.textContent = s.why_text || "";
+    if (s.sleep_text && s.sleep_hours_text) {
+      const line = el("span", "sleep"), at = s.sleep_text.indexOf(s.sleep_hours_text);
+      line.appendChild(document.createTextNode(at >= 0 ? s.sleep_text.slice(0, at) : s.sleep_text + " "));
+      const b = el("b", null, s.sleep_hours_text);
+      if (s.sleep_level) b.style.color = "var(--s" + s.sleep_level + ")";
+      line.appendChild(b);
+      if (at >= 0) line.appendChild(document.createTextNode(s.sleep_text.slice(at + s.sleep_hours_text.length)));
+      why.appendChild(line);
+    }
+    [["stepsTitle", "steps_title"], ["weekTitle", "week_title"], ["madeTitle", "made_title"]].forEach(([id, key]) => ($(id).textContent = w[key] || ""));
+    const steps = $("steps"); steps.textContent = "";
+    (s.steps || []).forEach((st) => {
+      const row = el("div", "step" + (st.ready ? "" : " missing"));
+      row.insertAdjacentHTML("afterbegin", '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[st.kind] || ICONS.speech) + "</svg>");
+      const what = el("div", "what"); what.appendChild(el("span", null, st.label));
+      if (!st.ready) what.appendChild(el("span", "m-meta", w.step_missing || ""));
+      row.appendChild(what); row.appendChild(el("em", null, st.at || ""));
+      steps.appendChild(row);
+    });
+    ["stepsTitle", "steps", "routine", "skip", "weekTitle", "week", "madeTitle", "made"].forEach((id) => $(id).classList.toggle("hide", !on));
+    $("steps").classList.toggle("hide", !on || !(s.steps || []).length);
+    $("stepsTitle").classList.toggle("hide", !on || !(s.steps || []).length);
+    $("routine").textContent = s.routine_text || "";
+    const skipped = s.hand === "skip";
+    $("skip").textContent = skipped ? w.skipped : w.skip;
+    $("skip").setAttribute("aria-pressed", String(skipped));
+    $("skip").disabled = busy || (!skipped && !s.time);
+    const week = $("week"); week.textContent = "";
+    (s.week || []).forEach((d) => {
+      const tile = el("div", "day" + (d.next ? " next" : "") + (d.ahead ? " ahead" : "") + (d.skipped ? " skipped" : ""));
+      tile.setAttribute("aria-label", d.name + " " + d.time + (d.other ? ", " + d.other : ""));
+      tile.appendChild(el("span", "d", d.day)); tile.appendChild(el("span", "t", d.time)); tile.appendChild(el("span", "o", d.other || ""));
+      week.appendChild(tile);
+    });
+    $("legend").textContent = s.has_other ? w.week_legend || "" : "";
+    $("legend").classList.toggle("hide", !on || !s.has_other);
+    const made = $("made"); made.textContent = "";
+    (s.made || []).forEach((r) => {
+      const row = el("div"), left = el("span", "l");
+      left.appendChild(document.createTextNode(r.title || "")); left.appendChild(el("span", null, r.meta || ""));
+      row.appendChild(left); row.appendChild(el("b", null, r.text || "")); made.appendChild(row);
+    });
+    $("madeTitle").classList.toggle("hide", !on || !(s.made || []).length);
+    if (open && (s.state !== "on" || skipped)) fold(false); else drawAdjust();
+  }
+  function parsed(value) { try { return typeof value === "string" ? JSON.parse(value) : value; } catch (e) { return null; } }
+  // The change is said to have worked only when the plan, read back, shows what was asked for this morning.
+  function change(args, done) {
+    if (busy) return;
+    const s = S(), w = W();
+    busy = true; $("status").textContent = w.saving || ""; drawAdjust(); draw();
+    medra.tools.call("alarm_clock_set", Object.assign({ for: s.morning }, args)).then((value) => {
+      const got = parsed(value), row = got && got.row;
+      const wanted = args.undo ? undefined : args.time;
+      const ok = row && row.for === s.morning && (args.undo ? true : row.time === wanted);
+      busy = false;
+      if (!ok) throw new Error("not shown");
+      medra.haptic("success");
+      $("status").textContent = done(row);
+      fold(false); draw();
+    }).catch(() => {
+      busy = false; medra.haptic("heavy");
+      $("status").textContent = w.not_saved || ""; draw();
+    });
+  }
+  ["m2", "m1", "p1", "p2"].forEach((id, i) => $(id).addEventListener("click", () => {
+    const step = S().step_minutes || 5;
+    shift += [-2 * step, -step, step, 2 * step][i]; medra.haptic("tick"); drawAdjust();
+  }));
+  $("time").addEventListener("click", () => { fold(!open); medra.haptic("tick"); });
+  $("save").addEventListener("click", () => {
+    const t = fmt((S().base_minutes || 0) + shift);
+    change({ time: t }, (row) => say("saved", row.time));
+  });
+  $("rule").addEventListener("click", () => change({ undo: true }, (row) => (row.time ? say("saved_back", row.time) : W().why_hand_none || "")));
+  $("skip").addEventListener("click", () => {
+    if (S().hand === "skip") change({ undo: true }, (row) => say("saved_back", row.time || W().no_time));
+    else change({ time: null }, () => W().saved_skip || "");
+  });
+  if (medra.onBack) medra.onBack(() => { if (!open) return false; fold(false); return true; });
+  medra.ready.then((c) => { ctx = c; draw(); fold(false); });
+  medra.on("change", (c) => { ctx = c; draw(); });
+</script>

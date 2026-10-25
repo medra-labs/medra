@@ -175,7 +175,7 @@ class AppTemplate(Strict):
     description: str = Field(description="What the app is, in one line.")
     fits: list[str] = Field(default_factory=list, description="The kinds of app (app_kinds) this template is a base for; \"*\" fits any. The builder may not start an app of another kind from it (maker/design.py, template_fits).")
     kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
-    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py).")
+    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")
     title: str = Field(description="The app's name, with {param} placeholders: it becomes the app's title and the note's name.")
     params: list[Param]
     reads: list[str] = Field(description="What the app reads, as short chips.")

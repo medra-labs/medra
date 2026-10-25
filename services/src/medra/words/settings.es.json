@@ -3731,6 +3731,10 @@
   "title": "Días guardados",
   "description": "Cuántas noches se guardan."
  },
+ "alarm_clock.app_rows": {
+  "title": "Filas en la app",
+  "description": "Cuántas de las últimas filas (una tarde, un plan de la mañana, un cambio a mano) enseña la app del Despertador."
+ },
  "alarm_clock.grace_minutes": {
   "title": "Margen de la alarma del móvil",
   "description": "Si la casa no despertó a la persona, el móvil suena estos minutos después de la hora de despertarse, salvo que el servidor diga que esa noche se comprobó."

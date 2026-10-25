@@ -1,0 +1,226 @@
+{
+  "id": "alarm-clock",
+  "name": "Alarm clock",
+  "icon": "alarm-clock",
+  "description": "The Despertador's face: the next wake time big, why it is that time, what the house does that morning, the week, and the time changed in place for one morning. It reads Medra's own wake plan on the server and keeps nothing in its note.",
+  "fits": ["other"],
+  "view": "alarm_clock",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Alarm clock",
+      "hint": "the app's name in the person's language: Despertador"
+    }
+  ],
+  "reads": [
+    "Medra's wake plan"
+  ],
+  "keeps": [
+    "Medra's wake plan, on your server"
+  ],
+  "unlocks": [
+    "The next wake time, and why",
+    "What the house does that morning",
+    "The week at a glance",
+    "Changing one morning's time in place"
+  ],
+  "entry": {
+    "line": "- {date}: {time}",
+    "fields": [
+      {
+        "name": "date",
+        "kind": "date"
+      },
+      {
+        "name": "time",
+        "kind": "time"
+      }
+    ]
+  },
+  "tools": ["alarm_clock_set"],
+  "numbers": {
+    "default_wake": 420,
+    "adjust_step": 5,
+    "sleep_ok": 1.0,
+    "sleep_near": 0.9,
+    "sleep_short": 0.8
+  },
+  "texts": {
+    "en": {
+      "note_intro": "Medra keeps this note for the app, and it stays empty: the wake time lives in Medra's own plan on the server.",
+      "part_title": "The next wake time, why, and what the house does",
+      "next_label": "Next wake",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "when": "{when}, {day}",
+      "weekday_names": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+      "weekdays": "M,T,W,T,F,S,S",
+      "no_time": "—",
+      "trying": "In trial: nothing rings yet, and your usual alarm still wakes you.",
+      "off": "The Despertador is off. It is turned on in Settings.",
+      "unlinked": "This app reads the Despertador on your server, and it cannot be reached from here.",
+      "hours_minutes": "{h} h {m}",
+      "hours_only": "{h} h",
+      "why_calendar": "“{title}” is in your calendar at {time}.",
+      "why_first_event": "{title} at {event_at}, {lead} min before.",
+      "why_usual": "Your usual waking time; there is nothing with a time that morning.",
+      "why_nothing": "There is nothing to go on yet: no event with a time and no usual waking time learned.",
+      "why_not_a_day": "{day} is not one of its days.",
+      "why_after_sleep": "You put the phone down at {off}, and {hours} of sleep make {time}.",
+      "why_capped": " On a weekend day, never after {latest}.",
+      "why_later": "There is no “Despertar” in the calendar, so it is worked out at {plan_at} from when you put the phone down.",
+      "why_cache": "The calendar could not be read; last {day} the “Despertar” was at {at}.",
+      "why_passed": "When it was worked out, its start had already passed.",
+      "why_holiday": "{holiday} is a holiday. ",
+      "why_hand": "Changed by hand for this morning. Without the change, {time}.",
+      "why_hand_none": "Changed by hand for this morning. Without the change, it would not wake you.",
+      "why_skipped": "Skipped by hand: it does not wake you this morning. The next one comes back by itself.",
+      "short_calendar": "{title} at {time}",
+      "short_first_event": "{title} at {event_at}",
+      "short_usual": "Your usual time",
+      "short_after_sleep": "After {hours} of sleep",
+      "short_later": "Worked out at {plan_at}",
+      "short_cache": "Last week's “Despertar”, {at}",
+      "short_hand": "Changed by hand",
+      "short_skipped": "Does not ring",
+      "sleep": "You would sleep {hours}",
+      "step_light": "Bedroom light, dawning slowly",
+      "step_tv": "TV, opens your morning page",
+      "step_speech": "A few words for the morning, written at the hour",
+      "step_missing": "Not set up yet",
+      "steps_title": "What happens",
+      "routine_ready": "The routine is ready, and paused.",
+      "routine_missing": "{n} values of the routine are still missing.",
+      "routine_missing_one": "1 value of the routine is still missing.",
+      "routine_broken": "The routine cannot be read.",
+      "week_title": "This week",
+      "week_legend": "Under each day, the time your other alarm chose.",
+      "made_title": "Lately",
+      "made_schedule": "Evening",
+      "made_plan": "Morning plan",
+      "made_hand": "Worked out by hand",
+      "made_change": "Changed by hand",
+      "hint": "Tap the time to change it",
+      "only_this": "only this morning",
+      "as_worked_out": "as worked out",
+      "save": "Save",
+      "back_to_rule": "As worked out",
+      "skip": "Skip this morning",
+      "skipped": "It does not ring this morning",
+      "saving": "Saving…",
+      "saved": "Changed. Tonight's alarm now reads {time}.",
+      "saved_skip": "Done. It does not wake you this morning.",
+      "saved_back": "Back to the time it works out: {time}.",
+      "not_saved": "It could not be changed, so the time from before stays.",
+      "earlier": "Earlier",
+      "later": "Later"
+    },
+    "es": {
+      "note_intro": "Medra guarda esta nota para la app, y se queda vacía: la hora de despertar vive en el plan de Medra, en el servidor.",
+      "part_title": "La próxima hora de despertar, por qué y qué hace la casa",
+      "next_label": "Próximo despertar",
+      "today": "Hoy",
+      "tomorrow": "Mañana",
+      "when": "{when}, {day}",
+      "weekday_names": "lunes,martes,miércoles,jueves,viernes,sábado,domingo",
+      "weekdays": "L,M,X,J,V,S,D",
+      "no_time": "—",
+      "trying": "En prueba: todavía no suena nada y te despierta tu alarma de siempre.",
+      "off": "El Despertador está apagado. Se enciende en Ajustes.",
+      "unlinked": "Esta app lee el Despertador de tu servidor, y desde aquí no se llega.",
+      "hours_minutes": "{h} h {m}",
+      "hours_only": "{h} h",
+      "why_calendar": "Tienes «{title}» en el calendario a las {time}.",
+      "why_first_event": "{title} a las {event_at}, {lead} min antes.",
+      "why_usual": "Tu hora de despertar de siempre; esa mañana no hay nada con hora.",
+      "why_nothing": "Aún no hay de dónde sacarla: nada con hora y ninguna hora de despertar aprendida.",
+      "why_not_a_day": "El {day} no es uno de sus días.",
+      "why_after_sleep": "Dejaste el móvil a las {off}, y {hours} de sueño dan las {time}.",
+      "why_capped": " En fin de semana, nunca después de las {latest}.",
+      "why_later": "No hay «Despertar» en el calendario, así que se calcula a las {plan_at} según cuándo dejaste el móvil.",
+      "why_cache": "No se pudo leer el calendario; el {day} pasado el «Despertar» era a las {at}.",
+      "why_passed": "Cuando se calculó, ya había pasado su hora de empezar.",
+      "why_holiday": "{holiday} es festivo. ",
+      "why_hand": "Cambiada a mano para esta mañana. Sin el cambio, {time}.",
+      "why_hand_none": "Cambiada a mano para esta mañana. Sin el cambio, no te despertaría.",
+      "why_skipped": "Saltada a mano: esta mañana no te despierta. La siguiente vuelve sola.",
+      "short_calendar": "{title} a las {time}",
+      "short_first_event": "{title} a las {event_at}",
+      "short_usual": "Tu hora de siempre",
+      "short_after_sleep": "Tras {hours} de sueño",
+      "short_later": "Se calcula a las {plan_at}",
+      "short_cache": "El «Despertar» de la semana pasada, {at}",
+      "short_hand": "Cambiada a mano",
+      "short_skipped": "No suena",
+      "sleep": "Dormirías {hours}",
+      "step_light": "Luz del cuarto, se enciende poco a poco",
+      "step_tv": "Tele, abre tu página de la mañana",
+      "step_speech": "Unas palabras para la mañana, escritas a esa hora",
+      "step_missing": "Sin configurar",
+      "steps_title": "Qué pasa",
+      "routine_ready": "La rutina está lista, en pausa.",
+      "routine_missing": "Aún faltan {n} datos de la rutina.",
+      "routine_missing_one": "Aún falta 1 dato de la rutina.",
+      "routine_broken": "La rutina no se puede leer.",
+      "week_title": "Esta semana",
+      "week_legend": "Debajo de cada día, la hora que eligió tu otra alarma.",
+      "made_title": "Últimas veces",
+      "made_schedule": "Por la tarde",
+      "made_plan": "Plan de la mañana",
+      "made_hand": "Calculada a mano",
+      "made_change": "Cambiada a mano",
+      "hint": "Toca la hora para cambiarla",
+      "only_this": "solo esta mañana",
+      "as_worked_out": "como la calcula",
+      "save": "Guardar",
+      "back_to_rule": "Como la calcula",
+      "skip": "Saltar esta mañana",
+      "skipped": "Esta mañana no suena",
+      "saving": "Guardando…",
+      "saved": "Cambiada. La alarma de esta noche dice ahora {time}.",
+      "saved_skip": "Hecho. Esta mañana no te despierta.",
+      "saved_back": "Vuelve a la hora que calcula: {time}.",
+      "not_saved": "No se pudo cambiar, así que sigue la hora de antes.",
+      "earlier": "Antes",
+      "later": "Después"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Despertador",
+      "reads": [
+        "El plan de despertar de Medra"
+      ],
+      "keeps": [
+        "El plan de despertar de Medra, en tu servidor"
+      ],
+      "unlocks": [
+        "La próxima hora de despertar, y por qué",
+        "Qué hace la casa esa mañana",
+        "La semana de un vistazo",
+        "Cambiar la hora de una mañana ahí mismo"
+      ],
+      "params": {
+        "what": "Nombre"
+      },
+      "defaults": {
+        "what": "Despertador"
+      }
+    }
+  },
+  "screen": [
+    "root = Reply([clock])",
+    "clock = Sandbox({{part.clock}}, {{text.part_title}}, null, \"full\")"
+  ],
+  "widget": [
+    "root = Reply([next, why])",
+    "next = Stat({{text.next_label}}, {{data.time_text}}, {{data.when_text}})",
+    "why = Text({{data.widget_note}})"
+  ],
+  "parts": {
+    "clock": "alarm-clock.html"
+  }
+}

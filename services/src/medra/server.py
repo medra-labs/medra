@@ -79,7 +79,7 @@ from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
 from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
 from medra.talk_notes import notes_prompt
-from medra.alarm_clock import AlarmClock, add_alarm_clock_routes
+from medra.alarm_clock import AlarmClock, add_alarm_clock_routes, alarm_clock_tools
 from medra.backup import Backups, add_data_routes, data_epoch
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
@@ -714,6 +714,9 @@ def create_app(
     learner.alarm_clock = alarm_clock
     # When tonight's alarm changes (a new evening, a check marking it), the phone is told to read it again.
     alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
+    # The Despertador app reads the plan through its view (apps/alarm.py) and changes the next morning with alarm_clock_set.
+    apps.sources["alarm_clock"] = alarm_clock.app_view
+    tools.update({e.tool.name: e for e in alarm_clock_tools(alarm_clock)})
     # A copy of the data folder each night, kept on the server (medra/backup.py).
     backups = Backups(settings, waker.now)
 

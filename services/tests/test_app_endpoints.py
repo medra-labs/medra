@@ -17,7 +17,7 @@ def client(tmp_path, **kw) -> TestClient:
 
 def test_the_templates_are_listed_without_their_programs(tmp_path):
     rows = {r["id"]: r for r in client(tmp_path).get("/app-templates").json()}
-    assert set(rows) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas"}
+    assert set(rows) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm-clock"}
     tracker = rows["tracker"]
     assert tracker["reads"] == ["Its own data"] and tracker["keeps"] == ["Stays here"] and tracker["unlocks"]
     assert [p["name"] for p in tracker["params"]] == ["what", "unit", "unit_one", "goal", "mode"]

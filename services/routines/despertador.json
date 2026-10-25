@@ -23,6 +23,11 @@
     "start_cron": {"about": "When the steps start, as a cron expression. Until a routine can start at the Despertador's own time each night, this is a fixed time.", "default": "30 6 * * 1-5"},
     "catch_up_minutes": {"about": "A start missed while the server was down still runs if it is at most this many minutes late.", "default": 20}
   },
+  "needs": {
+    "light": ["home_assistant_url", "sunrise_script"],
+    "tv": ["home_assistant_url", "tv_remote", "tv_media_player", "tv_adb_entity", "tv_app_package", "tv_app_activity", "tv_bridge_url", "tv_device"],
+    "speech": ["person_name", "tv_bridge_url", "tv_device"]
+  },
   "routine": {
     "name": "Despertador",
     "paused": true,
