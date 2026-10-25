@@ -1,13 +1,15 @@
-# Routines of fixed steps
+# Routines
 
-Medra can wake an agent: a model turn with a prompt, by time or event, through the gate. It could not run fixed steps
-that must happen reliably without the model deciding, with the app closed, on the person's own services and devices,
-checking each step and falling back when one fails. The first real case is Jose's alarm (light sunrise through Home
-Assistant, the TV opening a page, a short morning speech, the phone ringing if the house did not wake). This page is the
-design that closes the gap for everyone, from people who tinker to people who never open a terminal. It joins two
-independent designs written on 2026-10-24, one from the person's side and one from the engineering side.
+Medra can wake an agent: a model turn with a prompt, started by a time or an event, through the gate. Routines add
+fixed steps: things that must happen reliably with no model deciding, with the app closed, on the person's own services
+and devices, each step checked, with a fallback when one fails. The first case is Jose's alarm: a light sunrise through
+Home Assistant, the TV opening a page, a short morning speech, and the phone ringing if the house did not wake.
 
-The proposals here are the assistant's until Jose decides (`DECISIONS.md`, Open, "Routines of fixed steps").
+This page has two parts. The first joins two independent designs written on 2026-10-24, one from the person's side and
+one from the engineering side. The second, "Routines for many people" (2026-10-25), extends it for everyone, from
+people who tinker to people who never open a terminal. Both are built. Where the build differs, the "as built" entries
+in `DECISIONS.md` (Open) say how. Both stay the assistant's proposals until Jose decides (`DECISIONS.md`, Open,
+"Routines of fixed steps" and "Routines for many people").
 
 ## What the person sees
 
@@ -47,8 +49,8 @@ manual path (an address and a token) is folded under Advanced, for people like J
 - **The server** runs the steps with no model and the app closed, checks each change by reading real state, retries and
   falls back.
 - **The app maker** makes the face when one is wanted (the Despertador, a panel), never the engine.
-- **A model helps** to write the speech (at the hour, with last night's sleep), sum up data for a coach's note, explain a failure and propose an hour. It never
-  decides whether the routine runs, which device it touches, whether a step worked, or to skip the fallback. A model
+- **A model helps** to write the speech (at the hour, with last night's sleep), sum up data for a coach's note, explain
+  a failure and propose an hour. It never decides whether the routine runs, which device it touches, whether a step worked, or to skip the fallback. A model
   step that fails or is late uses a template text and never blocks the fixed steps.
 
 ## Engineering
@@ -65,8 +67,7 @@ a `StepRunner`. One file, one scheduler, one wake log.
 - `fallback`: a named list of steps run once.
 
 Not supported, on purpose: loops, expressions, code, nesting, jumps. Guards and passed values come in "Routines for
-many people" below. Templates are limited
-to `{{wake.time}}` and `{{prepared.<key>}}`. A step never holds a secret: it names a URL, and the host's connection adds
+many people" below. Templates are limited to `{{wake.time}}` and `{{prepared.<key>}}`. A step never holds a secret: it names a URL, and the host's connection adds
 the headers from the encrypted vault.
 
 **The model off the critical path.** A wake is a wake (Jose, 2026-10-24): one routine may wake a model, run steps, or
@@ -102,8 +103,8 @@ OAuth (client id is a URL, refresh tokens) comes later, since it needs the brows
 `public_url`.
 
 **The phone as a dead man's switch.** In the evening the server publishes `GET /alarm-clock/tonight`
-(`{ring_at_epoch, grace_seconds, state, night_id}`) and pushes it. The phone sets `setAlarmClock(ring_at + grace)`, exact and through Doze. When
-the server's checks pass it marks the night `disarmed` and pushes again; the phone cancels. When the alarm fires the
+(`{ring_at_epoch, grace_seconds, state, night_id}`) and pushes it. The phone sets `setAlarmClock(ring_at + grace)`,
+exact and through Doze. When the server's checks pass it marks the night `disarmed` and pushes again; the phone cancels. When the alarm fires the
 phone asks the server for at most 3 s and stays silent only on `verified`: no network or no answer, it rings. It re-arms
 on boot, time and timezone changes and app updates. Permissions: `SCHEDULE_EXACT_ALARM` with `canScheduleExactAlarms()`
 and the request screen; full screen with `canUseFullScreenIntent()` and its settings screen on Android 14+. Without full
@@ -128,8 +129,8 @@ tools, answered Siempre, Solo esta vez or Nunca and kept with the app; it goes t
 | 6 | Server + phone | `routine_run` in the bridge, `medra.send` | 30 |
 
 Then the Despertador (phase 6, with Jose) is a template on top: the nightly time, its steps (sunrise script, light
-check, TV and page, check, the speech), the speech's model turn at the hour, from shadow to active after `shadow_days`. The coach of
-the evening is the second case: read data (fixed), write the note (model), notify (fixed).
+check, TV and page, check, the speech), the speech's model turn at the hour, from shadow to active after `shadow_days`.
+The coach of the evening is the second case: read data (fixed), write the note (model), notify (fixed).
 
 Waiting: file transfers to a NAS and shared templates. Arriving somewhere and conditions beyond "if it fails" are
 designed in "Routines for many people" below; a visual block editor stays out.
@@ -147,15 +148,14 @@ designed in "Routines for many people" below; a visual block editor stays out.
 
 Jose decided on 2026-10-25 that nobody ever has to program a routine, and that routines must serve many different
 people, not only his alarm (`DECISIONS.md`, "Nobody ever has to program a routine"). The design above runs fixed steps
-at a fixed time. This part is the next shape: what starts a routine, when it holds back, how a value moves from one step
-to the next, what the phone does, and how a person sets it up without a terminal. It is the assistant's proposal until
-Jose decides (`DECISIONS.md`, Open, "Routines for many people"). Where it differs from the design above, this part wins;
-the rest above still holds.
+at a fixed time. This part adds what starts a routine, when it holds back, how a value moves from one step to the next,
+what the phone does, and how a person sets it up without a terminal. Where it differs from the design above, this part
+wins; the rest still holds.
 
 ### Twenty people
 
 Each case says what the person says, how today's routine would hold it, and what breaks. "Today" means the code on
-2026-10-25: `wake/routines.py` (a cron schedule, server events), `steps.py` (`call`, `check`, `wait`, `on_fail`), the
+2026-10-25, before this part was built: `wake/routines.py` (a cron schedule, server events), `steps.py` (`call`, `check`, `wait`, `on_fail`), the
 phone's signals sent in batches every 15 minutes or more (`learning/Collectors.kt`), and phone actions that open another
 app's screen while the conversation is on screen (`tools/phone.py`).
 
@@ -250,7 +250,7 @@ event, which is what a routine's model turn is. Only the named mechanism is take
 | ChatGPT agent, OpenAI Agent Builder | A stop for the person's yes before an act with consequences, as one kind of node | A builder canvas (Agent Builder closes on 2026-11-30) |
 | Gemini scheduled actions | A summary of the schedule shown back before it is saved | Runs "within an hour" of the time asked |
 | Jules, Devin | Each schedule keeps the list of runs it made | Playbooks rewritten by the model from past runs |
-| Perplexity Tasks | An end date on a task | — |
+| Perplexity Tasks | An end date on a task | |
 | Manus | A schedule's runs with their success rate | Retrying every failed job, whatever it already did |
 | Cursor automations | Per-automation notes that persist across runs, which the person can read, edit or turn off | Notes written from text that arrived with the trigger (their docs warn it can corrupt them) |
 | GitHub agentic workflows (`gh aw`), Copilot coding agent | Read-only by default; writes only through a short declared list, each with a maximum per run | Writes the model chooses freely |
@@ -370,9 +370,9 @@ needs, and how the card says it.
 
 #### Guards ("Solo si")
 
-A guard reads one **fact** and compares one field with `eq`, `ne`, `in`, `gte`, `lte`, `has` or `between` (two values; times may cross midnight). Facts are one closed
-table, `FACTS`, used by guards, by the `read` step and by the card's picker. Each row says its fields and their types, its
-source, what it needs and how fresh it must be.
+A guard reads one **fact** and compares one field with `eq`, `ne`, `in`, `gte`, `lte`, `has` or `between` (two values;
+times may cross midnight). Facts are one closed table, `FACTS`, used by guards, by the `read` step and by the card's
+picker. Each row says its fields and their types, its source, what it needs and how fresh it must be.
 
 | Fact | Fields | Source |
 |---|---|---|
@@ -438,8 +438,8 @@ tap, and they run with the app closed.
 | `speak` | say a text aloud | nothing | that speech ended |
 
 - **Opening an app** is a `notice` whose button opens it. Android does not let an app open another one from the
-  background, and Medra does not ask for the overlay permission that gets around it. On the car's Bluetooth (case 18) the notice is on the
-  screen the moment the phone connects; one tap opens Maps.
+  background, and Medra does not ask for the overlay permission that gets around it. On the car's Bluetooth (case 18)
+  the notice is on the screen the moment the phone connects; one tap opens Maps.
 - **Messages to another person** are not a step of their own (Jose, 2026-10-25): a message is a `call` through any
   connection the person allowed (email, Telegram, ntfy, or SMS with its permission), to a recipient picked once and
   never filled from a value, under the same permission as every other call and with no tap at run time once allowed.
@@ -448,15 +448,15 @@ tap, and they run with the app closed.
 - **Back as it was.** For a routine with `restore: true` and a "while" trigger, the phone keeps what each setting was
   before the routine changed it, and puts it back when the trigger ends. One rule, `restore_plan`, decides it for every
   phone setting: if the person changed the setting by hand meanwhile, it is left as they set it; if two routines hold the
-  same setting, it goes back when the last one ends, to the value before the first. It has no exceptions: restore rules with
-  exceptions are where people get lost in tools that have them.
+  same setting, it goes back when the last one ends, to the value before the first. It has no exceptions: restore rules
+  with exceptions are where people get lost in tools that have them.
 
 **How server and phone split one routine.** Every trigger, fact and step kind has a `where` in its row: `server` or
 `phone`.
 
 - **Phone-only routines run on the phone when the server does not answer.** When the trigger, the guards and the steps
-  are all `phone` or `time` (cases 5, 10 without the light, 12 without the light, 18), the server sends the phone a copy, as it does with tonight's alarm:
-  `GET /routines/phone-plan` with each routine, its next time slots as absolute epochs, and the day facts it needs
+  are all `phone` or `time` (cases 5, 10 without the light, 12 without the light, 18), the server sends the phone a
+  copy, as it does with tonight's alarm: `GET /routines/phone-plan` with each routine, its next time slots as absolute epochs, and the day facts it needs
   already worked out (holiday or not for the next days). The phone sets exact alarms for the slots, registers its
   watchers, runs the steps itself, and sends the run to the server's wake log when it can. No network is needed at the
   moment it runs.
@@ -472,9 +472,8 @@ tap, and they run with the app closed.
 
 One function, `admit(routine) -> list[Problem]`, goes over every trigger, guard and step through its kind's row: the
 agent's permission for each tool (`decide_call`, as today; anything that would ask is refused), the connection it needs,
-the signal it needs, the Android permission the phone last reported for a `phone` row, push for a mixed routine, and the access each fact
-in a guard or a `read` step needs.
-Each problem says what to turn on in the person's words ("Medra necesita acceso a No molestar") and where. A routine
+the signal it needs, the Android permission the phone last reported for a `phone` row, push for a mixed routine, and
+the access each fact in a guard or a `read` step needs. Each problem says what to turn on in the person's words ("Medra necesita acceso a No molestar") and where. A routine
 with problems can be kept as a draft but not activated. `tests/test_admit.py` walks the whole table of kinds, every
 trigger, fact and phone step, with and without what each needs.
 
@@ -491,8 +490,8 @@ trigger, fact and phone step, with and without what each needs.
   disturb on, an app opened) near the same trigger (a time window, a place, charging, the car) on at least
   `routines.repeat.min_days` of the last `routines.repeat.window_days`. It runs in shadow first and only writes what it
   would propose. A proposal is made the same way every time, one card in one place, with no setting for whether to
-  propose (Jose, 2026-10-25). When it proposes, it fills the matching template: "Lo has hecho 9 de las últimas 10 noches". It never
-  makes a routine that has no template.
+  propose (Jose, 2026-10-25). When it proposes, it fills the matching template: "Lo has hecho 9 de las últimas 10
+  noches". It never makes a routine that has no template.
 - **From words.** The agent picks a template when one fits and fills its slots; when none fits, it writes the plan from
   the tables, through `routine_propose`. The draft is checked by `admit`, shown in the card with any problem marked, and
   stays off until the person activates it, as Google Home does with its drafts.
@@ -539,10 +538,14 @@ trigger, fact and phone step, with and without what each needs.
 
 #### Settings
 
-Every limit and default above is a setting with a value, not a code path: `routines.facts.max_age_minutes`, `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.place.radius_m`,
-`routines.home.for_max_minutes`, `routines.phone.answer_seconds`, `routines.turn.notify_max_per_run`,
-`routines.turn.thinking_roles`, `routines.turn.previous_runs`, `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`,
-`routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`, `routines.phone_plan.*`, and the steps' existing `steps.*`.
+Every limit and default above is a setting with a value, not a code path:
+
+- `routines.facts.max_age_minutes`, `routines.place.radius_m`, `routines.home.for_max_minutes`
+- `routines.repeat.*`, `routines.watch.notification_apps_max`, `routines.phone.answer_seconds`, `routines.phone_plan.*`
+- `routines.turn.notify_max_per_run`, `routines.turn.thinking_roles`, `routines.turn.previous_runs`,
+  `routines.turn.notes_max_chars`, `routines.turn.min_interval_minutes`
+- `routines.retry.max`, `routines.missing_hold_hours`, `routines.fail_streak`
+- the steps' existing `steps.*`
 
 ### Batches
 

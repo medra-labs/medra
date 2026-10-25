@@ -2,8 +2,8 @@
 
 What the best apps of each kind do well, and what a Medra app made from that kind of template does. An app is designed
 for what it is: an OpenUI screen whose main experience is often a free-form part of its own (`docs/SANDBOX.md`), with
-catalogue pieces for the standard bits; its data is in its own store on the server, and Medra opens inside it with the app in context. The starters live in `services/apps/`
-(the screens) and `services/apps/parts/` (the parts, each with a design brief); each says which kinds of app it is a
+catalogue pieces for the standard bits; its data is in its own store on the server, and Medra opens inside it with
+the app in context. The starters live in `services/apps/` (the screens) and `services/apps/parts/` (the parts, each with a design brief); each says which kinds of app it is a
 base for (`fits`), and `canvas` is the blank start for anything else. They are starting points the builder may change or
 ignore. The table below is what the best apps do, not a structure to copy (the app-maker skill's `sectors.md` and
 `layouts.md` say the same to the builder).

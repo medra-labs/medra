@@ -15,7 +15,7 @@ decides it.
 | Wake log, gate decisions | `wake_dir/log.jsonl` (`wake/waker.py`); `gate.dir/decisions-<day>.jsonl` (`wake/gate.py`) | episodic, operational | code | not to the LLM; the home's "Mientras no estabas", and the last 5 outcomes as gate features | wake log capped at `wake_log_keep` (2000); decisions get outcome labels later, for a future model | system |
 | App data | `apps_dir/data` stores (`apps/book.py`, `tools/app_data.py`) | domain records | person, apps, agents | `app_data` tool | versions of the app (not the data) with rollback | per app, per-agent access level (`apps/reach.py`) |
 | Skills, agent instructions | `skills_dir`, `adapting.skills_dir` (`harness/skills.py`); manifests (`harness/manifest.py`) | procedural | shipped; agents under the `fixed`/`propose`/`adapt` dial (`adapt/`) | instructions always in prompt; one line per skill, body via `skill_read` | full history with undo; archived, never deleted | skills listed per agent |
-| Nightly consolidation | `learning/consolidate.py` at `consolidate_at` (03:30) | process | code, no model | — | updates facts, sweeps old signals, rewrites the facts note; logged as a wake | — |
+| Nightly consolidation | `learning/consolidate.py` at `consolidate_at` (03:30) | process | code, no model | none | updates facts, sweeps old signals, rewrites the facts note; logged as a wake | none |
 
 `USER_MODEL.md` adds what is decided but not built: layer 2 as numeric **dimensions** of form (0–1 with confidence, per
 context, Bayesian updates, rendered into a fixed block by code), and qualitative **notes** that the LLM proposes and the
