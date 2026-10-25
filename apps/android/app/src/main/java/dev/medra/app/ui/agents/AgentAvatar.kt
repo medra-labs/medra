@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -109,7 +110,12 @@ fun AgentAvatar(id: String, icon: String?, state: AvatarState, size: Dp, modifie
   val recorded = remember { Recorded() }
   if (!reduced) {
     LaunchedEffect(settings) {
-      while (true) withFrameNanos { now -> clock.step(now, goal, settings); frame.longValue = now }
+      while (true) {
+        withFrameNanos { now -> clock.step(now, goal, settings); frame.longValue = now }
+        // At rest it breathes at a lower frame rate (AvatarMotion.restFps); the clock steps by the time that passed.
+        val gap = avatarFrameGapMillis(clock.state, clock.sinceChange, settings.motion)
+        if (gap > 0) delay(gap)
+      }
     }
   }
   val described = if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier
@@ -130,6 +136,7 @@ private class AvatarClock(var pose: AvatarPose, var state: AvatarState, phase: F
   private var last = -1L
   var t = 0f
   private var changedAt = -99f
+  val sinceChange: Float get() = t - changedAt
   private val random = Random(phase.toBits())
   private var blinkAt = 1f + random.nextFloat() * 3f
 

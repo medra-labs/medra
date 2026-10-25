@@ -64,6 +64,14 @@ data class AvatarMotion(
   val blinkGapMaxMillis: Int = 5700,
   /** How long the bounce of done lasts after it arrives. */
   val settleMillis: Int = 1200,
+  /**
+   * The states in which an avatar only breathes and blinks. Once it has settled in one, it is drawn [restFps] times a
+   * second instead of every frame: the home, the chat and the agents show one all the time, and a breath this small looks
+   * the same at a third of the frames (docs/DECISIONS.md, "Open").
+   */
+  val restStates: Set<AvatarState> = setOf(AvatarState.Idle, AvatarState.Done),
+  /** Frames a second for an avatar at rest. 60 or more draws every frame. */
+  val restFps: Int = 20,
 )
 
 /**

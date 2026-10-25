@@ -7,8 +7,12 @@ import dev.medra.app.data.Offer
 data class AgentsSettings(
   /** The modes of autonomy the card offers, in order. The backend names them (`autonomy_modes`); one it does not know is refused. */
   val autonomyModes: List<String> = listOf("ask", "act"),
-  /** How often the list is read again while the screen is open, so a ring comes on and goes out with the work. */
+  /** How often the list is read again while the screen is in front and an agent works or waits, so its ring follows the work. */
   val pollMillis: Long = 1500,
+  /** How often it is read again while the screen is in front and every agent rests, so one that starts working shows. */
+  val restPollMillis: Long = 15_000,
+  /** How often the log of wakes is read again while it is in front, so a run that ends, or starts to wait, shows how. */
+  val wakeLogPollMillis: Long = 5_000,
   /** The icon a card shows for each state of its agent, from Medra's Lucide set. A state with no icon here shows none. */
   val statusIcons: Map<AgentStatus, String> = mapOf(
     AgentStatus.Working to "loader-circle",
@@ -39,6 +43,13 @@ fun agentStatus(agent: Agent): AgentStatus = when {
   agent.failed -> AgentStatus.Failed
   else -> AgentStatus.Idle
 }
+
+/**
+ * How long the Agents screen waits before it reads the list again: soon while any agent works or waits for the person (its
+ * ring and avatar follow the work), seldom while every one rests, is paused or failed.
+ */
+fun agentsPollMillis(agents: List<Agent>?, settings: AgentsSettings): Long =
+  if (agents.orEmpty().any { agentStatus(it) == AgentStatus.Working || agentStatus(it) == AgentStatus.Waiting }) settings.pollMillis else settings.restPollMillis
 
 enum class FactKind { Reads, Writes, Runs, Keeps, Term, Autonomy }
 

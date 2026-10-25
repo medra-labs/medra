@@ -166,4 +166,26 @@ class AvatarLogicTest {
     assertEquals(AvatarLine(LineKind.Paused), avatarLine(agent.copy(paused = true, working = true)))
     assertEquals(AvatarLine(LineKind.Idle), avatarLine(agent.copy(role = "")))
   }
+
+  /** Every state: only the resting ones, once settled, slow down; the rest draw every frame. */
+  @Test
+  fun anAvatarAtRestIsDrawnAtTheRestRateAndEveryOtherStateEveryFrame() {
+    val motion = settings.motion
+    val settled = motion.settleMillis / 1000f + 1f
+    val expected = mapOf(
+      AvatarState.Idle to 1000L / motion.restFps,
+      AvatarState.Done to 1000L / motion.restFps,
+      AvatarState.Thinking to 0L,
+      AvatarState.Working to 0L,
+      AvatarState.Waiting to 0L,
+      AvatarState.Blocked to 0L,
+    )
+    assertEquals(AvatarState.entries.toSet(), expected.keys)
+    for ((state, gap) in expected) assertEquals("$state", gap, avatarFrameGapMillis(state, settled, motion))
+    // Just arrived, it eases and bounces at full rate first.
+    assertEquals(0L, avatarFrameGapMillis(AvatarState.Done, 0.2f, motion))
+    // 60 or more is every frame; the default is a third of that.
+    assertEquals(0L, avatarFrameGapMillis(AvatarState.Idle, settled, motion.copy(restFps = 60)))
+    assertTrue(motion.restFps in 1..59)
+  }
 }

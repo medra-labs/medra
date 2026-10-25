@@ -56,9 +56,10 @@ The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through 
   anything else the person asks for is not done, and a toast says so. When `GET /devices/me` gives a new `data_epoch` (the
   server forgot everything), the phone deletes its conversations and kept reads and keeps its pairing (`ServerEpoch`).
 - **Versions.** `versionCode` is the git commit count and `versionName` the commit's date and short hash
-  (`-PmedraVersionCode` and `-PmedraVersionName` override them). Every debug build is signed with this computer's
-  `~/.android/debug.keystore` (`-PmedraDebugKeystore` names another), so a newer build installs over the last one.
-- **Deploying and updating the phone.** `deploy/brainserver/deploy.sh` builds the debug APK, copies the server, starts it,
+  (`-PmedraVersionCode` and `-PmedraVersionName` override them). Every build, debug or release, is signed with this
+  computer's `~/.android/debug.keystore` (`-PmedraDebugKeystore` names another), so a newer build installs over the last one.
+- **Deploying and updating the phone.** `deploy/brainserver/deploy.sh` builds the release APK (not debuggable, so it starts
+  and scrolls faster; `MEDRA_APK_VARIANT=debug` hands out the debug one), copies the server, starts it,
   and puts the APK with its version file in the server's `data/app/`. The app asks `GET /app/latest` when it starts and once
   a day (`UpdateSettings`), shows "There is a new version · Update", downloads the APK, checks its SHA-256 and opens the
   system installer (`PackageInstaller` session). The first time, Android asks to allow installs from Medra; the line says

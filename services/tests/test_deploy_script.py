@@ -66,10 +66,10 @@ exec "$@"
 GRADLE = r"""#!/usr/bin/env bash
 echo "gradle $*" >> "$STUB/log"
 case "$*" in
-  *assembleDebug*)
+  *assembleRelease*)
     [ -f "$STUB/gradle_fails" ] && exit 1
-    out=app/build/outputs/apk/debug; mkdir -p "$out"
-    echo apk > "$out/app-debug.apk"
+    out=app/build/outputs/apk/release; mkdir -p "$out"
+    echo apk > "$out/app-release.apk"
     echo '{"elements":[{"versionCode":321,"versionName":"2026.10.24-abc1234"}]}' > "$out/output-metadata.json" ;;
 esac
 exit 0
@@ -158,7 +158,7 @@ def test_a_release_builds_inside_a_memory_scope_waits_for_health_and_hands_out_t
     assert done.returncode == 0, done.stderr
     calls = log()
     assert "systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0" in calls
-    assert "--max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug" in calls
+    assert "--max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease" in calls
     assert "gradle --stop" in calls
     assert "docker tag sha256:old brainserver-medra:previous" in calls
     assert calls.index("docker compose up -d --build") < calls.index("curl") < calls.index("medra.apk")
