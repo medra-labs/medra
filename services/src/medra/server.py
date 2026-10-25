@@ -96,6 +96,8 @@ from medra.notify.book import clip
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
 from medra.wake.admit import access
+from medra.wake.facts import FactReader
+from medra.wake.triggers import words_of
 from medra.wake.routines import Routine, RoutineBook, RoutineError, change_of as routine_change
 from medra.wake.router import Notifications, Router, asker, candidates_of
 from medra.wake.signals import Signals
@@ -379,7 +381,7 @@ def create_app(
             found = hosts.find(url)
             return shown_place(url, found) if found else None
 
-        return plan_of(routine, tools, lambda entry, args: step_line(entry, json.dumps(args), settings, lang), connection_of, settings.steps.entity_args, settings.steps.plan_model_chars)
+        return plan_of(routine, tools, lambda entry, args: step_line(entry, json.dumps(args), settings, lang), connection_of, settings.steps.entity_args, settings.steps.plan_model_chars, settings, lang)
     step_runner = StepRunner(
         settings,
         lambda: tools,
@@ -719,6 +721,16 @@ def create_app(
     waker.sources.nights = alarm_clock.nights
     waker.sources.calendar = learner.calendar
     routines.access = access(settings, learner.store.kind_on, lambda: the_connection(settings) is not None)
+    # What a routine checks before it runs and what its read steps read (wake/facts.py), from what the server has.
+    waker.facts = FactReader(settings, waker.now, calendar=learner.calendar, calendar_fresh=alarm_clock.calendar_fresh, forecast=forecast, wakes=waker.log.rows)
+
+    def tell_unknown(routine: Routine, facts: list[str]) -> None:
+        """The one way a person hears that a routine could not read a fact: one notice, as the routine's agent."""
+        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        named = w["guard.and"].join(w.get(f"fact.{f}", f) for f in facts)
+        server_notify(routine.agent, w["unknown.title"].format(name=routine.name), w["unknown.line"].format(facts=named), "routine")
+
+    waker.tell = tell_unknown
     # When tonight's alarm changes (a new evening, a check marking it), the phone is told to read it again.
     alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
     # The Despertador app reads the plan through its view (apps/alarm.py) and changes the next morning with alarm_clock_set.
@@ -891,7 +903,7 @@ def create_app(
     def routine_step_line(step: Step, lang: str | None) -> str:
         """One step of a routine in its tool's own words, in [lang] or the phone's language (steps.said_of)."""
         language = lang or settings.language or morning_book.choice().get("language")
-        return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language)
+        return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language, settings)
 
     add_wake_routes(app, waker, routines, book, authorize, plan=routine_plan, step_line=routine_step_line)
     add_router_routes(app, waker, router, router_memory, book, authorize)

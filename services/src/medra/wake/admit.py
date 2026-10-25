@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from medra.wake.facts import FACTS
 from medra.wake.triggers import TRIGGERS, needs_of, triggers_of, words_of
 
 # Each thing a trigger (or a fact) may need, and where the person turns it on.
@@ -23,6 +24,7 @@ NEEDS: dict[str, str] = {
     "notifications": "signals",
     "alarm_clock": "alarm_clock",
     "sun_place": "settings",
+    "weather_place": "settings",
     "home_assistant": "home_assistant",
 }
 # The needs that are a signal of the phone's, by the signal's kind (learning/kinds.py).
@@ -49,17 +51,31 @@ class Problem:
 
 
 def admit(routine: Any, has: Callable[[str], bool]) -> list[Problem]:
-    """Every problem that keeps [routine] from being activated, in order: for each trigger, a kind not built yet, then each
-    of its needs [has] says the person has not turned on. Empty when it may run."""
+    """Every problem that keeps [routine] from being activated, in order: each trigger, each guard of its `only_if`, and
+    each step that reads a fact (a read step, or a step's own `only_if`), through its kind's row (TRIGGERS, FACTS): a kind
+    not built yet, then each of its needs [has] says the person has not turned on. Empty when it may run."""
     out: list[Problem] = []
-    for i, trigger in enumerate(triggers_of(routine), 1):
-        part = f"when {i}"
-        if not TRIGGERS[trigger.kind].built:
-            out.append(Problem(part, NOT_BUILT, trigger.kind))
-            continue
-        for need in needs_of(trigger):
+
+    def through(part: str, built: bool, kind: str, needs: tuple[str, ...]) -> None:
+        if not built:
+            out.append(Problem(part, NOT_BUILT, kind))
+            return
+        for need in needs:
             if not has(need):
                 out.append(Problem(part, NEEDS_ACCESS, need, NEEDS[need]))
+
+    for i, trigger in enumerate(triggers_of(routine), 1):
+        through(f"when {i}", TRIGGERS[trigger.kind].built, trigger.kind, needs_of(trigger))
+    only_if = getattr(routine, "only_if", None)
+    for i, guard in enumerate(only_if.guards if only_if else [], 1):
+        row = FACTS[guard.fact]
+        through(f"only_if {i}", row.built, guard.fact, row.needs)
+    for name in ("steps", "fallback"):
+        for i, step in enumerate(getattr(routine, name, None) or [], 1):
+            facts = [step.fact] if step.kind == "read" and step.fact else []
+            facts += [g.fact for g in (step.only_if.guards if step.only_if else [])]
+            for fact in dict.fromkeys(facts):
+                through(f"{name} {i}", FACTS[fact].built, fact, FACTS[fact].needs)
     return out
 
 
@@ -75,6 +91,8 @@ def access(settings: Any, kind_on: Callable[[str], bool] | None = None, connecte
             return settings.alarm_clock.mode != "off"
         if need == "sun_place":
             return settings.routines.sun.latitude is not None and settings.routines.sun.longitude is not None
+        if need == "weather_place":
+            return bool(settings.routines.facts.weather_place.strip())
         if need == "home_assistant":
             return bool(connected and connected())
         return False

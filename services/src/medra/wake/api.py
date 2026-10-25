@@ -15,7 +15,8 @@ from medra.steps import Step
 from medra.wake.plan import last_run_of, worded
 from medra.wake.router import Router
 from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
-from medra.wake.triggers import TRIGGER_KINDS, TRIGGERS, Sources, said, slots_of, triggers_of
+from medra.wake.facts import catalog, guard_said, only_if_said
+from medra.wake.triggers import TRIGGERS, Sources, said, slots_of, triggers_of, words_of
 from medra.wake.waker import Waker, quiet
 
 
@@ -96,6 +97,8 @@ def add_wake_routes(
             # Each of its triggers as the card's "Cuándo" says it, and what keeps it from being activated (wake/admit.py).
             "when_said": [said(t, waker.settings, lang) for t in triggers_of(routine)],
             "problems": [p.shown(waker.settings, lang) for p in routines.problems(routine)],
+            # Its "Solo si" in the person's words (wake/facts.py).
+            "only_if_said": only_if_said(routine.only_if, waker.settings, lang),
             "last": last,
             # The plan card and its one line after it runs (wake/plan.py), for a routine with steps.
             "plan": plan(routine, lang) if plan is not None else None,
@@ -126,6 +129,33 @@ def add_wake_routes(
         """Every kind of schedule a routine can have, in order, with the fields it takes and whether the phone shows it only
         under Avanzado."""
         return {"schedules": [{"kind": k, "fields": f, "advanced": advanced(k)} for k, f in SCHEDULE_KINDS.items()]}
+
+    @app.get("/routines/facts", dependencies=[Depends(authorize)])
+    async def fact_kinds(lang: str | None = None) -> dict[str, Any]:
+        """Every fact a routine may check or read (wake/facts.py, FACTS), with its fields in [lang]: what "Solo si" and the
+        "+ dato" picker offer, and whether each is built yet."""
+        return {"facts": catalog(waker.settings, lang)}
+
+    @app.post("/routines/{agent_id}/{routine_id}/try-last", dependencies=[Depends(authorize)])
+    async def try_last(agent_id: str, routine_id: str, lang: str | None = None) -> dict[str, Any]:
+        """"Probar con lo último": the routine's checks against the last real thing that started it, read now, and what
+        each step's own checks say. No step runs, no model wakes, nothing is logged or sent."""
+        agent_of(agent_id)
+        try:
+            routine = routines.get(agent_id, routine_id)
+        except RoutineError as error:
+            raise failed(error) from error
+        out = await waker.try_last(routine)
+        w = words_of(waker.settings, lang)
+        if out["would"] == "none":
+            text = w["try.none"]
+        elif out["would"] == "held" and routine.only_if is not None and out["guard"] is not None:
+            text = w["try.held"].format(guard=guard_said(routine.only_if.guards[out["guard"]], waker.settings, lang))
+        elif out["would"] == "unknown":
+            text = w["try.unknown"].format(facts=w["guard.and"].join(w.get(f"fact.{f}", f) for f in out["unknown"]))
+        else:
+            text = w["try.holds"]
+        return {**out, "said": text}
 
     @app.get("/agents/{agent_id}/routines", dependencies=[Depends(authorize)])
     async def list_routines(agent_id: str, lang: str | None = None) -> list[dict[str, Any]]:

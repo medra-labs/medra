@@ -79,6 +79,8 @@ class Rule(StrEnum):
     CAP = "cap"
     STILL_RUNNING = "still_running"
     INTERRUPT = "interrupt"  # the learned form says the person prefers fewer interruptions now (medra/form.py)
+    GUARD = "guard"  # one of the routine's checks (only_if, wake/facts.py) did not hold
+    UNKNOWN = "unknown"  # a fact the routine checks could not be read: it does not guess
 
 
 class Then(StrEnum):
@@ -108,6 +110,9 @@ class Facts:
     muted: bool = False
     # The learned form's interrupt dimension says to hold a notice now (form.holds_notice). Only notices read it.
     interrupt: bool = False
+    # What the routine's checks said, read only once every other rule let it through (wake/facts.py): None when they
+    # hold or it has none, `held` or `unknown` otherwise. Last, so a check never costs a read the rules would not need.
+    guard: str | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +134,8 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
         (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
+        (Rule.GUARD, lambda f: f.guard == "held", Then.SKIP),
+        (Rule.UNKNOWN, lambda f: f.guard == "unknown", Then.SKIP),
     ],
     Kind.ROUTINE_EVENT: [
         (Rule.OFF, lambda f: not f.enabled, Then.DROP),
@@ -137,6 +144,8 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.CAP, lambda f: bool(f.cap) and f.count_today >= f.cap, Then.SKIP),
         (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
+        (Rule.GUARD, lambda f: f.guard == "held", Then.SKIP),
+        (Rule.UNKNOWN, lambda f: f.guard == "unknown", Then.SKIP),
     ],
     # Fixed steps keep no daily cap: an alarm is not one wake too many. Quiet hours hold its slot unless the routine says
     # `quiet: ignore` (the waker then says the facts are not quiet), and its catch-up window is short (medra/schedule.py).
@@ -147,6 +156,8 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.MISSED, lambda f: f.missed, Then.SKIP),
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
+        (Rule.GUARD, lambda f: f.guard == "held", Then.SKIP),
+        (Rule.UNKNOWN, lambda f: f.guard == "unknown", Then.SKIP),
     ],
     Kind.ROUTINE_MANUAL: [
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),

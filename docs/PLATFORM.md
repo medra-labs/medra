@@ -370,14 +370,14 @@ needs, and how the card says it.
 
 #### Guards ("Solo si")
 
-A guard reads one **fact** and compares one field with `eq`, `ne`, `in`, `gte`, `lte` or `has`. Facts are one closed
+A guard reads one **fact** and compares one field with `eq`, `ne`, `in`, `gte`, `lte`, `has` or `between` (two values; times may cross midnight). Facts are one closed
 table, `FACTS`, used by guards, by the `read` step and by the card's picker. Each row says its fields and their types, its
 source, what it needs and how fresh it must be.
 
 | Fact | Fields | Source |
 |---|---|---|
 | `day` | `kind` (workday, weekend, holiday), `weekday` | the calendar's holidays (`alarm_clock.holiday_of`) and `alarm_clock.days` |
-| `time` | `between` (two times) | the server's clock |
+| `time` | `now`, compared with `between` | the server's clock |
 | `weather` | `now`, `max`, `min`, `rain_chance`, `summary` for today or tomorrow | `weather_forecast` |
 | `home` | `someone_home`, `who` | Home Assistant's `person` and `zone.home`; without Home Assistant, the phone on the home Wi-Fi |
 | `entity` | `state`, `attribute` | a Home Assistant entity picked by name |

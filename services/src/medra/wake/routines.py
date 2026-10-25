@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
 from medra.wake.admit import Problem, admit
+from medra.wake.facts import OnlyIf
 from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
 __all__ = ["CLOCK", "MATCH_KEYS", "ROUTED", "SCHEDULE_KINDS", "EventKind", "Schedule", "Trigger", "cron_of", "triggers_of"]
@@ -66,6 +67,8 @@ class Routine(Strict):
     when: list[Trigger] = Field(default_factory=list)
     schedule: Schedule | None = None
     events: list[EventRule] = Field(default_factory=list)
+    # "Solo si": checks on facts (wake/facts.py), read before anything runs, the model turn included.
+    only_if: OnlyIf | None = None
     paused: bool = False
     # Fixed steps the server runs with no model, and the steps run once when one of them fails that way (medra/steps.py).
     steps: list[Step] = Field(default_factory=list)
@@ -95,6 +98,7 @@ class RoutineChange(Strict):
     when: list[Trigger] | None = None
     schedule: Schedule | None = None
     events: list[EventRule] | None = None
+    only_if: OnlyIf | None = None
     paused: bool | None = None
     steps: list[Step] | None = None
     fallback: list[Step] | None = None
@@ -269,6 +273,7 @@ class RoutineBook:
                 when=change.when or [],
                 schedule=change.schedule,
                 events=change.events or [],
+                only_if=change.only_if,
                 paused=bool(change.paused) or proposed,
                 proposed=proposed,
                 away=change.away,

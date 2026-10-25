@@ -4166,5 +4166,17 @@
  "routines.words": {
   "title": "Textos de las rutinas",
   "description": "Cómo se le dicen a la persona los comienzos de una rutina, lo que necesita y dónde activarlo, por idioma; el inglés es el texto de reserva."
+ },
+ "routines.facts": {
+  "title": "Datos que comprueba",
+  "description": "Lo que leen las condiciones de una rutina y sus pasos de lectura."
+ },
+ "routines.facts.max_age_minutes": {
+  "title": "Antigüedad máxima",
+  "description": "Cuánto puede tener lo que envió el móvil para que un dato cuente como leído, en minutos, por dato. Si es más antiguo, el dato no se puede leer y la rutina no adivina. El calendario cuenta como leído durante día y medio."
+ },
+ "routines.facts.weather_place": {
+  "title": "Lugar del tiempo",
+  "description": "El lugar del que se lee el tiempo, por el nombre de la localidad. Vacío, una rutina no puede comprobar el tiempo."
  }
 }

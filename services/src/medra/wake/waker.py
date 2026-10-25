@@ -33,7 +33,8 @@ from medra.settings import Settings
 from medra.steps import DONE as STEPS_DONE
 from medra.steps import FAILED as STEPS_FAILED
 from medra.steps import PREPARING, StepRunner
-from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict
+from medra.wake.facts import Checked, FactReader, UnknownBook, evaluate
+from medra.wake.gate import BY_PERSON, Because, Facts, Gate, Kind, Then, Verdict, rules
 from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineError, cron_of, held, route
 from medra.wake.triggers import TRIGGERS, Sources, slots_of, triggers_of
 from medra.wake.triggers import due as latest_due
@@ -149,6 +150,14 @@ class Waker:
         self._stepping: set[str] = set()
         # What a moment or a calendar trigger reads to know when it falls (wake/triggers.py); the server gives them.
         self.sources = Sources(sun=lambda: (settings.routines.sun.latitude, settings.routines.sun.longitude) if settings.routines.sun.latitude is not None and settings.routines.sun.longitude is not None else None)
+        # Reads the facts a routine checks (wake/facts.py); the server gives it its sources. With none, a check is unknown.
+        self.facts: FactReader | None = FactReader(settings, self.now, wakes=self.log.rows)
+        # The one rule for a fact a routine could not read, and how the person is told (the server sends a notice).
+        self.unknown = UnknownBook(settings.wake_dir)
+        self.tell: Callable[[Routine, list[str]], None] | None = None
+        # The steps read facts and follow the same rule.
+        self.steps.facts = lambda fact, args, routine_id: self.facts.read(fact, args, routine_id) if self.facts is not None else _none()
+        self.steps.unknown = self.heard_unknown
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -187,7 +196,10 @@ class Waker:
                 # A moment or a calendar event: which kind, and what it gives a step ({{trigger.*}}).
                 trigger.update(by=by, detail={k: v for k, v in given.items() if k != "slot"})
             row = self._row(routine, trigger)
-            verdict = self.consider(routine, trigger, row, missed=missed(self.settings, job_of(routine), now, slot, shorter(routine)))
+            late = missed(self.settings, job_of(routine), now, slot, shorter(routine))
+            # Its checks are read before anything runs, the model turn included, and only when no other rule holds it.
+            checked = await self._guards(routine, trigger, missed=late)
+            verdict = self.consider(routine, trigger, row, missed=late, checked=checked)
             if verdict.then is Then.HOLD:
                 # In quiet hours the slot is left due: it runs once when they end.
                 continue
@@ -266,8 +278,17 @@ class Waker:
             except RuntimeError:  # no loop: nothing can run now
                 loop = None
             row = self._row(routine, trigger)
+            occasion = last.isoformat() if cooling and last else now.date().isoformat()
+            if routine.only_if is not None and loop is not None and self._would_go(routine, trigger, cooling=cooling):
+                # Its checks need reading first: decided in a task of its own, before anything runs.
+                self._last_event[routine.id] = now
+                woken.append(routine)
+                task = loop.create_task(self._guarded(routine, trigger, row, cooling, occasion), context=contextvars.Context())
+                self._tasks.add(task)
+                task.add_done_callback(self._tasks.discard)
+                continue
             # Decided now, and its row written now, so a burst for two routines of one agent counts the first in the cap.
-            verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=last.isoformat() if cooling and last else now.date().isoformat())
+            verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=occasion)
             if verdict.then is Then.DROP:
                 continue
             self._last_event[routine.id] = now
@@ -328,10 +349,94 @@ class Waker:
         verdict = self.consider(routine, trigger, row)
         return await self._act(routine, trigger, row, verdict)
 
-    def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None) -> Verdict:
-        """The gate's decision on waking [routine] for [trigger] now, with what the rules look at."""
+    def _would_go(self, routine: Routine, trigger: dict[str, Any], cooling: bool = False, missed: bool = False) -> bool:
+        """Whether the gate's rules would let [routine] through before its checks are read: nothing is read for a wake
+        another rule holds back."""
+        kind, facts = self._facts(routine, trigger, cooling, missed)
+        return rules(kind, facts).go
+
+    async def _guards(self, routine: Routine, trigger: dict[str, Any], cooling: bool = False, missed: bool = False) -> Checked | None:
+        """What [routine]'s checks say now (wake/facts.py), read only when it has some and no other rule holds it back. A
+        fact that cannot be read goes through the one rule for it (`heard_unknown`)."""
+        if routine.only_if is None or not self._would_go(routine, trigger, cooling, missed):
+            return None
+        checked = await evaluate(routine.only_if, lambda fact, args: self.read_fact(fact, args, routine))
+        self.heard_unknown(routine, checked.unknown, checked.read)
+        return checked
+
+    async def _guarded(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool, occasion: str) -> dict[str, Any]:
+        checked = await self._guards(routine, trigger, cooling=cooling)
+        verdict = self.consider(routine, trigger, row, cooling=cooling, occasion=occasion, checked=checked)
+        if verdict.then is Then.DROP:
+            return row
+        return await self._act(routine, trigger, row, verdict)
+
+    async def read_fact(self, fact: str, args: dict[str, Any], routine: Routine | None = None) -> dict[str, Any] | None:
+        """A fact as it is now (wake/facts.py, FactReader), or None when it cannot be read or no reader is set."""
+        if self.facts is None:
+            return None
+        return await self.facts.read(fact, args, routine.id if routine is not None else None)
+
+    def heard_unknown(self, routine: Routine, unknown: list[str], read: list[str]) -> None:
+        """The one rule for a fact a routine could not read, the same for every routine: the person is told once, and again
+        only after it was read once more (wake/facts.py, UnknownBook)."""
+        try:
+            new = self.unknown.heard(routine.id, unknown, read)
+        except OSError:
+            log.exception("keeping what a routine could not read failed")
+            return
+        if new and self.tell is not None:
+            try:
+                self.tell(routine, new)
+            except Exception:
+                log.exception("telling the person what a routine could not read failed")
+
+    def last_trigger(self, routine: Routine) -> dict[str, Any] | None:
+        """The last real thing that started, or would have started, [routine]: the latest slot of its scheduled triggers
+        within `routines.look_back_hours` (a time back to `routines.look_ahead_days`), or the latest event it woke for, or
+        the latest change a watched trigger heard (`self.heard_last`). None when nothing has yet."""
+        now = self.now()
+        found: list[tuple[datetime, dict[str, Any]]] = []
+        for trigger in triggers_of(routine):
+            if trigger.kind == "time" and trigger.schedule is not None:
+                slot, _ = due_slot(cron_of(trigger.schedule), now - timedelta(days=self.settings.routines.look_ahead_days), now)
+                if slot is not None:
+                    found.append((slot, {"kind": "time", "slot": slot.isoformat(timespec="minutes")}))
+            elif TRIGGERS[trigger.kind].scheduled:
+                slot, _, given = latest_due(slots_of(trigger, self.sources, now - timedelta(hours=self.settings.routines.look_back_hours), now))
+                if slot is not None:
+                    found.append((slot, {"kind": "time", "slot": slot.isoformat(timespec="minutes"), "by": trigger.kind, "detail": {k: v for k, v in given.items() if k != "slot"}}))
+        for row in self.log.rows():
+            if row.get("routine") == routine.id and (row.get("trigger") or {}).get("kind") == "event":
+                try:
+                    found.append((datetime.fromisoformat(str(row["at"])), dict(row["trigger"])))
+                except (KeyError, ValueError):
+                    pass
+                break
+        heard = self.heard_last(routine)
+        if heard is not None:
+            found.append(heard)
+        return max(found, key=lambda x: x[0])[1] if found else None
+
+    def heard_last(self, routine: Routine) -> tuple[datetime, dict[str, Any]] | None:
+        """The last change a watched trigger of [routine] heard (the home's, wake/home.py); none before it is watched."""
+        return None
+
+    async def try_last(self, routine: Routine) -> dict[str, Any]:
+        """"Probar con lo último": [routine]'s checks against the last real trigger, read now, and what each step's own
+        checks say, without running a step, waking a model, writing the wake log or telling the person anything."""
+        trigger = self.last_trigger(routine)
+        reader = lambda fact, args: self.read_fact(fact, args, routine)  # noqa: E731
+        checked = await evaluate(routine.only_if, reader)
+        steps = []
+        for i, step in enumerate(routine.steps):
+            own = await evaluate(step.only_if, reader) if step.only_if is not None else None
+            steps.append({"index": i, "kind": step.kind, "would": "run" if own is None or own.state == "holds" else "skip" if own.state == "held" else "unknown", "guards": own.seen if own else []})
+        would = "none" if trigger is None else checked.state
+        return {"trigger": trigger, "would": would, "guard": checked.guard, "unknown": checked.unknown, "guards": checked.seen, "steps": steps, "given": given_by(trigger) if trigger else {}}
+
+    def _facts(self, routine: Routine, trigger: dict[str, Any], cooling: bool = False, missed: bool = False, checked: Checked | None = None) -> tuple[Kind, Facts]:
         kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
-        because = {"time": Because.SCHEDULE, "event": Because.EVENT, "app": Because.APP}.get(trigger["kind"], Because.HAND)
         steps = bool(routine.steps)
         if steps and kind is not Kind.ROUTINE_MANUAL:
             kind = Kind.ROUTINE_STEPS
@@ -346,7 +451,17 @@ class Waker:
             count_today=self.woken_today(routine.agent),
             cap=self.cap(routine.agent),
             running=bool(self.runs.running(routine.conversation)) or routine.id in self._stepping,
+            guard=checked.state if checked is not None and checked.state != "holds" else None,
         )
+        return kind, facts
+
+    def consider(self, routine: Routine, trigger: dict[str, Any], row: dict[str, Any], cooling: bool = False, missed: bool = False, occasion: str | None = None, checked: Checked | None = None) -> Verdict:
+        """The gate's decision on waking [routine] for [trigger] now, with what the rules look at; [checked] is what its
+        checks said, when they were read."""
+        if checked is not None:
+            row["guards"] = checked.seen
+        kind, facts = self._facts(routine, trigger, cooling, missed, checked)
+        because = {"time": Because.SCHEDULE, "event": Because.EVENT, "app": Because.APP}.get(trigger["kind"], Because.HAND)
         if kind in (Kind.ROUTINE_TIME, Kind.ROUTINE_STEPS) and trigger["kind"] == "time" and occasion is None:
             occasion = str(trigger.get("slot"))
         context = {"routine": routine.id, "wake": row["id"], "conversation": routine.conversation, "slot": trigger.get("slot"), "event": trigger.get("event"), "detail": trigger.get("detail") or None}
@@ -409,7 +524,7 @@ class Waker:
                 slot = datetime.fromisoformat(row["trigger"]["slot"])
             except ValueError:
                 slot = None
-        run = self.steps.open(routine, row["id"], slot or self.now(), slot)
+        run = self.steps.open(routine, row["id"], slot or self.now(), slot, given_by(row["trigger"]))
         self.log.write({"id": row["id"], "steps_run": run["id"]})
         self._launch(routine, run, row, prepare=True)
         return {**row, "steps_run": run["id"]}
@@ -576,6 +691,18 @@ class Waker:
 
     def forget(self, routine: Routine) -> None:
         self._last_event.pop(routine.id, None)
+
+
+async def _none() -> None:
+    return None
+
+
+def given_by(trigger: dict[str, Any]) -> dict[str, str]:
+    """What started a run, as its steps read it (`{{trigger.<field>}}`): the event's or the moment's detail, and its slot."""
+    out = {str(k): str(v) for k, v in (trigger.get("detail") or {}).items() if v is not None}
+    if trigger.get("slot"):
+        out.setdefault("slot", str(trigger["slot"])[11:16])
+    return out
 
 
 def job_of(routine: Routine) -> str:

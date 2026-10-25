@@ -88,7 +88,64 @@ def test_access_reads_each_need_from_where_the_person_turns_it_on():
     s.routines.sun.latitude, s.routines.sun.longitude = 43.37, -8.40
     assert has("alarm_clock") and has("sun_place")
     assert access(s, None, lambda: True)("home_assistant")
-    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "home_assistant"}
+    assert not has("weather_place")
+    s.routines.facts.weather_place = "A Coruña"
+    assert has("weather_place")
+    assert set(NEEDS) == {"calendar", "location", "notifications", "alarm_clock", "sun_place", "weather_place", "home_assistant"}
+
+
+# One guard on every fact: a field it has, and the arguments it takes.
+GUARDS: dict[str, dict] = {
+    "day": {"fact": "day", "field": "kind", "op": "eq", "value": "workday"},
+    "time": {"fact": "time", "field": "now", "op": "between", "value": ["22:00", "06:00"]},
+    "weather": {"fact": "weather", "field": "rain_chance", "op": "gte", "value": 50, "args": {"day": "today"}},
+    "calendar": {"fact": "calendar", "field": "has_event", "op": "eq", "value": True, "args": {"day": "tomorrow", "title": "examen"}},
+    "ran": {"fact": "ran", "field": "today", "op": "eq", "value": False},
+    "home": {"fact": "home", "field": "someone_home", "op": "eq", "value": False},
+    "entity": {"fact": "entity", "field": "state", "op": "eq", "value": "on", "args": {"entity": "light.hall"}},
+    "place": {"fact": "place", "field": "at", "op": "eq", "value": "Casa"},
+    "phone": {"fact": "phone", "field": "charging", "op": "eq", "value": True},
+    "app": {"fact": "app", "field": "entries_today", "op": "eq", "value": 0, "args": {"app": "perro"}},
+    "sleep": {"fact": "sleep", "field": "last_night_hours", "op": "lte", "value": 6},
+}
+
+
+class G(R):
+    def __init__(self, guard: dict | None = None, steps: list | None = None):
+        super().__init__({"kind": "time", "schedule": {"kind": "day", "at": "07:00"}})
+        from medra.wake.facts import OnlyIf
+
+        self.only_if = OnlyIf.model_validate({"all": [guard]}) if guard else None
+        self.steps = steps or []
+        self.fallback = []
+
+
+def test_the_guard_samples_cover_every_fact():
+    from medra.wake.facts import FACTS
+
+    assert set(GUARDS) == set(FACTS)
+    for row in FACTS.values():
+        assert row.where in ("server", "phone") and row.fields and all(n in NEEDS for n in row.needs)
+
+
+@pytest.mark.parametrize("fact", sorted(GUARDS))
+def test_every_fact_in_a_guard_and_in_a_read_step_with_and_without_what_it_needs(fact):
+    from medra.steps import Step
+    from medra.wake.facts import FACTS, Guard, guard_said
+
+    row = FACTS[fact]
+    guard = GUARDS[fact]
+    read = Step(kind="read", fact=fact, args=guard.get("args", {}), keep="v")
+    guarded_step = Step(kind="wait", seconds=1, only_if={"any": [guard]})
+    for routine, part in ((G(guard), "only_if 1"), (G(steps=[read]), "steps 1"), (G(steps=[guarded_step]), "steps 1")):
+        everything, nothing = admit(routine, lambda need: True), admit(routine, lambda need: False)
+        if not row.built:
+            assert [(p.code, p.part) for p in everything] == [(NOT_BUILT, part)] == [(p.code, p.part) for p in nothing], fact
+            continue
+        assert everything == []
+        assert [p.need for p in nothing] == list(row.needs) and all(p.part == part for p in nothing)
+    s = Settings()
+    assert guard_said(Guard.model_validate(guard), s, "es") and "{" not in guard_said(Guard.model_validate(guard), s, "es")
 
 
 def test_a_routine_with_problems_is_kept_as_a_draft_and_cannot_be_activated(tmp_path):

@@ -6,12 +6,16 @@ A step is strict data from a closed catalogue:
 - `check`: a tool that only reads, a JSON pointer into its answer, `eq|in|has|gte|lte` and a value, read every `every_s`
   until `timeout_s`.
 - `wait`: `seconds`, at most `steps.max_wait_seconds`.
-Each has `retries`, `backoff_s`, `timeout_s`, `idempotent` and `on_fail` (`stop`, `continue` or `fallback`); what a step
-leaves out comes from the settings. A routine's `fallback` is a list of steps run once when a step fails that way.
+- `read`: a fact (wake/facts.py) read and kept under `keep` for this run. It changes nothing.
+Each may carry its own `only_if` (wake/facts.py): when it does not hold the step is skipped; when its fact cannot be read
+the step is skipped too and the person is told once. Each has `retries`, `backoff_s`, `timeout_s`, `idempotent` and
+`on_fail` (`stop`, `continue` or `fallback`); what a step leaves out comes from the settings. A routine's `fallback` is a
+list of steps run once when a step fails that way.
 
-Not supported, on purpose: loops, conditions beyond `on_fail`, expressions, code, nesting, jumps. Templates in a step's
-arguments are only `{{wake.time}}` and `{{prepared.<key>}}`, and never in an argument that decides where the call goes
-(`chosen_by_template`).
+Not supported, on purpose: loops, else blocks, expressions, code, nesting, jumps. Templates in a step's arguments are
+only `{{wake.time}}`, `{{prepared.<key>}}`, `{{trigger.<field>}}` (what started the run) and `{{read.<keep>.<field>}}` (a
+read step before it), and never in an argument that decides where the call goes (`chosen_by_template`). A value that was
+not read gives the step's `default`.
 
 The model is kept off the critical path: the routine's model turn runs beside the steps and keeps its text with the tool
 `routine_prepare(key, text)`; the step that delivers it waits for it up to its own timeout, then uses its `default`.
@@ -36,6 +40,7 @@ from medra.atomic import write_atomic
 from medra.harness.manifest import Effect, Permission, Runs, effect_of, tool_meta
 from medra.settings import Settings
 from medra.tools.registry import Failed, Said, ToolEntry, define, scope_of
+from medra.wake.facts import FACTS, OnlyIf, check_args, evaluate, shown_value
 
 if TYPE_CHECKING:
     from medra.wake.routines import Routine
@@ -43,6 +48,8 @@ if TYPE_CHECKING:
 TEMPLATE = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 KEY = r"^[a-z][a-z0-9_]{0,31}$"
 PREPARED = re.compile(r"^prepared\.([a-z][a-z0-9_]{0,31})$")
+TRIGGER_FIELD = re.compile(r"^trigger\.([a-z][a-z0-9_]{0,31})$")
+READ_FIELD = re.compile(r"^read\.([a-z][a-z0-9_]{0,31})\.([a-z][a-z0-9_]{0,31})$")
 WAKE_TIME = "wake.time"
 
 # How a run of steps ended, or that it is still going.
@@ -60,8 +67,13 @@ class Strict(BaseModel):
 class Step(Strict):
     """One step. The fields a kind does not take must be left out; a number left out comes from `steps.*`."""
 
-    kind: Literal["call", "check", "wait"]
+    kind: Literal["call", "check", "wait", "read"]
     tool: str | None = Field(default=None, max_length=120)
+    # A read step: the fact it reads (wake/facts.py) and the name its fields are kept under for this run.
+    fact: str | None = None
+    keep: str | None = Field(default=None, pattern=KEY)
+    # "Solo si" for this step alone: when it does not hold, the step is skipped.
+    only_if: OnlyIf | None = None
     args: dict[str, Any] = Field(default_factory=dict)
     pointer: str | None = Field(default=None, max_length=300)
     op: Literal["eq", "in", "has", "gte", "lte"] | None = None
@@ -78,6 +90,15 @@ class Step(Strict):
 
     @model_validator(mode="after")
     def _check(self) -> "Step":
+        if self.kind == "read":
+            if not self.fact or self.fact not in FACTS or not self.keep:
+                raise ValueError(f"a read step names its fact ({', '.join(FACTS)}) and keep, the name its fields are kept under")
+            if self.tool or self.pointer is not None or self.op is not None or self.seconds is not None:
+                raise ValueError("a read step takes only fact, args and keep")
+            check_args(self.fact, self.args)
+            return self
+        if self.fact is not None or self.keep is not None:
+            raise ValueError("only a read step takes fact and keep")
         if self.kind in ("call", "check") and not self.tool:
             raise ValueError(f"a {self.kind} step names its tool")
         if self.kind == "wait":
@@ -174,9 +195,10 @@ def templates(value: Any) -> list[str]:
     return []
 
 
-def fill(value: Any, wake_time: str, prepared: dict[str, str]) -> Any:
-    """[value] with its templates filled: the wake's time, and each prepared text (which the caller has already given its
-    default when it was not kept in time)."""
+def fill(value: Any, wake_time: str, prepared: dict[str, str], values: dict[str, str] | None = None) -> Any:
+    """[value] with its templates filled: the wake's time, each prepared text (which the caller has already given its
+    default when it was not kept in time), and each `trigger.*` and `read.*` value by its whole name in [values] (the
+    caller has given a value not read its default)."""
     if isinstance(value, str):
 
         def one(found: re.Match) -> str:
@@ -184,13 +206,17 @@ def fill(value: Any, wake_time: str, prepared: dict[str, str]) -> Any:
             if name == WAKE_TIME:
                 return wake_time
             key = PREPARED.match(name)
-            return prepared.get(key.group(1), "") if key else found.group(0)
+            if key:
+                return prepared.get(key.group(1), "")
+            if values is not None and (TRIGGER_FIELD.match(name) or READ_FIELD.match(name)):
+                return values.get(name, "")
+            return found.group(0)
 
         return TEMPLATE.sub(one, value)
     if isinstance(value, dict):
-        return {k: fill(v, wake_time, prepared) for k, v in value.items()}
+        return {k: fill(v, wake_time, prepared, values) for k, v in value.items()}
     if isinstance(value, list):
-        return [fill(v, wake_time, prepared) for v in value]
+        return [fill(v, wake_time, prepared, values) for v in value]
     return value
 
 
@@ -200,17 +226,26 @@ def wanted_keys(step: Step) -> list[str]:
 
 def validate(routine: "Routine", settings: Settings) -> None:
     """What a routine's steps must be whatever tools there are. Raises ValueError with what is wrong."""
+    from medra.wake.triggers import gives_of, triggers_of
+
     s = settings.steps
     key = routine.prepare.key if routine.prepare else None
+    gives = {g for trigger in triggers_of(routine) for g in gives_of(trigger)}
     for name, steps in (("steps", routine.steps), ("fallback", routine.fallback)):
         if len(steps) > s.max_steps:
             raise ValueError(f"{name}: at most {s.max_steps} steps")
+        kept: dict[str, str] = {}
         for i, step in enumerate(steps, 1):
             where = f"{name} {i}"
             for t in templates(step.args):
                 found = PREPARED.match(t)
-                if t != WAKE_TIME and not found:
-                    raise ValueError(f"{where}: the only templates are {{{{wake.time}}}} and {{{{prepared.<key>}}}}")
+                given, read = TRIGGER_FIELD.match(t), READ_FIELD.match(t)
+                if t != WAKE_TIME and not found and not given and not read:
+                    raise ValueError(f"{where}: the only templates are {{{{wake.time}}}}, {{{{prepared.<key>}}}}, {{{{trigger.<field>}}}} and {{{{read.<name>.<field>}}}}")
+                if given and given.group(1) not in gives:
+                    raise ValueError(f"{where}: what starts this routine gives {', '.join(sorted(gives)) or 'nothing'}, not {given.group(1)}")
+                if read and (read.group(1) not in kept or read.group(2) not in FACTS[kept[read.group(1)]].fields):
+                    raise ValueError(f"{where}: no read step before it keeps {read.group(1)}.{read.group(2)}")
                 if found and found.group(1) != key:
                     raise ValueError(f"{where}: no model turn prepares {found.group(1)}; set prepare with that key")
                 if found and step.default is None:
@@ -225,6 +260,8 @@ def validate(routine: "Routine", settings: Settings) -> None:
                 raise ValueError(f"{where}: at most {s.max_retries} retries")
             if name == "fallback" and step.on_fail == "fallback":
                 raise ValueError(f"{where}: the fallback runs once; a step in it stops or continues")
+            if step.kind == "read" and step.keep and step.fact:
+                kept[step.keep] = step.fact
 
 
 # What a template could become when the step runs: an argument whose call reaches somewhere else for one of them is one
@@ -245,7 +282,7 @@ def chosen_by_template(entry: ToolEntry, args: dict[str, Any], literal: list[str
         if name in literal:
             out.append(name)
             continue
-        reached = {scope_of(entry, {**args, name: fill(value, probe, {t[len("prepared.") :]: probe for t in found})}) for probe in PROBES}
+        reached = {scope_of(entry, {**args, name: fill(value, probe, {t[len("prepared.") :]: probe for t in found}, {t: probe for t in found})}) for probe in PROBES}
         if len(reached) > 1:
             out.append(name)
     return out
@@ -270,7 +307,7 @@ def refusal(routine: "Routine", settings: Settings, tools: dict[str, ToolEntry],
                 return f"{where}: a check reads with a tool that changes nothing"
             if chosen := chosen_by_template(entry, step.args, settings.steps.literal_args):
                 return f"{where}: {', '.join(chosen)} decides where the call goes, so it cannot hold a template; write it out"
-            args = fill(step.args, "00:00", {k: step.default or "" for k in wanted_keys(step)})
+            args = fill(step.args, "00:00", {k: step.default or "" for k in wanted_keys(step)}, {t: step.default or "" for t in templates(step.args)})
             said = permission(routine.agent, entry, args)
             if said is Permission.ASK:
                 return f"{where}: it would ask the person, and nobody is there to say yes when it runs. Allow it for this agent first"
@@ -382,17 +419,27 @@ def prepare_tools(settings: Settings) -> list[ToolEntry]:
 # --- running ------------------------------------------------------------------------------------------------------------
 
 
-def said_of(step: Step, entry: ToolEntry | None, line: Callable[[ToolEntry, dict[str, Any]], str], language: str | None = None) -> str:
-    """The one line a step is shown with, on the plan card and in its runs: a wait's seconds, a call or a check in its
-    tool's own words ([line], in the person's language), or the tool's name when the registry has no such tool."""
+def said_of(step: Step, entry: ToolEntry | None, line: Callable[[ToolEntry, dict[str, Any]], str], language: str | None = None, settings: Settings | None = None) -> str:
+    """The one line a step is shown with, on the plan card and in its runs: a wait's seconds, a read in the routines' words
+    (with [settings]), a call or a check in its tool's own words ([line], in the person's language), or the tool's name
+    when the registry has no such tool."""
     if step.kind == "wait":
         return f"{step.seconds:g} s"
+    if step.kind == "read":
+        return read_line(step, settings, language) if settings is not None else str(step.fact)
     if entry is None:
         return step.tool or step.kind
     try:
         return line(entry, step.args)
     except Exception:
         return entry.title_in(language)
+
+
+def read_line(step: Step, settings: Settings, language: str | None) -> str:
+    """The line a read step is shown with: the fact it reads, in the person's words (`routines.words`)."""
+    from medra.wake.triggers import words_of
+
+    return words_of(settings, language).get(f"read.{step.fact}", str(step.fact))
 
 
 class StepRunner:
@@ -415,11 +462,17 @@ class StepRunner:
         self.sleep = sleep
         self.line = line or (lambda entry, args: entry.title_in(settings.language))
         self.store = RunStore(settings)
+        # Reads a fact for a read step or a step's own guards (wake/facts.py, FactReader.read: fact, args, routine id),
+        # and the one rule for a fact that could not be read (the waker's: routine, facts not read, facts read). Unset, a
+        # fact is never read and a step that needs one is skipped as unknown.
+        self.facts: Callable[[str, dict[str, Any], str | None], Awaitable[dict[str, Any] | None]] | None = None
+        self.unknown: Callable[["Routine", list[str], list[str]], None] | None = None
 
     # --- one run -------------------------------------------------------------------------------------------------------
 
-    def open(self, routine: "Routine", wake: str | None, wake_time: datetime, slot: datetime | None = None) -> dict[str, Any]:
-        """A new run of [routine], written before anything runs."""
+    def open(self, routine: "Routine", wake: str | None, wake_time: datetime, slot: datetime | None = None, trigger: dict[str, str] | None = None) -> dict[str, Any]:
+        """A new run of [routine], written before anything runs. [trigger] is what started it, for `{{trigger.*}}`; the
+        values read steps keep go in the run too, so a resumed run has them and two runs never share them."""
         now = self.now()
         run = {
             "id": f"s{now.strftime('%Y%m%d%H%M')}-{secrets.token_hex(4)}",
@@ -436,13 +489,15 @@ class StepRunner:
             "prepare": "waiting" if routine.prepare is not None else None,
             "steps": [self._record("steps", i, s) for i, s in enumerate(routine.steps)] + [self._record("fallback", i, s) for i, s in enumerate(routine.fallback)],
             "ended": None,
+            "trigger": {str(k): str(v) for k, v in (trigger or {}).items()},
+            "read": {},
         }
         self.store.save(run)
         return run
 
     def _record(self, phase: str, index: int, step: Step) -> dict[str, Any]:
         entry = self.tools().get(step.tool or "") if step.tool else None
-        line = said_of(step, entry, self.line, self.settings.language)
+        line = read_line(step, self.settings, self.settings.language) if step.kind == "read" else said_of(step, entry, self.line, self.settings.language)
         return {"phase": phase, "index": index, "kind": step.kind, "tool": step.tool, "line": line, "status": "pending", "tries": 0, "polls": 0, "started": None, "ended": None, "error": None}
 
     def _rec(self, run: dict[str, Any], phase: str, index: int) -> dict[str, Any]:
@@ -463,6 +518,16 @@ class StepRunner:
             if not resuming:
                 rec.update(status=RUNNING, started=self.now().isoformat(timespec="seconds"))
             self.store.save(run)  # before the step
+            if step.only_if is not None:
+                # Its own "solo si": a step that does not hold, or whose fact cannot be read, is skipped and the run goes on.
+                checked = await evaluate(step.only_if, lambda fact, args: self._read(fact, args, routine))
+                self._heard(routine, checked.unknown, checked.read)
+                if checked.state != "holds":
+                    why = "guard" if checked.state == "held" else "unknown: " + ", ".join(checked.unknown)
+                    rec.update(status="skipped", ended=self.now().isoformat(timespec="seconds"), error=why, guards=checked.seen)
+                    run["index"] = index + 1
+                    self.store.save(run)
+                    continue
             ok, error = await self._step(routine, run, step, rec, resuming)
             rec.update(status=DONE if ok else FAILED, ended=self.now().isoformat(timespec="seconds"), error=error)
             on_fail = step.on_fail or self.settings.steps.on_fail
@@ -512,11 +577,19 @@ class StepRunner:
             rec["tries"] = 1
             await self.sleep(seconds)
             return True, None
+        if step.kind == "read":
+            rec["tries"] = 1
+            got = await self._read(str(step.fact), step.args, routine)
+            self._heard(routine, [str(step.fact)] if got is None else [], [] if got is None else [str(step.fact)])
+            if got is None:
+                return False, f"unknown: {step.fact}"
+            run.setdefault("read", {})[str(step.keep)] = {"fact": step.fact, "fields": got}
+            return True, None
         entry = self.tools().get(step.tool or "")
         if entry is None:
             return False, "the tool is not there now"
         timeout = min(float(self._number(step.timeout_s, s.timeout_seconds)), s.max_timeout_seconds)
-        args = fill(step.args, run["wake_time"], await self._prepared(run, step, timeout))
+        args = fill(step.args, run["wake_time"], await self._prepared(run, step, timeout), self._values(run, step))
         if self.permission is not None and self.permission(routine.agent, entry, args) is not Permission.ALLOW:
             return False, "the agent may not make this call now without asking"
         retries = min(int(self._number(step.retries, s.retries)), s.max_retries)
@@ -534,6 +607,33 @@ class StepRunner:
             if ok:
                 return True, None
         return False, error
+
+    async def _read(self, fact: str, args: dict[str, Any], routine: "Routine") -> dict[str, Any] | None:
+        if self.facts is None:
+            return None
+        return await self.facts(fact, args, routine.id)
+
+    def _heard(self, routine: "Routine", unknown: list[str], read: list[str]) -> None:
+        if self.unknown is not None and (unknown or read):
+            try:
+                self.unknown(routine, unknown, read)
+            except Exception:  # telling the person never breaks a run
+                pass
+
+    def _values(self, run: dict[str, Any], step: Step) -> dict[str, str]:
+        """What `{{trigger.*}}` and `{{read.*}}` stand for in [step]: what started the run and what its read steps kept, a
+        number with its unit. A value that is not there takes the step's default."""
+        out = {f"trigger.{k}": str(v) for k, v in (run.get("trigger") or {}).items()}
+        for name, kept in (run.get("read") or {}).items():
+            row = FACTS.get(str(kept.get("fact")))
+            for field, value in (kept.get("fields") or {}).items():
+                if row is not None and field in row.fields and value is not None:
+                    out[f"read.{name}.{field}"] = shown_value(value, row.fields[field])
+        default = fill(step.default or "", run["wake_time"], {})
+        for t in templates(step.args):
+            if (TRIGGER_FIELD.match(t) or READ_FIELD.match(t)) and t not in out:
+                out[t] = default
+        return out
 
     async def _call(self, entry: ToolEntry, args: dict[str, Any], timeout: float) -> tuple[bool, str | None]:
         try:
@@ -612,7 +712,8 @@ class StepRunner:
         index = run["index"]
         rec = self._rec(run, run["phase"], index) if index < len(steps) else None
         started = rec is not None and rec["status"] == RUNNING
-        safe = not started or steps[index].idempotent or steps[index].kind == "wait"
+        # A wait and a read change nothing, so they may always be done again.
+        safe = not started or steps[index].idempotent or steps[index].kind in ("wait", "read")
         if inside and safe:
             run["resumed"] = int(run.get("resumed") or 0) + 1
             self.store.save(run)

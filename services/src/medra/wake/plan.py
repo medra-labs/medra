@@ -16,6 +16,7 @@ from typing import Any
 from medra.harness.manifest import NETWORK, Effect, effect_of
 from medra.steps import Step, said_of
 from medra.tools.registry import ToolEntry, scope_of
+from medra.wake.facts import only_if_said
 from medra.wake.routines import Routine
 
 FIXED, MODEL = "fixed", "model"
@@ -90,6 +91,8 @@ def plan_of(
     connection_of: Callable[[str], str | None],
     entity_args: list[str],
     model_chars: int,
+    settings: Any = None,
+    language: str | None = None,
 ) -> dict[str, Any] | None:
     """The plan card of a routine with steps, or None for one with only a prompt (it shows as before)."""
     if not routine.steps:
@@ -103,8 +106,12 @@ def plan_of(
     for phase, steps in (("steps", routine.steps), ("fallback", routine.fallback)):
         for i, step in enumerate(steps):
             entry = tools.get(step.tool or "") if step.tool else None
-            said = said_of(step, entry, line)
-            rows.append(row_of(phase, i, step, entry, said, routine, entity_args))
+            said = said_of(step, entry, line, language, settings)
+            row = row_of(phase, i, step, entry, said, routine, entity_args)
+            if step.only_if is not None and settings is not None:
+                # The step's own "solo si", in the person's words.
+                row["only_if"] = only_if_said(step.only_if, settings, language)
+            rows.append(row)
             touched = touch_of(step, entry, connection_of)
             if touched is not None:
                 side, name = touched
