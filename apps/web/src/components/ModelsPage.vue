@@ -6,7 +6,7 @@ import { lang } from "../i18n";
 import LangMenu from "./LangMenu.vue";
 import { vReveal } from "../motion";
 
-// "Each thing for what it does best", told in full: which job goes to which kind of model, each with a small scene and
+// "Specialised models", told in full: which job goes to which kind of model, each with a small scene and
 // what state it is in today. Only what exists in the code is said to be built.
 onMounted(() => {
   document.body.style.overflow = "auto";
@@ -19,16 +19,8 @@ type Status = "built" | "trial" | "later";
 const copy = {
   es: {
     back: "Medra",
-    title: "Cada cosa para lo que mejor hace",
-    lead: "Un LLM sirve para mucho, pero es caro y lento para tareas pequeñas. Medra da cada tarea al modelo que la hace bien, y el LLM entra donde aporta.",
-    basics: {
-      title: "Qué es cada cosa",
-      items: [
-        { term: "Modelo", text: "Un programa que aprende de ejemplos en vez de seguir reglas escritas a mano. Por ejemplo, ve qué avisos aceptas y cuáles descartas, y aprende a prever los siguientes." },
-        { term: "LLM", text: "Un modelo de lenguaje grande, como el que hay detrás de un chat de IA. Entiende y escribe texto sobre casi cualquier tema, pero cada respuesta tarda y suele hacerse en la nube, con un coste por uso." },
-        { term: "Modelo pequeño", text: "Un modelo entrenado para una sola tarea, como leer el texto de una foto. Responde al momento y cabe en el móvil o en tu servidor." },
-      ],
-    },
+    title: "Modelos específicos",
+    lead: "Para cada tarea buscamos un modelo de machine learning específico, el que mejor la resuelve, en vez de recurrir a un LLM para todo. Conocer a la persona o personalizar el sistema son problemas distintos de escribir un texto, y cada uno tiene su propio modelo, mientras el LLM se ocupa de lo que pide lenguaje.",
     status: { built: "Hecho", trial: "En prueba", later: "Pendiente" } as Record<Status, string>,
     items: [
       { key: "router", status: "built" as Status, title: "¿Para quién es este aviso?", text: "El router compara cada aviso con lo que hace cada agente, por palabras (BM25) y por significado (embeddings), y le da una nota de 0 a 1. Desde 0,6 el aviso es suyo; en la duda decide un LLM, si lo activas.", term: ["BM25 y embeddings", "BM25 es la fórmula de los buscadores clásicos: puntúa por las palabras en común y da más peso a las poco frecuentes. Un embedding es un vector que resume lo que significa un texto, y lo calcula un modelo pequeño en tu servidor."] },
@@ -51,16 +43,8 @@ const copy = {
   },
   en: {
     back: "Medra",
-    title: "Each thing for what it does best",
-    lead: "An LLM does a lot, but it is costly and slow for small jobs. Medra gives each job to the model that does it well, and the LLM comes in where it adds something.",
-    basics: {
-      title: "What each thing is",
-      items: [
-        { term: "Model", text: "A program that learns from examples instead of following rules written by hand. For instance, it sees which notifications you accept and which you dismiss, and learns to predict the next ones." },
-        { term: "LLM", text: "A large language model, like the one behind an AI chat. It understands and writes text on almost any subject, but each answer takes time and usually runs in the cloud, at a cost per use." },
-        { term: "Small model", text: "A model trained for a single job, such as reading the text in a photo. It answers at once and fits on the phone or on your server." },
-      ],
-    },
+    title: "Specialised models",
+    lead: "For each job we look for a specific machine learning model, the one that solves it best, instead of turning to an LLM for everything. Getting to know the person or personalising the system are different problems from writing a text, and each has its own model, while the LLM takes care of what calls for language.",
     status: { built: "Built", trial: "On trial", later: "Later" } as Record<Status, string>,
     items: [
       { key: "router", status: "built" as Status, title: "Who is this notification for?", text: "The router compares each notification with what each agent does, by words (BM25) and by meaning (embeddings), and gives it a score from 0 to 1. From 0.6 it is theirs; in doubt an LLM decides, if you turn it on.", term: ["BM25 and embeddings", "BM25 is the formula of classic search engines: it scores by the words in common and gives more weight to rare ones. An embedding is a vector that sums up what a text means, worked out by a small model on your server."] },
@@ -120,17 +104,6 @@ onUnmounted(() => watch?.disconnect());
     <section class="intro">
       <h1>{{ c.title }}</h1>
       <p>{{ c.lead }}</p>
-    </section>
-
-    <!-- The three words the rest of the page uses, defined before it uses them. -->
-    <section class="basics">
-      <h2 v-reveal>{{ c.basics.title }}</h2>
-      <div class="cards">
-        <div v-for="(b, k) in c.basics.items" :key="b.term" v-reveal="k" class="card">
-          <h3>{{ b.term }}</h3>
-          <p>{{ b.text }}</p>
-        </div>
-      </div>
     </section>
 
     <section v-for="(item, i) in c.items" :key="item.key" class="item" :class="{ flip: i % 2 === 1 }">
@@ -219,12 +192,6 @@ onUnmounted(() => watch?.disconnect());
 .intro h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 20px; }
 .intro p { font-size: 20px; line-height: 1.5; color: var(--fg2); margin: 0; }
 
-.basics { padding: 8px 0 32px; }
-.basics h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 20px; }
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.card { padding: 24px; border-radius: 24px; background: var(--surface); }
-.card h3 { font-size: 20px; line-height: 1.2; margin: 0 0 10px; }
-.card p { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
 .words .term { font-size: 15px; margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
 .term dfn { font-style: normal; font-weight: 600; color: var(--fg); }
 .item { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; padding: 56px 0; }
@@ -311,7 +278,6 @@ onUnmounted(() => watch?.disconnect());
 .base { width: 64%; padding: 18px; border-radius: 14px; text-align: center; font-weight: 600; background: var(--fg); color: var(--ground); }
 
 @media (max-width: 760px) {
-  .cards { grid-template-columns: 1fr; }
   .item { grid-template-columns: 1fr; gap: 20px; padding: 36px 0; }
   .item.flip .words { order: 0; }
   .scene { height: 260px; }

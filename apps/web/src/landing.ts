@@ -78,7 +78,7 @@ const en: LandingCopy = {
   holds: {
     title: "What holds it up",
     items: [
-      ["Each thing for what it does best", "Small models where they are enough, an LLM where it adds something."],
+      ["Specialised models", "Small models where they are enough, an LLM where it adds something."],
       ["Optional, on your own server", "Every piece can be turned off, and your data lives on your server."],
       ["Useful, not flattering", "It learns how you like things said, never what you want to hear."],
       ["Everything is a setting", "You decide how much it does alone and what it can see."],
@@ -295,7 +295,7 @@ const es: LandingCopy = {
   holds: {
     title: "Lo que lo sostiene",
     items: [
-      ["Cada cosa para lo que mejor hace", "Modelos pequeños donde bastan, un LLM donde aporta."],
+      ["Modelos específicos", "Modelos pequeños donde bastan, un LLM donde aporta."],
       ["Opcional y en tu servidor", "Cada pieza se puede apagar y tus datos viven en tu servidor."],
       ["Útil, no complaciente", "Aprende cómo te gusta que te lo digan, nunca lo que quieres oír."],
       ["Todo es un ajuste", "Tú decides cuánto hace solo y qué puede ver."],
