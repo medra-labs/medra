@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas para vídeo</title>
+<style>
+@font-face{font-family:Geist;src:url(a/Geist.ttf) format("truetype");font-weight:100 900}
+:root{--bg:#f6f4f1;--ink:#1d1b22;--muted:#77727e;--card:#ece9e5;--a:#7C5CF0;--b:#C4B5FA;--night:#0d0b16}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif}
+header{max-width:1100px;margin:0 auto;padding:40px 16px 8px;display:flex;align-items:center;gap:12px}
+header img{width:28px} header h1{font-size:20px;font-weight:600;margin:0}
+header p{margin:0 0 0 auto;color:var(--muted);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 80px;display:grid;gap:56px}
+figure{margin:0}
+figcaption{display:flex;align-items:baseline;gap:12px;margin-top:12px}
+figcaption b{font-weight:600;font-size:16px}
+figcaption span{color:var(--muted);font-size:14px;flex:1}
+.replay{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.replay:hover{background:#e2ded9}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:var(--night);container-type:inline-size}
+.stage img{display:block}
+.fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage *{animation-iteration-count:infinite!important}
+.orb{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#e4dbff 32%,rgba(196,181,250,.55) 52%,rgba(196,181,250,0) 72%);filter:blur(.3px)}
+
+/* 1. Ahora */
+.s1 .fill{animation:s1zoom 9s ease-in-out}
+.s1 .orb{width:3.2cqw;height:3.2cqw;left:30cqw;top:29cqw;animation:s1orb 9s ease-in-out}
+.s1 .t{position:absolute;right:9cqw;top:17cqw;color:#26232f;font-size:3.6cqw;letter-spacing:.01em;animation:s1t 9s ease}
+.s1 .sub{position:absolute;left:0;right:0;bottom:5cqw;text-align:center;color:#fff;font-size:1.35cqw;letter-spacing:.02em;text-shadow:0 0 2px rgba(0,0,0,.5),0 1px 10px rgba(0,0,0,.55);animation:s1sub 9s ease}
+@keyframes s1zoom{0%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes s1t{0%,8%{opacity:0;filter:blur(8px)}22%,88%{opacity:1;filter:blur(0)}100%{opacity:0}}
+@keyframes s1orb{0%,28%{opacity:0;transform:translate(70cqw,-14cqw) scale(.6)}60%{opacity:1;transform:translate(6cqw,-3cqw) scale(1)}80%,88%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(0,0) scale(1)}}
+@keyframes s1sub{0%,62%{opacity:0;transform:translateY(6px)}72%,88%{opacity:1;transform:none}100%{opacity:0}}
+
+/* 2. La frase que cambia */
+.s2{background:radial-gradient(120% 90% at 50% 40%,#1b1830,#0b0a12)}
+.s2 .line{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:5cqw;font-weight:500;letter-spacing:-.02em;color:#e9e6f2;white-space:nowrap}
+.s2 .ghost{position:absolute;left:0;right:0;text-align:center;font-size:5cqw;font-weight:500;letter-spacing:-.02em;color:#e9e6f2;opacity:.12;filter:blur(3px)}
+.s2 .g1{top:22%} .s2 .g2{bottom:22%}
+.s2 .w{position:relative;display:inline-block}
+.s2 .sel{position:absolute;inset:-.08em -.18em;border:2px solid var(--b);border-radius:4px;opacity:0;transition:opacity .25s}
+.s2 .sel::before,.s2 .sel::after{content:"";position:absolute;width:7px;height:7px;background:var(--b);border-radius:50%;top:-4px;left:-4px;box-shadow:calc(100% + 0px) 0 0 transparent}
+.s2 .sel::after{left:auto;right:-4px;top:auto;bottom:-4px}
+.s2 .sel.on{opacity:1}
+.s2 .sel.hl{background:rgba(124,92,240,.28)}
+.s2 .cur{display:inline-block;width:.06em;height:.95em;background:var(--b);vertical-align:-.1em;margin-left:.04em;animation:blink 1s steps(1)}
+.s2 .new{color:var(--b)}
+@keyframes blink{50%{opacity:0}}
+
+/* 3. Lo nuevo de cada época */
+.s3{background:#f3f0ec}
+.s3 .line{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;align-items:center;gap:1.6cqw;font-size:5.4cqw;color:var(--ink);white-space:nowrap}
+.s3 .pill{position:relative;width:15cqw;height:6.4cqw;border-radius:.6cqw;overflow:hidden;background:#ddd;animation:s3pill 12s cubic-bezier(.6,0,.2,1)}
+.s3 .pill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+.s3 .pill .p1{animation:s3a 12s ease} .s3 .pill .p2{animation:s3b 12s ease} .s3 .pill .p3{animation:s3c 12s ease}
+.s3 .pill .p4{object-fit:contain;padding:.8cqw;background:#efeaff;animation:s3d 12s ease}
+.s3 .p1{object-position:50% 40%} .s3 .p2{object-position:30% 40%} .s3 .p3{object-position:60% 50%}
+.s3 .cap{position:absolute;left:0;right:0;bottom:7cqw;text-align:center;font-size:1.4cqw;color:var(--muted)}
+.s3 .cap span{position:absolute;left:0;right:0;opacity:0}
+.s3 .c1{animation:s3a 12s ease} .s3 .c2{animation:s3b 12s ease} .s3 .c3{animation:s3c 12s ease} .s3 .c4{animation:s3d 12s ease}
+@keyframes s3pill{0%{width:0;opacity:0}8%{width:15cqw;opacity:1}92%{width:15cqw;opacity:1}100%{width:0;opacity:0}}
+@keyframes s3a{0%,6%{opacity:0}10%,28%{opacity:1}32%,100%{opacity:0}}
+@keyframes s3b{0%,28%{opacity:0}32%,50%{opacity:1}54%,100%{opacity:0}}
+@keyframes s3c{0%,50%{opacity:0}54%,72%{opacity:1}76%,100%{opacity:0}}
+@keyframes s3d{0%,72%{opacity:0}76%,94%{opacity:1}100%{opacity:0}}
+
+/* 4. De la imagen al ASCII y vuelta */
+.s4 .fill{object-position:50% 38%}
+.s4 .ascii{-webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 60%);mask-image:linear-gradient(90deg,#000 40%,transparent 60%);-webkit-mask-size:300% 100%;mask-size:300% 100%;animation:s4wipe 9s ease-in-out}
+.s4 .base{animation:s4zoom 9s ease-in-out}
+.s4 .ascii{animation:s4wipe 9s ease-in-out,s4zoom 9s ease-in-out}
+.s4 .cap{position:absolute;left:4cqw;bottom:4cqw;color:#fff;font-size:1.35cqw;letter-spacing:.02em;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.s4 .cap b{display:block;font-weight:400;font-size:3.2cqw;letter-spacing:0}
+@keyframes s4wipe{0%,12%{-webkit-mask-position:100% 0;mask-position:100% 0}42%,62%{-webkit-mask-position:0 0;mask-position:0 0}92%,100%{-webkit-mask-position:100% 0;mask-position:100% 0}}
+@keyframes s4zoom{0%{transform:scale(1.06)}100%{transform:scale(1.0)}}
+
+/* 5. La luz que revela */
+.s5{background:#07060c}
+.s5 .streaks{position:absolute;inset:-10% -5%;display:flex;justify-content:center;gap:1.4cqw;filter:blur(1.4cqw);animation:s5rise 8s cubic-bezier(.5,0,.2,1)}
+.s5 .streaks i{display:block;width:4cqw;height:120%;border-radius:4cqw;background:linear-gradient(180deg,transparent,#5b3fe0 35%,#c9b8ff 60%,#fff 72%,transparent);opacity:.85}
+.s5 .streaks i:nth-child(odd){transform:translateY(8%)}
+.s5 .streaks i:nth-child(3n){width:2.4cqw;background:linear-gradient(180deg,transparent,#3a2bb0 40%,#9b7cff 66%,transparent)}
+.s5 .word{position:absolute;left:0;right:0;top:50%;transform:translateY(-55%);text-align:center;font-size:19cqw;font-weight:600;letter-spacing:-.05em;line-height:1;background:linear-gradient(180deg,#fff 30%,#c4b5fa 70%,#7c5cf0);-webkit-background-clip:text;background-clip:text;color:transparent;animation:s5word 8s ease}
+.s5 .tag{position:absolute;left:0;right:0;bottom:9cqw;text-align:center;color:#d9d1fb;font-size:1.6cqw;animation:s5tag 8s ease}
+@keyframes s5rise{0%{transform:translateY(70%) scaleY(.6);opacity:0}30%{opacity:1}55%{transform:translateY(0) scaleY(1);opacity:1}75%{opacity:.25}90%,100%{opacity:0}}
+@keyframes s5word{0%,38%{opacity:0;filter:blur(2cqw);letter-spacing:.05em}62%,90%{opacity:1;filter:blur(0);letter-spacing:-.05em}100%{opacity:0}}
+@keyframes s5tag{0%,64%{opacity:0;filter:blur(6px)}76%,90%{opacity:1;filter:blur(0)}100%{opacity:0}}
+
+/* 6. Palabras alrededor del encuadre */
+.s6{background:#f3f0ec}
+.s6 .frame{position:absolute;left:30cqw;top:12cqw;width:40cqw;height:32cqw;overflow:hidden;animation:s6frame 9s ease}
+.s6 .frame img{width:100%;height:100%;object-fit:cover;object-position:62% 50%;animation:s6zoom 9s linear}
+.s6 .frame .orb{width:1.6cqw;height:1.6cqw;left:24.6cqw;top:9.6cqw;animation:s6orb 9s ease-in-out}
+.s6 .corner{position:absolute;width:1.6cqw;height:1.6cqw;border:1.5px solid var(--ink)}
+.s6 .k1{left:29cqw;top:11cqw;border-right:0;border-bottom:0} .s6 .k2{right:29cqw;top:11cqw;border-left:0;border-bottom:0}
+.s6 .k3{left:29cqw;bottom:11.25cqw;border-right:0;border-top:0} .s6 .k4{right:29cqw;bottom:11.25cqw;border-left:0;border-top:0}
+.s6 .corner{animation:s6frame 9s ease}
+.s6 .w{position:absolute;font-size:1.45cqw;color:var(--ink);opacity:1}
+.s6 .w1{left:8cqw;top:20cqw;animation:s6w1 9s ease} .s6 .w2{left:22cqw;top:30cqw;animation:s6w2 9s ease}
+.s6 .w3{left:74cqw;top:16cqw;animation:s6w3 9s ease} .s6 .w4{left:80cqw;top:36cqw;animation:s6w4 9s ease}
+.s6 .w5{left:44cqw;top:47.5cqw;font-size:2.2cqw;animation:s6w5 9s ease}
+@keyframes s6frame{0%{opacity:0;transform:scale(.97)}10%,92%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes s6zoom{0%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes s6orb{0%,30%{opacity:0;transform:translate(3cqw,-2cqw)}50%,92%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes s6w1{0%,14%{opacity:0;filter:blur(6px)}22%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes s6w2{0%,24%{opacity:0;filter:blur(6px)}32%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes s6w3{0%,34%{opacity:0;filter:blur(6px)}42%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes s6w4{0%,44%{opacity:0;filter:blur(6px)}52%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes s6w5{0%,58%{opacity:0;filter:blur(6px)}68%,92%{opacity:1;filter:none}100%{opacity:0}}
+
+
+h2.sec{font-size:15px;font-weight:600;margin:24px 0 -32px;display:flex;gap:10px;align-items:center}
+h2.sec small{font-weight:400;color:var(--muted)}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:var(--a);background:#efeaff;border-radius:999px;padding:2px 8px;margin-right:4px}
+.vorb{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0 14%,#b9a6ff 30%,rgba(124,92,240,.55) 50%,rgba(124,92,240,0) 72%)}
+
+/* n1 dos épocas */
+.n1{background:#f3f0ec}
+.n1 .l,.n1 .r{position:absolute;top:0;bottom:0;overflow:hidden}
+.n1 .l{left:0;width:50%;animation:n1l 8s cubic-bezier(.6,0,.2,1)} .n1 .r{right:0;width:50%;animation:n1r 8s cubic-bezier(.6,0,.2,1)}
+.n1 .l img{object-position:50% 45%;filter:grayscale(.2)} .n1 .r img{object-position:30% 50%}
+.n1 .lab{position:absolute;bottom:3.5cqw;color:#fff;font-size:1.3cqw;letter-spacing:.04em;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.n1 .l .lab{left:3cqw} .n1 .r .lab{right:3cqw}
+.n1 .t{position:absolute;left:0;right:0;top:0;padding:4cqw 0 6cqw;background:linear-gradient(rgba(10,8,20,.55),transparent);text-align:center;font-size:3.4cqw;color:#fff;text-shadow:0 1px 18px rgba(0,0,0,.45);animation:n1t 8s ease}
+@keyframes n1l{0%,10%{width:100%}40%,100%{width:50%}}
+@keyframes n1r{0%,10%{width:0}40%,100%{width:50%}}
+@keyframes n1t{0%,45%{opacity:0;filter:blur(6px)}58%,92%{opacity:1;filter:none}100%{opacity:0}}
+
+/* n2 la luz como cursor */
+.n2{background:#f6f4f1}
+.n2 .line{position:absolute;left:8cqw;right:8cqw;top:50%;transform:translateY(-50%);font-size:3.6cqw;font-weight:500;letter-spacing:-.02em;line-height:1.25;color:#cfcad3}
+.n2 .line span{animation:n2w 8s ease}
+.n2 .vorb{width:3cqw;height:3cqw;top:21cqw;left:6cqw;animation:n2orb 8s cubic-bezier(.45,0,.55,1)}
+@keyframes n2w{0%{color:#cfcad3}10%,90%{color:var(--ink)}100%{color:#cfcad3}}
+@keyframes n2orb{0%{transform:translate(0,0);opacity:0}6%{opacity:1}40%{transform:translate(84cqw,0)}45%{transform:translate(84cqw,0)}50%{transform:translate(0,4.6cqw)}55%{transform:translate(0,4.6cqw)}88%{transform:translate(52cqw,4.6cqw);opacity:1}100%{transform:translate(52cqw,4.6cqw);opacity:0}}
+
+/* n3 multitud */
+.n3 .orb{width:1.4cqw;height:1.4cqw;margin:-.7cqw;background:radial-gradient(circle,#fff 0 16%,#9a7cff 34%,rgba(124,92,240,.6) 52%,rgba(124,92,240,0) 72%);animation:n3o 8s ease both}
+.n3 .t{position:absolute;left:0;right:0;bottom:4cqw;text-align:center;color:#e9e4ff;font-size:1.7cqw;animation:n3t 8s ease}
+@keyframes n3o{0%{opacity:0;transform:scale(.2)}6%,90%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes n3t{0%,62%{opacity:0}72%,92%{opacity:1}100%{opacity:0}}
+
+/* n4 un día */
+.n4{background:#f3f0ec}
+.n4 .ph{position:absolute;left:0;right:0;top:0;height:44cqw;overflow:hidden}
+.n4 .ph img{opacity:0}
+.n4 .p1{animation:n4a 9s ease} .n4 .p2{animation:n4b 9s ease} .n4 .p3{animation:n4c 9s ease}
+.n4 .bar{position:absolute;left:8cqw;right:8cqw;top:50cqw;height:1px;background:#cbc6cf}
+.n4 .vorb{width:2.6cqw;height:2.6cqw;top:48.7cqw;left:6.7cqw;animation:n4orb 9s cubic-bezier(.6,0,.4,1)}
+.n4 .h{position:absolute;top:51.5cqw;font-size:1.25cqw;color:var(--muted);transform:translateX(-50%)}
+.n4 .h1{left:8cqw}.n4 .h2{left:50cqw}.n4 .h3{left:92cqw}
+.n4 .cap{position:absolute;left:3cqw;bottom:6cqw;color:#fff;font-size:1.6cqw;text-shadow:0 0 3px rgba(0,0,0,.6),0 1px 12px rgba(0,0,0,.6)}
+.n4 .cap span{position:absolute;white-space:nowrap;opacity:0}
+.n4 .c1{animation:n4a 9s ease}.n4 .c2{animation:n4b 9s ease}.n4 .c3{animation:n4c 9s ease}
+@keyframes n4orb{0%,8%{transform:translateX(0)}30%,40%{transform:translateX(42cqw)}62%,92%{transform:translateX(84cqw)}100%{transform:translateX(84cqw);opacity:0}}
+@keyframes n4a{0%{opacity:0}4%,28%{opacity:1}36%,100%{opacity:0}}
+@keyframes n4b{0%,28%{opacity:0}36%,58%{opacity:1}66%,100%{opacity:0}}
+@keyframes n4c{0%,58%{opacity:0}66%,94%{opacity:1}100%{opacity:0}}
+
+/* n5 ruta */
+.n5{background:#f1eee9}
+.n5 svg{position:absolute;inset:0;width:100%;height:100%}
+.n5 .streets path{stroke:#dcd7d0;stroke-width:6;fill:none}
+.n5 .route{stroke:var(--a);stroke-width:5;fill:none;stroke-linecap:round;stroke-dasharray:1400;stroke-dashoffset:1400;animation:n5d 8s ease-in-out}
+.n5 .pt{fill:var(--ink)}
+.n5 .lb{font:500 22px Geist,sans-serif;fill:var(--ink)}
+.n5 .t{position:absolute;left:5cqw;bottom:4cqw;font-size:3cqw;color:var(--ink);animation:n5t 8s ease}
+@keyframes n5d{0%,8%{stroke-dashoffset:1400}70%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes n5t{0%,60%{opacity:0;filter:blur(6px)}72%,92%{opacity:1;filter:none}100%{opacity:0}}
+
+/* n6 boceto a foto */
+.n6{background:#fbfaf7}
+.n6 .sk{filter:grayscale(1) contrast(4) brightness(1.55);mix-blend-mode:multiply;animation:n6s 8s ease}
+.n6 .ph{animation:n6p 8s ease}
+.n6 .t{position:absolute;right:4cqw;bottom:4cqw;color:#fff;font-size:3cqw;text-shadow:0 1px 14px rgba(0,0,0,.5);animation:n6t 8s ease}
+@keyframes n6s{0%,30%{opacity:1}60%,100%{opacity:0}}
+@keyframes n6p{0%,25%{opacity:0;filter:saturate(0)}60%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes n6t{0%,62%{opacity:0}72%,92%{opacity:1}100%{opacity:0}}
+
+/* n7 subtítulos */
+.n7 .vorb{width:2.4cqw;height:2.4cqw;left:49cqw;top:20cqw;animation:n7o 10s ease-in-out}
+.n7 .fill{transform:scale(1.2);transform-origin:50% 0}
+.n7 .sub{position:absolute;left:0;right:0;bottom:6cqw;text-align:center;font-size:1.75cqw;font-weight:500;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45);opacity:0}
+.n7 .a{color:#d8ccff}
+.n7 .s1{animation:n7a 10s ease}.n7 .s2{animation:n7b 10s ease}.n7 .s3{animation:n7c 10s ease}
+@keyframes n7o{0%{opacity:0}8%,94%{opacity:1}100%{opacity:0}}
+@keyframes n7a{0%,8%{opacity:0}12%,34%{opacity:1}38%,100%{opacity:0}}
+@keyframes n7b{0%,38%{opacity:0}42%,62%{opacity:1}66%,100%{opacity:0}}
+@keyframes n7c{0%,66%{opacity:0}70%,94%{opacity:1}100%{opacity:0}}
+
+/* n8 palabra partida */
+.n8{background:#f6f4f1}
+.n8 .half{position:absolute;left:0;right:0;height:50%;overflow:hidden}
+.n8 .top{top:0;animation:n8t 8s cubic-bezier(.7,0,.2,1)} .n8 .bot{bottom:0;animation:n8b 8s cubic-bezier(.7,0,.2,1)}
+.n8 .word{position:absolute;left:0;right:0;text-align:center;font-size:22cqw;font-weight:600;letter-spacing:-.05em;line-height:1;color:var(--ink)}
+.n8 .top .word{top:calc(28.125cqw - 11.5cqw)} .n8 .bot .word{top:calc(-11.5cqw)}
+.n8 .gap{position:absolute;left:0;right:0;top:50%;height:0;transform:translateY(-50%);overflow:hidden;animation:n8g 8s cubic-bezier(.7,0,.2,1)}
+.n8 .gap img{position:absolute;left:0;top:50%;width:100%;height:auto;transform:translateY(-50%)}
+@keyframes n8t{0%,15%{transform:none}40%,70%{transform:translateY(-9cqw)}92%,100%{transform:none}}
+@keyframes n8b{0%,15%{transform:none}40%,70%{transform:translateY(9cqw)}92%,100%{transform:none}}
+@keyframes n8g{0%,15%{height:0}40%,70%{height:18cqw}92%,100%{height:0}}
+
+/* n9 zoom out */
+.n9 .wrap{position:absolute;inset:0;transform-origin:49% 58%;animation:n9z 9s cubic-bezier(.6,0,.2,1)}
+.n9 .vorb{width:1.3cqw;height:1.3cqw;left:50.4cqw;top:30.5cqw}
+.n9 .t{position:absolute;left:5cqw;top:5cqw;font-size:3cqw;color:#2a2733;max-width:40cqw;line-height:1.15;animation:n9t 9s ease}
+@keyframes n9z{0%,10%{transform:scale(9)}65%,100%{transform:scale(1)}}
+@keyframes n9t{0%,60%{opacity:0;filter:blur(6px)}72%,92%{opacity:1;filter:none}100%{opacity:0}}
+
+/* n10 pliego */
+.n10{background:#efe9df}
+.n10 .sheet{position:absolute;inset:4cqw 6cqw;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:1.2cqw}
+.n10 .sheet span{display:flex;align-items:center;justify-content:center;font-size:4.2cqw;font-weight:700;letter-spacing:-.04em;color:#2a2620;opacity:.92;animation:n10s 9s cubic-bezier(.3,0,.2,1.4) both}
+.n10 .sheet span.v{color:var(--a)}
+.n10 .reg{position:absolute;width:2cqw;height:2cqw;border:1px solid #2a2620;border-radius:50%}
+.n10 .reg::before,.n10 .reg::after{content:"";position:absolute;background:#2a2620}
+.n10 .reg::before{left:50%;top:-.6cqw;bottom:-.6cqw;width:1px}.n10 .reg::after{top:50%;left:-.6cqw;right:-.6cqw;height:1px}
+@keyframes n10s{0%{opacity:0;transform:scale(1.4)}6%,92%{opacity:.92;transform:none}100%{opacity:0}}
+
+.n2 .line span,.n3 .orb,.n10 .sheet span{animation-delay:var(--d)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.grid3 figcaption span{display:none}
+.grid3 figcaption b{font-size:13px;font-weight:500;color:var(--muted)}
+.grid3 .replay{font-size:11px;padding:4px 10px}
+@media (max-width:700px){.grid3{grid-template-columns:1fr 1fr}}
+
+/* m1 la imagen sale por la letra */
+.m1{background:#f3f0ec}
+.m1 svg{position:absolute;inset:0;width:100%;height:100%}
+.m1 .ink{fill:var(--ink);animation:m1ink 10s ease}
+.m1 .g{animation:m1g 10s cubic-bezier(.7,0,.25,1)}
+@keyframes m1ink{0%,10%{opacity:1}26%,92%{opacity:0}100%{opacity:1}}
+@keyframes m1g{0%,30%{transform:scale(1)}62%,80%{transform:scale(70)}96%,100%{transform:scale(1)}}
+
+/* m2 la palabra se vuelve su escena */
+.m2{background:#f6f4f1}
+.m2 .line{position:absolute;left:12cqw;right:12cqw;top:50%;transform:translateY(-50%);text-align:center;font-size:4.2cqw;font-weight:500;letter-spacing:-.02em;line-height:1.45;color:var(--ink)}
+.m2 .sw{position:relative;display:inline-block}
+.m2 .sw .tx{animation:m2tx 9s ease}
+.m2 .sw img{position:absolute;inset:-.12em -.08em;width:calc(100% + .16em);height:calc(100% + .24em);object-fit:cover;object-position:45% 45%;border-radius:.25em;opacity:0;animation:m2im 9s ease}
+.m2 .sw::after{content:"";position:absolute;left:0;right:0;bottom:.08em;height:.06em;background:var(--a);transform-origin:left;transform:scaleX(0)}
+.m2.play .sw::after{animation:m2ul 9s ease}
+@keyframes m2ul{0%,12%{transform:scaleX(0);opacity:1}24%{transform:scaleX(1);opacity:1}34%,100%{transform:scaleX(1);opacity:0}}
+@keyframes m2tx{0%,26%{opacity:1;filter:none}40%,88%{opacity:0;filter:blur(4px)}100%{opacity:1}}
+@keyframes m2im{0%,26%{opacity:0;transform:scale(.9)}42%,88%{opacity:1;transform:none}100%{opacity:0}}
+
+/* m3 letras que son ventanas */
+.m3{background:#f3f0ec}
+.m3 .word{position:absolute;left:0;right:0;top:50%;transform:translateY(-52%);text-align:center;font-size:27cqw;font-weight:800;letter-spacing:-.05em;line-height:1}
+.m3 .ltr{position:relative;display:inline-block;color:transparent;-webkit-background-clip:text;background-clip:text;background-size:cover;background-position:center}
+.m3 .ltr::after{content:attr(data-l);position:absolute;left:0;top:0;color:var(--ink)}
+.m3.play .ltr::after{animation:m3d 9s cubic-bezier(.6,0,.3,1) var(--d) both}
+@keyframes m3d{0%,8%{clip-path:inset(0 0 0 0)}36%,78%{clip-path:inset(100% 0 0 0)}96%,100%{clip-path:inset(0 0 0 0)}}
+
+/* m4 la palabra partida como transición */
+.m4 .b{clip-path:inset(50% 0 50% 0);animation:m4b 10s cubic-bezier(.7,0,.2,1)}
+.m4 .half{position:absolute;left:0;right:0;height:50%;overflow:hidden}
+.m4 .top{top:0;animation:m4t 10s cubic-bezier(.7,0,.2,1)} .m4 .bot{bottom:0;animation:m4u 10s cubic-bezier(.7,0,.2,1)}
+.m4 .word{position:absolute;left:0;right:0;text-align:center;font-size:17cqw;font-weight:700;letter-spacing:-.05em;line-height:1;color:#fff;text-shadow:0 2px 30px rgba(0,0,0,.25)}
+.m4 .top .word{bottom:-8.5cqw} .m4 .bot .word{top:-8.5cqw}
+@keyframes m4b{0%,14%{clip-path:inset(50% 0 50% 0)}32%,44%{clip-path:inset(calc(50% - 5cqw) 0 calc(50% - 5cqw) 0)}66%,84%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(50% 0 50% 0)}}
+@keyframes m4t{0%,14%{transform:none}32%,44%{transform:translateY(-5cqw)}66%,84%{transform:translateY(-29cqw)}100%{transform:none}}
+@keyframes m4u{0%,14%{transform:none}32%,44%{transform:translateY(5cqw)}66%,84%{transform:translateY(29cqw)}100%{transform:none}}
+
+/* m5 el subtítulo se vuelve título */
+.m5 .fill{transform:scale(1.2);transform-origin:50% 0;animation:m5img 10s ease}
+.m5 .sub{position:absolute;left:0;right:0;text-align:center;font-weight:500;color:#d8ccff;text-shadow:0 1px 3px rgba(0,0,0,.5);letter-spacing:-.01em;bottom:6cqw;font-size:1.75cqw;animation:m5s 10s cubic-bezier(.6,0,.2,1)}
+.m5 .dot{display:inline-block;animation:m5dot 10s ease}
+@keyframes m5img{0%,22%{filter:none}55%,86%{filter:brightness(.12) saturate(.6)}100%{filter:none}}
+@keyframes m5s{0%,22%{bottom:6cqw;font-size:1.75cqw;color:#d8ccff;letter-spacing:-.01em}55%,86%{bottom:24cqw;font-size:6.5cqw;color:#fff;letter-spacing:-.035em}100%{bottom:6cqw;font-size:1.75cqw;color:#d8ccff}}
+@keyframes m5dot{0%,55%{color:inherit;text-shadow:none}70%,86%{color:#fff;text-shadow:0 0 .12em #fff,0 0 .3em #b9a6ff,0 0 .7em #7c5cf0}100%{text-shadow:none}}
+
+/* m6 dos épocas separadas por una palabra */
+.m6 .old{clip-path:inset(0 0 0 6%);animation:m6c 10s cubic-bezier(.65,0,.3,1)}
+.m6 .old{object-position:50% 40%}
+.m6 .edge{position:absolute;top:0;bottom:0;left:6%;transform:translateX(-50%);display:flex;align-items:center;animation:m6e 10s cubic-bezier(.65,0,.3,1)}
+.m6 .edge span{writing-mode:vertical-rl;text-orientation:upright;font-size:2.4cqw;font-weight:600;letter-spacing:.35em;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.m6 .lab{position:absolute;bottom:3.5cqw;color:#fff;font-size:1.3cqw;letter-spacing:.04em;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.m6 .l1{right:3cqw}.m6 .l2{left:3cqw}
+@keyframes m6c{0%,14%{clip-path:inset(0 0 0 6%)}64%,84%{clip-path:inset(0 0 0 94%)}100%{clip-path:inset(0 0 0 6%)}}
+@keyframes m6e{0%,14%{left:6%}64%,84%{left:94%}100%{left:6%}}
+
+/* m7 el encuadre se encoge en una letra */
+.m7{background:#f3f0ec}
+.m7 .word{position:absolute;left:0;right:0;top:50%;transform:translateY(-55%);text-align:center;font-size:20cqw;font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--ink)}
+.m7 .slot{display:inline-block;width:.6em;height:.54em;margin:0 .02em}
+.m7 .box{position:absolute;overflow:hidden;left:0;top:0;width:100%;height:100%;animation:m7b 10s cubic-bezier(.7,0,.2,1)}
+.m7 .box img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+@keyframes m7b{0%,16%{left:0;top:0;width:100%;height:100%;border-radius:0}58%,86%{left:var(--sl);top:var(--st);width:var(--sw);height:var(--sh);border-radius:1cqw}100%{left:0;top:0;width:100%;height:100%;border-radius:0}}
+
+/* m8 la línea de texto es el horizonte */
+.m8{background:#f3f0ec}
+.m8 .img{object-position:50% 50%;clip-path:inset(63% 0 37% 0);animation:m8c 10s cubic-bezier(.65,0,.25,1)}
+.m8 .rule{position:absolute;left:30%;right:30%;top:63%;height:1px;background:var(--ink);transform:scaleX(0);animation:m8r 10s cubic-bezier(.65,0,.25,1)}
+.m8 .t{position:absolute;left:0;right:0;bottom:calc(37% + 1.2cqw);text-align:center;font-size:3cqw;font-weight:500;letter-spacing:-.02em;color:var(--ink);animation:m8t 10s ease}
+@keyframes m8r{0%,6%{transform:scaleX(0);opacity:1}20%{transform:scaleX(1);left:30%;right:30%;opacity:1}30%{left:0;right:0;opacity:1}38%,100%{left:0;right:0;opacity:0;transform:scaleX(1)}}
+@keyframes m8c{0%,30%{clip-path:inset(63% 0 37% 0)}66%,88%{clip-path:inset(0 0 0 0)}100%{clip-path:inset(63% 0 37% 0)}}
+@keyframes m8t{0%,34%{color:var(--ink);text-shadow:none}60%,88%{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35)}100%{color:var(--ink)}}
+
+/* m9 la imagen de la frase crece hasta la pantalla */
+.m9{background:#f6f4f1}
+.m9 .line{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;align-items:center;gap:1.6cqw;font-size:5cqw;font-weight:500;letter-spacing:-.03em;color:var(--ink);white-space:nowrap}
+.m9 .slot{display:inline-block;width:14cqw;height:6.6cqw}
+.m9 .l{animation:m9l 10s cubic-bezier(.7,0,.2,1)} .m9 .r{animation:m9r 10s cubic-bezier(.7,0,.2,1)}
+.m9 .box{position:absolute;overflow:hidden;left:var(--sl);top:var(--st);width:var(--sw);height:var(--sh);border-radius:.8cqw;animation:m9b 10s cubic-bezier(.7,0,.2,1)}
+.m9 .box img{width:100%;height:100%;object-fit:cover;object-position:35% 50%}
+@keyframes m9b{0%,22%{left:var(--sl);top:var(--st);width:var(--sw);height:var(--sh);border-radius:.8cqw}62%,84%{left:0;top:0;width:100%;height:100%;border-radius:0}100%{left:var(--sl);top:var(--st);width:var(--sw);height:var(--sh);border-radius:.8cqw}}
+@keyframes m9l{0%,22%{transform:none;opacity:1}62%,84%{transform:translateX(-30cqw);opacity:0}100%{transform:none;opacity:1}}
+@keyframes m9r{0%,22%{transform:none;opacity:1}62%,84%{transform:translateX(30cqw);opacity:0}100%{transform:none;opacity:1}}
+
+/* m10 las palabras del encuadre forman la frase */
+.m10{background:#f3f0ec}
+.m10 .fr{position:absolute;overflow:hidden;left:33cqw;top:13cqw;width:34cqw;height:30cqw;border-radius:0;animation:m10f 10s cubic-bezier(.7,0,.2,1)}
+.m10 .fr img{width:100%;height:100%;object-fit:cover;object-position:45% 50%}
+.m10 .w{position:absolute;font-size:2.6cqw;font-weight:500;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;animation:m10w 10s cubic-bezier(.7,0,.2,1)}
+.m10 .w1{right:69cqw;top:13cqw}.m10 .w2{left:69cqw;top:13cqw}.m10 .w3{right:69cqw;bottom:13.25cqw}.m10 .w4{left:69cqw;bottom:13.25cqw}
+.m10 .target{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;align-items:center;gap:1.1cqw;font-size:2.6cqw;font-weight:500;letter-spacing:-.02em;visibility:hidden;white-space:nowrap}
+.m10 .target .slot{display:inline-block;width:9cqw;height:4.6cqw}
+@keyframes m10f{0%,24%{left:33cqw;top:13cqw;width:34cqw;height:30cqw;border-radius:0}62%,86%{left:var(--fl);top:var(--ft);width:var(--fw);height:var(--fh);border-radius:.6cqw}100%{left:33cqw;top:13cqw;width:34cqw;height:30cqw;border-radius:0}}
+@keyframes m10w{0%,24%{transform:none}62%,86%{transform:translate(var(--dx),var(--dy))}100%{transform:none}}
+
+@media (prefers-reduced-motion:reduce){.stage *{animation:none!important}.s4 .ascii{-webkit-mask-position:0 0;mask-position:0 0}.s1 .orb{transform:none}}
+@media (max-width:600px){header p{display:none}figcaption{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><img src="a/logo.svg" alt=""><h1>Ideas para vídeo</h1><p>Palabra e imagen. Se repiten solas.</p></header>
+<main>
+<h2 class="sec">Nos quedamos <small>lo que funciona; "Ahora." y la luz que revela, como recurso</small></h2>
+<figure>
+<div class="stage s3" data-loop="12000">
+  <div class="line"><span>Lo nuevo</span><span class="pill"><img class="p1" src="a/era-globo.webp" alt=""><img class="p2" src="a/era-fonografo.webp" alt=""><img class="p3" src="a/era-eniac.webp" alt=""><img class="p4" src="a/logo.svg" alt=""></span><span class="italic">de cada época</span></div>
+  <div class="cap"><span class="c1">1668 · el globo</span><span class="c2">1877 · el fonógrafo</span><span class="c3">1946 · ENIAC</span><span class="c4">Ahora · Medra</span></div>
+</div>
+<figcaption><b>3 · La imagen dentro de la frase</b><span>Un hueco en la línea por el que pasan las épocas, en ASCII, hasta llegar al logo.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage s6" data-loop="9000">
+  <div class="frame"><img src="a/campo.webp" alt=""><div class="orb"></div></div>
+  <i class="corner k1"></i><i class="corner k2"></i><i class="corner k3"></i><i class="corner k4"></i>
+  <span class="w w1">Va</span><span class="w w2">contigo</span><span class="w w3">a tu</span><span class="w w4">ritmo</span>
+  <span class="w w5">y donde tú digas.</span>
+</div>
+<figcaption><b>6 · Palabras alrededor del encuadre</b><span>La imagen enmarcada y la frase repartida a su alrededor, palabra a palabra.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n1"><div class="l"><img class="fill" src="a/fono-w.webp" alt=""><span class="lab">1877</span></div><div class="r"><img class="fill" src="a/manana.webp" alt=""><span class="lab">Hoy</span></div>
+<div class="t">Siempre hubo algo nuevo. Esta vez decides cómo vive contigo.</div></div>
+<figcaption><b>Dos épocas en pantalla partida</b><span>Lo nuevo de entonces y una mañana de hoy, lado a lado.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n7"><img class="fill" src="a/noche.webp" alt=""><div class="vorb"></div>
+<div class="sub s1"><span class="a">¿Apago las luces del salón?</span></div>
+<div class="sub s2">Deja solo la lámpara.</div>
+<div class="sub s3"><span class="a">Hecho. Mañana te despierto a las 7:40.</span></div></div>
+<figcaption><b>Subtítulos de una conversación</b><span>Un plano de casa y la charla con tu agente como subtítulos de película.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n8"><div class="half top"><div class="word">Medra</div></div><div class="half bot"><div class="word">Medra</div></div><div class="gap"><img src="a/campo.webp" alt=""></div></div>
+<figcaption><b>La palabra partida</b><span>El nombre se abre por la mitad y deja ver una escena dentro.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage s1" data-loop="9000">
+  <img class="fill" src="a/mar.webp" alt="">
+  <div class="t">Ahora.</div>
+  <div class="orb"></div>
+  <div class="sub">La tecnología puede acompañarte sin pedirte nada.</div>
+</div>
+<figcaption><b>1 · Título quieto sobre la escena</b><span>Fotograma cotidiano, una palabra en serif y la luz que entra y se queda al lado.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage s5" data-loop="8000">
+  <div class="streaks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="word">Medra</div>
+  <div class="tag">Tu forma de vivir con la tecnología.</div>
+</div>
+<figcaption><b>5 · La luz que revela</b><span>Haces morados que suben y dejan el nombre. Para el cierre del vídeo.</span><button class="replay">Repetir</button></figcaption>
+</figure><h2 class="sec">Ideas nuevas <small>palabra e imagen que se transforman una en otra</small></h2>
+<figure>
+<div class="stage m2"><div class="line">Cuando llega <span class="sw"><span class="tx">la noche</span><img src="a/noche.webp" alt=""></span>, todo baja el ritmo contigo.</div></div>
+<figcaption><b><span class="badge">nueva</span>La palabra se vuelve lo que nombra</b><span>Se subraya "la noche" y la palabra se convierte en la escena, sin mover la frase.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m3"><div class="word"><span class="ltr" data-l="d" style="background-image:url(a/manana.webp);--d:0.00s">d</span><span class="ltr" data-l="í" style="background-image:url(a/campo.webp);--d:0.35s">í</span><span class="ltr" data-l="a" style="background-image:url(a/mar.webp);--d:0.70s">a</span><span class="ltr" data-l="s" style="background-image:url(a/noche.webp);--d:1.05s">s</span></div></div>
+<figcaption><b><span class="badge">nueva</span>Letras que son ventanas</b><span>La tinta de cada letra se vacía de arriba abajo y deja ver un momento distinto del día.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m4"><img class="fill a" src="a/manana.webp" alt=""><img class="fill b" src="a/noche.webp" alt=""><div class="half top"><div class="word">Medra</div></div><div class="half bot"><div class="word">Medra</div></div></div>
+<figcaption><b><span class="badge">nueva</span>La palabra partida como transición</b><span>El nombre se abre sobre la mañana, deja asomar la noche y se aparta hasta que la noche ocupa el plano.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m5"><img class="fill" src="a/noche.webp" alt=""><div class="sub">Buenas noches<span class="dot">.</span></div></div>
+<figcaption><b><span class="badge">nueva</span>El subtítulo se vuelve el título</b><span>La última línea del diálogo sube y crece mientras la escena se apaga; el punto final se enciende como la luz.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m6"><img class="fill" src="a/manana.webp" alt=""><span class="lab l2">Hoy</span><img class="fill old" src="a/fono-w.webp" alt=""><span class="lab l1" style="z-index:1">1877</span><div class="edge"><span>LO NUEVO</span></div></div>
+<figcaption><b><span class="badge">nueva</span>Dos épocas separadas por una palabra</b><span>"LO NUEVO" en vertical hace de borde: al cruzar la imagen, 1877 deja paso a hoy.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m7"><div class="word">M<span class="slot"></span>dra</div><div class="box"><img src="a/campo.webp" alt=""></div></div>
+<figcaption><b><span class="badge">nueva</span>El encuadre se encoge en una letra</b><span>La foto a pantalla completa se recoge hasta ocupar el hueco de la "e" en Medra.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m8"><img class="fill img" src="a/campo.webp" alt=""><div class="rule"></div><div class="t">El horizonte lo pones tú.</div></div>
+<figcaption><b><span class="badge">nueva</span>La frase es el horizonte</b><span>Una línea se dibuja bajo la frase y se abre hacia arriba y abajo en un paisaje cuyo horizonte es esa línea.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m9"><div class="line"><span class="l">Tu día</span><span class="slot"></span><span class="r">empieza despacio.</span></div><div class="box"><img src="a/manana.webp" alt=""></div></div>
+<figcaption><b><span class="badge">nueva</span>La imagen de la frase llena la pantalla</b><span>La foto de dentro de la frase crece, empuja las palabras hacia los lados y se queda a pantalla completa.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage m10"><div class="fr"><img src="a/noche.webp" alt=""></div><span class="w w1" data-to="t1">Por la noche</span><span class="w w2" data-to="t2">baja</span><span class="w w3" data-to="t3">el ritmo</span><span class="w w4" data-to="t4">contigo.</span><div class="target"><span data-id="t1">Por la noche</span><span class="slot"></span><span data-id="t2">baja</span><span data-id="t3">el ritmo</span><span data-id="t4">contigo.</span></div></div>
+<figcaption><b><span class="badge">nueva</span>Las palabras del encuadre forman la frase</b><span>Las cuatro palabras de las esquinas viajan hasta una sola línea y el encuadre se encoge dentro de ella.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<h2 class="sec">Descartadas</h2>
+<div class="grid3">
+<figure>
+<div class="stage n2"><div class="line"><span style="--d:0.40s">Una</span> <span style="--d:0.80s">luz</span> <span style="--d:1.20s">que</span> <span style="--d:1.60s">pasa</span> <span style="--d:2.00s">por</span> <span style="--d:2.40s">tu</span> <span style="--d:2.80s">día</span> <span style="--d:4.00s">y</span> <span style="--d:4.33s">deja</span> <span style="--d:4.67s">cada</span> <span style="--d:5.00s">cosa</span> <span style="--d:5.33s">un</span> <span style="--d:5.67s">poco</span> <span style="--d:6.00s">más</span> <span style="--d:6.33s">a</span> <span style="--d:6.67s">mano.</span> </div><div class="vorb"></div></div>
+<figcaption><b>La luz como cursor</b><span>La luz recorre la frase y la va encendiendo al pasar.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n3"><img class="fill" src="a/ciudad.webp" alt=""><i class="orb" style="left:21.1%;top:51%;--d:1.12s"></i><i class="orb" style="left:24.1%;top:52%;--d:3.08s"></i><i class="orb" style="left:28.6%;top:55%;--d:2.80s"></i><i class="orb" style="left:42.6%;top:50%;--d:3.64s"></i><i class="orb" style="left:45.1%;top:48%;--d:3.36s"></i><i class="orb" style="left:50.4%;top:54%;--d:0.84s"></i><i class="orb" style="left:53.6%;top:53%;--d:1.68s"></i><i class="orb" style="left:58.300000000000004%;top:45%;--d:0.00s"></i><i class="orb" style="left:62.4%;top:45%;--d:0.28s"></i><i class="orb" style="left:69.89999999999999%;top:40%;--d:4.20s"></i><i class="orb" style="left:73.6%;top:60%;--d:3.92s"></i><i class="orb" style="left:77.1%;top:60%;--d:1.40s"></i><i class="orb" style="left:79.6%;top:37%;--d:0.56s"></i><i class="orb" style="left:83.1%;top:43%;--d:2.24s"></i><i class="orb" style="left:93.1%;top:55%;--d:2.52s"></i><i class="orb" style="left:97.1%;top:55%;--d:1.96s"></i><div class="t">Cada persona con la suya, configurada a su manera.</div></div>
+<figcaption><b>Una multitud que se enciende</b><span>Las luces aparecen una a una junto a cada persona.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n4"><div class="ph"><img class="fill p1" src="a/manana.webp" alt=""><img class="fill p2" src="a/campo.webp" alt=""><img class="fill p3" src="a/noche.webp" alt="">
+<div class="cap"><span class="c1">Te recuerda lo de hoy mientras desayunas</span><span class="c2">Se calla cuando sales a caminar</span><span class="c3">Y por la noche baja el ritmo contigo</span></div></div>
+<div class="bar"></div><div class="vorb"></div><span class="h h1">07:40</span><span class="h h2">18:10</span><span class="h h3">23:00</span></div>
+<figcaption><b>Un día que pasa</b><span>La luz avanza por una línea de horas y la escena cambia con ella.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n5"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<g class="streets"><path d="M0 260 H1600"/><path d="M0 610 H1600"/><path d="M300 0 V900"/><path d="M820 0 V900"/><path d="M1260 0 V900"/><path d="M0 820 L700 120"/><path d="M1000 900 L1600 420"/></g>
+<path class="route" d="M300 720 V610 H820 V260 H1260 V160"/>
+<circle class="pt" cx="300" cy="720" r="9"/><circle class="pt" cx="820" cy="430" r="9"/><circle class="pt" cx="1260" cy="160" r="9"/>
+<text class="lb" x="320" y="760">casa</text><text class="lb" x="840" y="420">el café</text><text class="lb" x="1280" y="150">el parque</text></svg>
+<div class="t">Conoce tu camino solo si se lo dejas ver.</div></div>
+<figcaption><b>La ruta que dibuja la luz</b><span>Un plano sencillo y una línea violeta que une tus sitios.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n6"><img class="fill ph" src="a/manana.webp" alt=""><img class="fill sk" src="a/manana.webp" alt=""><div class="t">Lo que imaginas, hecho a tu manera.</div></div>
+<figcaption><b>Del boceto a la foto</b><span>La escena empieza dibujada a tinta y se vuelve real.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n9"><div class="wrap"><img class="fill" src="a/campo.webp" alt=""><div class="vorb"></div></div><div class="t">De cerca es una luz pequeña; de lejos, tu día entero.</div></div>
+<figcaption><b>Zoom hacia atrás</b><span>Empieza pegado a la luz y se aleja hasta ver a la persona en su paisaje.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage n10"><div class="sheet"><span class="" style="--d:0.00s">Medra</span><span class="" style="--d:0.45s">Medra</span><span class="" style="--d:0.90s">Medra</span><span class="" style="--d:1.35s">Medra</span><span class="" style="--d:1.80s">Medra</span><span class="" style="--d:2.25s">Medra</span><span class="" style="--d:2.70s">Medra</span><span class="" style="--d:3.15s">Medra</span><span class="" style="--d:3.60s">Medra</span><span class="" style="--d:4.05s">Medra</span><span class="" style="--d:4.50s">Medra</span><span class="v" style="--d:4.95s">Medra</span></div><i class="reg" style="left:2cqw;top:2cqw"></i><i class="reg" style="right:2cqw;bottom:2cqw"></i></div>
+<figcaption><b>Pliego de imprenta</b><span>Un pliego que se va sellando, como un cartel impreso; el último sale en violeta.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage s2" data-loop="9000">
+  <div class="ghost g1">lo que manda el algoritmo.</div>
+  <div class="line" id="s2line"></div>
+  <div class="ghost g2">lo que vende la publicidad.</div>
+</div>
+<figcaption><b>2 · La frase que cambia</b><span>Se escribe, una parte se selecciona y se sustituye. Cuenta que decides tú.</span><button class="replay">Repetir</button></figcaption>
+</figure><figure>
+<div class="stage s4" data-loop="9000">
+  <img class="fill base" src="a/astro.webp" alt="">
+  <img class="fill ascii" src="a/astro-ascii.webp" alt="">
+  <div class="cap"><b>El astrónomo</b>Vermeer, 1668. Lo nuevo de entonces.</div>
+</div>
+<figcaption><b>4 · De la imagen al ASCII y vuelta</b><span>Un barrido suave convierte solo el objeto en caracteres y lo devuelve. Sirve de transición entre planos.</span><button class="replay">Repetir</button></figcaption>
+</figure></div>
+</main>
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const line = document.getElementById("s2line");
+let s2timers = [];
+function s2run(){
+  s2timers.forEach(clearTimeout); s2timers = [];
+  const at = (ms, fn) => s2timers.push(setTimeout(fn, ms));
+  const head = "Tu móvil hace ";
+  if (reduce){ line.innerHTML = head + '<span class="w new">lo que eliges tú.</span>'; return; }
+  line.innerHTML = '<span class="h"></span><span class="w"><span class="sel"></span><span class="x"></span></span><span class="cur"></span>';
+  const h = line.querySelector(".h"), x = line.querySelector(".x"), sel = line.querySelector(".sel"), w = line.querySelector(".w");
+  const type = (el, txt, start, step) => { [...txt].forEach((c, i) => at(start + i*step, () => el.textContent += c)); return start + txt.length*step; };
+  let t = type(h, head, 300, 55);
+  t = type(x, "lo que quiere la app.", t, 55);
+  at(t + 700, () => { sel.classList.add("on"); });
+  at(t + 1200, () => { sel.classList.add("hl"); });
+  at(t + 1900, () => { x.textContent = ""; sel.classList.remove("on","hl"); w.classList.add("new"); });
+  type(x, "lo que eliges tú.", t + 2100, 60);
+}
+function play(stage){
+  stage.classList.remove("play"); void stage.offsetWidth;
+  stage.querySelectorAll("*").forEach(el => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
+  stage.classList.add("play");
+  if (stage.classList.contains("s2")) s2run();
+}
+
+function rel(el, stage){ const a=el.getBoundingClientRect(), b=stage.getBoundingClientRect(); return {x:a.left-b.left, y:a.top-b.top}; }
+function off(el){ return {x:el.offsetLeft, y:el.offsetTop}; }
+function layout(){
+  document.querySelectorAll(".m7,.m9").forEach(s => {
+    const sl = s.querySelector(".slot"), p = rel(sl, s), W = s.clientWidth, H = s.clientHeight;
+    s.style.setProperty("--st", p.y+"px"); s.style.setProperty("--sl", p.x+"px");
+    s.style.setProperty("--sw", sl.offsetWidth+"px"); s.style.setProperty("--sh", sl.offsetHeight+"px");
+  });
+  document.querySelectorAll(".m10").forEach(s => {
+    s.querySelectorAll("[data-to]").forEach(w => {
+      const t = s.querySelector('[data-id="'+w.dataset.to+'"]'), a = off(w), b = rel(t, s);
+      w.style.setProperty("--dx", (b.x-a.x)+"px"); w.style.setProperty("--dy", (b.y-a.y)+"px");
+    });
+    const sl = s.querySelector(".target .slot"), p = rel(sl, s);
+    s.style.setProperty("--fl", p.x+"px"); s.style.setProperty("--ft", p.y+"px");
+    s.style.setProperty("--fw", sl.offsetWidth+"px"); s.style.setProperty("--fh", sl.offsetHeight+"px");
+  });
+  document.querySelectorAll(".m1").forEach(s => {
+    const t = s.querySelector(".mt"); try { const e = t.getExtentOfChar(0); const g = s.querySelector(".g");
+      g.style.transformOrigin = (e.x + e.width*0.1)+"px "+(e.y + e.height*0.62)+"px"; } catch(_){}
+  });
+}
+document.fonts.ready.then(layout); addEventListener("resize", layout);
+const loops = new Map();
+const io = new IntersectionObserver(es => es.forEach(e => {
+  const s = e.target;
+  if (e.isIntersecting){ play(s); if (s.classList.contains("s2") && !loops.has(s)) loops.set(s, setInterval(s2run, +s.dataset.loop)); }
+  else { s.classList.remove("play"); if (loops.has(s)){ clearInterval(loops.get(s)); loops.delete(s); } }
+}), {threshold:.4});
+document.querySelectorAll(".stage").forEach(s => io.observe(s));
+document.querySelectorAll(".replay").forEach(b => b.addEventListener("click", () => {
+  const s = b.closest("figure").querySelector(".stage"); play(s);
+  if (loops.has(s)){ clearInterval(loops.get(s)); loops.set(s, setInterval(s2run, +s.dataset.loop)); }
+}));
+</script>
+</body>
+</html>

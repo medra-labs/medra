@@ -12,6 +12,7 @@ Ideas for how Medra looks and moves as a brand, tried on small pages before anyt
 | `index.html` | First round: nine ideas built from the liquid logo, each one interactive. Click or hover the stages |
 | ASCII treatment | A separate private repo, [medra-ascii](https://github.com/JoseEstevez520/medra-ascii): turns a chosen part of an image (clicked, cut out or drawn in ink) into violet ASCII characters, the rest left as it is. Used for the Renaissance + violet + ASCII direction |
 | `exploration/` | Images from the brand explorations of 2026-10-26 that were kept |
+| `video-ideas/` | Motion sketches for the launch video, with what was kept and dropped in its README |
 | `field.html` | Five ways to use the field of drops as the brand texture: slow and large, dense and small, a liquid level, behind the landing hero, and one that follows what the agents are doing |
 
 Open any of them in a browser. They need no server. All have a light/dark switch, and the tokens are the same as the web app (`--logo-a`, `--logo-b`, the warm greys, Geist).
