@@ -10,3 +10,15 @@ What he said so far:
 - Every change has to come from something already on screen. Nothing appears from nowhere, and the motion should feel finished.
 - All text in Geist, the same as the web. No serif.
 - Dropped: the light as a cursor, a crowd lighting up, a timeline of the day, a route on a map, a sketch turning into a photo, a zoom out, a print sheet, and the image-to-ASCII sweep alone.
+
+Review of the latest round (2026-10-26):
+
+- Kept, the image inside a sentence: better if the image opens to full frame once instead of cycling.
+- The image in a sentence growing to fill the screen: his favourite of the round.
+- The four words of a frame travelling into one sentence: likes it a lot.
+- The subtitle that becomes the title: quite good.
+- The sentence that is the horizon: good, needs polish.
+- The frame shrinking into a letter: good idea, but it lands where no "e" is drawn; the letter must be there.
+- Letters as windows and the split word as a transition: fine, not loved.
+- A word turning into the scene it names: he prefers it does not transform.
+- Two eras split by a vertical word: no.
