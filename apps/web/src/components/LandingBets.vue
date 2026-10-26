@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { ArrowRight, Check, Languages, Bell, Eye, MapPin, NotebookPen, Search, Smartphone, UserRound, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
+import { ArrowRight, Bell, Eye, MapPin, NotebookPen, Search, Smartphone, UserRound, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
 import PieceView from "./PieceView.vue";
 import BetScene from "./BetScene.vue";
 import ScreensScroll from "./ScreensScroll.vue";
 import Logo from "./Logo.vue";
 import DemoLoop from "./DemoLoop.vue";
 import Rich from "./Rich.vue";
-import { lang, setLang } from "../i18n";
+import { lang } from "../i18n";
+import LangMenu from "./LangMenu.vue";
 import { siGithub } from "simple-icons";
 import { landing, repo } from "../landing";
 import { vReveal } from "../motion";
@@ -21,19 +22,8 @@ onUnmounted(() => (document.body.style.overflow = ""));
 
 const c = computed(() => landing[lang.value]);
 
-// The language is an icon that opens a short list, each language named in itself.
-const langOpen = ref(false);
 // Which bet card the pointer is over; its scene plays while it is.
 const hovered = ref(-1);
-const langs = [
-  { id: "es", name: "Español" },
-  { id: "en", name: "English" },
-] as const;
-function closeLang(e: MouseEvent) {
-  if (!(e.target as Element).closest(".langmenu")) langOpen.value = false;
-}
-onMounted(() => document.addEventListener("click", closeLang));
-onUnmounted(() => document.removeEventListener("click", closeLang));
 
 // The way ahead as a curve through a few points, with no dates. The first one is where it is now.
 const xs = [
@@ -72,16 +62,7 @@ const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, S
         <a class="gh" :href="repo" target="_blank" rel="noopener" aria-label="GitHub">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="siGithub.path" fill="currentColor" /></svg>GitHub
         </a>
-        <div class="langmenu">
-          <button class="langbtn" :aria-label="lang === 'en' ? 'Language' : 'Idioma'" aria-haspopup="menu" :aria-expanded="langOpen" @click="langOpen = !langOpen">
-            <Languages :size="18" :stroke-width="1.75" />
-          </button>
-          <ul v-if="langOpen" class="langlist" role="menu">
-            <li v-for="o in langs" :key="o.id" role="menuitemradio" :aria-checked="lang === o.id" @click="setLang(o.id); langOpen = false">
-              {{ o.name }}<Check v-if="lang === o.id" :size="16" :stroke-width="2" />
-            </li>
-          </ul>
-        </div>
+        <LangMenu />
         <a class="pill" href="#demo">{{ c.nav.demo }}</a>
       </nav>
     </header>
@@ -183,12 +164,6 @@ const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, S
 .gh { display: inline-flex; align-items: center; gap: 6px; }
 .gh svg { width: 16px; height: 16px; }
 .ghmark { width: 16px; height: 16px; }
-.langmenu { position: relative; }
-.langlist { position: absolute; right: 0; top: calc(100% + 8px); min-width: 150px; margin: 0; padding: 6px; list-style: none; border-radius: 14px; background: var(--raised); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
-.langlist li { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 10px; font-size: 14px; color: var(--fg); cursor: pointer; }
-.langlist li:hover { background: var(--surface); }
-.langbtn { display: grid; place-items: center; color: var(--fg2); padding: 7px; border-radius: 999px; background: var(--surface); transition: background 0.3s, color 0.3s; }
-.langbtn:hover { background: var(--raised); color: var(--fg); }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; background: var(--surface); color: var(--fg); transition: background 0.3s; }
 .pill:hover { background: var(--raised); }
 .pill.solid { background: var(--fill); color: var(--fill-ink); }

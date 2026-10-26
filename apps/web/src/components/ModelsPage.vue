@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { ArrowLeft, Bell, Eye, MapPin, ScanText, Search } from "@lucide/vue";
 import Logo from "./Logo.vue";
 import { lang } from "../i18n";
+import LangMenu from "./LangMenu.vue";
 import { vReveal } from "../motion";
 
 // "Each thing for what it does best", told in full: which job goes to which kind of model, each with a small scene and
@@ -20,17 +21,25 @@ const copy = {
     back: "Medra",
     title: "Cada cosa para lo que mejor hace",
     lead: "Un LLM sirve para mucho, pero es caro y lento para tareas pequeñas. Medra da cada tarea al modelo que la hace bien, y el LLM entra donde aporta.",
+    basics: {
+      title: "Qué es cada cosa",
+      items: [
+        { term: "Modelo", text: "Un programa que aprende de ejemplos en vez de seguir reglas escritas a mano. Por ejemplo, ve qué avisos aceptas y cuáles descartas, y aprende a prever los siguientes." },
+        { term: "LLM", text: "Un modelo de lenguaje grande, como el que hay detrás de un chat de IA. Entiende y escribe texto sobre casi cualquier tema, pero cada respuesta tarda y suele hacerse en la nube, con un coste por uso." },
+        { term: "Modelo pequeño", text: "Un modelo entrenado para una sola tarea, como leer el texto de una foto. Responde al momento y cabe en el móvil o en tu servidor." },
+      ],
+    },
     status: { built: "Hecho", trial: "En prueba", later: "Pendiente" } as Record<Status, string>,
     items: [
-      { key: "router", status: "built" as Status, title: "¿Para quién es este aviso?", text: "Palabras y significado puntúan cada agente. Por encima de 0,6 el aviso es suyo; en la duda decide un LLM, si lo activas." },
-      { key: "wake", status: "trial" as Status, title: "¿Merece la pena despertarlo?", text: "Una regresión logística aprende de lo que aceptas y descartas. Por ahora solo observa: anota su apuesta y las reglas deciden." },
-      { key: "search", status: "built" as Status, title: "Buscar por lo que significa", text: "Un modelo pequeño convierte tus notas en vectores, en tu servidor. Encuentra la línea aunque no compartas ni una palabra." },
-      { key: "places", status: "built" as Status, title: "Tus sitios, sin escribirlos", text: "Tus puntos de ubicación se agrupan en lugares con HDBSCAN. Los que repites se vuelven habituales. Opcional." },
-      { key: "phone", status: "built" as Status, title: "En el propio móvil", text: "Leer el texto de una foto y traducir ocurre en el teléfono, con ML Kit. No sale de él." },
-      { key: "special", status: "later" as Status, title: "Modelos hechos para una tarea", text: "Un modelo de pantallas, uno de iconos y adaptadores LoRA sobre un modelo base pequeño. Documentado; llega después." },
+      { key: "router", status: "built" as Status, title: "¿Para quién es este aviso?", text: "El router compara cada aviso con lo que hace cada agente, por palabras (BM25) y por significado (embeddings), y le da una nota de 0 a 1. Desde 0,6 el aviso es suyo; en la duda decide un LLM, si lo activas.", term: ["BM25 y embeddings", "BM25 es la fórmula de los buscadores clásicos: puntúa por las palabras en común y da más peso a las poco frecuentes. Un embedding es un vector que resume lo que significa un texto, y lo calcula un modelo pequeño en tu servidor."] },
+      { key: "wake", status: "trial" as Status, title: "¿Merece la pena despertarlo?", text: "Antes de que un agente se ponga a trabajar por su cuenta, una regresión logística calcula si merece la pena. Aprende de lo que haces después: si abres o usas lo que hizo, o si lo descartas o lo ignoras. Por ahora solo observa: anota su apuesta y las reglas deciden.", term: ["Regresión logística", "un modelo sencillo que aprende de ejemplos y da una probabilidad entre 0 y 1."] },
+      { key: "search", status: "built" as Status, title: "Buscar por lo que significa", text: "Un modelo pequeño convierte cada línea de tus notas en un vector, en tu servidor. Así encuentra la que buscas aunque no comparta ni una palabra con tu pregunta.", term: ["Vector", "una lista de números que resume lo que dice un texto. Dos textos que dicen algo parecido quedan cerca."] },
+      { key: "places", status: "built" as Status, title: "Tus sitios, sin escribirlos", text: "Medra apunta dónde te quedas al menos 10 minutos, y HDBSCAN agrupa esas paradas en lugares. Los que repites varios días se vuelven habituales.", term: ["HDBSCAN", "un método que junta las paradas cercanas en grupos sin saber antes cuántos habrá."] },
+      { key: "phone", status: "built" as Status, title: "En el propio móvil", text: "Leer el texto de una foto y traducir se hacen en el teléfono, con ML Kit. Lo que lees no sale de él.", term: ["ML Kit", "los modelos de Google que funcionan dentro del propio Android."] },
+      { key: "special", status: "later" as Status, title: "Modelos hechos para una tarea", text: "Un modelo de pantallas, uno de iconos y adaptadores LoRA sobre un modelo base pequeño. Documentado; llega después.", term: ["LoRA", "una pieza pequeña que se acopla a un modelo base y lo especializa en una tarea, sin volver a entrenarlo entero."] },
     ],
-    notif: "Marta: mañana toca sparring",
-    agents: ["Boxeo", "Estudios", "Finanzas"],
+    notif: "Aula virtual: entrega de Redes el viernes",
+    agents: ["Estudios", "Boxeo", "Finanzas"],
     worth: "merece la pena",
     query: "¿cuándo entreno?",
     found: "Sáb: espalda, 40 min",
@@ -44,17 +53,25 @@ const copy = {
     back: "Medra",
     title: "Each thing for what it does best",
     lead: "An LLM does a lot, but it is costly and slow for small jobs. Medra gives each job to the model that does it well, and the LLM comes in where it adds something.",
+    basics: {
+      title: "What each thing is",
+      items: [
+        { term: "Model", text: "A program that learns from examples instead of following rules written by hand. For instance, it sees which notifications you accept and which you dismiss, and learns to predict the next ones." },
+        { term: "LLM", text: "A large language model, like the one behind an AI chat. It understands and writes text on almost any subject, but each answer takes time and usually runs in the cloud, at a cost per use." },
+        { term: "Small model", text: "A model trained for a single job, such as reading the text in a photo. It answers at once and fits on the phone or on your server." },
+      ],
+    },
     status: { built: "Built", trial: "On trial", later: "Later" } as Record<Status, string>,
     items: [
-      { key: "router", status: "built" as Status, title: "Who is this notification for?", text: "Words and meaning score each agent. Above 0.6 it is theirs; in doubt an LLM decides, if you turn it on." },
-      { key: "wake", status: "trial" as Status, title: "Is it worth waking it?", text: "A logistic regression learns from what you accept and dismiss. For now it only watches: it notes its guess and the rules decide." },
-      { key: "search", status: "built" as Status, title: "Search by meaning", text: "A small model turns your notes into vectors, on your server. It finds the line even with no word in common." },
-      { key: "places", status: "built" as Status, title: "Your places, without typing them", text: "Your location points are grouped into places with HDBSCAN. The ones you repeat become usual. Optional." },
-      { key: "phone", status: "built" as Status, title: "On the phone itself", text: "Reading the text in a photo and translating happen on the phone, with ML Kit. It does not leave it." },
-      { key: "special", status: "later" as Status, title: "Models made for one job", text: "A screen model, an icon model and LoRA adapters on a small base model. Documented; it comes later." },
+      { key: "router", status: "built" as Status, title: "Who is this notification for?", text: "The router compares each notification with what each agent does, by words (BM25) and by meaning (embeddings), and gives it a score from 0 to 1. From 0.6 it is theirs; in doubt an LLM decides, if you turn it on.", term: ["BM25 and embeddings", "BM25 is the formula of classic search engines: it scores by the words in common and gives more weight to rare ones. An embedding is a vector that sums up what a text means, worked out by a small model on your server."] },
+      { key: "wake", status: "trial" as Status, title: "Is it worth waking it?", text: "Before an agent starts working on its own, a logistic regression works out whether it is worth it. It learns from what you do next: whether you open or use what it did, or dismiss or ignore it. For now it only watches: it notes its guess and the rules decide.", term: ["Logistic regression", "a simple model that learns from examples and gives a probability between 0 and 1."] },
+      { key: "search", status: "built" as Status, title: "Search by meaning", text: "A small model turns each line of your notes into a vector, on your server. So it finds the one you want even with no word in common with your question.", term: ["Vector", "a list of numbers that sums up what a text says. Two texts that say something similar end up close."] },
+      { key: "places", status: "built" as Status, title: "Your places, without typing them", text: "Medra notes where you stay for at least 10 minutes, and HDBSCAN groups those stops into places. The ones you return to on several days become usual.", term: ["HDBSCAN", "a method that gathers nearby stops into groups without knowing beforehand how many there will be."] },
+      { key: "phone", status: "built" as Status, title: "On the phone itself", text: "Reading the text in a photo and translating happen on the phone, with ML Kit. What you read does not leave it.", term: ["ML Kit", "Google's models that run inside Android itself."] },
+      { key: "special", status: "later" as Status, title: "Models made for one job", text: "A screen model, an icon model and LoRA adapters on a small base model. Documented; it comes later.", term: ["LoRA", "a small add-on that fits onto a base model and specialises it in one job, without training it all again."] },
     ],
-    notif: "Marta: sparring tomorrow",
-    agents: ["Boxing", "Studies", "Money"],
+    notif: "Classroom: Networks work due Friday",
+    agents: ["Studies", "Boxing", "Money"],
     worth: "worth it",
     query: "when do I train?",
     found: "Sat: back, 40 min",
@@ -97,6 +114,7 @@ onUnmounted(() => watch?.disconnect());
   <div class="models">
     <header class="top">
       <a class="back" href="#"><ArrowLeft :size="18" :stroke-width="2" /><Logo /><b>{{ c.back }}</b></a>
+      <LangMenu />
     </header>
 
     <section class="intro">
@@ -104,10 +122,22 @@ onUnmounted(() => watch?.disconnect());
       <p>{{ c.lead }}</p>
     </section>
 
+    <!-- The three words the rest of the page uses, defined before it uses them. -->
+    <section class="basics">
+      <h2 v-reveal>{{ c.basics.title }}</h2>
+      <div class="cards">
+        <div v-for="(b, k) in c.basics.items" :key="b.term" v-reveal="k" class="card">
+          <h3>{{ b.term }}</h3>
+          <p>{{ b.text }}</p>
+        </div>
+      </div>
+    </section>
+
     <section v-for="(item, i) in c.items" :key="item.key" class="item" :class="{ flip: i % 2 === 1 }">
       <div v-reveal class="words">
         <h2>{{ item.title }}</h2>
         <p>{{ item.text }}</p>
+        <p class="term"><dfn>{{ item.term[0] }}</dfn>: {{ item.term[1] }}</p>
       </div>
       <div v-reveal="1" class="scene" :data-key="item.key" :class="[item.key, { run: seen[item.key] }]" aria-hidden="true">
         <!-- The router: a notification, three agents scored, the one over the line takes it. -->
@@ -180,15 +210,23 @@ onUnmounted(() => watch?.disconnect());
 
 <style scoped>
 .models { max-width: 1040px; margin: 0 auto; padding: 0 16px 80px; }
-.top { position: sticky; top: 0; z-index: 10; height: 56px; display: flex; align-items: center; }
+.top { position: sticky; top: 0; z-index: 10; height: 56px; display: flex; align-items: center; justify-content: space-between; }
 .top::before { content: ""; position: absolute; inset: 0; left: 50%; width: 100vw; margin-left: -50vw; z-index: -1; background: color-mix(in srgb, var(--ground) 82%, transparent); backdrop-filter: blur(14px); }
 .back { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
 .back :deep(.logo) { width: 26px; height: 26px; }
 .back b { font-weight: 600; }
-.intro { padding: 72px 0 40px; max-width: 760px; }
+.intro { padding: 72px 0 40px; }
 .intro h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 20px; }
 .intro p { font-size: 20px; line-height: 1.5; color: var(--fg2); margin: 0; }
 
+.basics { padding: 8px 0 32px; }
+.basics h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 20px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { padding: 24px; border-radius: 24px; background: var(--surface); }
+.card h3 { font-size: 20px; line-height: 1.2; margin: 0 0 10px; }
+.card p { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
+.words .term { font-size: 15px; margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
+.term dfn { font-style: normal; font-weight: 600; color: var(--fg); }
 .item { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; padding: 56px 0; }
 .item.flip .words { order: 2; }
 .words h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 12px 0 10px; }
@@ -273,6 +311,7 @@ onUnmounted(() => watch?.disconnect());
 .base { width: 64%; padding: 18px; border-radius: 14px; text-align: center; font-weight: 600; background: var(--fg); color: var(--ground); }
 
 @media (max-width: 760px) {
+  .cards { grid-template-columns: 1fr; }
   .item { grid-template-columns: 1fr; gap: 20px; padding: 36px 0; }
   .item.flip .words { order: 0; }
   .scene { height: 260px; }
