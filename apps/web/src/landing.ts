@@ -8,6 +8,8 @@ export interface LandingCopy {
   nav: { how: string; where: string; demo: string; other: string };
   hero: { question: string; sub: string; more: string };
   what: { title: string; p: [string, string, string] };
+  bets: { title: string; items: [[string, string], [string, string], [string, string]] };
+  holds: { title: string; items: [string, string][] };
   how: { title: string; steps: [[string, string], [string, string], [string, string], [string, string], [string, string]] };
   works: {
     title: string;
@@ -39,6 +41,7 @@ export interface LandingCopy {
     small: Piece;
     adaptsWhat: Piece;
     adaptsLearn: Piece;
+    foresee: Piece;
     adaptsCheck: Piece;
     where: Piece;
     settings: Piece;
@@ -62,6 +65,24 @@ const en: LandingCopy = {
       "Medra is the exploration of how we should relate to technology.",
       "AI is already part of the day, for some people more than for others, and the potential of new advances to change the world is easy to see. Given that, what would it be like to rebuild an operating system under this new paradigm?",
       "Medra works under that question, first by building an Android launcher. It brings together AI agents, generative interfaces, personalization and custom software. All of it follows one belief: technology should make people's lives better.",
+    ],
+  },
+  bets: {
+    title: "Our bet",
+    items: [
+      ["Agents on the phone, within everyone's reach", "Agents with memory and tools, without a computer and without knowing how to set them up."],
+      ["Software made for each person", "Ask for an app from the phone and Medra builds it, made for you."],
+      ["It learns you and gets ahead", "From what you let it see, it notices how you live and tells you before you ask."],
+    ],
+  },
+  holds: {
+    title: "What holds it up",
+    items: [
+      ["Each thing for what it does best", "Small models where they are enough, an LLM where it adds something."],
+      ["Optional, on your own server", "Every piece can be turned off, and your data lives on your server."],
+      ["Useful, not flattering", "It learns how you like things said, never what you want to hear."],
+      ["Everything is a setting", "You decide how much it does alone and what it can see."],
+      ["Your apps stay", "Agents work next to them."],
     ],
   },
   how: {
@@ -170,6 +191,13 @@ const en: LandingCopy = {
         { type: "row", title: "How much it does alone", text: "ask first, or act and tell", meta: "skills", icon: "zap" },
       ],
     },
+    foresee: {
+      type: "card",
+      children: [
+        { type: "row", title: "You train Tuesdays and Thursdays", text: "at 19:00", meta: "location", icon: "map-pin" },
+        { type: "callout", title: "Thursday, 18:30", text: "You leave for training in 15 minutes." },
+      ],
+    },
     adaptsLearn: {
       type: "card",
       children: [
@@ -254,6 +282,24 @@ const es: LandingCopy = {
       "Medra es la exploración de cómo deberíamos relacionarnos con la tecnología.",
       "La IA ya forma parte del día, para unos más y para otros menos, y se ve el potencial de los nuevos avances para cambiar el mundo. Visto esto, ¿cómo sería rehacer un sistema operativo bajo este nuevo paradigma?",
       "Medra trabaja bajo esa pregunta, en primera instancia desarrollando un launcher para Android. Reúne agentes de IA, generative UI, personalización y software a medida. Todo ello parte de una creencia: la tecnología debería mejorar la vida de las personas.",
+    ],
+  },
+  bets: {
+    title: "Nuestra apuesta",
+    items: [
+      ["Agentes en el móvil, al alcance de todos", "Agentes con memoria y herramientas, sin un ordenador y sin saber montarlos."],
+      ["Software hecho para cada persona", "Pides una app desde el móvil y Medra la hace a tu medida."],
+      ["Te conoce y se adelanta", "Con lo que le dejas ver, nota cómo vives y te avisa antes de que se lo pidas."],
+    ],
+  },
+  holds: {
+    title: "Lo que lo sostiene",
+    items: [
+      ["Cada cosa para lo que mejor hace", "Modelos pequeños donde bastan, un LLM donde aporta."],
+      ["Opcional y en tu servidor", "Cada pieza se puede apagar y tus datos viven en tu servidor."],
+      ["Útil, no complaciente", "Aprende cómo te gusta que te lo digan, nunca lo que quieres oír."],
+      ["Todo es un ajuste", "Tú decides cuánto hace solo y qué puede ver."],
+      ["Tus apps se quedan", "Los agentes trabajan a su lado."],
     ],
   },
   how: {
@@ -360,6 +406,13 @@ const es: LandingCopy = {
         { type: "row", title: "Qué se muestra", text: "y cuándo", meta: "inicio", icon: "layout-grid" },
         { type: "row", title: "Cómo se ve", text: "tarjetas o chat, denso o limpio", meta: "pantalla", icon: "sliders" },
         { type: "row", title: "Cuánto hace solo", text: "preguntar antes, o actuar y avisar", meta: "skills", icon: "zap" },
+      ],
+    },
+    foresee: {
+      type: "card",
+      children: [
+        { type: "row", title: "Entrenas martes y jueves", text: "a las 19:00", meta: "ubicación", icon: "map-pin" },
+        { type: "callout", title: "Jueves, 18:30", text: "Sales en 15 minutos para entrenar." },
       ],
     },
     adaptsLearn: {

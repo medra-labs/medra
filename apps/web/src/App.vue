@@ -7,6 +7,10 @@ import PageView from "./components/PageView.vue";
 import { ChevronDown, LayoutGrid, Moon, Sun } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
 import Landing from "./components/Landing.vue";
+import LandingBets from "./components/LandingBets.vue";
+import ModelsPage from "./components/ModelsPage.vue";
+// ?apuesta shows the shorter landing built around the three bets, next to the full one.
+const betsLanding = new URLSearchParams(location.search).has("apuesta");
 import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
@@ -27,11 +31,11 @@ const showWhy = ref(false);
 const showBranches = ref(false);
 const menu = ref(false);
 // Three pages share the address: the landing at the root, the demo at #demo or at a scene, and the catalogue.
-type Route = "landing" | "demo" | "catalogue";
+type Route = "landing" | "demo" | "catalogue" | "models";
 const landingAnchors = ["#what", "#how", "#try", "#where"];
 function routeOf(): Route {
   const h = location.hash;
-  return h === "#catalogue" ? "catalogue" : h === "" || h === "#" || landingAnchors.includes(h) ? "landing" : "demo";
+  return h === "#catalogue" ? "catalogue" : h === "#modelos" ? "models" : h === "" || h === "#" || landingAnchors.includes(h) ? "landing" : "demo";
 }
 const route = ref<Route>(routeOf());
 // The button the show is about to press, so it can be seen being pressed.
@@ -318,7 +322,9 @@ function toggleTheme() {
 </script>
 
 <template>
-  <Landing v-if="route === 'landing'" />
+  <ModelsPage v-if="route === 'models'" />
+  <LandingBets v-else-if="route === 'landing' && betsLanding" />
+  <Landing v-else-if="route === 'landing'" />
   <Catalogue v-else-if="route === 'catalogue'" />
   <main v-else>
     <a class="brand" href="#" aria-label="Medra"><Logo /></a>
