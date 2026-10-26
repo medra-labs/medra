@@ -115,3 +115,10 @@ main { display: flex; flex-direction: column; align-items: center; gap: 14px; he
 ::view-transition-group(sheet) { animation-duration: 0.55s; }
 ::view-transition-new(sheet) { animation: sheet-up 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; mix-blend-mode: normal; }
 ::view-transition-old(sheet) { animation: sheet-down 0.32s cubic-bezier(0.32, 0.72, 0, 1) both; mix-blend-mode: normal; }
+
+/* The landing and its pages: one header held at the top, and the content fading out and in under it. */
+.site-head { position: sticky; top: 0; z-index: 20; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+.page-leave-active { transition: opacity 0.16s ease; }
+.page-enter-active { transition: opacity 0.32s ease; }
+.page-enter-from, .page-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .page-leave-active, .page-enter-active { transition: none; } }

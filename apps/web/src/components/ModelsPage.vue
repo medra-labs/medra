@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { ArrowLeft, Bell, Eye, MapPin, ScanText, Search } from "@lucide/vue";
-import Logo from "./Logo.vue";
+import { Bell, Eye, Languages, MapPin, Mic, ScanText, Search, Smartphone, Volume2 } from "@lucide/vue";
 import { lang } from "../i18n";
-import LangMenu from "./LangMenu.vue";
+import Term from "./Term.vue";
 import { vReveal } from "../motion";
 
 // "Specialised models", told in full: which job goes to which kind of model, each with a small scene and
@@ -11,9 +10,20 @@ import { vReveal } from "../motion";
 onMounted(() => {
   document.body.style.overflow = "auto";
   document.body.style.overflowX = "clip"; // the header band is as wide as the window
-  scrollTo(0, 0);
+  scrollTo({ top: 0, behavior: "instant" });
 });
 onUnmounted(() => (document.body.style.overflow = ""));
+
+// A text with its terms marked as [[word]], cut into the plain runs and the terms.
+function parts(text: string) {
+  return text.split(/\[\[(.+?)\]\]/).map((t, n) => ({ text: t, term: n % 2 === 1 }));
+}
+
+function meaning(terms: object, word: string) {
+  return (terms as Record<string, string | undefined>)[word] ?? "";
+}
+
+const capIcons = [ScanText, Languages, Volume2, Mic];
 
 type Status = "built" | "trial" | "later";
 const copy = {
@@ -23,12 +33,12 @@ const copy = {
     lead: "Para cada tarea buscamos un modelo de machine learning específico, el que mejor la resuelve, en vez de recurrir a un LLM para todo. Conocer a la persona o personalizar el sistema son problemas distintos de escribir un texto, y cada uno tiene su propio modelo, mientras el LLM se ocupa de lo que pide lenguaje.",
     status: { built: "Hecho", trial: "En prueba", later: "Pendiente" } as Record<Status, string>,
     items: [
-      { key: "router", status: "built" as Status, title: "¿Para quién es este aviso?", text: "El router compara cada aviso con lo que hace cada agente, por palabras (BM25) y por significado (embeddings), y le da una nota de 0 a 1. Desde 0,6 el aviso es suyo; en la duda decide un LLM, si lo activas.", term: ["BM25 y embeddings", "BM25 es la fórmula de los buscadores clásicos: puntúa por las palabras en común y da más peso a las poco frecuentes. Un embedding es un vector que resume lo que significa un texto, y lo calcula un modelo pequeño en tu servidor."] },
-      { key: "wake", status: "trial" as Status, title: "¿Merece la pena despertarlo?", text: "Antes de que un agente se ponga a trabajar por su cuenta, una regresión logística calcula si merece la pena. Aprende de lo que haces después: si abres o usas lo que hizo, o si lo descartas o lo ignoras. Por ahora solo observa: anota su apuesta y las reglas deciden.", term: ["Regresión logística", "un modelo sencillo que aprende de ejemplos y da una probabilidad entre 0 y 1."] },
-      { key: "search", status: "built" as Status, title: "Buscar por lo que significa", text: "Un modelo pequeño convierte cada línea de tus notas en un vector, en tu servidor. Así encuentra la que buscas aunque no comparta ni una palabra con tu pregunta.", term: ["Vector", "una lista de números que resume lo que dice un texto. Dos textos que dicen algo parecido quedan cerca."] },
-      { key: "places", status: "built" as Status, title: "Tus sitios, sin escribirlos", text: "Medra apunta dónde te quedas al menos 10 minutos, y HDBSCAN agrupa esas paradas en lugares. Los que repites varios días se vuelven habituales.", term: ["HDBSCAN", "un método que junta las paradas cercanas en grupos sin saber antes cuántos habrá."] },
-      { key: "phone", status: "built" as Status, title: "En el propio móvil", text: "Leer el texto de una foto y traducir se hacen en el teléfono, con ML Kit. Lo que lees no sale de él.", term: ["ML Kit", "los modelos de Google que funcionan dentro del propio Android."] },
-      { key: "special", status: "later" as Status, title: "Modelos hechos para una tarea", text: "Un modelo de pantallas, uno de iconos y adaptadores LoRA sobre un modelo base pequeño. Documentado; llega después.", term: ["LoRA", "una pieza pequeña que se acopla a un modelo base y lo especializa en una tarea, sin volver a entrenarlo entero."] },
+      { key: "router", status: "built" as Status, title: "¿Para quién es este aviso?", text: "Cada aviso se compara con lo que hace cada agente, por las palabras ([[BM25]]) y por lo que significan ([[embeddings]]), y se lo queda el que pase de 0,6, o lo decide un LLM si lo activas y hay duda.", terms: {"BM25": "La fórmula de los buscadores clásicos: puntúa por las palabras en común y da más peso a las poco frecuentes.", "embeddings": "Una lista de números que resume lo que significa un texto, de modo que dos textos parecidos quedan cerca."} },
+      { key: "wake", status: "trial" as Status, title: "¿Merece la pena despertarlo?", text: "Una [[regresión logística]] estima si merece la pena que un agente se ponga a trabajar por su cuenta y aprende de si luego usas lo que hizo o lo descartas, aunque por ahora solo observa mientras deciden las reglas.", terms: {"regresión logística": "Un modelo sencillo que aprende de ejemplos y da una probabilidad entre 0 y 1."} },
+      { key: "search", status: "trial" as Status, title: "Buscar por palabras y por significado", text: "Si activas la [[búsqueda híbrida]], tus notas se buscan de dos formas a la vez, por las palabras que comparten con tu pregunta y por lo que significan, y las dos listas se juntan en una, así que encuentras la línea que buscas aunque no use tus mismas palabras.", terms: {"búsqueda híbrida": "Combina BM25, que puntúa por palabras en común, con embeddings, que comparan significados, y fusiona los dos rankings con RRF."} },
+      { key: "places", status: "built" as Status, title: "Tus sitios, sin escribirlos", text: "Medra apunta dónde pasas al menos 10 minutos y [[HDBSCAN]] agrupa esas paradas en lugares, que se vuelven habituales cuando vuelves varios días.", terms: {"HDBSCAN": "Un método que junta las paradas cercanas en grupos sin saber antes cuántos habrá."} },
+      { key: "phone", status: "built" as Status, title: "Modelos dentro del móvil", text: "El teléfono trae sus propios modelos y Medra los ofrece como recursos que das a cada app o agente: leer el texto de una foto y traducirlo con [[ML Kit]], reconocer el idioma, leer en voz alta con la voz del sistema y escucharte con su dictado. La foto y lo que traduces no salen del teléfono, y más adelante se sumarán otros, como reconocer imágenes o quitar el fondo de una foto.", terms: {"ML Kit": "Los modelos de Google que funcionan dentro del propio Android, para leer texto, traducir o reconocer un idioma sin conexión."} },
+      { key: "special", status: "later" as Status, title: "Lo que viene", text: "Modelos entrenados para una sola cosa, como diseñar pantallas o dibujar iconos, con adaptadores [[LoRA]] sobre un modelo base, que llegarán más adelante.", terms: {"LoRA": "Una pieza pequeña que se acopla a un modelo base y lo especializa en una tarea sin volver a entrenarlo entero."} },
     ],
     notif: "Aula virtual: entrega de Redes el viernes",
     agents: ["Estudios", "Boxeo", "Finanzas"],
@@ -36,10 +46,9 @@ const copy = {
     query: "¿cuándo entreno?",
     found: "Sáb: espalda, 40 min",
     placeNames: ["Casa", "Gimnasio", "Clase"],
-    scanned: ["Examen de redes", "Viernes, 10:00"],
+    caps: ["Leer una foto", "Traducir", "Leer en voz alta", "Escucharte"],
     adapters: ["Pantallas", "Iconos", "Títulos"],
     base: "Modelo base",
-    where: "Cada tarea corre en el móvil, en tu servidor o en la nube, según privacidad, batería y coste. Y todas se pueden apagar.",
   },
   en: {
     back: "Medra",
@@ -47,12 +56,12 @@ const copy = {
     lead: "For each job we look for a specific machine learning model, the one that solves it best, instead of turning to an LLM for everything. Getting to know the person or personalising the system are different problems from writing a text, and each has its own model, while the LLM takes care of what calls for language.",
     status: { built: "Built", trial: "On trial", later: "Later" } as Record<Status, string>,
     items: [
-      { key: "router", status: "built" as Status, title: "Who is this notification for?", text: "The router compares each notification with what each agent does, by words (BM25) and by meaning (embeddings), and gives it a score from 0 to 1. From 0.6 it is theirs; in doubt an LLM decides, if you turn it on.", term: ["BM25 and embeddings", "BM25 is the formula of classic search engines: it scores by the words in common and gives more weight to rare ones. An embedding is a vector that sums up what a text means, worked out by a small model on your server."] },
-      { key: "wake", status: "trial" as Status, title: "Is it worth waking it?", text: "Before an agent starts working on its own, a logistic regression works out whether it is worth it. It learns from what you do next: whether you open or use what it did, or dismiss or ignore it. For now it only watches: it notes its guess and the rules decide.", term: ["Logistic regression", "a simple model that learns from examples and gives a probability between 0 and 1."] },
-      { key: "search", status: "built" as Status, title: "Search by meaning", text: "A small model turns each line of your notes into a vector, on your server. So it finds the one you want even with no word in common with your question.", term: ["Vector", "a list of numbers that sums up what a text says. Two texts that say something similar end up close."] },
-      { key: "places", status: "built" as Status, title: "Your places, without typing them", text: "Medra notes where you stay for at least 10 minutes, and HDBSCAN groups those stops into places. The ones you return to on several days become usual.", term: ["HDBSCAN", "a method that gathers nearby stops into groups without knowing beforehand how many there will be."] },
-      { key: "phone", status: "built" as Status, title: "On the phone itself", text: "Reading the text in a photo and translating happen on the phone, with ML Kit. What you read does not leave it.", term: ["ML Kit", "Google's models that run inside Android itself."] },
-      { key: "special", status: "later" as Status, title: "Models made for one job", text: "A screen model, an icon model and LoRA adapters on a small base model. Documented; it comes later.", term: ["LoRA", "a small add-on that fits onto a base model and specialises it in one job, without training it all again."] },
+      { key: "router", status: "built" as Status, title: "Who is this notification for?", text: "Each notification is compared with what each agent does, by its words ([[BM25]]) and by what they mean ([[embeddings]]), and the agent that scores above 0.6 takes it, or an LLM decides when it is unclear, if you turn that on.", terms: {"BM25": "The formula of classic search engines: it scores by the words in common and gives more weight to rare ones.", "embeddings": "A list of numbers that sums up what a text means, so two similar texts end up close."} },
+      { key: "wake", status: "trial" as Status, title: "Is it worth waking it?", text: "A [[logistic regression]] estimates whether it is worth an agent starting work on its own and learns from whether you then use what it did or dismiss it, though for now it only watches while the rules decide.", terms: {"logistic regression": "A simple model that learns from examples and gives a probability between 0 and 1."} },
+      { key: "search", status: "trial" as Status, title: "Search by words and by meaning", text: "If you turn on [[hybrid search]], your notes are searched in two ways at once, by the words they share with your question and by what they mean, and the two lists are merged into one, so you find the line you want even when it does not use your words.", terms: {"hybrid search": "It combines BM25, which scores by shared words, with embeddings, which compare meanings, and fuses the two rankings with RRF."} },
+      { key: "places", status: "built" as Status, title: "Your places, without typing them", text: "Medra notes where you spend at least 10 minutes and [[HDBSCAN]] groups those stops into places, which become usual when you return on several days.", terms: {"HDBSCAN": "A method that gathers nearby stops into groups without knowing beforehand how many there will be."} },
+      { key: "phone", status: "built" as Status, title: "Models inside the phone", text: "The phone has its own models and Medra offers them as resources you give each app or agent: reading the text in a photo and translating it with [[ML Kit]], recognising the language, reading aloud with the system's voice and listening to you with its dictation. The photo and what you translate never leave the phone, and others will join later, such as recognising images or removing a photo's background.", terms: {"ML Kit": "Google's models that run inside Android itself, to read text, translate or recognise a language offline."} },
+      { key: "special", status: "later" as Status, title: "What comes next", text: "Models trained for a single thing, such as designing screens or drawing icons, with [[LoRA]] adapters on a base model, which will come later.", terms: {"LoRA": "A small add-on that fits onto a base model and specialises it in one job without training it all again."} },
     ],
     notif: "Classroom: Networks work due Friday",
     agents: ["Studies", "Boxing", "Money"],
@@ -60,10 +69,9 @@ const copy = {
     query: "when do I train?",
     found: "Sat: back, 40 min",
     placeNames: ["Home", "Gym", "Class"],
-    scanned: ["Networks exam", "Friday, 10:00"],
+    caps: ["Read a photo", "Translate", "Read aloud", "Listen to you"],
     adapters: ["Screens", "Icons", "Titles"],
     base: "Base model",
-    where: "Each job runs on the phone, on your server or in the cloud, by privacy, battery and cost. And every one can be turned off.",
   },
 };
 const c = computed(() => copy[lang.value]);
@@ -96,10 +104,6 @@ onUnmounted(() => watch?.disconnect());
 
 <template>
   <div class="models">
-    <header class="top">
-      <a class="back" href="#"><ArrowLeft :size="18" :stroke-width="2" /><Logo /><b>{{ c.back }}</b></a>
-      <LangMenu />
-    </header>
 
     <section class="intro">
       <h1>{{ c.title }}</h1>
@@ -109,8 +113,13 @@ onUnmounted(() => watch?.disconnect());
     <section v-for="(item, i) in c.items" :key="item.key" class="item" :class="{ flip: i % 2 === 1 }">
       <div v-reveal class="words">
         <h2>{{ item.title }}</h2>
-        <p>{{ item.text }}</p>
-        <p class="term"><dfn>{{ item.term[0] }}</dfn>: {{ item.term[1] }}</p>
+        <!-- Each technique is a word that explains itself where it is read (Term, after elastic-ui's). -->
+        <p>
+          <template v-for="(part, n) in parts(item.text)" :key="n"
+            ><Term v-if="part.term" :title="part.text" :text="meaning(item.terms, part.text)">{{ part.text }}</Term
+            ><template v-else>{{ part.text }}</template></template
+          >
+        </p>
       </div>
       <div v-reveal="1" class="scene" :data-key="item.key" :class="[item.key, { run: seen[item.key] }]" aria-hidden="true">
         <!-- The router: a notification, three agents scored, the one over the line takes it. -->
@@ -156,15 +165,12 @@ onUnmounted(() => watch?.disconnect());
           </div>
         </template>
 
-        <!-- On the phone: a photo of a page is scanned and its lines come out as text. -->
+        <!-- On the phone: its own models, lit one after another, each working inside the phone. -->
         <template v-else-if="item.key === 'phone'">
-          <div class="photo">
-            <i v-for="k in 5" :key="k" class="ink" />
-            <span class="beam" />
-          </div>
-          <div class="out">
-            <span v-for="(line, k) in c.scanned" :key="line" :style="{ animationDelay: k * 0.2 + 's' }"><ScanText v-if="k === 0" :size="14" :stroke-width="2" />{{ line }}</span>
-          </div>
+          <div class="device"><span class="pulse" /><Smartphone :size="30" :stroke-width="1.5" /></div>
+          <span v-for="(cap, k) in c.caps" :key="cap" class="cap" :class="`c${k}`" :style="{ animationDelay: k * 1.5 + 's' }"
+            ><component :is="capIcons[k]" :size="15" :stroke-width="2" />{{ cap }}</span
+          >
         </template>
 
         <!-- Specialists: adapters slot onto a small base model. -->
@@ -177,23 +183,15 @@ onUnmounted(() => watch?.disconnect());
       </div>
     </section>
 
-    <p v-reveal class="where">{{ c.where }}</p>
   </div>
 </template>
 
 <style scoped>
 .models { max-width: 1040px; margin: 0 auto; padding: 0 16px 80px; }
-.top { position: sticky; top: 0; z-index: 10; height: 56px; display: flex; align-items: center; justify-content: space-between; }
-.top::before { content: ""; position: absolute; inset: 0; left: 50%; width: 100vw; margin-left: -50vw; z-index: -1; background: color-mix(in srgb, var(--ground) 82%, transparent); backdrop-filter: blur(14px); }
-.back { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
-.back :deep(.logo) { width: 26px; height: 26px; }
-.back b { font-weight: 600; }
 .intro { padding: 72px 0 40px; }
 .intro h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 20px; }
 .intro p { font-size: 20px; line-height: 1.5; color: var(--fg2); margin: 0; }
 
-.words .term { font-size: 15px; margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
-.term dfn { font-style: normal; font-weight: 600; color: var(--fg); }
 .item { display: grid; grid-template-columns: 1fr 1.1fr; gap: 48px; align-items: center; padding: 56px 0; }
 .item.flip .words { order: 2; }
 .words h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 12px 0 10px; }
@@ -202,7 +200,6 @@ onUnmounted(() => watch?.disconnect());
 .status.built { background: color-mix(in srgb, #2f8f5b 16%, transparent); color: #2f8f5b; }
 .status.trial { background: color-mix(in srgb, var(--logo-a) 16%, transparent); color: var(--logo-a); }
 .status.later { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg2); }
-.where { font-size: 20px; line-height: 1.5; max-width: 760px; margin: 40px 0 0; }
 
 /* Every scene: a soft panel, a 6 s loop that runs only while it is in view. */
 .scene { --loop: 6s; --spring: cubic-bezier(0.2, 0.9, 0.3, 1.2); position: relative; height: 300px; border-radius: 24px; background: var(--surface); overflow: hidden; }
@@ -261,16 +258,13 @@ onUnmounted(() => watch?.disconnect());
 .pin { position: absolute; display: flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; background: var(--fg); color: var(--ground); font-size: 13px; font-weight: 600; transform: translate(-50%, -50%); animation: pin var(--loop) var(--spring) infinite backwards; }
 @keyframes pin { 0%, 46% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 54%, 92% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; } }
 
-/* On the phone */
-.photo { position: absolute; left: 36px; top: 40px; width: 42%; height: 220px; border-radius: 14px; background: var(--ground); padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; transform: rotate(-3deg); }
-.ink { height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--fg) 30%, transparent); }
-.ink:nth-child(2) { width: 70%; } .ink:nth-child(4) { width: 85%; } .ink:nth-child(5) { width: 55%; }
-.beam { position: absolute; left: 0; right: 0; height: 3px; background: var(--logo-a); box-shadow: 0 0 18px 4px color-mix(in srgb, var(--logo-a) 50%, transparent); animation: beam var(--loop) ease-in-out infinite; }
-@keyframes beam { 0%, 8% { top: 0; opacity: 0; } 12% { opacity: 1; } 45% { top: 100%; opacity: 1; } 50%, 100% { top: 100%; opacity: 0; } }
-.out { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); width: 42%; display: flex; flex-direction: column; gap: 10px; }
-.out span { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--ground); font-size: 14px; font-weight: 500; animation: line var(--loop) var(--spring) infinite backwards; }
-@keyframes line { 0%, 46% { opacity: 0; transform: translateX(-16px); } 54%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-
+/* On the phone: four of its models around it, lit in turn, each with a pulse inside the phone. */
+.device { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; display: grid; place-items: center; background: var(--ground); color: var(--fg); }
+.pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--logo-a); opacity: 0; animation: pulse 1.5s ease-out infinite; }
+@keyframes pulse { 0%, 30% { transform: scale(1); opacity: 0; } 40% { opacity: 0.7; } 100% { transform: scale(1.7); opacity: 0; } }
+.cap { position: absolute; display: flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 999px; background: var(--ground); color: var(--fg2); font-size: 14px; font-weight: 500; white-space: nowrap; animation: cap var(--loop) ease infinite backwards; }
+.c0 { left: 7%; top: 22%; } .c1 { right: 7%; top: 22%; } .c2 { right: 7%; bottom: 22%; } .c3 { left: 7%; bottom: 22%; }
+@keyframes cap { 0%, 22%, 100% { background: var(--ground); color: var(--fg2); transform: none; } 4%, 18% { background: var(--logo-a); color: #fff; transform: scale(1.06); } }
 /* Specialists: dimmer, since they are later. */
 .stack { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .adapter { width: 52%; padding: 10px; border-radius: 12px; text-align: center; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--logo-a) 18%, transparent); color: var(--logo-a); border: 1.5px dashed color-mix(in srgb, var(--logo-a) 50%, transparent); animation: slot var(--loop) var(--spring) infinite backwards; }

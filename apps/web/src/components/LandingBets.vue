@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { ArrowRight, Bell, Eye, MapPin, NotebookPen, Search, Smartphone, UserRound, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
+import { ArrowRight, ArrowUpRight, Bell, Eye, MapPin, NotebookPen, Search, Smartphone, UserRound, GitBranch, Image, LayoutGrid, ListFilter, Mic, NotebookText, MessageCircle, Plug, SlidersHorizontal, Sparkles } from "@lucide/vue";
 import PieceView from "./PieceView.vue";
 import BetScene from "./BetScene.vue";
 import ScreensScroll from "./ScreensScroll.vue";
@@ -8,7 +8,6 @@ import Logo from "./Logo.vue";
 import DemoLoop from "./DemoLoop.vue";
 import Rich from "./Rich.vue";
 import { lang } from "../i18n";
-import LangMenu from "./LangMenu.vue";
 import { siGithub } from "simple-icons";
 import { landing, repo } from "../landing";
 import { vReveal } from "../motion";
@@ -21,6 +20,7 @@ onMounted(() => {
 onUnmounted(() => (document.body.style.overflow = ""));
 
 const c = computed(() => landing[lang.value]);
+
 
 // Which bet card the pointer is over; its scene plays while it is.
 const hovered = ref(-1);
@@ -45,7 +45,10 @@ function smooth(pts: { x: number; y: number }[]) {
 const path = smooth(xs);
 const stops = computed(() => c.value.stands.stops.map((s, i) => ({ ...xs[i], ...s })));
 
-const holdIcons = [GitBranch, Plug, MessageCircle, SlidersHorizontal, LayoutGrid];
+const holdIcons = [GitBranch, SlidersHorizontal, Plug, LayoutGrid];
+// The page each bet opens, in the order of the bets.
+const betPages = ["#agentes", "#software", "#te-conoce"];
+const seeMore = computed(() => (lang.value === "es" ? "Ver más" : "See more"));
 const termIcons = [Bell, SlidersHorizontal, Plug, Sparkles, LayoutGrid];
 const adapterIcons = [GitBranch, ListFilter, Eye, NotebookText, MessageCircle, LayoutGrid];
 const smallIcons = [Mic, Image, GitBranch, ListFilter, Sparkles];
@@ -54,18 +57,6 @@ const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, S
 
 <template>
   <div class="landing">
-    <header class="top">
-      <a class="wordmark" href="#" aria-label="Medra"><Logo /><b>Medra</b></a>
-      <nav>
-        <a href="#how">{{ c.nav.how }}</a>
-        <a href="#where">{{ c.nav.where }}</a>
-        <a class="gh" :href="repo" target="_blank" rel="noopener" aria-label="GitHub">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="siGithub.path" fill="currentColor" /></svg>GitHub
-        </a>
-        <LangMenu />
-        <a class="pill" href="#demo">{{ c.nav.demo }}</a>
-      </nav>
-    </header>
 
     <section class="hero intro">
       <Logo class="mark" />
@@ -76,23 +67,46 @@ const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, S
     <section id="how" class="block">
       <h2 v-reveal>{{ c.bets.title }}</h2>
       <div class="bento">
-        <article v-for="(bet, i) in c.bets.items" :key="bet[0]" v-reveal="i + 1" class="cell c2" @mouseenter="hovered = i" @mouseleave="hovered = -1">
+        <!-- Each bet opens its own page: the card is the link, with an arrow at its foot that "See more" comes out of. -->
+        <a
+          v-for="(bet, i) in c.bets.items"
+          :key="bet[0]"
+          v-reveal="i + 1"
+          :href="betPages[i]"
+          class="cell c2 link"
+          @mouseenter="hovered = i"
+          @mouseleave="hovered = -1"
+        >
           <div class="vis"><BetScene :kind="(['agents', 'app', 'habit'] as const)[i]" :active="hovered === i" /></div>
           <h3>{{ bet[0] }}</h3>
           <p>{{ bet[1] }}</p>
-        </article>
+          <span class="go foot"><span class="go-text">{{ seeMore }}</span><ArrowUpRight :size="16" :stroke-width="2" /></span>
+        </a>
       </div>
     </section>
 
     <section class="block">
       <h2 v-reveal>{{ c.holds.title }}</h2>
       <div class="bento">
-        <article v-for="(item, i) in c.holds.items" :key="item[0]" v-reveal="i + 1" class="cell term" :class="i < 3 ? 'c2' : 'c3'">
-          <span class="ico"><component :is="holdIcons[i]" :size="18" :stroke-width="1.75" /></span>
+        <!-- Each card wears the logo: its icon in the larger circle, the small companion on its edge.
+             A card with a page of its own is a link as a whole, marked by "See more" in its corner. -->
+        <component
+          :is="i === 0 ? 'a' : 'article'"
+          v-for="(item, i) in c.holds.items"
+          :key="item[0]"
+          v-reveal="i + 1"
+          :href="i === 0 ? '#modelos' : undefined"
+          class="cell term"
+          :class="['c3', { link: i === 0 }]"
+        >
+          <span class="mark" aria-hidden="true">
+            <span class="big"><component :is="holdIcons[i]" :size="17" :stroke-width="1.85" /></span>
+            <i class="small" />
+          </span>
           <h3>{{ item[0] }}</h3>
           <p>{{ item[1] }}</p>
-          <a v-if="i === 0" class="seemore" href="#modelos">{{ lang === 'es' ? 'Ver más' : 'See more' }} <ArrowRight :size="15" :stroke-width="2" /></a>
-        </article>
+          <span v-if="i === 0" class="go"><span class="go-text">{{ seeMore }}</span><ArrowUpRight :size="16" :stroke-width="2" /></span>
+        </component>
       </div>
     </section>
 
@@ -150,19 +164,9 @@ const todayIcons = [NotebookPen, UserRound, MapPin, Search, SlidersHorizontal, S
 </template>
 
 <style scoped>
-.landing { max-width: 1040px; margin: 0 auto; padding: 0 4px 56px; }
+.landing { max-width: 1040px; margin: 0 auto; padding: 0 16px 56px; }
 
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: 56px; }
-.top::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw; z-index: -1; background: color-mix(in srgb, var(--ground) 82%, transparent); backdrop-filter: blur(14px); }
-.wordmark { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; }
-.wordmark :deep(.logo) { width: 28px; height: 28px; }
-.wordmark b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.top nav { display: flex; align-items: center; gap: 22px; }
-.top nav a:not(.pill) { font-size: 14px; color: var(--fg2); text-decoration: none; }
-.top nav a:not(.pill):hover { color: var(--fg); }
 
-.gh { display: inline-flex; align-items: center; gap: 6px; }
-.gh svg { width: 16px; height: 16px; }
 .ghmark { width: 16px; height: 16px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; text-decoration: none; background: var(--surface); color: var(--fg); transition: background 0.3s; }
 .pill:hover { background: var(--raised); }
@@ -251,7 +255,6 @@ h2 { margin: 0 0 22px; font-size: 28px; line-height: 1.15; letter-spacing: -0.02
 .foot p { margin: 0; flex: 1; min-width: 220px; font-size: 14px; color: var(--fg2); }
 
 @media (max-width: 860px) {
-  .top nav a:not(.pill):not(.gh) { display: none; }
   .hero { padding-bottom: 32px; }
   .c3, .c2 { grid-column: span 6; }
   .split { grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -291,11 +294,25 @@ h2 { margin: 0 0 22px; font-size: 28px; line-height: 1.15; letter-spacing: -0.02
 /* Cards answer the pointer with a change of tone, not a shadow. */
 .cell { transition: background 0.35s ease; }
 .cell.reveal { transition: background 0.35s ease, opacity 0.7s ease, transform 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.15); transition-delay: 0s, calc(var(--order, 0) * 90ms), calc(var(--order, 0) * 90ms); }
-.cell:hover { background: color-mix(in srgb, var(--surface) 70%, var(--raised)); }
 
 @media (prefers-reduced-motion: reduce) {
   .intro > *, .hero h1, .hero .mark { animation: none !important; }
 }
-.seemore { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--logo-a); text-decoration: none; }
-.seemore:hover { gap: 9px; }
+/* The holds cards wear the logo: the icon in the larger circle and the small companion on its edge. The card that has a page of its
+   own carries an arrow, and hovering it brings out "See more"; nothing else moves. */
+.term { position: relative; color: inherit; text-decoration: none; }
+
+.mark { position: relative; width: 46px; height: 46px; margin-bottom: 16px; }
+.mark .big { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--logo-a) 14%, var(--surface)); color: color-mix(in srgb, var(--logo-a) 80%, var(--fg2)); }
+/* The small companion sits on the larger circle's edge, with a ring in the card's colour cutting into it, as in the logo. */
+.mark .small { position: absolute; right: 5px; bottom: 5px; width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--logo-b) 45%, var(--surface)); box-shadow: 0 0 0 2px var(--surface); }
+.go { position: absolute; top: 22px; right: 20px; display: flex; align-items: center; color: color-mix(in srgb, var(--logo-a) 80%, var(--fg)); }
+/* "See more" comes into focus as elastic-ui's blur-in: opacity and a 2px blur, no offset; the arrow stays put. */
+.go-text { position: absolute; right: 21px; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; filter: blur(2px); transition: opacity 0.45s ease, filter 0.45s ease; }
+.link:hover .go-text, .link:focus-visible .go-text { opacity: 1; filter: none; }
+/* On a bet the arrow sits at the card's foot, under the scene and the words. */
+.go.foot { position: relative; top: auto; right: auto; align-self: flex-end; margin-top: auto; padding-top: 10px; }
+a.cell { color: inherit; text-decoration: none; }
+.link:focus-visible { outline: 2px solid var(--logo-a); outline-offset: 3px; }
+@media (hover: none) { .go-text { opacity: 1; filter: none; } }
 </style>

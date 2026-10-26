@@ -79,9 +79,8 @@ const en: LandingCopy = {
     title: "What holds it up",
     items: [
       ["Specialised models", "Small models where they are enough, an LLM where it adds something."],
-      ["Optional, on your own server", "Every piece can be turned off, and your data lives on your server."],
-      ["Useful, not flattering", "It learns how you like things said, never what you want to hear."],
-      ["Everything is a setting", "You decide how much it does alone and what it can see."],
+      ["Everything is a setting", "Every piece can be turned off, you decide how much it does alone and what it sees, and your data lives on your server."],
+      ["You choose what it connects to", "The more you let it see, the more it can do, and it works with nothing connected too."],
       ["Your apps stay", "Agents work next to them."],
     ],
   },
@@ -296,9 +295,8 @@ const es: LandingCopy = {
     title: "Lo que lo sostiene",
     items: [
       ["Modelos específicos", "Modelos pequeños donde bastan, un LLM donde aporta."],
-      ["Opcional y en tu servidor", "Cada pieza se puede apagar y tus datos viven en tu servidor."],
-      ["Útil, no complaciente", "Aprende cómo te gusta que te lo digan, nunca lo que quieres oír."],
-      ["Todo es un ajuste", "Tú decides cuánto hace solo y qué puede ver."],
+      ["Todo es un ajuste", "Cada pieza se apaga, tú decides cuánto hace solo y qué ve, y tus datos viven en tu servidor."],
+      ["Tú eliges qué conecta", "Cuanto más le dejas ver, más puede hacer, y sin conectar nada también funciona."],
       ["Tus apps se quedan", "Los agentes trabajan a su lado."],
     ],
   },

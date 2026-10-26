@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { Bell, BookOpen, Check, Dumbbell, Moon, Sparkles, Wallet } from "@lucide/vue";
+import { Bell, BookOpen, Check, Activity, Moon, Sparkles, Wallet } from "@lucide/vue";
 import { lang } from "../i18n";
 
 // One bet told as a short looping scene, so it reads at a glance: agents work while you are away, an app grows out of
@@ -71,7 +71,7 @@ const bars = [0.55, 0, 0.8, 0, 0.6, 1, 0];
       <span class="agent a1"><BookOpen :size="22" :stroke-width="1.75" /><i /></span>
       <span class="agent a2">
         <svg class="ring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" /></svg>
-        <Dumbbell :size="22" :stroke-width="1.75" /><i />
+        <Activity :size="22" :stroke-width="1.75" /><i />
       </span>
       <span class="agent a3"><Wallet :size="22" :stroke-width="1.75" /><i /></span>
       <span class="toast"><Check :size="16" :stroke-width="2.25" />{{ words.done }}</span>

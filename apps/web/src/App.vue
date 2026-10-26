@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from "vue";
+import { computed, nextTick, shallowReactive, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from "vue";
+import type { Component } from "vue";
 import type { Piece } from "@medra/contract";
 import Phone from "./components/Phone.vue";
 import SheetView from "./components/SheetView.vue";
@@ -8,7 +9,7 @@ import { ChevronDown, LayoutGrid, Moon, Sun } from "@lucide/vue";
 import Catalogue from "./components/Catalogue.vue";
 import Landing from "./components/Landing.vue";
 import LandingBets from "./components/LandingBets.vue";
-import ModelsPage from "./components/ModelsPage.vue";
+import SiteHeader from "./components/SiteHeader.vue";
 // The bets landing is the main one; the earlier landing stays at ?antes.
 const earlierLanding = new URLSearchParams(location.search).has("antes");
 import Logo from "./components/Logo.vue";
@@ -31,13 +32,29 @@ const showWhy = ref(false);
 const showBranches = ref(false);
 const menu = ref(false);
 // Three pages share the address: the landing at the root, the demo at #demo or at a scene, and the catalogue.
-type Route = "landing" | "demo" | "catalogue" | "models";
+// The landing's "See more" pages each have a hash of their own, and are loaded when one is opened.
+type Route = "landing" | "demo" | "catalogue" | "detail";
 const landingAnchors = ["#what", "#how", "#try", "#where"];
+const detailFiles = import.meta.glob("./components/*Page.vue");
+const detailNames: Record<string, string> = { "#modelos": "ModelsPage", "#agentes": "AgentsPage", "#software": "SoftwarePage", "#te-conoce": "KnowsPage" };
+// While the old page is gone and the new one not yet in, the window jumps to the top, so no scroll is seen.
+function toTop() {
+  scrollTo({ top: 0, behavior: "instant" });
+}
+// Each page is loaded the first time it is opened and kept, so the move to it shows the page itself.
+const detailPages = shallowReactive<Record<string, Component>>({});
+function loadDetail(hash: string): Promise<void> {
+  const file = detailFiles[`./components/${detailNames[hash]}.vue`];
+  if (!file || detailPages[hash]) return Promise.resolve();
+  return (file() as Promise<{ default: Component }>).then((m) => void (detailPages[hash] = m.default));
+}
 function routeOf(): Route {
   const h = location.hash;
-  return h === "#catalogue" ? "catalogue" : h === "#modelos" ? "models" : h === "" || h === "#" || landingAnchors.includes(h) ? "landing" : "demo";
+  return h === "#catalogue" ? "catalogue" : detailFiles[`./components/${detailNames[h]}.vue`] ? "detail" : h === "" || h === "#" || landingAnchors.includes(h) ? "landing" : "demo";
 }
 const route = ref<Route>(routeOf());
+const detailHash = ref(location.hash);
+void loadDetail(location.hash);
 // The button the show is about to press, so it can be seen being pressed.
 const tapTo = ref<number | null>(null);
 provide("tapTo", tapTo);
@@ -291,7 +308,20 @@ function outside(e: MouseEvent) {
 function readHash() {
   // Moving between the landing, the demo and the catalogue dissolves from one page to the next.
   const next = routeOf();
-  if (next !== route.value) morph(() => void (route.value = next));
+  // A "See more" page is loaded before the change, so the transition goes to the page and not to an empty one.
+  const loading = next === "detail" ? loadDetail(location.hash) : undefined;
+  if (next !== route.value || (next === "detail" && location.hash !== detailHash.value))
+    void Promise.resolve(loading).then(() => {
+      const apply = () => {
+        route.value = next;
+        detailHash.value = location.hash;
+      };
+      // Between the landing and its pages the content fades by itself (the page transition in the template), in any
+      // browser; everything else still dissolves from one page to the next.
+      const pages = ["landing", "detail"];
+      if (pages.includes(route.value) && pages.includes(next) && !earlierLanding) apply();
+      else void morph(apply);
+    });
   if (next !== "demo") stop();
   const [id, st] = location.hash.slice(1).split("/");
   const i = scenarios.findIndex((s) => s.id === id);
@@ -322,9 +352,15 @@ function toggleTheme() {
 </script>
 
 <template>
-  <ModelsPage v-if="route === 'models'" />
-  <Landing v-else-if="route === 'landing' && earlierLanding" />
-  <LandingBets v-else-if="route === 'landing'" />
+  <Landing v-if="route === 'landing' && earlierLanding" />
+  <!-- The landing and its "See more" pages share one header that stays put; only the content below it fades. -->
+  <template v-else-if="route === 'landing' || route === 'detail'">
+    <div class="site-head"><SiteHeader :back="route === 'detail'" /></div>
+    <Transition name="page" mode="out-in" @after-leave="toTop">
+      <component :is="detailPages[detailHash]" v-if="route === 'detail'" :key="detailHash" />
+      <LandingBets v-else key="landing" />
+    </Transition>
+  </template>
   <Catalogue v-else-if="route === 'catalogue'" />
   <main v-else>
     <a class="brand" href="#" aria-label="Medra"><Logo /></a>
