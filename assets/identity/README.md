@@ -6,9 +6,12 @@ Ideas for how Medra looks and moves as a brand, tried on small pages before anyt
 
 | File | What is in it |
 | --- | --- |
+| `direction.html` | The direction decided on 2026-10-26: the companion light, one family (Geist, solid), ASCII art as the one resource and its recipe, the image registers (violet haze, the Creation and the Wanderer, the new thing of each era, watercolour), text in images and the tone kept for video. Its images are in `direction/` |
 | `brand.html` | The brand in one page: logo on each ground, the idea, colour, type, the agents' shapes, sample pieces (avatars, app icon, cover, link cards) and the rules. Light and dark |
 | `export/` | The pieces of `brand.html` as files: the mark on light and dark, square and circle avatars, the app icon and favicon, GitHub and LinkedIn covers, three link cards and a square with the question. SVG in `svg/`, PNG in `png/`. Run `node export/build.mjs` to draw them again (needs a Chromium-based browser and ImageMagick) |
 | `index.html` | First round: nine ideas built from the liquid logo, each one interactive. Click or hover the stages |
+| ASCII treatment | A separate private repo, [medra-ascii](https://github.com/JoseEstevez520/medra-ascii): turns a chosen part of an image (clicked, cut out or drawn in ink) into violet ASCII characters, the rest left as it is. Used for the Renaissance + violet + ASCII direction |
+| `exploration/` | Images from the brand explorations of 2026-10-26 that were kept |
 | `field.html` | Five ways to use the field of drops as the brand texture: slow and large, dense and small, a liquid level, behind the landing hero, and one that follows what the agents are doing |
 
 Open any of them in a browser. They need no server. All have a light/dark switch, and the tokens are the same as the web app (`--logo-a`, `--logo-b`, the warm greys, Geist).

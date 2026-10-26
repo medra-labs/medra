@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medra direction</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --paper: #f7f5f0; --ink: #16141c; --muted: #6e6c73; --line: rgba(22, 20, 28, 0.1);
+  --violet: #7c5cf0; --lavender: #c4b5fa; --night: #0e0a1e;
+  --font: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--font); }
+main { max-width: 1080px; margin: 0 auto; padding: 64px 24px 120px; }
+.kicker { font: 600 13px/1 var(--mono); color: var(--violet); letter-spacing: 0.04em; text-transform: uppercase; }
+h1 { font-size: clamp(44px, 7vw, 84px); line-height: 1; letter-spacing: -0.03em; font-weight: 600; margin: 14px 0 18px; }
+h2 { font-size: 30px; letter-spacing: -0.01em; font-weight: 600; margin: 88px 0 10px; }
+h3 { font-size: 18px; font-weight: 600; margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 720px; color: #3a3840; }
+.lead { font-size: 21px; color: var(--ink); max-width: 760px; }
+figure { margin: 0; }
+figure img { width: 100%; display: block; border-radius: 14px; }
+figcaption { font: 500 13px/1.4 var(--mono); color: var(--violet); margin-top: 8px; }
+.grid { display: grid; gap: 20px; margin-top: 24px; }
+.g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+.sw { border-radius: 16px; height: 120px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; font: 500 13px var(--mono); }
+.word { font: 600 120px/1 var(--font); letter-spacing: -0.03em; margin: 28px 0 8px; }
+.word.dark { background: var(--night); color: #ece8fa; border-radius: 18px; padding: 40px 48px; }
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+.rule { background: #fff; border-radius: 18px; padding: 22px 24px; }
+.rule ul { margin: 0; padding-left: 18px; color: #3a3840; }
+.rule li { margin: 4px 0; }
+.yes h3 { color: #2f8f5b; } .no h3 { color: #c2453d; }
+.hash { font: 600 15px/1.1 var(--mono); color: var(--violet); white-space: pre; margin: 18px 0; }
+@media (max-width: 760px) { .g2, .g3, .rules, .swatches { grid-template-columns: 1fr; } .word { font-size: 72px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Medra · direction · 2026-10-26</div>
+  <h1>A person, and the light that walks with them</h1>
+  <p class="lead">Technology in Medra is never a screen. It is a small light that keeps someone company, guides them and learns from them, drawn in the brand's violet. Everything below follows from that.</p>
+
+  <h2>Colour</h2>
+  <p>Violet still means an agent is present. The world around it stays calm: paper by day, a violet night by dark.</p>
+  <div class="swatches">
+    <div class="sw" style="background:#7c5cf0;color:#fff">#7c5cf0 violet</div>
+    <div class="sw" style="background:#c4b5fa">#c4b5fa lavender</div>
+    <div class="sw" style="background:#f7f5f0;box-shadow:inset 0 0 0 1px var(--line)">#f7f5f0 paper</div>
+    <div class="sw" style="background:#0e0a1e;color:#ece8fa">#0e0a1e night</div>
+  </div>
+
+  <h2>Type</h2>
+  <p>One family. Geist for the wordmark, titles and text, always solid, so it reads at any size. Geist Mono for technical lines and labels, and for the one graphic resource below.</p>
+  <div class="word">Medra</div>
+  <div class="word dark">Medra</div>
+  <p>A serif accent for film titles was tried (Instrument Serif, EB Garamond, Fraunces) and is not decided.</p>
+
+  <h2>The one resource: ASCII art</h2>
+  <p>Technology is drawn in characters, the way ASCII art is made: each cell takes a character by how dark it is and by its shape, from a light <code>.</code> to a dense <code>@</code>, in Geist Mono bold. It is the brand's way of showing technology: something human turning into characters and back. No dots, no pixels, no 0 and 1, and never a single repeated character.</p>
+  <div class="hash">  .:-+*#%@@%#*+-:.
+ :+#@@@%*++*%@@@#+:
+.*@@#=:.    .:=#@@*.
+ :+#@@@%*++*%@@@#+:
+  .:-+*#%@@%#*+-:.</div>
+  <h3 style="margin-top:28px">The recipe</h3>
+  <ul>
+    <li>Characters of about 24 px on an image 1600 to 2000 px wide.</li>
+    <li>Colour by tone, from dark violet to lavender. No glow or halo behind the characters.</li>
+    <li>Only the chosen object turns to characters, cut out exactly, and a person in front stays in front.</li>
+    <li>What was behind the object is painted back (LaMa) with the grain of the picture, so no smear is left.</li>
+    <li>Structure lines are denser than flat areas, and dark parts (hair, a dark coat) invert their tone so they stay full.</li>
+  </ul>
+  <p>All of it is in <a href="https://github.com/JoseEstevez520/medra-ascii">medra-ascii</a> (redraw mode). Inverting dark parts is still done by hand.</p>
+  <div class="rules">
+    <div class="rule yes"><h3>Where it goes</h3><ul>
+      <li>Inside images: the new thing of each era, or the part of a painting that stands for technology.</li>
+      <li>Transitions in video: a word or a painting turns to characters and comes back.</li>
+      <li>The web hero: a light passes over the word and leaves it solid.</li>
+    </ul></div>
+    <div class="rule no"><h3>Where it does not</h3><ul>
+      <li>The logo and the wordmark.</li>
+      <li>Static titles and anything under about 40 px, where it stops reading.</li>
+      <li>On its own, as a graphic with no image around it (a ramp, a sphere of characters).</li>
+      <li>Glitch, RGB split, vaporwave or "Matrix" rain.</li>
+      <li>Robots, metal hands or screens to stand for AI.</li>
+    </ul></div>
+  </div>
+
+  <h2>Motion</h2>
+  <p>The word stays solid at rest. Movement is where the characters live.</p>
+  <div class="grid g2">
+    <figure><img src="direction/motion-light-passes.webp" alt="" /><figcaption>A light passes over the word · 2.0 s · ease-in-out-sine</figcaption></figure>
+    <figure><img src="direction/motion-logo-to-word.webp" alt="" /><figcaption>From the logo to the word · 2.6 s · ease-in-out-quint</figcaption></figure>
+  </div>
+
+  <h2>Images</h2>
+  <p>Three registers that share the companion. People are small silhouettes seen from far away, or hands; never mannequins. A dark vignette is a resource, not a rule.</p>
+
+  <h3 style="margin-top:32px">Violet haze</h3>
+  <p>Clean and modern, for the hero, covers and the opening of a video.</p>
+  <div class="grid g3">
+    <figure><img src="direction/haze-alone.webp" alt="" /><figcaption>Alone</figcaption></figure>
+    <figure><img src="direction/companion-haze.webp" alt="" /><figcaption>With their light</figcaption></figure>
+    <figure><img src="direction/haze-everyone.webp" alt="" /><figcaption>Everyone with their own</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:32px">Renaissance and the companion</h3>
+  <p>Public-domain paintings with the companion, or part of the painting turned to characters with medra-ascii. Only works whose meaning fits are used: The Creation of Adam and Friedrich's Wanderer above the Sea of Fog.</p>
+  <div class="grid g2">
+    <figure><img src="direction/companion-creation.webp" alt="" /><figcaption>Between the fingers</figcaption></figure>
+    <figure><img src="direction/companion-wanderer.webp" alt="" /><figcaption>Showing the way</figcaption></figure>
+    <figure><img src="direction/ascii-creation.webp" alt="" /><figcaption>Adam in characters</figcaption></figure>
+    <figure><img src="direction/ascii-wanderer.webp" alt="" /><figcaption>The wanderer in characters</figcaption></figure>
+    <figure><img src="direction/ascii-wanderer-night.webp" alt="" /><figcaption>By night</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:32px">The new thing of each era</h3>
+  <p>A painting or photograph of a moment when something new arrived, with that new thing in characters: what each era had as its technology.</p>
+  <div class="grid g3">
+    <figure><img src="direction/era-globe.webp" alt="" /><figcaption>Vermeer's globe</figcaption></figure>
+    <figure><img src="direction/era-phonograph.webp" alt="" /><figcaption>Edison's phonograph</figcaption></figure>
+    <figure><img src="direction/era-eniac.webp" alt="" /><figcaption>The ENIAC panel</figcaption></figure>
+  </div>
+  <div class="grid g2">
+    <figure><img src="direction/lighthouse.webp" alt="" /><figcaption>The lighthouse, a light that guides</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:32px">Watercolour with the companion</h3>
+  <p>For everyday life: mornings, walks, nights at home.</p>
+  <div class="grid g3">
+    <figure><img src="direction/watercolor-morning.webp" alt="" /><figcaption>Morning</figcaption></figure>
+    <figure><img src="direction/watercolor-city.webp" alt="" /><figcaption>A walk</figcaption></figure>
+    <figure><img src="direction/watercolor-night.webp" alt="" /><figcaption>Keeping watch</figcaption></figure>
+  </div>
+
+  <h3 style="margin-top:32px">The stage</h3>
+  <p>For the launch video's opening, after the keynote form.</p>
+  <div class="grid g2">
+    <figure><img src="direction/companion-stage.webp" alt="" /><figcaption>The light forms beside the speaker</figcaption></figure>
+    <figure><img src="direction/haze-face.webp" alt="" /><figcaption>A face of characters over a tiny figure</figcaption></figure>
+  </div>
+
+  <h2>Text in images</h2>
+  <p>Words placed in the picture rather than on a plain screen. They work as still pieces and as video frames.</p>
+  <div class="grid g2">
+    <figure><img src="direction/text-title-in-scene.webp" alt="" /><figcaption>The title inside the scene</figcaption></figure>
+    <figure><img src="direction/text-name-on-stage.webp" alt="" /><figcaption>The name over the stage</figcaption></figure>
+    <figure><img src="direction/text-word-with-painting.webp" alt="" /><figcaption>A word filled with the painting</figcaption></figure>
+    <figure><img src="direction/text-image-in-sentence.webp" alt="" /><figcaption>An image inside the sentence</figcaption></figure>
+    <figure><img src="direction/text-words-and-frame.webp" alt="" /><figcaption>Small words around a framed image</figcaption></figure>
+  </div>
+
+  <h2>For video</h2>
+  <p>The references kept for the launch video share a quiet tone: small titles over everyday film stills, a face or a print with a line of text, credits set wide over a landscape, a sentence typed with a cursor, a word picked with a selection box and changed, a line with an icon inside it, letters set vertically, light leaks and violet streaks, and a globe of points. Loud posters in red and yellow, grunge and glitch were left out. The pictures are third-party, so they are kept outside the repo, in Jose's notes.</p>
+
+  <h2>Open</h2>
+  <p>A serif for film titles, and the launch video's words and order.</p>
+</main>
+</body>
+</html>
