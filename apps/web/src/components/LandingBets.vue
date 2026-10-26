@@ -13,7 +13,7 @@ import { siGithub } from "simple-icons";
 import { landing, repo } from "../landing";
 import { vReveal } from "../motion";
 
-// A shorter landing: the question, the three bets with a piece each, what Medra is, where it stands. Shown at #apuesta next to the full one.
+// A shorter landing: the question, the three bets with a piece each, what Medra is, where it stands. The main landing; the earlier one is at ?antes.
 onMounted(() => {
   document.body.style.overflow = "auto";
   document.body.style.overflowX = "clip"; // the fixed header band is as wide as the window

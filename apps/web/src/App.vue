@@ -9,8 +9,8 @@ import Catalogue from "./components/Catalogue.vue";
 import Landing from "./components/Landing.vue";
 import LandingBets from "./components/LandingBets.vue";
 import ModelsPage from "./components/ModelsPage.vue";
-// ?apuesta shows the shorter landing built around the three bets, next to the full one.
-const betsLanding = new URLSearchParams(location.search).has("apuesta");
+// The bets landing is the main one; the earlier landing stays at ?antes.
+const earlierLanding = new URLSearchParams(location.search).has("antes");
 import Logo from "./components/Logo.vue";
 import { scenarios } from "./scenarios";
 import { icons } from "./icons";
@@ -323,8 +323,8 @@ function toggleTheme() {
 
 <template>
   <ModelsPage v-if="route === 'models'" />
-  <LandingBets v-else-if="route === 'landing' && betsLanding" />
-  <Landing v-else-if="route === 'landing'" />
+  <Landing v-else-if="route === 'landing' && earlierLanding" />
+  <LandingBets v-else-if="route === 'landing'" />
   <Catalogue v-else-if="route === 'catalogue'" />
   <main v-else>
     <a class="brand" href="#" aria-label="Medra"><Logo /></a>
