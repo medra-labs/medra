@@ -23,4 +23,8 @@ interface IScreenHost {
     // The system's last snapshot of the recent task of each package, a JPEG no larger than maxSide, keyed by package
     // (TaskShots.kt), for the cards of Open apps.
     Bundle taskShots(in String[] packages, int maxSide, int quality) = 5;
+
+    // Removes every recent task of these packages from the system's recents, as swiping its card away there does
+    // (TaskShots.kt); "removed" is how many went.
+    Bundle removeTasks(in String[] packages) = 6;
 }

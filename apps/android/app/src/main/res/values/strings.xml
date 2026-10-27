@@ -508,7 +508,7 @@
     <string name="home_agent_working">An agent is working</string>
     <string name="home_agent_waiting">An agent is waiting for you</string>
     <string name="teach_hold_home">Hold to talk to Medra</string>
-    <string name="open_apps_none">Nothing is open</string>
+    <string name="open_apps_none">No open apps</string>
     <string name="open_apps_allow_recent">Show the phone\'s recent apps</string>
     <string name="open_apps_clear">Close all</string>
     <string name="explain">Explain</string>

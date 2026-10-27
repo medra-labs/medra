@@ -4,7 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,13 +34,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,21 +80,26 @@ import kotlinx.coroutines.launch
 
 /**
  * One card of Open apps (docs/DECISIONS.md, "The bottom of the home is a dock and three buttons"): one of the phone's recent
- * apps, or something open inside Medra, its apps, a conversation or an agent at work, as a card of its own. [key] is what a
- * dismissal remembers.
+ * apps, or something open inside Medra, its apps, a conversation or an agent at work, as a card of its own. [key] tells the
+ * cards apart; [dismissKey] is what a dismissal remembers.
  */
 sealed interface OpenCard {
   val key: String
+  val dismissKey: String get() = key
 
-  data class Phone(val app: AppEntry) : OpenCard { override val key = "phone:${app.packageName}" }
+  /** One of the phone's apps, last in front at [usedAt]. */
+  data class Phone(val app: AppEntry, val usedAt: Long = 0L) : OpenCard { override val key = "phone:${app.packageName}" }
 
   /** A Medra app whose own task is open; [entry] is how the home draws it, null while its name is not known. */
   data class MedraApp(val id: String, val entry: AppEntry?) : OpenCard { override val key = "app:$id" }
 
   data class Chat(val conversation: Conversation) : OpenCard { override val key = "chat:${conversation.id}" }
 
-  /** An agent working or waiting for the person, opening its latest [conversation] when there is one. */
-  data class AgentAtWork(val agent: Agent, val conversation: String?) : OpenCard { override val key = "agent:${agent.id}" }
+  /** An agent working or waiting for the person, opening its latest [conversation] when there is one. Dismissed in one state, it comes back in another. */
+  data class AgentAtWork(val agent: Agent, val conversation: String?) : OpenCard {
+    override val key = "agent:${agent.id}"
+    override val dismissKey get() = "agent:${agent.id}:${agentStatus(agent).name}"
+  }
 }
 
 /** A time the server or the phone kept, in milliseconds whether it came in seconds or milliseconds. */
@@ -101,8 +108,9 @@ internal fun millisOf(time: Long): Long = if (time in 1 until 100_000_000_000L) 
 /**
  * The cards, in one order for every kind: Medra's agents at work first (they are what is happening now), then its
  * conversations (those opened in this session, latest first, then the latest changed within `recentMinutes`), its open apps,
- * and the phone's recent apps, latest first. Anything the person swiped away ([dismissed], its key and when) stays away
- * until it is used again after that. Each kind keeps to its cap.
+ * and the phone's recent apps, latest first. What the person took away ([dismissed], see [OpenState.dismiss]) stays away:
+ * a phone app until it is used after its mark, a conversation until it is opened again, a Medra app while its task lingers,
+ * an agent while it stays in the state it was in. Each kind keeps to its cap.
  */
 fun openCards(
   phone: List<Pair<AppEntry, Long>>,
@@ -115,7 +123,6 @@ fun openCards(
   now: Long,
   settings: OpenAppsSettings,
 ): List<OpenCard> {
-  fun away(key: String, usedAt: Long) = dismissed[key]?.let { it >= usedAt } == true
   val medra = if (!settings.showMedra) emptyList() else buildList {
     val byId = conversations.associateBy { it.id }
     agents.orEmpty().filter { agentStatus(it) == AgentStatus.Working || agentStatus(it) == AgentStatus.Waiting }.forEach { agent ->
@@ -124,14 +131,14 @@ fun openCards(
     }
     val recent = conversations.filter { now - millisOf(it.updated) <= settings.recentMinutes * 60_000L }.sortedByDescending { it.updated }
     (opened.mapNotNull { byId[it] } + recent).distinctBy { it.id }
-      .filterNot { away("chat:${it.id}", millisOf(it.updated)) }
+      .filterNot { "chat:${it.id}" in dismissed }
       .take(settings.maxConversations).forEach { add(OpenCard.Chat(it)) }
     medraApps.distinct().forEach { id -> add(OpenCard.MedraApp(id, drawer.firstOrNull { it.mini?.app == id })) }
-  }
+  }.filterNot { it.dismissKey in dismissed }
   val apps = phone.sortedByDescending { it.second }.distinctBy { it.first.packageName }
-    .filterNot { (app, at) -> away("phone:${app.packageName}", at) }
-    .take(settings.maxPhoneApps).map { OpenCard.Phone(it.first) }
-  return (medra.filterNot { it is OpenCard.AgentAtWork && dismissed.containsKey(it.key) } + apps)
+    .filterNot { (app, at) -> dismissed["phone:${app.packageName}"]?.let { it >= at } == true }
+    .take(settings.maxPhoneApps).map { OpenCard.Phone(it.first, it.second) }
+  return medra + apps
 }
 
 /** What the phone can say about its own open things: its recent apps (with usage access) and the Medra apps whose tasks are open. */
@@ -161,6 +168,8 @@ object OpenThings {
 class OpenAppsActions(
   val onOpen: (OpenCard) -> Unit,
   val onDismiss: (OpenCard) -> Unit,
+  /** Close all: every card goes, as [onDismiss] takes one, and the view closes back to the home. */
+  val onDismissAll: (List<OpenCard>) -> Unit,
   val onClose: () -> Unit,
   /** Asks for usage access, when it is not given and the phone's apps cannot be read; null when it is given. */
   val onAllowRecent: (() -> Unit)? = null,
@@ -168,8 +177,10 @@ class OpenAppsActions(
 
 /**
  * Open apps: the cards of what is open, swiped sideways as on a Samsung S21, over the screen in the surface's tone. A tap
- * goes straight back to it; a card pushed up leaves; the round button under them clears them all. A tap beside the cards,
- * Back or Home closes it. Medra's bar stays under it.
+ * goes straight back to it; a card pushed up follows the finger and, past `dismissDp` or flung faster than
+ * `dismissVelocityDp`, flies off while the others close the gap (short of that it goes back). "Close all" under them sends
+ * every card off in turn, takes them all away and goes home. With nothing left it says so. A tap beside the cards, Back or
+ * Home closes it. Medra's bar stays under it.
  */
 @Composable
 fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSettings, actions: OpenAppsActions, look: HomeLook, modifier: Modifier = Modifier, pictures: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap()) {
@@ -191,22 +202,35 @@ fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSett
     ) {
       val side = ((maxWidth - settings.cardWidthDp.dp) / 2).coerceAtLeast(0.dp)
       val scope = rememberCoroutineScope()
+      // Remembered inside what shows, so each opening starts afresh and a close-all cut short never leaves cards half gone.
       var clearing by remember { mutableStateOf(false) }
+      val state = rememberLazyListState()
       Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         if (cards.isEmpty()) {
-          Text(stringResource(R.string.open_apps_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+          Column(Modifier.testTag("open-apps-empty"), horizontalAlignment = Alignment.CenterHorizontally) {
+            lucide("layers")?.let { Icon(it, null, Modifier.size(28.dp), tint = colors.onSurfaceVariant) }
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.open_apps_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+          }
         } else {
-          val state = rememberLazyListState()
           LazyRow(
             state = state,
             flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),
             contentPadding = PaddingValues(horizontal = side),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
+            userScrollEnabled = !clearing,
             modifier = Modifier.fillMaxWidth(),
           ) {
             items(cards, key = { it.key }) { card ->
-              val index = cards.indexOf(card)
-              CardView(card, settings, look, picture = if (settings.previews) pictureKey(card)?.let(pictures::get) else null, leaving = clearing, delayMillis = index * settings.clearStaggerMillis, onOpen = { actions.onOpen(card) }, onGone = { actions.onDismiss(card) }, modifier = Modifier.animateItem())
+              // Close all sends the cards in view off one after the other, from the first one seen.
+              val order = (cards.indexOf(card) - state.firstVisibleItemIndex).coerceAtLeast(0)
+              CardView(
+                card, settings, look,
+                picture = if (settings.previews) pictureKey(card)?.let(pictures::get) else null,
+                clearing = clearing, delayMillis = order * settings.clearStaggerMillis,
+                onOpen = { actions.onOpen(card) }, onGone = { actions.onDismiss(card) },
+                modifier = Modifier.animateItem(),
+              )
             }
           }
         }
@@ -222,16 +246,29 @@ fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSett
         }
         if (cards.isNotEmpty()) {
           Spacer(Modifier.height(22.dp))
-          val label = stringResource(R.string.open_apps_clear)
-          Box(
-            Modifier.size(48.dp).clip(CircleShape).background(colors.surfaceVariant)
-              .pressTone(CircleShape) {
+          // "Close all", an icon and its words as on the S21: every card in view flies off in turn, then all of them,
+          // seen or not, are taken away at once and the view goes home.
+          val shape = RoundedCornerShape(24.dp)
+          Row(
+            Modifier.height(48.dp).clip(shape).background(colors.surfaceVariant)
+              .pressTone(shape) {
+                if (clearing) return@pressTone
                 clearing = true
-                scope.launch { delay((settings.dismissMillis + cards.size * settings.clearStaggerMillis).toLong()); clearing = false }
+                val all = cards
+                scope.launch {
+                  val shown = state.layoutInfo.visibleItemsInfo.size
+                  if (!motion.reduced) delay((settings.dismissMillis + shown * settings.clearStaggerMillis).toLong())
+                  actions.onDismissAll(all)
+                }
               }
-              .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center,
-          ) { lucide("x")?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) } }
+              .testTag("open-apps-clear")
+              .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            lucide("x")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.open_apps_clear), style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+          }
         }
       }
     }
@@ -239,28 +276,36 @@ fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSett
 }
 
 @Composable
-private fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook, picture: androidx.compose.ui.graphics.ImageBitmap?, leaving: Boolean, delayMillis: Int, onOpen: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook, picture: androidx.compose.ui.graphics.ImageBitmap?, clearing: Boolean, delayMillis: Int, onOpen: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val density = LocalDensity.current
   val motion = LocalMotion.current
-  val lift = remember { Animatable(0f) }
-  val scope = rememberCoroutineScope()
-  val height = with(density) { settings.cardHeightDp.dp.toPx() }
-  val leave: suspend () -> Unit = {
-    lift.animateTo(-height * 1.3f, tween(if (motion.reduced) 0 else settings.dismissMillis, easing = MedraEase))
-    onGone()
+  // The card's lift follows the finger in plain state, so a late drag step can never cut the flight or the way back short.
+  var lift by remember { mutableFloatStateOf(0f) }
+  var leaving by remember { mutableStateOf(false) }
+  // Far enough to leave the screen from where a card sits, so it is gone before the others close the gap.
+  val travel = with(density) { (settings.cardHeightDp.dp + LocalConfiguration.current.screenHeightDp.dp).toPx() }
+  val fly: suspend (Float) -> Unit = { from ->
+    val millis = if (motion.reduced) 0 else (settings.dismissMillis * (1f + from / travel)).toInt().coerceAtLeast(1)
+    animate(from, -travel, animationSpec = tween(millis, easing = MedraEase)) { value, _ -> lift = value }
   }
-  androidx.compose.runtime.LaunchedEffect(leaving) { if (leaving) { delay(delayMillis.toLong()); leave() } }
+  // Close all: the card flies off in its turn; taking them away is the view's, once all are off.
+  LaunchedEffect(clearing) { if (clearing && !leaving) { leaving = true; delay(delayMillis.toLong()); fly(lift) } }
   val title = cardTitle(card)
   Column(
     modifier.width(settings.cardWidthDp.dp)
-      .graphicsLayer { translationY = lift.value; alpha = 1f - (-lift.value / (height * 1.3f)).coerceIn(0f, 1f) }
+      .graphicsLayer { translationY = lift; alpha = 1f - (-lift / travel * 1.6f).coerceIn(0f, 1f) }
       .draggable(
-        rememberDraggableState { delta -> scope.launch { lift.snapTo((lift.value + delta).coerceAtMost(0f)) } },
+        rememberDraggableState { delta -> lift = (lift + delta).coerceAtMost(0f) },
         Orientation.Vertical,
-        onDragStopped = {
-          if (-lift.value > with(density) { settings.dismissDp.dp.toPx() }) leave()
-          else lift.animateTo(0f, tween(if (motion.reduced) 0 else motion.closeMillis, easing = MedraEase))
+        enabled = !leaving,
+        onDragStopped = { velocity ->
+          val leaves = cardLeaves(lift, velocity, with(density) { settings.dismissDp.dp.toPx() }, with(density) { settings.dismissVelocityDp.dp.toPx() })
+          if (leaves) {
+            leaving = true
+            // Taken away even if the view closes mid-flight, so it never comes back.
+            try { fly(lift) } finally { onGone() }
+          } else animate(lift, 0f, animationSpec = tween(if (motion.reduced) 0 else motion.closeMillis, easing = MedraEase)) { value, _ -> lift = value }
         },
       )
       .testTag("open-card")
@@ -274,7 +319,7 @@ private fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook,
     val shape = RoundedCornerShape(22.dp)
     Box(
       Modifier.fillMaxWidth().height(settings.cardHeightDp.dp).clip(shape).background(colors.surfaceContainer)
-        .border(BorderStroke(1.dp, colors.outlineVariant), shape).pressTone(shape, onClick = onOpen),
+        .border(BorderStroke(1.dp, colors.outlineVariant), shape).pressTone(shape) { if (!leaving) onOpen() },
       contentAlignment = Alignment.Center,
     ) {
       // The last screen, as a Samsung's recents show it, from its top; without one, the app's icon.

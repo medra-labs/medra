@@ -138,6 +138,10 @@ class ShizukuScreenHost(private val settings: ScreenDriverSettings = ScreenDrive
   suspend fun taskShots(packages: List<String>, maxSide: Int, quality: Int): Result<Map<String, ByteArray>> =
     call({ it.taskShots(packages.toTypedArray(), maxSide, quality) }) { b -> b.keySet().mapNotNull { k -> b.getByteArray(k)?.let { k to it } }.toMap() }
 
+  /** Removes [packages]' recent tasks from the system's recents (a card swiped away in Open apps); how many went. */
+  suspend fun removeTasks(packages: List<String>): Result<Int> =
+    call({ it.removeTasks(packages.toTypedArray()) }) { it.getInt("removed") }
+
   override suspend fun shot(maxSide: Int, quality: Int): Result<ByteArray> =
     call({ it.shot(maxSide, quality) }) { it.getByteArray("jpeg") ?: error("no picture") }
 }
