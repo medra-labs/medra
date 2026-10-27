@@ -2,7 +2,7 @@
 
 Quick motion sketches for the launch video, made on 2026-10-26. Open `index.html` in a browser; each scene plays when it comes into view and has a replay button.
 
-The page has three parts: "Nos quedamos" (what Jose kept), "Ideas nuevas" (the latest round, not reviewed yet) and "Descartadas".
+The page has three parts: "Nos quedamos" (what Jose kept), "Ideas nuevas" (the latest round, not reviewed yet) "Ronda nueva" (2026-10-27, not reviewed yet) and "Descartadas".
 
 What he said so far:
 
