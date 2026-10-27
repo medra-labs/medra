@@ -90,7 +90,7 @@ class BottomBarTest {
   }
 
   @Test
-  fun the_bar_is_open_apps_home_and_back_and_home_talks_when_held_or_slid_up() {
+  fun the_bar_is_open_apps_home_and_back_and_home_talks_only_when_held() {
     var home = 0
     var talk = 0
     var open = 0
@@ -108,10 +108,10 @@ class BottomBarTest {
     compose.onNodeWithTag("bar-home").performTouchInput { down(center); advanceEventTime(BarSettings().holdHomeMillis + 100L); up() }
     compose.waitForIdle()
     assertEquals(1, talk)
+    // A slide up from Home no longer talks by default (BarSettings.swipeUpTalks is off).
     compose.onNodeWithTag("bar-home").performTouchInput { swipeUp(startY = bottom, endY = top - 200f) }
     compose.waitForIdle()
-    assertEquals(2, talk)
-    assertEquals(1, home)
+    assertEquals(1, talk)
   }
 
   @Test
