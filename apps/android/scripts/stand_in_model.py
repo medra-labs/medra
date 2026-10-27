@@ -23,6 +23,8 @@ a stream and plays a fixed script, slowly enough to see each status line.
   "abre la app <name>". Then it says in a line what the phone answered.
 - A message with "pasos" or "steps" makes three calls that need no question (list the notes, search them, read one), one
   every STEP_PAUSE seconds, before its first words, so the steps drawn under the status line can be seen.
+- A glance at a selection (services/src/medra/explain.py) answers with one sentence and a small card; its fuller answer
+  ("asked for more") with a few lines and rows. A message with "copérnico" answers with a paragraph to select words in.
 - Anything else reads the notes (notes_list, which needs no question) and answers in a few words.
 
 Run: python3 stand_in_model.py <port>. Point a backend at it with a provider whose base_url is http://127.0.0.1:<port>/v1.
@@ -155,6 +157,23 @@ def script(messages: list[dict]) -> list[bytes]:
         return inside_app(messages, asked)
     routine = "your routine" in asked  # a turn a routine woke (services/src/medra/wake)
     notifies = routine and ("avísame" in asked or "notify" in asked)
+    if "wants a glance at it" in asked:
+        return words(
+            'El Sol en el centro y la Tierra girando a su alrededor.\n\n```openui-lang\nroot = Reply([d])\n'
+            'd = Callout("Heliocentrismo", "Modelo del cosmos con el Sol en el centro", "neutral", null, "quiet")\n```'
+        )
+    if "asked for more" in asked:
+        return words(
+            'Es el modelo en el que los planetas, la Tierra incluida, giran alrededor del Sol.\n\n```openui-lang\nroot = Reply([a, b])\n'
+            'a = Row("Copérnico lo publica", null, "1543", "De revolutionibus", "neutral", "book-open")\n'
+            'b = Row("Galileo lo apoya con el telescopio", null, "1610", "Sidereus nuncius", "neutral", "telescope")\n```\n'
+            'En este texto es el cambio que Copérnico propone frente a Ptolomeo.'
+        )
+    if "copérnico" in asked or "copernico" in asked:
+        return words(
+            "Copérnico propuso un modelo heliocéntrico en el siglo XVI, aunque tardó décadas en aceptarse entre los astrónomos de su época. "
+            "Hasta entonces dominaba el modelo geocéntrico de Ptolomeo, que explicaba el movimiento de los planetas con epiciclos."
+        )
     if "pasos" in asked or "steps" in asked:
         calls = [("notes_list", {}), ("notes_search", {"query": "vuelos"}), ("notes_read", {"name": "gimnasio"})]
         since = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=0)
