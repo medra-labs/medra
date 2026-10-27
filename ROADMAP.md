@@ -64,6 +64,8 @@ Provisional. Each step should leave something that works on its own. Decisions a
 
 ## Later, without a fixed place
 
+- Medra's apps and conversations as their own cards in Android's recents too (document tasks, each with its name and icon), not only in Medra's open-apps view.
+
 - More connectors (mail, the school portal), and a sub-registry of MCP servers read by the server instead of the hand-kept catalog.
 - Backups of the server's data; apps that work without a connection; battery and smoothness measured on a real phone; TalkBack checked.
 - A first run for someone else: install the server, pair the phone, choose the model.
