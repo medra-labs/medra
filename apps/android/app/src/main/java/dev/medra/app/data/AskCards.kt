@@ -94,6 +94,8 @@ object AskCards {
           (o["candidates"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
           o.text("error").ifBlank { null },
           o["result"] as? JsonObject,
+          o["screen"] as? JsonObject,
+          o.text("shot").ifBlank { null },
         ),
       )
     }
@@ -123,6 +125,9 @@ object AskCards {
         r.error?.let { put("error", JsonPrimitive(it)) }
         // What a capability gave back (the text read from a photo), as services/src/medra/tools/phone.py reads it.
         r.result?.let { put("result", it) }
+        // What a screen action saw after it (phone/screen/): the screen's elements, and a small picture when asked for.
+        r.screen?.let { put("screen", it) }
+        r.shot?.let { put("shot", JsonPrimitive(it)) }
       },
     )
   }

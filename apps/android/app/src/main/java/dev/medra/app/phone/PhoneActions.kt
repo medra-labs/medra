@@ -80,6 +80,12 @@ sealed interface PhoneTarget {
  * `open_app` means ([target]) and until when it may still be done ([until], ISO 8601 with its offset, null when not said).
  */
 data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null, val options: JsonObject = JsonObject(emptyMap())) {
+  /**
+   * Whether it needs a Medra screen in front: an intent does, since Android starts another app's screen only from there; a
+   * screen action does not, since it acts on whatever app is in front, which is the point.
+   */
+  val needsFront: Boolean get() = dev.medra.app.phone.screen.ScreenKind.of(kind) == null
+
   companion object {
     /**
      * An action as the server writes it, in an `ask` event of `kind: phone` or a row of `GET /phone/actions`: the one
@@ -99,9 +105,10 @@ data class PhoneAction(val kind: String, val params: JsonObject, val title: Stri
  * What came of an action, as the phone saw it: [done] with the [app] that showed it (null when it is the system's chooser or
  * a name the phone cannot read), or why nothing showed ([why], one of [PhoneResult.Companion]'s), with the [name] asked for and
  * the [candidates] that matched it when an app's name was not one. A capability's action (phone/Capabilities.kt) gives back
- * its [result] (the text read from a photo), and its [why] is one of [CapError]'s.
+ * its [result] (the text read from a photo), and its [why] is one of [CapError]'s. A screen action (phone/screen/) gives back the
+ * [screen] as it is after it, and a [shot] of it in base64 JPEG when asked for.
  */
-data class PhoneResult(val done: Boolean, val why: String? = null, val app: String? = null, val name: String? = null, val candidates: List<String> = emptyList(), val error: String? = null, val result: JsonObject? = null) {
+data class PhoneResult(val done: Boolean, val why: String? = null, val app: String? = null, val name: String? = null, val candidates: List<String> = emptyList(), val error: String? = null, val result: JsonObject? = null, val screen: JsonObject? = null, val shot: String? = null) {
   companion object {
     /** No app on the phone handles the intent. */
     const val NO_APP = "no_app"
@@ -389,11 +396,13 @@ fun interface PhoneActor {
   companion object {
     /**
      * The phone's own: its installed apps are read only for an action that names one. A capability (reading a photo,
-     * speaking) is done by the phone's small models instead of an intent (phone/Capabilities.kt).
+     * speaking) is done by the phone's small models instead of an intent (phone/Capabilities.kt), and a screen action
+     * (reading the screen, a tap) through Shizuku (phone/screen/).
      */
     fun of(context: Context, settings: PhoneActionSettings = PhoneActionSettings()): PhoneActor =
       PhoneActor { action ->
-        Capability.of(action.kind)?.let { PhoneCapabilities.perform(context, it, action) }
+        dev.medra.app.phone.screen.ScreenKind.of(action.kind)?.let { dev.medra.app.phone.screen.ScreenActions.of(context.applicationContext).perform(it, action) }
+          ?: Capability.of(action.kind)?.let { PhoneCapabilities.perform(context, it, action) }
           ?: PhoneActions.perform(context, action, { dev.medra.app.data.PackageManagerApps(context).launchable() }, settings)
       }
   }
