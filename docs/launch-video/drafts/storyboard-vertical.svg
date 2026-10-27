@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="3640" viewBox="0 0 1080 3640" font-family="'Inter Display','Inter',sans-serif">
+<defs>
+    <radialGradient id="floor" cx="50%" cy="100%" r="70%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="moon"><rect x="0" y="0" width="2900" height="520" fill="#fff"/><circle cx="2184" cy="213" r="8.5" fill="#000"/></mask>
+  </defs>
+<rect width="1080" height="3640" fill="#f4f4f6"/>
+<text x="60" y="64" font-size="26" font-weight="500" fill="#8a8a94">Medra · launch video · visual script</text>
+<text x="1020" y="64" font-size="26" font-weight="500" fill="#8a8a94" text-anchor="end">Draft</text>
+<g transform="translate(60,110) scale(1.92) translate(-60,-90)">
+  <rect x="60" y="90" width="500" height="281" rx="20" fill="#17171c"/>
+  <rect x="60" y="90" width="500" height="281" rx="20" fill="url(#floor)"/>
+  <line x1="120" y1="325" x2="500" y2="325" stroke="#2c2c35" stroke-width="2"/>
+  <rect x="190" y="118" width="240" height="116" rx="10" fill="none" stroke="#2c2c35" stroke-width="2"/>
+  <circle cx="310" cy="257" r="12" fill="#ececf1"/>
+  <path d="M286 325v-28a24 24 0 0 1 24-24a24 24 0 0 1 24 24v28z" fill="#ececf1"/>
+
+  </g>
+<text x="60" y="706" font-size="38" font-weight="500" fill="#1d1d22">1  Homage</text>
+<text x="60" y="750" font-size="26" font-weight="400" fill="#8a8a94">The keynote form</text>
+<g transform="translate(60,810) scale(1.92) translate(-630,-90)">
+  <rect x="630" y="90" width="500" height="281" rx="20" fill="#ffffff"/>
+  <circle cx="700" cy="230" r="28" fill="#e2e2e8"/>
+  <rect x="768" y="198" width="64" height="64" rx="18" fill="#d3d3dc"/>
+  <rect x="872" y="168" width="190" height="124" rx="28" fill="#ffffff" stroke="#dcdce4" stroke-width="2"/>
+  <rect x="900" y="196" width="100" height="10" rx="5" fill="#e2e2e8"/>
+  <rect x="900" y="218" width="134" height="10" rx="5" fill="#ececf1"/>
+  <circle cx="1032" cy="200" r="9" fill="#7c5cf0"/>
+  <rect x="900" y="250" width="70" height="22" rx="11" fill="#2b2b33"/>
+
+  </g>
+<text x="60" y="1406" font-size="38" font-weight="500" fill="#1d1d22">2  What Medra has</text>
+<text x="60" y="1450" font-size="26" font-weight="400" fill="#8a8a94">Motion graphics</text>
+<g transform="translate(60,1510) scale(1.92) translate(-1200,-90)">
+  <rect x="1200" y="90" width="500" height="281" rx="20" fill="#ffffff"/>
+  <rect x="1340" y="120" width="220" height="220" rx="46" fill="#c4b5fa" fill-opacity="0.2" stroke="#7c5cf0" stroke-width="3"/>
+  <g fill="#e2e2e8">
+    <rect x="1370" y="150" width="44" height="44" rx="12"/><rect x="1428" y="150" width="44" height="44" rx="12"/><rect x="1486" y="150" width="44" height="44" rx="12"/>
+    <rect x="1370" y="208" width="44" height="44" rx="12"/><rect x="1428" y="208" width="44" height="44" rx="12"/><rect x="1486" y="208" width="44" height="44" rx="12"/>
+    <rect x="1370" y="266" width="44" height="44" rx="12"/><rect x="1428" y="266" width="44" height="44" rx="12"/><rect x="1486" y="266" width="44" height="44" rx="12"/>
+  </g>
+
+  </g>
+<text x="60" y="2106" font-size="38" font-weight="500" fill="#1d1d22">3  In the system</text>
+<text x="60" y="2150" font-size="26" font-weight="400" fill="#8a8a94">Not inside each app</text>
+<g transform="translate(60,2210) scale(1.92) translate(-1770,-90)">
+  <rect x="1770" y="90" width="500" height="281" rx="20" fill="#ffffff"/>
+  <g fill="#ececf1">
+    <rect x="1836" y="190" width="56" height="56" rx="16"/><rect x="1914" y="190" width="56" height="56" rx="16"/><rect x="1992" y="190" width="56" height="56" rx="16"/><rect x="2070" y="190" width="56" height="56" rx="16"/><rect x="2148" y="190" width="56" height="56" rx="16"/>
+  </g>
+  <g stroke="#55555f" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <circle cx="1864" cy="218" r="7"/>
+    <path d="M1864 204v-3M1864 235v-3M1850 218h-3M1881 218h-3M1854 208l-2-2M1876 230l2 2M1854 228l-2 2M1876 206l2-2"/>
+    <rect x="1928" y="206" width="28" height="19" rx="4"/><path d="M1936 233h12"/>
+    <path d="M2008 232v-10M2020 232v-18M2032 232v-6"/>
+    <circle cx="2098" cy="215" r="8"/><path d="M2098 223v10"/>
+  </g>
+  <circle cx="2176" cy="218" r="11" fill="#55555f" mask="url(#moon)"/>
+  <line x1="1864" y1="288" x2="2176" y2="288" stroke="#7c5cf0" stroke-width="2"/>
+  <g fill="#7c5cf0">
+    <circle cx="1864" cy="288" r="5"/><circle cx="1942" cy="288" r="5"/><circle cx="2020" cy="288" r="5"/><circle cx="2098" cy="288" r="5"/><circle cx="2176" cy="288" r="5"/>
+  </g>
+
+  </g>
+<text x="60" y="2806" font-size="38" font-weight="500" fill="#1d1d22">4  A day</text>
+<text x="60" y="2850" font-size="26" font-weight="400" fill="#8a8a94">Quick glimpses</text>
+<g transform="translate(60,2910) scale(1.92) translate(-2340,-90)">
+  <rect x="2340" y="90" width="500" height="281" rx="20" fill="#17171c"/>
+  <text x="2590" y="214" font-size="28" font-weight="600" fill="#f4f4f6" text-anchor="middle">How should we</text>
+  <text x="2590" y="250" font-size="28" font-weight="600" fill="#f4f4f6" text-anchor="middle">relate to technology?</text>
+  <text x="2590" y="300" font-size="14" font-weight="400" fill="#8a8a94" text-anchor="middle">The exploration</text>
+
+  </g>
+<text x="60" y="3506" font-size="38" font-weight="500" fill="#1d1d22">5  The question</text>
+<text x="60" y="3550" font-size="26" font-weight="400" fill="#8a8a94">Then silence</text>
+</svg>

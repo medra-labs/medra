@@ -2,6 +2,8 @@
 
 An idea, not yet written or shot. The video carries the idea behind Medra: how we should relate to technology. It is not a tour of what runs today.
 
+The explorations, a feature sheet made from the demo screens and the research notes are in `launch-video/`.
+
 ## Shape
 
 Decided by the author (2026-10-19).
