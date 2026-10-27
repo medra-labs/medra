@@ -440,7 +440,7 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 fields["shot"] = True
             line = said_line(settings, describe(args, language), language)
             drive.steps += 1
-            answer = await ask(KIND, {"action": action.value, "params": fields, "title": line, "detail": ""}, p.step_timeout_seconds)
+            answer = await ask(KIND, {"action": f"screen_{action.value}", "params": fields, "title": line, "detail": ""}, p.step_timeout_seconds)
             if answer is NOBODY:
                 return t["nobody"]
             if not isinstance(answer, dict):

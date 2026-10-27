@@ -216,7 +216,7 @@ def test_the_checker_stops_a_booking_with_the_wrong_date_before_it_is_sent(tmp_p
     # "Reservar" is a commit word: the checker read the person's request and the screen, and stopped it.
     assert len(prompts) == 1 and ASKED in prompts[0] and '"31/10/2026"' in prompts[0] and "tap element 4" in prompts[0]
     assert "the checker says Fecha is wrong" in tapped and "31/10/2026" in tapped and "Nothing was done" in tapped
-    assert [b["action"] for b in phone.sent] == ["read", "type"]  # the tap never reached the phone
+    assert [b["action"] for b in phone.sent] == ["screen_read", "screen_type"]  # the tap never reached the phone
     assert phone.sent[1]["params"] == {"screen_id": "s1", "index": 1, "text": "31/10/2026"}
     # The run has stopped: no screen tool works again in it.
     assert "has stopped" in after and len(phone.sent) == 2
@@ -234,7 +234,7 @@ def test_with_the_right_date_the_checker_lets_it_through_and_the_step_is_done_on
     _, _, tapped = results(s, who, [("screen_read", {}), ("screen_type", {"screen_id": "s1", "index": 1, "text": "30/10/2026"}), ("screen_tap", {"screen_id": "s2", "index": 4})], ASKED, checker)
     assert tapped.startswith('Done on the phone: tap element 4 "Reservar", and the screen shows it.')
     assert 'came: text "Reserva confirmada"' in tapped and 'went: ' in tapped and "Screen s3" in tapped
-    assert phone.sent[2] == {"action": "tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "detail": ""}
+    assert phone.sent[2] == {"action": "screen_tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "detail": ""}
 
 
 def test_a_checker_that_cannot_be_read_or_reached_stops_the_step(tmp_path, monkeypatch):
