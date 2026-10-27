@@ -503,4 +503,25 @@
     <string name="screen_run_all">See all (%1$d)</string>
     <string name="screen_run_fewer">See fewer</string>
     <string name="screen_run_shot">Screen after: %1$s</string>
+    <string name="open_apps">Open apps</string>
+    <string name="talk_to_medra">Talk to Medra</string>
+    <string name="home_agent_working">An agent is working</string>
+    <string name="home_agent_waiting">An agent is waiting for you</string>
+    <string name="teach_hold_home">Hold to talk to Medra</string>
+    <string name="open_apps_none">Nothing is open</string>
+    <string name="open_apps_allow_recent">Show the phone\'s recent apps</string>
+    <string name="open_apps_clear">Close all</string>
+    <string name="explain">Explain</string>
+    <string name="ask_medra">Ask Medra</string>
+    <string name="select_all">Select all</string>
+    <string name="share">Share</string>
+    <string name="listen">Listen</string>
+    <string name="remind">Remind me</string>
+    <string name="save_text">Save</string>
+    <string name="remind_message">Remind me about this: «%1$s»</string>
+    <string name="save_message">Save this in my notes: «%1$s»</string>
+    <string name="ask_with_quote">«%1$s»\n\n%2$s</string>
+    <string name="glance_more">See more</string>
+    <string name="glance_less">See less</string>
+    <string name="models_role_explainer">Explaining a selection</string>
 </resources>

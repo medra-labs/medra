@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -15,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import dev.medra.app.ui.selection.LocalWordTap
+import dev.medra.app.ui.selection.wordTap
 import androidx.compose.ui.text.buildAnnotatedString
 import kotlin.math.max
 
@@ -55,11 +59,15 @@ internal class WordClock {
 @Composable
 fun WordsIn(text: String, style: TextStyle, modifier: Modifier = Modifier, animate: Boolean = true) {
   val motion = LocalMotion.current
-  if (!animate || motion.reduced) Text(text, modifier, style = style) else Arriving(text, style, modifier)
+  // Inside text that can be explained, a tap on a word opens its glance (ui/selection/MedraSelection.kt).
+  val tap = LocalWordTap.current
+  var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
+  val tapped = if (tap == null) modifier else modifier.wordTap(tap, text) { laid }
+  if (!animate || motion.reduced) Text(text, tapped, style = style, onTextLayout = { laid = it }) else Arriving(text, style, tapped) { laid = it }
 }
 
 @Composable
-private fun Arriving(text: String, style: TextStyle, modifier: Modifier) {
+private fun Arriving(text: String, style: TextStyle, modifier: Modifier, onLayout: (TextLayoutResult) -> Unit) {
   val motion = LocalMotion.current
   val fade = LocalConversationMotion.current.wordFadeMillis
   val clock = remember { WordClock() }
@@ -79,5 +87,5 @@ private fun Arriving(text: String, style: TextStyle, modifier: Modifier) {
       if (alpha < 1f) addStyle(SpanStyle(color = base.copy(alpha = base.alpha * alpha)), range.first, range.last + 1)
     }
   }
-  BasicText(shown, modifier, style = style.copy(color = base))
+  BasicText(shown, modifier, style = style.copy(color = base), onTextLayout = onLayout)
 }

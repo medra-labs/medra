@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,23 +74,33 @@ fun PageScreen(key: GeneratedPage, onBack: () -> Unit, onOpen: (GeneratedPage) -
     }
     Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Spacer(Modifier.height(4.dp))
-      val arriving = !state.cached
-      // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
-      val stale = if (state.working) state.stale else Stale()
-      if (state.before.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.before)) { WordsIn(state.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
-      state.screen.piece?.let { piece ->
-        // Inside a page a piece can still open a page, or ask the agent: the conversation gets that as its next message.
-        ProvideLive(state.screen.live) { ProvideSay({ said -> onAsk(said) }) { ProvideTap(viewModel::tap) { ScreenIn(piece, arriving, stagger, stale.pieces) } } }
-      }
-      if (state.after.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.after)) { WordsIn(state.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
-      // The line under what has arrived says what is still being written: the server's own status (a tool), or how many of
-      // the screen's pieces are on screen, so the page is seen to grow piece by piece.
-      if (state.working) {
-        val line = state.status ?: state.progress?.takeIf { it.shown < it.total }?.let { stringResource(R.string.page_writing_parts, it.shown + 1, it.total) } ?: stringResource(R.string.page_writing)
-        StatusText(line, working = true, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("page-status"))
-      }
-      FailureLine(if (state.failed) stringResource(R.string.page_failed) else null, state.working, canRetry = state.failed, onRetry = viewModel::retry)
+      PageContent(state, viewModel, stagger, onAsk)
       Box(Modifier.height(24.dp))
     }
   }
+}
+
+/**
+ * What a page shows as it is written: its words, its screen and the words after it, the line that says what is still being
+ * written, and the failure with its retry. The same for a page opened by a tap and for a glance at a selection
+ * (ui/selection/Glance.kt), so both read and draw an answer the same way the chat does.
+ */
+@Composable
+internal fun PageContent(state: PageState, viewModel: PageViewModel, stagger: Stagger, onAsk: (String) -> Unit) {
+  val arriving = !state.cached
+  // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
+  val stale = if (state.working) state.stale else Stale()
+  if (state.before.isNotEmpty()) dev.medra.app.ui.selection.MedraSelectable(state.before, Modifier.fixing(stale.before)) { WordsIn(state.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+  state.screen.piece?.let { piece ->
+    // Inside a page a piece can still open a page, or ask the agent: the conversation gets that as its next message.
+    ProvideLive(state.screen.live) { ProvideSay({ said -> onAsk(said) }) { ProvideTap(viewModel::tap) { ScreenIn(piece, arriving, stagger, stale.pieces) } } }
+  }
+  if (state.after.isNotEmpty()) dev.medra.app.ui.selection.MedraSelectable(state.after, Modifier.fixing(stale.after)) { WordsIn(state.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+  // The line under what has arrived says what is still being written: the server's own status (a tool), or how many of
+  // the screen's pieces are on screen, so the page is seen to grow piece by piece.
+  if (state.working) {
+    val line = state.status ?: state.progress?.takeIf { it.shown < it.total }?.let { stringResource(R.string.page_writing_parts, it.shown + 1, it.total) } ?: stringResource(R.string.page_writing)
+    StatusText(line, working = true, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("page-status"))
+  }
+  FailureLine(if (state.failed) stringResource(R.string.page_failed) else null, state.working, canRetry = state.failed, onRetry = viewModel::retry)
 }

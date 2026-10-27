@@ -45,10 +45,11 @@ class HomeLayoutTest {
   fun `the first run puts Medra's blocks on the first page and the apps after them`() {
     val l = firstRun(apps(6), HomeSettings(dockSize = 4))
     val first = l.pages.first().items
-    assertEquals(listOf(BlockKind.Greeting, BlockKind.Ask, BlockKind.DayCard, BlockKind.Agents, BlockKind.Away, BlockKind.Recent), first.map { (it.item as HomeItem.Block).kind })
-    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 2, 0, 4, 1), first[2])
-    // The first page is full, so the apps after the dock start the second one.
-    assertEquals(listOf("pkg.5", "pkg.6"), l.pages[1].items.map { it.id })
+    // No Ask bar: Medra's field opens by holding Home.
+    assertEquals(listOf(BlockKind.Greeting, BlockKind.DayCard, BlockKind.Agents, BlockKind.Away, BlockKind.Recent), first.filter { it.item is HomeItem.Block }.map { (it.item as HomeItem.Block).kind })
+    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 1, 0, 4, 1), first[1])
+    // The apps after the dock take the row the blocks leave.
+    assertEquals(listOf("pkg.5", "pkg.6"), first.filter { it.item !is HomeItem.Block }.map { it.id })
   }
 
   @Test

@@ -39,14 +39,17 @@ data class HomeSettings(
   val largeIconSizeDp: Int = 64,
   /** The tallest a row of cells gets, in dp; a short screen makes it shorter, never taller. */
   val rowHeightDp: Int = 128,
-  /** What the first page holds the first time (and after the first version's layout is brought over), cell by cell. */
+  /**
+   * What the first page holds the first time (and after the first version's layout is brought over), cell by cell. The Ask
+   * bar is not among them: Medra's field opens by holding Home (docs/DECISIONS.md, "The bottom of the home is a dock and
+   * three buttons"), and the block stays in Add for whoever wants it.
+   */
   val firstPage: List<BlockPlacement> = listOf(
     BlockPlacement(BlockKind.Greeting, 0, 0, 4, 1),
-    BlockPlacement(BlockKind.Ask, 1, 0, 4, 1),
-    BlockPlacement(BlockKind.DayCard, 2, 0, 4, 1),
-    BlockPlacement(BlockKind.Agents, 3, 0, 4, 1),
-    BlockPlacement(BlockKind.Away, 4, 0, 4, 1),
-    BlockPlacement(BlockKind.Recent, 5, 0, 4, 1),
+    BlockPlacement(BlockKind.DayCard, 1, 0, 4, 1),
+    BlockPlacement(BlockKind.Agents, 2, 0, 4, 1),
+    BlockPlacement(BlockKind.Away, 3, 0, 4, 1),
+    BlockPlacement(BlockKind.Recent, 4, 0, 4, 1),
   ),
   /**
    * The size a block takes when it is added from the Add sheet. The day card takes one row: a day's card is usually a few
@@ -113,6 +116,8 @@ data class HomeSettings(
   val drawer: DrawerSettings = DrawerSettings(),
   /** The system's own navigation bar is replaced by Medra's while Medra is in front. */
   val bar: BarSettings = BarSettings(),
+  /** Open apps, from the bar's first button. */
+  val openApps: OpenAppsSettings = OpenAppsSettings(),
   /** Widgets, on this home and on any other launcher. */
   val widgets: WidgetSettings = WidgetSettings(),
 ) {
@@ -153,24 +158,68 @@ data class DrawerSettings(
   val scrim: Float = 0.32f,
 )
 
-/** The buttons Medra's own bottom bar can hold. Conversations, Agents and Settings are the first level of Medra's own places. */
-enum class BarButton { Back, Home, AllApps, Conversations, Agents, Settings }
+
+/**
+ * The buttons Medra's own bottom bar can hold. Open apps, Home and Back are the three of the bar (docs/DECISIONS.md, "The
+ * bottom of the home is a dock and three buttons"); All apps, Conversations, Agents and Settings can be put back by the person.
+ */
+enum class BarButton { OpenApps, Back, Home, AllApps, Conversations, Agents, Settings }
 
 /**
  * Medra's bottom bar, which takes the place of the system navigation bar while Medra is in front (the system's comes back
- * for a moment with a swipe from the edge). There is no recents button: an app cannot open the recents screen without an
- * accessibility service.
+ * for a moment with a swipe from the edge). Open apps is Medra's own view of what is open: an app cannot open the system's
+ * recents screen without an accessibility service.
  */
 data class BarSettings(
   val enabled: Boolean = true,
   /**
-   * In order, left to right, as Samsung's own bar: back on the right, Home in the centre (docs/DECISIONS.md, "The bottom
-   * bar and the settings pages"). Conversations and Agents sit beside Home, so they can be reached from anywhere even when
-   * their blocks are off the home, and Settings is always one tap away. All apps is not here by default: the drawer opens
-   * with a swipe up on the home, and the dock holds its button whenever the bar does not.
+   * In order, left to right, as a Samsung S21's three buttons: open apps, home, back (docs/DECISIONS.md, "The bottom of the
+   * home is a dock and three buttons"). Conversations and Agents are blocks on the home, the drawer opens with a swipe up on
+   * the home, and Ajustes is in the home's menu and in Customize.
    */
-  val buttons: List<BarButton> = listOf(BarButton.Conversations, BarButton.Agents, BarButton.Home, BarButton.Settings, BarButton.Back),
+  val buttons: List<BarButton> = listOf(BarButton.OpenApps, BarButton.Home, BarButton.Back),
   val heightDp: Int = 48,
   /** Hide the bar while the keyboard is up. */
   val hideWithKeyboard: Boolean = true,
+  /** How long Home is held before it opens Medra's field with the microphone. */
+  val holdHomeMillis: Int = 450,
+  /** How far, in dp, a finger slides up from Home before it opens the field. */
+  val swipeUpDp: Int = 30,
+  /** How much Home grows while it is held, so the person sees the hold is counted (1 is no growth). */
+  val holdScale: Float = 1.18f,
+  /** Show once, the first time, a quiet line over Home that says holding it talks to Medra; then never again. */
+  val teachHold: Boolean = true,
+  /** How long that line stays before it goes by itself. */
+  val teachHoldMillis: Int = 6000,
+  /** One turn of the dot round Home while an agent works. */
+  val workSpinMillis: Int = 1600,
+  /** One hop of Home while an agent waits for the person, and how high it hops. */
+  val waitHopMillis: Int = 1800,
+  val waitHopDp: Float = 4f,
+)
+
+/**
+ * Open apps: cards you swipe sideways, as a Samsung S21's recents, with the phone's recent apps and what is open inside Medra
+ * (its apps, conversations, an agent at work), each as a card of its own (docs/DECISIONS.md).
+ */
+data class OpenAppsSettings(
+  /** How far back, in hours, the phone's own apps count as recent. Reading them needs usage access. */
+  val lookBackHours: Int = 24,
+  /** The most of the phone's apps shown. */
+  val maxPhoneApps: Int = 8,
+  /** The most conversations shown: the ones opened in this session first, then the latest ones changed within [recentMinutes]. */
+  val maxConversations: Int = 3,
+  val recentMinutes: Int = 120,
+  /** Whether Medra's own things (its apps, conversations, agents at work) are shown beside the phone's apps. */
+  val showMedra: Boolean = true,
+  /** The size of a card, in dp. */
+  val cardWidthDp: Int = 160,
+  val cardHeightDp: Int = 290,
+  /** How long a card takes to leave when it is swiped up or all are cleared, and the gap between one and the next. */
+  val dismissMillis: Int = 450,
+  val clearStaggerMillis: Int = 70,
+  /** How far, in dp, a card is pushed up before it leaves. */
+  val dismissDp: Int = 80,
+  /** How much of the surface's tone covers what is behind the cards (0 to 1). */
+  val veil: Float = 0.94f,
 )

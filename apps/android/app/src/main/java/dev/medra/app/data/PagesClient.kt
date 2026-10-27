@@ -51,6 +51,22 @@ class PagesClient(private val connection: Connection = Connection.shared(), priv
     return stream(AssistantClient.conversationPath(place.conversation, "/pages"), "POST", body)
   }
 
+  /**
+   * A glance at [text] selected or tapped in Medra, read in its [context], or with [more] the fuller answer
+   * (services/src/medra/explain.py). It comes in the same events as a page.
+   */
+  fun explain(text: String, context: String?, more: Boolean = false): Flow<PageEvent> {
+    val body = JsonObject(
+      buildMap {
+        put("text", JsonPrimitive(text))
+        context?.let { put("context", JsonPrimitive(it)) }
+        put("depth", JsonPrimitive(if (more) "more" else "glance"))
+        put("locale", JsonPrimitive(java.util.Locale.getDefault().toLanguageTag()))
+      },
+    ).toString()
+    return stream("/explain", "POST", body)
+  }
+
   /** A page as the server keeps it, or as it is being written. */
   fun read(conversation: String, page: String): Flow<PageEvent> = stream(AssistantClient.conversationPath(conversation, "/pages/$page"), "GET", null)
 

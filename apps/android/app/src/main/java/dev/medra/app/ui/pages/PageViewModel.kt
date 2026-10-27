@@ -61,7 +61,13 @@ data class PageState(
  * written, with the same reader as the chat. A tap inside it on something that carries `@Open` asks for the next page
  * ([next]), and one that asks the agent goes back to the conversation as its next message ([asks]).
  */
-class PageViewModel(private val context: Context, private val key: GeneratedPage, private val client: PagesClient = PagesClient()) : ViewModel() {
+class PageViewModel(
+  private val context: Context,
+  private val key: GeneratedPage,
+  private val client: PagesClient = PagesClient(),
+  /** Where the text comes from when it is not a page of a conversation: a glance at a selection (ui/selection/Glance.kt). */
+  private val source: (() -> kotlinx.coroutines.flow.Flow<PageEvent>)? = null,
+) : ViewModel() {
   private val _state = MutableStateFlow(PageState(key.title))
   val state: StateFlow<PageState> = _state
 
@@ -101,7 +107,7 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
     reading = viewModelScope.launch {
       val started = SystemClock.elapsedRealtime()
       var firstPiece = -1L
-      val events = key.page?.let { client.read(key.conversation, it) }
+      val events = source?.invoke() ?: key.page?.let { client.read(key.conversation, it) }
         ?: client.open(PagePlace(key.conversation, key.turn, key.parent), PageAsk(key.title, key.what, PagesClient.contextOf(key.context)), key.agent)
       var ended = false
       events.collect { event ->
@@ -167,6 +173,8 @@ class PageViewModel(private val context: Context, private val key: GeneratedPage
 
   /** A tap inside this page on something that carries `@Open`: the next page, opened from this one. */
   private fun openNext(ask: PageAsk) {
+    // A glance belongs to no conversation, so it has no pages to open from it.
+    if (source != null) return
     val id = _state.value.id ?: return
     if (_state.value.working) return
     _next.tryEmit(GeneratedPage(key.conversation, key.turn, ask.title, ask.what, PagesClient.contextText(ask.context), parent = id, agent = key.agent))

@@ -21,6 +21,12 @@ sealed interface WidgetLaunch {
   /** Ajustes, for the Settings button of Medra's bar inside an app's own task (medra://settings). */
   data object Settings : WidgetLaunch
 
+  /** Open apps, for the first button of Medra's bar inside an app's own task (medra://open-apps). */
+  data object OpenApps : WidgetLaunch
+
+  /** Medra's field with the microphone, for holding Home inside an app's own task (medra://talk). */
+  data object Talk : WidgetLaunch
+
   /** Connections, where the page after a connector's sign-in sends the phone back (medra://connections). */
   data object Connections : WidgetLaunch
 
@@ -48,6 +54,8 @@ fun parseLaunch(link: String?): WidgetLaunch? {
     "agents" -> WidgetLaunch.Agents
     "settings" -> WidgetLaunch.Settings
     "connections" -> WidgetLaunch.Connections
+    "open-apps" -> WidgetLaunch.OpenApps
+    "talk" -> WidgetLaunch.Talk
     "pair" -> dev.medra.app.data.Pairing.invite(link)?.let { WidgetLaunch.Pair(it) }
     "app" -> uri.rawPath?.trim('/')?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf(::validAppId)?.let { WidgetLaunch.App(it) }
     else -> null
