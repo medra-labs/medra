@@ -52,8 +52,8 @@ program, the JavaScript number and equality rules, the message markers, and 3,00
 
 ## What is not here yet
 
-- The system prompt. It is generated from a LibrarySpec, and the generator lives in OpenUI's TypeScript. Medra
-  generates it once in the pnpm workspace and ships the text, so this module does not need to.
+- The system prompt. It is generated from a LibrarySpec, and the generator lives in OpenUI's TypeScript. The host
+  generates it once with that generator and ships the text, so this module does not need to.
 - `library.extend()`, MCP tool resolution, refresh timers on queries and the `__openui_*` fetch-state keys.
 - The error-list emission rules of section 8.3 (clear on stream start, emit only on change). They belong to the host
   that shows the errors, and `Rendered.errors` has what it needs.
@@ -70,3 +70,7 @@ this module follows the spec instead:
 - Errors are reported on every evaluated path, so a rule reached twice can list its error twice.
 - A text cut off mid-string keeps enum values only in the reference; here they are checked once the text is final.
 - A rule that refers to itself, with no `root`, is shown once rather than expanded one level.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The rest of the repository is under AGPL-3.0; this package has its own licence so it can be offered to OpenUI, which is MIT.
