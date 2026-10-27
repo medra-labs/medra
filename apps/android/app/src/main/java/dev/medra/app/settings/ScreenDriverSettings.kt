@@ -41,6 +41,10 @@ data class ScreenDriverSettings(
   val shizukuDownloadUrl: String = "https://shizuku.rikka.app/download/",
   /** How long Parar refuses screen steps of the run it stopped when the run's end never reaches the phone, in milliseconds. */
   val haltMillis: Long = 60_000,
+  /** Medra's own package: a copy adds a suffix (`.q`). Its screen is where a run starts, never the app a run is named by. */
+  val ownPackage: String = "dev.medra.app",
+  /** System screens that pass over the app for a moment (the notification shade): never the app a run is named by. */
+  val passingPackages: List<String> = listOf("com.android.systemui"),
   /** How many steps of a run on the screen its block in the conversation shows before "Ver todo": the latest ones. */
   val runStepsShown: Int = 4,
   /** The width of a step's thumbnail in that block, in dp; its height follows the screen's shape. */

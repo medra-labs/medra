@@ -35,6 +35,13 @@ data class Driving(val conversation: String, val agent: String, val pkg: String?
 /** Whether [action] is a step on the screen (a read, a tap...) rather than an intent or a capability. */
 internal fun isScreenStep(kind: String): Boolean = ScreenKind.of(kind) != null
 
+/**
+ * Whether the app in front ([pkg]) is the app a run is using, to name it by: not Medra itself, where a run starts, nor a
+ * system screen passing over the app, such as the shade the person pulls down to see the run.
+ */
+fun namesRun(pkg: String?, settings: ScreenDriverSettings = ScreenDriverSettings()): Boolean =
+  !pkg.isNullOrBlank() && pkg != settings.ownPackage && !pkg.startsWith(settings.ownPackage + ".") && pkg !in settings.passingPackages
+
 /** The package of the screen an answer to a screen step carries, or null. */
 internal fun screenPackage(answer: JsonObject?): String? =
   ((answer?.get("screen") as? JsonObject)?.get("package") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -44,12 +51,12 @@ internal fun screenPackage(answer: JsonObject?): String? =
  * names the app in front, and the run's end, or its stop on the screen, ends it. Events of another conversation leave a
  * drive of its own alone.
  */
-internal fun drivingAfter(current: Driving?, conversation: String, agent: String, event: AssistantEvent): Driving? {
+internal fun drivingAfter(current: Driving?, conversation: String, agent: String, event: AssistantEvent, settings: ScreenDriverSettings = ScreenDriverSettings()): Driving? {
   val mine = current?.takeIf { it.conversation == conversation }
   return when (event) {
     is AssistantEvent.Ask -> (event.card as? AskCard.Phone)?.action?.takeIf { isScreenStep(it.kind) }
       ?.let { Driving(conversation, agent, mine?.pkg, it.line.ifBlank { it.title }) } ?: current
-    is AssistantEvent.Answered -> if (mine == null) current else screenPackage(event.answer)?.let { mine.copy(pkg = it) } ?: mine
+    is AssistantEvent.Answered -> if (mine == null) current else screenPackage(event.answer)?.takeIf { namesRun(it, settings) }?.let { mine.copy(pkg = it) } ?: mine
     is AssistantEvent.Done, is AssistantEvent.Failed, AssistantEvent.Stopped, is AssistantEvent.ScreenStop -> if (mine != null) null else current
     else -> current
   }

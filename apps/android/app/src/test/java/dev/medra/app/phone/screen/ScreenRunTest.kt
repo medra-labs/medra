@@ -60,6 +60,9 @@ class ScreenRunTest {
     assertEquals("com.android.contacts", d!!.pkg)
     d = drivingAfter(d, "c1", "Medra", ask("a2", "screen_tap", "Pulsa «Crear contacto»"))
     assertEquals(Driving("c1", "Medra", "com.android.contacts", "Pulsa «Crear contacto»"), d)
+    // Medra itself or the shade over the app never names the run.
+    assertEquals(d, drivingAfter(d, "c1", "Medra", answered("x", pkg = "com.android.systemui")))
+    assertEquals(d, drivingAfter(d, "c1", "Medra", answered("x", pkg = "dev.medra.app.q")))
     // An intent or a status changes nothing; another conversation's events leave this drive alone.
     assertEquals(d, drivingAfter(d, "c1", "Medra", ask("a3", "alarm", "Alarma")))
     assertEquals(d, drivingAfter(d, "c1", "Medra", AssistantEvent.Status("x")))
@@ -100,6 +103,34 @@ class ScreenRunTest {
     val plain = turnAfter(ChatTurn("hola"), AssistantEvent.Stopped)
     assertNull(screenRunOf(plain))
     assertNull(plain.screenStop)
+  }
+
+  @Test
+  fun aRunStoppedAtAnAppItMayNotUseIsNamedByTheAppItWasUsing() {
+    val run = turnOf(ask("a1", "screen_read", "Mira la pantalla"), answered("a1"), ask("a2", "screen_tap", "Pulsa «Añadir»"), answered("a2", pkg = "com.google.android.permissioncontroller"))
+    val stopped = turnAfter(run, AssistantEvent.ScreenStop("not_granted", "com.google.android.permissioncontroller"))
+    assertEquals("com.android.contacts", screenRunOf(stopped)!!.pkg)
+    // Stopped at the first screen there is no app of its own to name it by.
+    val first = turnAfter(turnOf(ask("a1", "screen_read", "Mira"), answered("a1", pkg = "com.whatsapp")), AssistantEvent.ScreenStop("not_granted", "com.whatsapp"))
+    assertNull(screenRunOf(first)!!.pkg)
+  }
+
+  @Test
+  fun onlyTheAppInUseNamesARun() {
+    for ((pkg, names) in listOf("com.android.contacts" to true, "dev.medra.app" to false, "dev.medra.app.q" to false, "dev.medra.application" to true, "com.android.systemui" to false, "" to false, null to false)) {
+      assertEquals(pkg.toString(), names, namesRun(pkg))
+    }
+    val shaded = turnAfter(turnOf(ask("a1", "screen_read", "Mira"), answered("a1"), ask("a2", "screen_read", "Mira")), answered("a2", pkg = "com.android.systemui"))
+    assertEquals("com.android.contacts", screenRunOf(shaded)!!.pkg)
+  }
+
+  @Test
+  fun aFieldThatFormatsWhatWasTypedStillShowsIt() {
+    assertTrue(HostScreenDriver.sameTyped("600 12 34 56", "600123456"))
+    assertTrue(HostScreenDriver.sameTyped("+34 600 123 456", "600123456"))
+    assertTrue(HostScreenDriver.sameTyped("Prueba Medra", "prueba medra"))
+    assertFalse(HostScreenDriver.sameTyped("600 12 34", "600123456"))
+    assertFalse(HostScreenDriver.sameTyped("", "600123456"))
   }
 
   @Test

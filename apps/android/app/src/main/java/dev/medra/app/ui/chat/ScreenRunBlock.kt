@@ -46,6 +46,7 @@ import dev.medra.app.data.CardAnswer
 import dev.medra.app.phone.screen.SCREEN_STOPPED
 import dev.medra.app.phone.screen.ScreenRuns
 import dev.medra.app.phone.screen.isScreenStep
+import dev.medra.app.phone.screen.namesRun
 import dev.medra.app.phone.screen.screenPackage
 import dev.medra.app.settings.ScreenDriverSettings
 import dev.medra.app.ui.actions.StatusText
@@ -73,6 +74,9 @@ sealed interface ScreenRunEnd {
 /** A run on the screen as its block shows it: its steps, the app last in front, and how it ended. */
 data class ScreenRunView(val steps: List<ScreenStepView>, val pkg: String?, val end: ScreenRunEnd)
 
+/** The stops that name the app that came up, which the run may not use. */
+private val APP_STOPS = setOf("not_granted", "never", "excluded")
+
 /** The turn's run on the screen, or null when its agent did not use the screen. */
 internal fun screenRunOf(turn: ChatTurn): ScreenRunView? {
   val exchanges = screenSteps(turn)
@@ -82,8 +86,10 @@ internal fun screenRunOf(turn: ChatTurn): ScreenRunView? {
     val result = (e.answer as? CardAnswer.Phone)?.result
     ScreenStepView(e.id, action.line.ifBlank { action.title }, result?.shot, failed = (result != null && !result.done) || (result == null && !e.pending), working = e.pending && turn.working)
   }
-  val pkg = exchanges.asReversed().firstNotNullOfOrNull { e -> (e.answer as? CardAnswer.Phone)?.result?.screen?.let { screenPackage(JsonObject(mapOf("screen" to it))) } }
-    ?: turn.screenStop?.pkg
+  // The block is named by the app the run used: an app it was stopped at for not being its own is said in the end line instead.
+  val stoppedAt = turn.screenStop?.takeIf { it.why in APP_STOPS }?.pkg
+  val pkg = exchanges.asReversed().mapNotNull { e -> (e.answer as? CardAnswer.Phone)?.result?.screen?.let { screenPackage(JsonObject(mapOf("screen" to it))) } }
+    .firstOrNull { it != stoppedAt && namesRun(it) } ?: turn.screenStop?.pkg?.takeIf { it != stoppedAt && namesRun(it) }
   val end = when {
     turn.screenStop != null -> ScreenRunEnd.Stopped(turn.screenStop)
     turn.working -> ScreenRunEnd.Working
@@ -98,7 +104,10 @@ internal fun stepsShown(steps: List<ScreenStepView>, shown: Int, all: Boolean): 
   if (all) steps else steps.takeLast(shown.coerceAtLeast(1))
 
 @Composable
-private fun endWords(end: ScreenRunEnd, app: String): String? = when (end) {
+private fun endWords(end: ScreenRunEnd, app: String): String? = endWordsOf(end, end.let { (it as? ScreenRunEnd.Stopped)?.stop?.pkg }?.let { ScreenRuns.appName(LocalContext.current, it) ?: it } ?: app)
+
+@Composable
+private fun endWordsOf(end: ScreenRunEnd, app: String): String? = when (end) {
   ScreenRunEnd.Working -> null
   ScreenRunEnd.Finished -> stringResource(R.string.screen_run_done)
   ScreenRunEnd.Unfinished -> stringResource(R.string.screen_run_unfinished)
