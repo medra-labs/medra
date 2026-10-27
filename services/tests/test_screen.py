@@ -234,7 +234,8 @@ def test_with_the_right_date_the_checker_lets_it_through_and_the_step_is_done_on
     _, _, tapped = results(s, who, [("screen_read", {}), ("screen_type", {"screen_id": "s1", "index": 1, "text": "30/10/2026"}), ("screen_tap", {"screen_id": "s2", "index": 4})], ASKED, checker)
     assert tapped.startswith('Done on the phone: tap element 4 "Reservar", and the screen shows it.')
     assert 'came: text "Reserva confirmada"' in tapped and 'went: ' in tapped and "Screen s3" in tapped
-    assert phone.sent[2] == {"action": "screen_tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "detail": ""}
+    assert phone.sent[2] == {"action": "screen_tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "line": "Pulsa «Reservar»", "detail": ""}
+    assert [b["line"] for b in phone.sent[:2]] == ["Mira la pantalla", "Escribe «30/10/2026»"]
 
 
 def test_a_checker_that_cannot_be_read_or_reached_stops_the_step(tmp_path, monkeypatch):
@@ -288,6 +289,61 @@ def test_steps_need_a_read_of_the_same_screen_and_a_run_has_its_steps(tmp_path, 
     assert "Call screen_read first" in told[1]
     assert told[2].startswith("Done on the phone: typed")
     assert "used its 2 steps" in told[3] and len(phone.sent) == 2
+
+
+class Recorded:
+    """The events a run on the screen puts in the log besides its steps."""
+
+    def __init__(self, monkeypatch):
+        self.events: list[tuple[str, dict]] = []
+
+        async def record(type_, data):
+            self.events.append((type_, data))
+            return True
+
+        monkeypatch.setattr(screen, "record", record)
+
+
+@pytest.mark.parametrize(
+    ("case", "stop"),
+    [
+        ("checker", {"why": "checker", "package": APP, "field": "Fecha"}),
+        ("not_granted", {"why": "not_granted", "package": "com.whatsapp"}),
+        ("never", {"why": "never", "package": "com.whatsapp"}),
+        ("excluded", {"why": "excluded", "package": "com.whatsapp"}),
+        ("steps", {"why": "steps", "package": APP}),
+    ],
+)
+def test_a_run_that_stops_on_its_own_tells_the_phone_why_once(tmp_path, monkeypatch, case, stop):
+    log = Recorded(monkeypatch)
+    s = on(tmp_path, confirm_commits="follow", excluded_packages=["com.whatsapp"] if case == "excluded" else [], max_steps=1 if case == "steps" else 40)
+    grants = [(screen.key(APP), Permission.ALLOW)] + ([("screen:com.whatsapp", Permission.DENY)] if case == "never" else [])
+    if case == "checker":
+        monkeypatch.setattr(screen, "ask", Phone(shown("date_typed")))
+        calls = [("screen_read", {}), ("screen_tap", {"screen_id": "s2", "index": 4}), ("screen_read", {})]
+        checker = lambda prompt: _said('{"verdict": "stop", "field": "Fecha", "why": "wrong day"}')  # noqa: E731
+    elif case == "steps":
+        monkeypatch.setattr(screen, "ask", Phone(shown("form")))
+        calls, checker = [("screen_read", {}), ("screen_read", {}), ("screen_read", {})], None
+    else:
+        monkeypatch.setattr(screen, "ask", Phone(shown("chat")))
+        calls, checker = [("screen_read", {}), ("screen_read", {})], None
+    results(s, agent(*grants), calls, ASKED, checker)
+    assert log.events == [("screen_stop", stop)]
+
+
+def test_a_run_that_goes_well_says_no_stop(tmp_path, monkeypatch):
+    log = Recorded(monkeypatch)
+    monkeypatch.setattr(screen, "ask", Phone(shown("form"), shown("date_typed")))
+    results(on(tmp_path), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_type", {"screen_id": "s1", "index": 1, "text": "31/10/2026"})], "Reserva")
+    assert log.events == []
+
+
+def test_a_step_line_the_person_rewrote_with_a_blank_it_does_not_have_still_shows():
+    s = on(step_lines={"tap": {"es": "Pulsa {nada}"}})
+    assert screen.short_line(s, Action.TAP, screen.Said("screen_tap", {"element": "OK"}), "es") == "Pulsa {nada}"
+    assert screen.short_line(Settings(), Action.SWIPE, screen.Said("screen_swipe", {"direction": "hacia arriba"}), "es") == "Desliza hacia arriba"
+    assert set(Settings().phone_control.step_lines) == {a.value for a in Action}
 
 
 def test_phone_answers_that_are_not_a_screen(tmp_path, monkeypatch):

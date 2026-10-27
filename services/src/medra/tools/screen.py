@@ -21,6 +21,12 @@ first goes to a separate model, the `checker` role, with what the person asked a
 and the agent tells the person why. With `phone_control.confirm_commits: ask` such a step also asks the person, even in an
 app on Siempre. After every step the agent is told what changed between the screen before and the fresh one, and a step
 is reported done only when the change shows.
+
+What the person sees of a run (batch 4): each step's `ask` also carries `line`, the step in a few words without the app
+(`phone_control.step_lines`), for the phone's block in the conversation and its notification, and the answer's `shot`
+gives the block its thumbnail. When the run on the screen stops on its own (the checker, an app it may not use, its steps
+used up) a `screen_stop` event says why, as a code the phone words: `{why: checker|not_granted|excluded|never|steps,
+package?, field?}`. The person's own Parar stops the whole run (POST /conversations/{id}/stop).
 """
 
 import json
@@ -32,7 +38,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, NamedTuple
 
-from medra.harness.asking import NOBODY, ask, where_run
+from medra.harness.asking import NOBODY, ask, record, where_run
 from medra.harness.manifest import Effect, Permission, Runs
 from medra.settings import Settings
 from medra.tools.phone import KIND, said_line
@@ -267,6 +273,20 @@ def step_words(action: Action, args: dict[str, Any], element: Element | None) ->
     return "go back" if action is Action.BACK else "read the screen"
 
 
+def short_line(settings: Settings, action: Action, said: Said, language: str | None) -> str:
+    """The step in a few words without the app, for the person's block and notification: «Pulsa «Guardar»»."""
+    words = in_language(settings.phone_control.step_lines.get(action.value) or {}, language) or action.value
+    try:
+        return words.format(**{k: str(v) for k, v in said.fields.items()})
+    except (KeyError, IndexError, ValueError):  # a line the person rewrote with a blank this step does not fill
+        return words
+
+
+async def stop_said(why: str, **fields: Any) -> None:
+    """Tells the person's phone why the run on the screen stopped on its own (`screen_stop`), as a code it words."""
+    await record("screen_stop", {"why": why, **{k: v for k, v in fields.items() if v}})
+
+
 # Sends the checker's prompt to the `checker` role's model and gives back all it said.
 Checker = Callable[[str], Awaitable[str]]
 
@@ -419,6 +439,7 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 return t["stopped"].format(why=drive.stopped)
             if drive.steps >= p.max_steps:
                 drive.stopped = t["steps"].format(steps=p.max_steps)
+                await stop_said("steps", package=drive.screen.package if drive.screen else None)
                 return drive.stopped
             before = drive.screen
             fields: dict[str, Any] = {}
@@ -441,12 +462,14 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 checked = await check_step(settings, checker, calling.request if calling else "", before, step)
                 if not checked.ok:
                     drive.stopped = t["checker_stop"].format(step=step, field=checked.field or "something", why=checked.why or "the checker gave no reason")
+                    await stop_said("checker", package=before.package, field=checked.field)
                     return drive.stopped
             if p.shot_every_step:
                 fields["shot"] = True
-            line = said_line(settings, describe(args, language), language)
+            phrase = describe(args, language)
+            line = said_line(settings, phrase, language)
             drive.steps += 1
-            answer = await ask(KIND, {"action": f"screen_{action.value}", "params": fields, "title": line, "detail": ""}, p.step_timeout_seconds)
+            answer = await ask(KIND, {"action": f"screen_{action.value}", "params": fields, "title": line, "line": short_line(settings, action, phrase, language), "detail": ""}, p.step_timeout_seconds)
             if answer is NOBODY:
                 return t["nobody"]
             if not isinstance(answer, dict):
@@ -460,6 +483,7 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 drive.screen = None
                 said = {Why.NOT_GRANTED: "not_granted", Why.EXCLUDED: "excluded", Why.NEVER: "never"}.get(allowed.why)
                 drive.stopped = t[said].format(package=fresh.package, agent=name) if said else t["stopped"].format(why=allowed.why.value + ".")
+                await stop_said(said or allowed.why.value, package=fresh.package)
                 return drive.stopped
             drive.screen = fresh
             changed = changes(settings, before, fresh)

@@ -2335,6 +2335,16 @@ class PhoneControl(Strict):
         },
         description="The directions a swipe can take, with how the question says each, by language.",
     )
+    step_lines: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "read": {"en": "Looks at the screen", "es": "Mira la pantalla"},
+            "tap": {"en": "Taps “{element}”", "es": "Pulsa «{element}»"},
+            "type": {"en": "Writes “{text}”", "es": "Escribe «{text}»"},
+            "swipe": {"en": "Swipes {direction}", "es": "Desliza {direction}"},
+            "back": {"en": "Goes back", "es": "Vuelve atrás"},
+        },
+        description="Each step on the screen in a few words without the app, by step and language, as the person's phone lists it under the run and in its notification. {element}, {text} and {direction} are filled in.",
+    )
     told: dict[str, str] = Field(
         default_factory=lambda: {
             "screen": "Screen {id} in {package} ({count} elements{more}). One line each: index, role, text, then hint and state.\n{elements}",
