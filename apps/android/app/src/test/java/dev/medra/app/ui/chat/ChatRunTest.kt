@@ -296,6 +296,29 @@ class ChatRunTest {
   }
 
   @Test
+  fun theChatOverTheScreenStreamsItsAnswerAndExpandsIntoTheSameConversation() {
+    val (_, chat) = open(null)
+    var expanded: String? = "none"
+    rule.mainClock.autoAdvance = false
+    rule.setContent { androidx.compose.material3.MaterialTheme { ChatPanel(chat, "Medra", onClose = {}, onExpand = { expanded = chat.conversation }, quote = "fotosíntesis", quoteFormat = "«%1\$s»\n\n%2\$s") } }
+    rule.mainClock.advanceTimeBy(1_000)
+    // Before anything is said the quote waits above the field, and expanding opens a new conversation.
+    rule.onNodeWithText("fotosíntesis").assertExists()
+    rule.onNodeWithContentDescription("Open full screen").assertExists()
+    chat.say("«fotosíntesis»\n\n¿qué es?")
+    until("the message in the log") { synchronized(log) { log.isNotEmpty() } }
+    event("done", "Es cómo las plantas hacen su alimento con la luz.")
+    until("the answer") { chat.turns.value.lastOrNull()?.complete == true }
+    rule.mainClock.advanceTimeBy(2_000)
+    rule.onNodeWithText("Es cómo las plantas hacen su alimento con la luz.", substring = true).assertExists()
+    // The quote went with the first message.
+    assertTrue(chat.turns.value.first().said.startsWith("«fotosíntesis»"))
+    rule.onNodeWithContentDescription("Open full screen").performClick()
+    org.junit.Assert.assertNotNull(chat.conversation)
+    assertEquals(chat.conversation, expanded)
+  }
+
+  @Test
   fun aTurnGoesOnWhileTheConversationIsClosedAndIsThereWhenItOpens() {
     val (screen, first) = open(null)
     assertTrue(first.send("¿qué notas tengo?"))

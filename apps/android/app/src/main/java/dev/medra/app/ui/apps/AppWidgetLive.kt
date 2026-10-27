@@ -18,6 +18,24 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.medra.app.settings.WidgetSettings
+import dev.medra.app.settings.WidgetLoading
+import dev.medra.app.ui.feedback.Skeleton
+import dev.medra.app.ui.home.ScreenPictures
+import dev.medra.app.ui.home.findActivity
+import dev.medra.app.ui.motion.MedraEase
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import dev.medra.app.ui.chat.ScreenIn
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.Stagger
@@ -28,12 +46,29 @@ import dev.medra.app.ui.render.sandbox.backgroundOf
 import dev.medra.app.ui.render.sandbox.wholeScreenPart
 import kotlinx.coroutines.flow.filter
 
+/** What stands in the widget's place until its live drawing is there: its last picture, a soft skeleton, or the system's snapshot. */
+enum class WidgetStandIn { Picture, Skeleton, Snapshot }
+
+/**
+ * The one rule for a live widget's look while it loads (docs/DECISIONS.md, "Talking to Medra from anywhere stays on the
+ * screen"): a widget that has shown before ([hasPicture]) follows [WidgetSettings.updating], one that never has
+ * [WidgetSettings.firstLoad]; keeping the last picture with none kept is the skeleton.
+ */
+fun widgetStandIn(hasPicture: Boolean, settings: WidgetSettings): WidgetStandIn =
+  when (if (hasPicture) settings.updating else settings.firstLoad) {
+    WidgetLoading.KeepLast -> if (hasPicture) WidgetStandIn.Picture else WidgetStandIn.Skeleton
+    WidgetLoading.Skeleton -> WidgetStandIn.Skeleton
+    WidgetLoading.Snapshot -> WidgetStandIn.Snapshot
+  }
+
 /**
  * An app's widget on Medra's home, drawn live from its widget program by the same engine as the app's page: the same
  * view model reads and presses it, the same pieces and free-form parts draw it, so a widget can hold pictures, type and
  * taps as the app does. It fills the room the grid gives it ([key] tells one placed widget from another). A tap on
- * nothing that reacts opens the app, as the snapshot widget does. Until the app has been read, and when it has no widget
- * program, [fallback] draws the snapshot.
+ * nothing that reacts opens the app, as the snapshot widget does. While it is read, a quiet stand-in in its own shape
+ * holds its place ([widgetStandIn]): its last picture, kept from the window once it had settled, or a soft skeleton the
+ * first time; the live drawing comes into focus over it. [fallback] is the system's snapshot: for an app with no widget
+ * program, one that is gone, a first read that failed with nothing kept, and when the settings ask for it.
  */
 @Composable
 fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, fallback: @Composable () -> Unit) {
@@ -47,21 +82,62 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, fallback: 
     onStopOrDispose { }
   }
   LaunchedEffect(viewModel) { AppChanges.changes.filter { it.id == app }.collect { viewModel.load() } }
+  val pictureKey = "widget:$key"
+  LaunchedEffect(pictureKey) { ScreenPictures.load(context, listOf(pictureKey)) }
+  val pictures by ScreenPictures.shown.collectAsStateWithLifecycle()
+  val picture = pictures[pictureKey]
   val detail = state.detail
   val piece = state.screen?.piece
-  if (detail == null || piece == null || state.gone) {
+  val ready = detail != null && piece != null && !state.gone
+  val standIn = widgetStandIn(picture != null, settings)
+  val noProgram = detail != null && piece == null && !state.loading
+  if (!ready && (state.gone || noProgram || standIn == WidgetStandIn.Snapshot || (state.unreachable && picture == null))) {
     fallback()
     return
   }
+  val motion = LocalMotion.current
+  val shape = RoundedCornerShape(settings.cornerDp.dp)
+  val activity = context.findActivity()
+  var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+  // The live drawing shows once it has had a moment to paint, so a part's first frame never flashes.
+  var revealed by remember { mutableStateOf(false) }
+  LaunchedEffect(ready) {
+    if (!ready) { revealed = false; return@LaunchedEffect }
+    delay(if (motion.reduced) 0L else settings.revealAfterMillis.toLong())
+    revealed = true
+  }
+  // Settled, the widget's look is kept, so the next time it loads it is there at once.
+  LaunchedEffect(ready, piece, bounds?.size) {
+    val area = bounds ?: return@LaunchedEffect
+    if (!ready || activity == null) return@LaunchedEffect
+    delay(settings.pictureSettleMillis.toLong())
+    val rect = android.graphics.Rect(area.left.roundToInt(), area.top.roundToInt(), area.right.roundToInt(), area.bottom.roundToInt())
+    ScreenPictures.copy(activity, pictureKey, rect, 1f, 85)
+  }
+  Box(Modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).onGloballyPositioned { bounds = it.boundsInWindow() }) {
+    if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape)
+    val shown by animateFloatAsState(if (revealed) 0f else 1f, if (motion.reduced) snap() else tween(motion.openMillis, easing = MedraEase), label = "stand-in")
+    if (shown > 0f) {
+      Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.testTag("widget-stand-in")) {
+        val kept = picture
+        if (standIn == WidgetStandIn.Picture && kept != null) Image(kept, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Skeleton(Modifier.fillMaxSize(), shape = shape)
+      }
+    }
+  }
+}
+
+@Composable
+private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.app.data.MedraAppDetail, piece: dev.medra.app.contract.Piece, live: dev.medra.app.data.LiveHandle?, settings: WidgetSettings, shape: RoundedCornerShape) {
+  val context = LocalContext.current
   val host = remember(detail) { appSandboxHost(detail, viewModel) }
   val motion = LocalMotion.current
   val stagger = remember { Stagger(motion.staggerMillis) }
-  val shape = RoundedCornerShape(settings.cornerDp.dp)
   val open = { AppLaunch.open(context, app, reduced = motion.reduced) }
   val whole = wholeScreenPart(piece)
   val backdrop = backgroundOf(piece)
-  Box(Modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).pressTone(shape, onClick = open)) {
-    ProvideAppScreen(state.screen?.live, host, back = false, tap = viewModel::tap, hoisted = backdrop != null) {
+  Box(Modifier.fillMaxSize().pressTone(shape, onClick = open)) {
+    ProvideAppScreen(live, host, back = false, tap = viewModel::tap, hoisted = backdrop != null) {
       if (backdrop != null) SandboxBackdrop(backdrop)
       if (whole != null) {
         PieceSandbox(whole, fill = true, ownsGestures = false, onPlainTap = open)

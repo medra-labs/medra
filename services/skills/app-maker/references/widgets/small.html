@@ -6,8 +6,14 @@
   .fig { margin-top: auto; font-size: var(--t28); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .line { font-size: var(--t14); line-height: 1.3; color: var(--fg2); }
   /* Wider: the figure grows. Shorter than a small widget: the line goes, whole. */
-  @media (min-width: 300px) { .fig { font-size: 40px; } }
+  @media (min-width: {widget_wide}px) { .fig { font-size: 40px; } }
   @media (max-height: 150px) { .line { display: none; } }
+  /* One row (2 by 1, 4 by 1): the name and the figure side by side, one line. */
+  @media (max-height: {widget_short}px) {
+    .w { flex-direction: row; align-items: center; padding: 0 16px; gap: 10px; }
+    .name { flex: 1; min-width: 0; font-size: var(--t14); }
+    .fig { margin-top: 0; font-size: var(--t28); }
+  }
 </style>
 <div class="w">
   <div class="name" id="name"></div>

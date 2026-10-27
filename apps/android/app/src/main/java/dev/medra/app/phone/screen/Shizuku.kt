@@ -134,6 +134,10 @@ class ShizukuScreenHost(private val settings: ScreenDriverSettings = ScreenDrive
 
   override suspend fun setText(x: Int, y: Int, text: String): Result<Unit> = call({ it.setText(x, y, text) }) { }
 
+  /** The system's last picture of each of [packages]' recent task, by package (Open apps' cards). */
+  suspend fun taskShots(packages: List<String>, maxSide: Int, quality: Int): Result<Map<String, ByteArray>> =
+    call({ it.taskShots(packages.toTypedArray(), maxSide, quality) }) { b -> b.keySet().mapNotNull { k -> b.getByteArray(k)?.let { k to it } }.toMap() }
+
   override suspend fun shot(maxSide: Int, quality: Int): Result<ByteArray> =
     call({ it.shot(maxSide, quality) }) { it.getByteArray("jpeg") ?: error("no picture") }
 }

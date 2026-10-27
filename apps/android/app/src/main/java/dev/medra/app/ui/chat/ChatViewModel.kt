@@ -184,6 +184,8 @@ class ChatViewModel(
   appName: String? = null,
   /** A new conversation that keeps nothing (docs/DECISIONS.md, "Incognito conversations"). */
   incognito: Boolean = false,
+  /** What was asked and answered before the conversation, outside it (a glance at a selection): the model is shown it first. */
+  private val prior: Pair<String, String>? = null,
   /** Where an undoable change a tool made is offered with Undo (ui/actions/Removals.kt). */
   private val removals: Removals = Removals.shared,
   /** Reads and changes the person's notes, to take back a line a tool wrote. */
@@ -202,7 +204,7 @@ class ChatViewModel(
   private val actLater = LinkedHashMap<String, Pair<Int, AskCard.Phone>>()
   /** What came before the first exchange: the screen the assistant made on its own, as if it had been asked for. */
   private val background: List<Turn> =
-    about?.let { listOf(Turn("user", context.getString(R.string.day_card_prompt)), Turn("assistant", "```openui-lang\n$it\n```")) }.orEmpty()
+    prior?.let { listOf(Turn("user", it.first), Turn("assistant", it.second)) } ?: about?.let { listOf(Turn("user", context.getString(R.string.day_card_prompt)), Turn("assistant", "```openui-lang\n$it\n```")) }.orEmpty()
 
   private var id: String? = conversationId
 

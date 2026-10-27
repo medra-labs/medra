@@ -130,7 +130,28 @@ data class HomeSettings(
     is HomeItem.Widget, is HomeItem.Stack -> widgetRange
     else -> ItemSize(1, 1, 1, 1)
   }
+
+  /** The size [item] takes when the person asks for [w] by [h]: a widget or a stack goes through [widgetSpanFor]. */
+  fun fitSize(item: HomeItem, w: Int, h: Int): Pair<Int, Int> = when (item) {
+    is HomeItem.Widget, is HomeItem.Stack -> widgetSpanFor(w, h, widgets, appColumns).let { it.columns to it.rows }
+    else -> w to h
+  }
 }
+
+/**
+ * The one rule for a widget's size on Medra's home, whichever way it is resized (the handle, TalkBack, its menu): with
+ * free resize any number of cells is kept as asked; without it, the nearest of the offered sizes ([WidgetSettings.homeSizes])
+ * that fits [columns] across, by how many cells it is off, the bigger one when two are as near.
+ */
+fun widgetSpanFor(w: Int, h: Int, settings: WidgetSettings, columns: Int): WidgetSpan {
+  if (settings.freeResize) return WidgetSpan(w, h)
+  val offered = widgetSizeChoices(settings, columns)
+  // Halfway between two, the bigger one: the handle was taken that far.
+  return offered.minWithOrNull(compareBy<WidgetSpan>({ kotlin.math.abs(it.columns - w) + kotlin.math.abs(it.rows - h) }, { -(it.columns * it.rows) })) ?: WidgetSpan(w, h)
+}
+
+/** The sizes a widget's menu offers on a home of [columns] across: the settings' sizes that fit, in their order. */
+fun widgetSizeChoices(settings: WidgetSettings, columns: Int): List<WidgetSpan> = settings.homeSizes.filter { it.columns in 1..columns.coerceAtLeast(1) && it.rows >= 1 }.distinct()
 
 /** Where a block sits on the first page the first time, in cells. */
 data class BlockPlacement(val kind: BlockKind, val row: Int, val col: Int, val width: Int, val height: Int)
@@ -156,6 +177,8 @@ data class DrawerSettings(
   val pullSlopDp: Int = 12,
   /** How dark the home goes under a fully open drawer (0 to 1). */
   val scrim: Float = 0.32f,
+  /** The All apps button opens the drawer with its search focused and the keyboard up; the swipe up opens it to browse. */
+  val searchOnButton: Boolean = true,
 )
 
 
@@ -196,6 +219,13 @@ data class BarSettings(
   /** One hop of Home while an agent waits for the person, and how high it hops. */
   val waitHopMillis: Int = 1800,
   val waitHopDp: Float = 4f,
+  /**
+   * The chat that holding Home opens over the current screen (docs/DECISIONS.md, "Talking to Medra from anywhere stays on
+   * the screen"): the most of the screen's height it takes, so what is behind stays in sight.
+   */
+  val talkHeightShare: Float = 0.62f,
+  /** Opened again within this many minutes, the chat over the screen goes on with the same conversation; later it starts a new one. */
+  val talkKeepMinutes: Int = 10,
 )
 
 /**
@@ -222,4 +252,12 @@ data class OpenAppsSettings(
   val dismissDp: Int = 80,
   /** How much of the surface's tone covers what is behind the cards (0 to 1). */
   val veil: Float = 0.94f,
+  /** A card shows a picture of its last screen, as a Samsung's recents do; off, the app's icon. */
+  val previews: Boolean = true,
+  /** The picture of a Medra screen is kept at this share of the screen's size, so it stays light in memory and on disk. */
+  val previewScale: Float = 0.4f,
+  /** Its JPEG quality, 1 to 100. */
+  val previewQuality: Int = 80,
+  /** The phone's other apps show their last screen too when Shizuku is ready (the system's own task snapshot, read with the shell's rights). */
+  val phonePreviewsWithShizuku: Boolean = true,
 )

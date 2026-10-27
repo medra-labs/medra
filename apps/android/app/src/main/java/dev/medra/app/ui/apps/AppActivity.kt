@@ -29,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -175,6 +177,10 @@ class AppActivity : ComponentActivity() {
     // A deleted app's task closes as it leaves, card and all.
     BackHandler(enabled = state.gone) { finishAndRemoveTask() }
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    // Its card in Open apps shows its last screen, as it was when it was left.
+    dev.medra.app.ui.home.KeepLastScreen("app:$id", homeSettings.openApps, version = state.screen?.piece != null)
+    var talk by remember { mutableStateOf<dev.medra.app.ui.home.TalkRequest?>(null) }
+    val talkChats = remember { dev.medra.app.ui.home.TalkChat() }
     val keyboardUp = WindowInsets.ime.getBottom(density) > 0
     val barShown = barOn && !(keyboardUp && bar.hideWithKeyboard)
     // The app's header draws its icon in the look chosen in Personalizar, kept with the home's look.
@@ -198,7 +204,8 @@ class AppActivity : ComponentActivity() {
               onHome = { toMedra(null) },
               onAllApps = { toMedra("medra://drawer") },
               onOpenApps = { toMedra("medra://open-apps") },
-              onTalk = { toMedra("medra://talk") },
+              // The chat opens over this app, as it does over any screen of Medra's (docs/DECISIONS.md).
+              onTalk = { talk = dev.medra.app.ui.home.TalkRequest() },
               onConversations = { toMedra("medra://conversations") },
               onAgents = { toMedra("medra://agents") },
               onSettings = { toMedra("medra://settings") },
@@ -206,6 +213,14 @@ class AppActivity : ComponentActivity() {
             Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
           }
         }
+        // Talking to Medra from here stays on this app: the chat over the screen, and its expand button opens the same
+        // conversation in Medra.
+        dev.medra.app.ui.home.TalkOverlay(
+          talk, talkChats, bar,
+          onExpand = { id -> talk = null; toMedra(if (id != null) "medra://chat/" + android.net.Uri.encode(id) else "medra://chat") },
+          onClose = { talk = null },
+          modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)).padding(bottom = if (barShown) bar.heightDp.dp else 0.dp),
+        )
         Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
         dev.medra.app.ui.actions.UndoToasts(toasts)
       }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -126,7 +127,15 @@ class DrawerSheetState internal constructor(private val scope: CoroutineScope, i
   /** Whether anything of the sheet is on screen. */
   val visible by derivedStateOf { isOpen || dragging || anim.value > 0f }
 
-  fun open() = settle(true, 0f)
+  /** Asks the drawer's search to open with the focus and the keyboard: a new number each time it is asked. */
+  var searchRequest by mutableIntStateOf(0)
+    private set
+
+  /** Opens the drawer; with [search], its search opens focused with the keyboard up, so an app is found with no extra tap. */
+  fun open(search: Boolean = false) {
+    if (search) searchRequest++
+    settle(true, 0f)
+  }
 
   fun close() = settle(false, 0f)
 

@@ -7,7 +7,7 @@
   .title { font-size: var(--t20); font-weight: 600; line-height: 1.2; color: var(--fg); overflow-wrap: anywhere; }
   .line { font-size: var(--t14); line-height: 1.35; color: var(--fg2); }
   /* Narrow (a small widget): the picture takes the top and the title sits under it; the line goes, whole. */
-  @media (max-width: 260px) {
+  @media (max-width: {widget_narrow}px) {
     .w { flex-direction: column; gap: 8px; }
     .pic { width: 100%; flex: 1; }
     .words { flex: none; padding: 0 4px 4px; }
@@ -15,10 +15,18 @@
     .line { display: none; }
   }
   /* Tall (a large widget): the picture on top, the words under it. */
-  @media (min-height: 300px) and (min-width: 261px) {
+  @media (min-height: {widget_tall}px) and (min-width: {widget_wide}px) {
     .w { flex-direction: column; }
     .pic { width: 100%; flex: 1; }
     .words { flex: none; }
+  }
+  /* One row (2 by 1, 4 by 1): a small square picture and the title beside it, one line. */
+  @media (max-height: {widget_short}px) {
+    .w { flex-direction: row; align-items: center; padding: 10px; gap: 12px; }
+    .pic { width: auto; height: 100%; aspect-ratio: 1; flex: none; border-radius: 12px; }
+    .words { flex: 1; justify-content: center; padding: 0; }
+    .title { font-size: var(--t16); }
+    .line { display: none; }
   }
 </style>
 <div class="w">

@@ -43,7 +43,7 @@ import dev.medra.app.data.Agent
 import dev.medra.app.settings.AvatarState
 import dev.medra.app.ui.actions.AskHostScope
 import dev.medra.app.ui.agents.AgentAvatar
-import dev.medra.app.ui.chat.ChatThread
+import dev.medra.app.ui.chat.ChatPanel
 import dev.medra.app.ui.chat.ChatTurn
 import dev.medra.app.ui.chat.ChatViewModel
 import dev.medra.app.ui.chat.Composer
@@ -115,55 +115,15 @@ fun AppMedraSheet(
   modifier: Modifier = Modifier,
   heightShare: Float = LocalAppsSettings.current.medraSheetShare,
 ) {
-  val colors = MaterialTheme.colorScheme
-  val context = LocalContext.current
-  val toasts = LocalToasts.current
-  val turns by chat.turns.collectAsStateWithLifecycle()
   val face by chat.agent.collectAsStateWithLifecycle()
-  val myApps by chat.myApps.collectAsStateWithLifecycle()
-  val height = LocalConfiguration.current.screenHeightDp.dp * heightShare
-  val working = turns.any { it.working }
-  // A turn that ends may have logged or changed the app: the page reads it again.
-  LaunchedEffect(working) { if (!working && turns.isNotEmpty()) changed() }
-  QuestionPermission(asking = turns.any { it.asking != null || it.exchanges.any { e -> e.pending } })
-  BottomPanel(modifier, maxHeight = height) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      AgentAvatar(face.id, face.icon, appMedraState(turns, face), 32.dp)
-      Text(stringResource(R.string.app_medra_title, face.name, appName), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-      if (turns.isNotEmpty()) RoundIcon("square-pen", stringResource(R.string.app_medra_new), onNew)
-      RoundIcon("x", stringResource(R.string.close), onClose)
-    }
-    if (turns.isEmpty()) Text(stringResource(R.string.app_medra_hint, appName), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    val list = rememberLazyListState()
-    val follow = remember { ThreadFollow() }
-    CompositionLocalProvider(LocalMedraApps provides myApps) {
-      AskHostScope(Modifier.weight(1f, fill = false)) {
-        ChatThread(turns, list, Modifier, follow) { i, turn ->
-          TurnView(
-            turn,
-            canRetry = i == turns.lastIndex,
-            onSay = { if (chat.interact(i, it)) follow.on = true },
-            onTap = { chat.tap(i, it) },
-            onAnswer = { chat.answer(i, it) },
-            onCard = { id, answer -> chat.answerCard(i, id, answer) },
-            onOffer = { id, make -> chat.decideOffer(i, id, make) },
-            onRetry = chat::retry,
-            onPress = { group, label, act -> chat.press(i, group, label, act) },
-            onSteer = if (i == turns.lastIndex) { line -> chat.queue(line) } else null,
-          )
-        }
-      }
-    }
-    // Written while Medra works, a line waits above the bar until it reads it, as in the chat (docs/DECISIONS.md, "Writing while agents work").
-    val queued by chat.queued.collectAsStateWithLifecycle()
-    var refill by remember { mutableStateOf<Refill?>(null) }
-    QueuedLines(queued, onEdit = { chat.pullBack(back = { refill = Refill(System.nanoTime(), it) }, read = { toasts?.show(context.getString(R.string.queued_already_read)) }) })
-    Composer(
-      working = working,
-      onSend = chat::say,
-      onStop = chat::stop,
-      hint = stringResource(if (working) R.string.ask_while_working else R.string.ask),
-      refill = refill,
-    )
-  }
+  ChatPanel(
+    chat,
+    title = stringResource(R.string.app_medra_title, face.name, appName),
+    onClose = onClose,
+    modifier = modifier,
+    maxHeight = LocalConfiguration.current.screenHeightDp.dp * heightShare,
+    hint = stringResource(R.string.app_medra_hint, appName),
+    onNew = onNew,
+    changed = changed,
+  )
 }

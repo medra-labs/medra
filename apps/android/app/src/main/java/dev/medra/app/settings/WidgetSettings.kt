@@ -3,6 +3,9 @@ package dev.medra.app.settings
 /** How many places of the home's grid a widget takes there: [columns] across and [rows] down. */
 data class WidgetSpan(val columns: Int, val rows: Int)
 
+/** How a live widget on Medra's home looks while it is read: its last picture, a soft skeleton in its shape, or the system's snapshot. */
+enum class WidgetLoading { KeepLast, Skeleton, Snapshot }
+
 /** What a person may want to change about Medra's home screen widgets. The defaults are plain values, not code paths. */
 data class WidgetSettings(
   /** How often the day card and the apps' widgets are read again in the background. WorkManager runs nothing more often than every 15 minutes. */
@@ -18,6 +21,20 @@ data class WidgetSettings(
   val askSpan: WidgetSpan = WidgetSpan(4, 1),
   val daySpan: WidgetSpan = WidgetSpan(4, 1),
   val appSpan: WidgetSpan = WidgetSpan(2, 2),
+  /**
+   * The sizes, in cells, a widget is offered on Medra's home (its menu lists them), and the ones its base templates and
+   * the app maker's checks are made for (the server's app_maker_widget_sizes): 2 by 1, 4 by 1, 2 by 2, 4 by 2 and 4 by 4.
+   */
+  val homeSizes: List<WidgetSpan> = listOf(WidgetSpan(2, 1), WidgetSpan(4, 1), WidgetSpan(2, 2), WidgetSpan(4, 2), WidgetSpan(4, 4)),
+  /** A widget can be resized to any number of cells within the grid (3 by 2, 2 by 3); off, it snaps to the nearest of [homeSizes]. */
+  val freeResize: Boolean = true,
+  /** How a live widget looks while it is read again after it has shown once: its last picture stays, or a quiet skeleton in its shape. */
+  val updating: WidgetLoading = WidgetLoading.KeepLast,
+  /** How it looks the first time, before it has ever shown: a soft skeleton in its shape, or the snapshot other launchers get. */
+  val firstLoad: WidgetLoading = WidgetLoading.Skeleton,
+  /** How long the live widget has drawn before its picture is kept for the next time it loads, and before the placeholder over it goes, so a part's first paint never flashes. */
+  val pictureSettleMillis: Int = 1500,
+  val revealAfterMillis: Int = 350,
   /** The width of one place of the home, in dp, to work out how many another app's widget needs from its minimum size. */
   val cellDp: Int = 80,
   /** Offer other apps' widgets in the home's Add menu, besides Medra's own. */

@@ -188,13 +188,15 @@ TOOLS: dict[str, str] = {
         "Then a builder makes it, checks it, looks at it and delivers it. It returns the finished app or why there is none."
     ),
     "make_app.request": (
-        "What the person asked, in full and in their words, with every detail they gave: what it is for, their own figures, phrases, sources and look. "
+        "What the person asked, in full and in their words, with every detail they gave: what it is for, their own figures, phrases, sources and look, "
+        "and what its widget shows at each size when they said it (\"en pequeño solo la frase\"). "
         "The planner and the builder see only this and what Medra already knows."
     ),
     "make_app.language": "The person's language as a code, such as es.",
     "change_app": (
         "Build something new into one of the person's apps: a section, a chart, a way to use it, a look its settings cannot give. "
-        "A setting (a param such as the goal or the reminder, its name, icon, colour or widget) is not built: app_data set changes it in a second. "
+        "A setting (a param such as the goal or the reminder, its name, icon, colour, or whether it has a widget) is not built: app_data set changes it in a second. "
+        "What its widget shows, and at which size (\"en pequeño solo la frase\"), is built: pass it word for word. "
         "Call it straight away with their request. "
         "The planner rarely asks about a small change; one that turns the app into something else is planned like a new app. "
         "The builder works on a copy and saves it once it is checked. It returns the changed app or why it could not."

@@ -21,6 +21,7 @@ from medra.maker.words import say
 from medra.maker.workspace import Refused, Workspace
 from medra.settings import Rule, Settings
 from medra.tools.registry import Told, ToolEntry, define
+from medra.maker.widget_templates import widget_fills
 from medra.tools.skills import skill_tools
 
 
@@ -345,5 +346,5 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         tool("app_deliver", {}, Effect.WRITE, deliver),
     ]
     if skill is not None:
-        entries += skill_tools({skill.name: skill})
+        entries += skill_tools({skill.name: skill}, fills=lambda: widget_fills(settings))
     return {e.tool.name: e for e in entries}

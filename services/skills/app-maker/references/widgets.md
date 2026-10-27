@@ -16,8 +16,8 @@ calls `medra.add` and the figures change in place, as in the app.
 
 ## Start from a base template
 
-Three starting points, one per size, in `references/widgets/`. Read the one that fits, copy it into a part, change
-anything (the look, the layout, what it shows) and give the widget this program:
+Four starting points in `references/widgets/`. Read the one that fits, copy it into a part, change anything (the look,
+the layout, what it shows) and give the widget this program:
 
 ```
 root = Reply([widget])
@@ -26,7 +26,8 @@ widget = Sandbox({{part.widget}}, {{app.name}}, null, "full")
 
 | Template | Made for | What it is |
 | --- | --- | --- |
-| `references/widgets/small.html` | small, 2 by 2 cells | The figure: the app's name, one figure large, one line under it. For a tracker, a habit, a countdown. |
+| `references/widgets/strip.html` | one row, 4 by 1 and 2 by 1 | One figure and one line beside it. It makes sense alone: one line or one figure, never a shrunken poster. |
+| `references/widgets/small.html` | small, 2 by 2 | The figure: the app's name, one figure large, one line under it. For a tracker, a habit, a countdown. |
 | `references/widgets/medium.html` | medium, 4 by 2 | A picture and words: the picture on the left, a title and a line beside it. For a guide, a book, a place. |
 | `references/widgets/large.html` | large, 4 by 4 | A poster: a picture edge to edge, words on a shade at its foot. For a character and a quote, a photo of the day. |
 
@@ -35,17 +36,29 @@ what it shows (`data-find`, as in a screen's part).
 
 ## Every size
 
-The person can put the widget at any size and resize it on the home, so one widget has to read well at all of them:
-small (170 by 170 dp), medium (350 by 170) and large (350 by 350), in light and dark. Lay it out with media queries on
-the part's own width and height, as the templates do: a narrow widget drops its line and keeps its figure, a short one
-keeps the name of what the picture shows and drops the quote.
+The person can put the widget at any size and resize it freely on the home, cell by cell (3 by 2 and 2 by 3 too), so one
+widget has to read well at all of them. It is checked at the sizes Medra's home offers: {widget_sizes}, in light and
+dark. Lay it out with media queries on the part's own width and height, as the templates do, at their breakpoints: up to
+{widget_narrow}px wide it is narrow (two cells across), up to {widget_short}px tall it is one row, from {widget_tall}px
+tall it is tall. A size in between takes the layout of the nearest of those, so it never breaks.
 
+- One row (4 by 1, 2 by 1) is its own layout, not the big one shrunk: one line, one figure, or a small picture and a
+  name. A quote, a poster's shade or a list does not belong there.
+- A narrow widget drops its line and keeps its figure; a short one keeps the name of what the picture shows and drops
+  the quote.
 - Nothing is cut and nothing reaches past the widget's edge. A text never ends in "…": a smaller size takes it, a
   shorter form takes its place, or it is left out whole at the sizes where it does not fit.
 - It shows something beyond a label: a figure, words or a picture. The app's name alone is not a widget.
 - A figure (a `Stat`'s or `Metric`'s value, a `Ring`'s label) is a number with its unit ("2000 ml", "4 días"). Words go
   in a `Text` or a part, never in a figure: a quote in a Stat draws nothing.
 - Keep every text in the person's language. Colour only where it means something, from Medra's tones; never violet.
+
+## What the person asked for each size
+
+The person may say what the widget shows at a size: "en pequeño solo la frase", "en una fila, solo los días que
+quedan", "grande con la foto". That is their widget: do it at that size, with the media query of that size, and keep
+the other sizes as the template has them unless they said otherwise. It comes in the request, word for word; when the
+request says nothing about sizes, the template's choices stand.
 
 `app_check` refuses a widget that shows nothing or puts a sentence in a figure, and `app_look` draws it at every size,
 in light and dark, and refuses one whose text reaches past its edge or is cut, or that shows nothing beyond a label.

@@ -2425,7 +2425,23 @@
   },
   "app_maker_widget_sizes": {
     "title": "Tamaños de widget",
-    "description": "Los tamaños de widget que representa, ancho y alto en dp: 2 por 2, 4 por 2 y 4 por 4 celdas en un teléfono de 360 dp."
+    "description": "Los tamaños de widget que el creador comprueba (app_check) y dibuja (app_look), ancho y alto en dp: 2 por 1, 4 por 1, 2 por 2, 4 por 2 y 4 por 4 celdas en un teléfono de 360 dp, los que ofrece la pantalla de inicio de Medra. Un widget puede redimensionarse a cualquier tamaño entre ellos; se adapta con los cortes de las plantillas base."
+  },
+  "app_maker_widget_breakpoints": {
+    "title": "Cortes de las plantillas de widget",
+    "description": "Dónde cambian de diseño las plantillas base de widget, en dp de la caja del widget."
+  },
+  "app_maker_widget_breakpoints.narrow_dp": {
+    "title": "Ancho de un widget estrecho",
+    "description": "Hasta este ancho un widget es estrecho, de dos celdas (2 por 1, 2 por 2): el diseño estrecho."
+  },
+  "app_maker_widget_breakpoints.short_dp": {
+    "title": "Alto de un widget de una fila",
+    "description": "Hasta este alto un widget ocupa una fila (2 por 1, 4 por 1): una línea o una cifra, nunca un póster encogido."
+  },
+  "app_maker_widget_breakpoints.tall_dp": {
+    "title": "Alto de un widget alto",
+    "description": "Desde este alto un widget es alto (4 por 4): el sitio del póster."
   },
   "app_maker_render_wait_ms": {
     "title": "Espera de render en ms",

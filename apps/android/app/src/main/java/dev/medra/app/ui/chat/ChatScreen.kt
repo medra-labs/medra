@@ -108,9 +108,11 @@ fun ChatScreen(
   /** A new conversation that starts in incognito, and where a new incognito one opens. */
   incognito: Boolean = false,
   onNewIncognito: () -> Unit = {},
+  /** What was asked and answered before, outside the conversation, that it goes on from (a glance expanded). */
+  prior: Pair<String, String>? = null,
 ) {
   val context = LocalContext.current
-  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about, incognito = incognito) }
+  val viewModel: ChatViewModel = viewModel(key = conversationId ?: "new-${rememberSaveable { System.nanoTime() }}") { ChatViewModel(context.applicationContext, conversationId, agent, opening = opening, about = about, incognito = incognito, prior = prior) }
   val secret by viewModel.incognito.collectAsStateWithLifecycle()
   val examples by viewModel.examples.collectAsStateWithLifecycle()
   val turns by viewModel.turns.collectAsStateWithLifecycle()
@@ -135,6 +137,8 @@ fun ChatScreen(
   val feedback = LocalFeedbackMotion.current
   val follow = remember { ThreadFollow() }
   BackHandler { onExit() }
+  // Its card in Open apps shows its last screen: kept as it settles, after each answer and as it is left.
+  dev.medra.app.ui.home.KeepLastScreen(viewModel.conversation?.let { "chat:$it" }.takeIf { !secret }, remember { dev.medra.app.settings.HomeSettings().openApps }, version = turns.size to turns.lastOrNull()?.working)
   // A tap on something that carries @Open opens its page over the conversation (docs/DECISIONS.md, "Tapping opens a page").
   LaunchedEffect(viewModel) { viewModel.pages.collect(onOpenPage) }
   LaunchedEffect(viewModel) { viewModel.notices.collect { toasts?.show(context.getString(it)) } }

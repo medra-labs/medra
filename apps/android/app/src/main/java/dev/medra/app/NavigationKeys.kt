@@ -29,6 +29,9 @@ data class Chat(
   val agent: String? = null,
   val say: String? = null,
   val about: String? = null,
+  /** What came before, said and answered outside a conversation (a glance at a selection), which the conversation goes on from. */
+  val priorAsk: String? = null,
+  val priorAnswer: String? = null,
   @EncodeDefault val opening: String = UUID.randomUUID().toString(),
   /** A new conversation that keeps nothing (docs/DECISIONS.md, "Incognito conversations"). */
   val incognito: Boolean = false,

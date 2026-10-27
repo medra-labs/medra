@@ -55,10 +55,10 @@ import dev.medra.app.ui.home.OpenAppsView
 import dev.medra.app.ui.home.OpenCard
 import dev.medra.app.ui.home.OpenThings
 import dev.medra.app.ui.home.TalkRequest
-import dev.medra.app.ui.home.TalkSheet
+import dev.medra.app.ui.home.TalkOverlay
+import dev.medra.app.ui.home.TalkChat
 import dev.medra.app.ui.home.homeButtonState
 import dev.medra.app.ui.home.openCards
-import dev.medra.app.ui.home.talkMessage
 import dev.medra.app.ui.selection.GlanceHost
 import dev.medra.app.ui.selection.GlanceRequest
 import dev.medra.app.ui.selection.LocalSelectionActions
@@ -352,13 +352,15 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // (docs/DECISIONS.md, "The bottom of the home is a dock and three buttons" and "Selecting text keeps the system's menu").
   var openAppsShown by rememberSaveable { mutableStateOf(false) }
   var talk by remember { mutableStateOf<TalkRequest?>(null) }
+  val talkChats = remember { TalkChat() }
   var glance by remember { mutableStateOf<GlanceRequest?>(null) }
   val selectionSettings = remember { SelectionSettings() }
   /** The conversations opened in this session, latest first, for Open apps. */
   val openedChats = remember { mutableStateListOf<String>() }
   /** What the person swiped away in Open apps, and when. */
   val dismissedCards = remember { mutableStateMapOf<String, Long>() }
-  val openDrawer = { drawer.open() }
+  // The All apps button (the dock's, the bar's, an app's bar) opens the drawer ready to type, as the settings say.
+  val openDrawer = { drawer.open(search = homeSettings.drawer.searchOnButton) }
   // A Medra app opens as an app does: in its own task, growing out of whatever was tapped (its icon on the home, a row of
   // Agents & apps, the line a conversation left when it was made), or with the system's app-open motion.
   val rootView = LocalView.current
@@ -372,8 +374,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     when (val target = launch?.launch) {
       null -> Unit
       WidgetLaunch.Chat -> { drawer.close(); while (backStack.pop()) Unit; backStack.add(Chat()) }
+      // The chat over an app's own task, expanded: the same conversation, full screen, over whatever Medra had open.
+      is WidgetLaunch.Conversation -> { drawer.close(); openAppsShown = false; talk = null; if ((backStack.lastOrNull() as? Chat)?.id != target.id) backStack.add(Chat(target.id)) }
       WidgetLaunch.Today -> { drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
-      WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open() }
+      WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open(search = homeSettings.drawer.searchOnButton) }
       WidgetLaunch.Conversations -> { drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) }
       WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
       WidgetLaunch.Settings -> { drawer.close(); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) }
@@ -594,13 +598,27 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   var phoneRecent by remember { mutableStateOf(emptyList<Pair<AppEntry, Long>>()) }
   var medraOpen by remember { mutableStateOf(emptyList<String>()) }
   var usageAllowed by remember { mutableStateOf(true) }
+  val taskShots = remember { dev.medra.app.phone.screen.ShizukuScreenHost() }
   LaunchedEffect(openAppsShown) {
     if (!openAppsShown) return@LaunchedEffect
     usageAllowed = dev.medra.app.learning.Permissions.granted(context, dev.medra.app.learning.PhonePermission.UsageAccess)
     val installed = (homeModel.uiState.value as? HomeUiState.Ready)?.apps.orEmpty()
     phoneRecent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (usageAllowed) OpenThings.recentApps(context, installed, homeSettings.openApps) else emptyList() }
     medraOpen = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OpenThings.openMedraApps(context) }
+    // The last screen of each card: Medra's own as Medra kept them, the phone's apps from the system's snapshots when
+    // Shizuku is ready; without it they keep their icon.
+    val open = homeSettings.openApps
+    if (open.previews) {
+      dev.medra.app.ui.home.ScreenPictures.load(context, openCards(phoneRecent, medraOpen, ready?.drawer.orEmpty(), feed.recent, feed.agents, openedChats, dismissedCards, System.currentTimeMillis(), open).mapNotNull { dev.medra.app.ui.home.pictureKey(it) })
+      if (open.phonePreviewsWithShizuku && phoneRecent.isNotEmpty() && dev.medra.app.phone.screen.ShizukuAccess.status(context) == dev.medra.app.phone.screen.ShizukuStatus.Ready) {
+        val maxSide = with(density) { open.cardHeightDp.dp.roundToPx() }
+        taskShots.taskShots(phoneRecent.map { it.first.packageName }, maxSide, open.previewQuality).getOrNull()
+          ?.forEach { (pkg, jpeg) -> dev.medra.app.ui.home.ScreenPictures.keep(context, "phone:$pkg", jpeg) }
+      }
+    }
   }
+  LaunchedEffect(openAppsShown) { dev.medra.app.ui.home.ScreenPictures.covered = openAppsShown }
+  val pictures by dev.medra.app.ui.home.ScreenPictures.shown.collectAsStateWithLifecycle()
   val cards = openCards(phoneRecent, medraOpen, ready?.drawer.orEmpty(), feed.recent, feed.agents, openedChats, dismissedCards, System.currentTimeMillis(), homeSettings.openApps)
   // Holding Home is taught once, with one quiet line over it the first time the home shows, and never again.
   var teachHold by remember { mutableStateOf(false) }
@@ -820,7 +838,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing
               // else (imePadding) is added below it, or the composer would sit too high.
               entry<Chat>(metadata = mapOf(TravelMetadata to TravelChat)) { key ->
-                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) }, incognito = key.incognito, onNewIncognito = { backStack.add(Chat(incognito = true)) })
+                ChatScreen(key.id, key.agent, opening = key.say, about = key.about, onExit = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onNew = { backStack.add(Chat()) }, onConversations = { backStack.add(Conversations) }, onOpenPage = { backStack.add(it) }, incognito = key.incognito, onNewIncognito = { backStack.add(Chat(incognito = true)) }, prior = key.priorAsk?.let { ask -> key.priorAnswer?.let { ask to it } })
               }
               // A page opened by a tap goes over its conversation, with back; a page tapped inside it goes over it in turn.
               entry<GeneratedPage> { key ->
@@ -850,7 +868,12 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onHome = goHome,
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
-            onOpenApps = { menus.dismiss(); drawer.close(); talk = null; glance = null; openAppsShown = !openAppsShown },
+            onOpenApps = {
+              menus.dismiss(); drawer.close(); talk = null; glance = null
+              // The screen being left is pictured for its card before the cards cover it.
+              if (!openAppsShown) dev.medra.app.ui.home.ScreenPictures.askAll()
+              openAppsShown = !openAppsShown
+            },
             onTalk = { menus.dismiss(); openAppsShown = false; glance = null; teachHold = false; talk = TalkRequest() },
             home = homeButtonState(feed.agents, feed.away),
             teachHold = teachHold,
@@ -924,6 +947,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         },
         onDismiss = { card ->
           dismissedCards[card.key] = System.currentTimeMillis()
+          dev.medra.app.ui.home.ScreenPictures.forget(context, card.key)
           if (card is OpenCard.MedraApp) { AppLaunch.closeTasks(context, card.id); medraOpen = medraOpen - card.id }
         },
         onClose = { openAppsShown = false },
@@ -936,21 +960,28 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       ),
       homeLayout.layout.look,
       Modifier.padding(bottom = barDp),
+      pictures = pictures,
     )
     // The menu held open at an app's icon sits over the home, the dock and the drawer.
     AnchoredMenuLayer(menus)
-    // Medra's field, from holding Home or from Ask Medra on a selection, rises over everything.
-    TalkSheet(
-      talk,
-      onSend = { said ->
-        val quote = talk?.quote
-        talk = null
-        backStack.add(Chat(say = talkMessage(said, quote, context.getString(R.string.ask_with_quote))))
-      },
+    // The chat over the current screen, from holding Home or from Ask Medra on a selection: it rises over everything but
+    // Medra's bar, and its expand button opens the same conversation full screen.
+    TalkOverlay(
+      talk, talkChats, barSettings,
+      onExpand = { id -> talk = null; backStack.add(Chat(id)) },
       onClose = { talk = null },
+      modifier = Modifier.padding(bottom = barDp),
     )
     // The glance at a selection or a tapped word, in place under the text.
-    GlanceHost(glance, selectionSettings, onClose = { glance = null }, onAsk = { said -> glance = null; backStack.add(Chat(say = said)) })
+    GlanceHost(
+      glance, selectionSettings, onClose = { glance = null }, onAsk = { said -> glance = null; backStack.add(Chat(say = said)) },
+      // Expanded, the explanation goes on as a conversation full screen: the glance is what came before it.
+      onExpand = { asked, said ->
+        glance = null
+        val word = asked.text.trim().take(selectionSettings.glanceTitleChars)
+        backStack.add(Chat(say = context.getString(R.string.glance_continue, word), priorAsk = context.getString(R.string.glance_prior, word, asked.context.orEmpty().take(selectionSettings.contextChars)), priorAnswer = said.ifBlank { null }))
+      },
+    )
     // Messages that arrive and go sit over everything, at the edge the settings choose.
     Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
     // What was just deleted or changed, with Undo while its time lasts (ui/actions/Removals.kt).

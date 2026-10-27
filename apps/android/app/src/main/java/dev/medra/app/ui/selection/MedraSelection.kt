@@ -292,7 +292,8 @@ private fun SelectionBar(session: TextContextMenuSession, data: TextContextMenuD
             BarAction.SelectAll -> BarIcon("scan-text", stringResource(R.string.select_all)) { selectAll?.onClick?.invoke(session) }
             BarAction.Explain -> BarIcon("lightbulb", stringResource(R.string.explain)) {
               val around = (explain?.key as? ExplainKey)?.context
-              withText { text -> actions?.explain?.invoke(text, around, rect) }
+              val handles = with(density) { settings.handleDp.dp.toPx() }
+              withText { text -> actions?.explain?.invoke(text, around, selectionAnchor(rect, handles)) }
             }
             BarAction.Ask -> BarIcon("message-circle", stringResource(R.string.ask_medra)) { withText { text -> actions?.ask?.invoke(text) } }
             BarAction.More -> BarIcon("ellipsis-vertical", stringResource(R.string.more)) { moreOpen = !moreOpen }
