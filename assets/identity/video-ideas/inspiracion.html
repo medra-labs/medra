@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas para vídeo: inspiración (descartadas)</title>
+<style>
+@font-face{font-family:Geist;src:url(a/Geist.ttf) format("truetype");font-weight:100 900}
+:root{--bg:#f6f4f1;--ink:#1d1b22;--muted:#77727e;--card:#ece9e5;--a:#7C5CF0;--b:#C4B5FA;--night:#0d0b16}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif}
+header{max-width:1100px;margin:0 auto;padding:40px 16px 8px;display:flex;align-items:center;gap:12px}
+header img{width:28px} header h1{font-size:20px;font-weight:600;margin:0}
+header p{margin:0 0 0 auto;color:var(--muted);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:56px}
+h2.sec{font-size:15px;font-weight:600;margin:24px 0 -32px;display:flex;gap:10px;align-items:center}
+h2.sec small{font-weight:400;color:var(--muted)}
+figure{margin:0}
+figcaption{display:flex;align-items:baseline;gap:12px;margin-top:12px}
+figcaption b{font-weight:600;font-size:16px}
+figcaption span{color:var(--muted);font-size:14px;flex:1}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:var(--muted);background:#e2ded9;border-radius:999px;padding:2px 8px;margin-right:4px}
+.replay{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.replay:hover{background:#e2ded9}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:var(--night);container-type:inline-size}
+.stage img{display:block}
+.stage *{animation-iteration-count:infinite!important}
+.orb{position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#e4dbff 32%,rgba(196,181,250,.55) 52%,rgba(196,181,250,0) 72%);filter:blur(.3px)}
+.refs{max-width:1100px;margin:0 auto;padding:0 16px 80px;color:var(--muted);font-size:14px}
+.refs h2{font-size:15px;font-weight:600;color:var(--ink);margin:0 0 8px}
+.refs ul{margin:0;padding-left:18px}.refs li{margin-bottom:6px}
+.refs a{color:var(--a)}
+
+/* a1 el foco: la escena se enfoca y la frase se cierra */
+.a1 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:a1b 11s ease-in-out}
+.a1 .t{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#fff;font-size:4cqw;font-weight:500;white-space:nowrap;text-shadow:0 0 2cqw rgba(0,0,0,.25);animation:a1t 11s ease-in-out}
+@keyframes a1b{0%,6%{filter:blur(2.4cqw) brightness(.7);transform:scale(1.12)}52%,88%{filter:blur(0) brightness(.85);transform:scale(1.02)}100%{filter:blur(2.4cqw) brightness(.7);transform:scale(1.12)}}
+@keyframes a1t{0%,8%{letter-spacing:.3em;opacity:0;filter:blur(6px)}30%{opacity:.5}52%,88%{letter-spacing:-.02em;opacity:1;filter:none}100%{letter-spacing:.3em;opacity:0;filter:blur(6px)}}
+
+/* a2 bucle: la luz respira y cuenta en qué está */
+.a2{background:radial-gradient(90% 90% at 50% 40%,#1a1630,#0a0912)}
+.a2 .orb{left:50%;top:40%;width:7cqw;height:7cqw;margin:-3.5cqw 0 0 -3.5cqw;animation:a2o 4s ease-in-out}
+.a2 .ring{position:absolute;left:50%;top:40%;width:7cqw;height:7cqw;margin:-3.5cqw 0 0 -3.5cqw;border:1px solid var(--b);border-radius:50%;opacity:0;animation:a2r 4s ease-out}
+.a2 .ring.r2{animation-delay:-2s}
+.a2 .st{position:absolute;left:0;right:0;top:58%;text-align:center;color:#d9d1fb;font-size:1.9cqw;letter-spacing:.01em;opacity:0}
+.a2 .s1{animation:a2a 9s ease}.a2 .s2{animation:a2b 9s ease}.a2 .s3{animation:a2c 9s ease}
+@keyframes a2o{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+@keyframes a2r{0%{opacity:.55;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+@keyframes a2a{0%{opacity:0}4%,28%{opacity:1}33%,100%{opacity:0}}
+@keyframes a2b{0%,33%{opacity:0}37%,61%{opacity:1}66%,100%{opacity:0}}
+@keyframes a2c{0%,66%{opacity:0}70%,94%{opacity:1}100%{opacity:0}}
+
+/* a3 Pídelo / Hecho: las letras giran una a una */
+.a3{background:#f3f0ec}
+.a3 .word{position:absolute;left:0;right:0;top:50%;transform:translateY(-52%);display:flex;justify-content:center;font-size:15cqw;font-weight:600;letter-spacing:-.04em;line-height:1.1;color:var(--ink);animation:a3w 9s ease}
+.a3 .ch{display:block;width:.62em;height:1.1em;overflow:hidden;text-align:center}
+.a3 .ch b{display:block;font-weight:inherit;animation:a3f 9s cubic-bezier(.7,0,.2,1);animation-delay:calc(var(--i)*.1s)}
+.a3 .ch i{display:block;font-style:normal;height:1.1em}
+.a3 .ch.d{width:.3em}
+.a3 .ch.d i:last-child{color:var(--a)}
+@keyframes a3w{0%,8%{opacity:0}14%,88%{opacity:1}95%,100%{opacity:0}}
+@keyframes a3f{0%,38%{transform:translateY(0)}50%,100%{transform:translateY(-1.1em)}}
+
+/* a4 hoja de contactos: la luz elige y la imagen se abre */
+.a4{background:#f3f0ec}
+.a4 .cell{position:absolute;width:28cqw;height:15.75cqw;overflow:hidden;border-radius:.6cqw;animation:a4c 11s ease}
+.a4 .cell img{width:100%;height:100%;object-fit:cover}
+.a4 .c1{left:6cqw;top:11cqw}.a4 .c2{left:36cqw;top:11cqw}.a4 .c3{left:66cqw;top:11cqw}
+.a4 .c4{left:6cqw;top:28.75cqw}.a4 .c6{left:66cqw;top:28.75cqw}
+.a4 .c2{animation-delay:.1s}.a4 .c3{animation-delay:.2s}.a4 .c4{animation-delay:.3s}.a4 .c6{animation-delay:.5s}
+.a4 .c5{left:36cqw;top:28.75cqw;z-index:3;animation:a4big 11s cubic-bezier(.7,0,.2,1)}
+.a4 .c5::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 60%,rgba(8,6,16,.55));opacity:0;animation:a4g 11s ease}
+.a4 .sel{position:absolute;z-index:2;width:28cqw;height:15.75cqw;border:2px solid var(--a);border-radius:.6cqw;box-shadow:0 0 0 .4cqw rgba(124,92,240,.16);animation:a4s 11s cubic-bezier(.6,0,.3,1)}
+.a4 .cap{position:absolute;z-index:4;left:0;right:0;bottom:5cqw;text-align:center;color:#fff;font-size:2.4cqw;font-weight:500;letter-spacing:-.01em;text-shadow:0 1px 10px rgba(0,0,0,.4);animation:a4t 11s ease}
+@keyframes a4c{0%{opacity:0;transform:scale(.9)}8%,92%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes a4big{0%{opacity:0;transform:scale(.9)}8%,58%{left:36cqw;top:28.75cqw;width:28cqw;height:15.75cqw;border-radius:.6cqw;opacity:1;transform:none}76%,90%{left:0;top:0;width:100%;height:100%;border-radius:0;opacity:1;transform:none}98%{left:36cqw;top:28.75cqw;width:28cqw;height:15.75cqw;border-radius:.6cqw;opacity:1}100%{opacity:0}}
+@keyframes a4g{0%,72%{opacity:0}80%,90%{opacity:1}100%{opacity:0}}
+@keyframes a4s{0%,9%{left:6cqw;top:11cqw;opacity:0}13%,22%{left:6cqw;top:11cqw;opacity:1}30%,36%{left:66cqw;top:11cqw;opacity:1}44%,50%{left:6cqw;top:28.75cqw;opacity:1}57%,62%{left:36cqw;top:28.75cqw;opacity:1}68%,100%{left:36cqw;top:28.75cqw;opacity:0}}
+@keyframes a4t{0%,76%{opacity:0;transform:translateY(6px)}84%,90%{opacity:1;transform:none}96%,100%{opacity:0}}
+
+@media (prefers-reduced-motion:reduce){.stage *{animation:none!important}.a2 .st{opacity:0}.a2 .s1{opacity:1}}
+@media (max-width:600px){header p{display:none}figcaption{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><img src="a/logo.svg" alt=""><h1>Ideas para vídeo: inspiración</h1><p>Todas descartadas. Se guardan para no repetirlas.</p></header>
+<main>
+<h2 class="sec">Descartadas <small>a partir de referencias de movimiento (2026-10-27); no gustó ninguna</small></h2>
+<figure>
+<div class="stage a1"><img class="bg" src="a/noche.webp" alt=""><div class="t">Lo importante, a la vista.</div></div>
+<figcaption><b><span class="badge">descartada</span>El foco</b><span>La escena empieza desenfocada y se enfoca mientras la frase cierra su espaciado de letras. Del cine de títulos: movimiento lento, profundidad de campo y letras muy separadas.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage a2"><div class="ring"></div><div class="ring r2"></div><div class="orb"></div><div class="st s1">Escuchando</div><div class="st s2">Pensando</div><div class="st s3">Listo</div></div>
+<figcaption><b><span class="badge">descartada</span>La luz que respira</b><span>Un bucle corto que se puede repetir sin cortes: la luz respira, manda un anillo y cuenta en qué está el agente.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage a3"><div class="word">
+<span class="ch" style="--i:0"><b><i>P</i><i>H</i></b></span><span class="ch" style="--i:1"><b><i>í</i><i>e</i></b></span><span class="ch" style="--i:2"><b><i>d</i><i>c</i></b></span><span class="ch" style="--i:3"><b><i>e</i><i>h</i></b></span><span class="ch" style="--i:4"><b><i>l</i><i>o</i></b></span><span class="ch d" style="--i:5"><b><i>o</i><i>.</i></b></span>
+</div></div>
+<figcaption><b><span class="badge">descartada</span>Pídelo, hecho</b><span>Una palabra se convierte en otra con las letras girando una a una, como un panel de estación.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+<figure>
+<div class="stage a4">
+<div class="cell c1"><img src="a/manana.webp" alt=""></div><div class="cell c2"><img src="a/noche.webp" alt=""></div><div class="cell c3"><img src="a/ciudad.webp" alt=""></div>
+<div class="cell c4"><img src="a/astro.webp" alt=""></div><div class="cell c5"><img src="a/campo.webp" alt=""></div><div class="cell c6"><img src="a/era-globo.webp" alt=""></div>
+<div class="sel"></div><div class="cap">Tú eliges cuál.</div></div>
+<figcaption><b><span class="badge">descartada</span>Hoja de contactos</b><span>Seis fotogramas como en una hoja de contactos. Un marco violeta salta de uno en uno, se queda en el elegido y esa imagen se abre hasta llenar la pantalla.</span><button class="replay">Repetir</button></figcaption>
+</figure>
+</main>
+<section class="refs">
+<h2>De dónde salen</h2>
+<ul>
+<li>Pinterest pide iniciar sesión y no se puede leer desde aquí, así que las referencias son de artículos y galerías abiertas.</li>
+<li><a href="https://graphicdesignjunction.com/2026/01/video-and-motion-creative-trends-2026/">Video and motion creative trends 2026</a>: títulos de cine, tipografía en movimiento, bucles cortos y sistemas de movimiento de marca.</li>
+</ul>
+</section>
+<script>
+const play = stage => {
+  stage.querySelectorAll("*").forEach(el => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
+};
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) play(e.target); }), {threshold:.4});
+document.querySelectorAll(".stage").forEach(s => io.observe(s));
+document.querySelectorAll(".replay").forEach(b => b.addEventListener("click", () => play(b.closest("figure").querySelector(".stage"))));
+</script>
+</body>
+</html>

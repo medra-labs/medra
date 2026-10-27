@@ -22,3 +22,5 @@ Review of the latest round (2026-10-26):
 - Letters as windows and the split word as a transition: fine, not loved.
 - A word turning into the scene it names: he prefers it does not transform.
 - Two eras split by a vertical word: no.
+
+A second page, `inspiracion.html` (2026-10-27), keeps four sketches taken from motion-design references: a rack focus with a closing title, a looping light, letters that flip from one word to another, and a contact sheet that opens to one image. All four were dropped.

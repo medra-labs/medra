@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas para vídeo: pruebas desde Pinterest</title>
+<style>
+:root{--bg:#f6f4f1;--ink:#1d1b22;--muted:#77727e;--card:#ece9e5;--a:#7C5CF0;--b:#C4B5FA;--night:#0d0b16}
+@font-face{font-family:Geist;src:url(a/Geist.ttf) format("truetype");font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif}
+header{max-width:1100px;margin:0 auto;padding:40px 16px 8px;display:flex;align-items:center;gap:12px}
+header img{width:28px} header h1{font-size:20px;font-weight:600;margin:0}
+header p{margin:0 0 0 auto;color:var(--muted);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 80px;display:grid;gap:56px}
+figure{margin:0}
+figcaption{display:flex;align-items:baseline;gap:12px;margin-top:12px;flex-wrap:wrap}
+figcaption b{font-weight:600;font-size:16px}
+figcaption span{color:var(--muted);font-size:14px;flex:1;min-width:260px}
+figcaption small{flex-basis:100%;color:#a09aaa;font-size:12.5px}
+h2.sec{font-size:15px;font-weight:600;margin:24px 0 -32px;display:flex;gap:10px;align-items:center}
+h2.sec small{font-weight:400;color:var(--muted)}
+.badge.off{color:var(--muted);background:#e2ded9}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:var(--a);background:#efeaff;border-radius:999px;padding:2px 8px;margin-right:4px}
+.replay{border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:7px 14px;border-radius:999px;cursor:pointer}
+.replay:hover{background:#e2ded9}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:var(--night);container-type:inline-size}
+.stage img{display:block}
+.stage *{animation-iteration-count:infinite!important}
+.fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* p1 se pide y aparece */
+.p1{background:#101014}
+.p1 .prompt{position:absolute;left:50%;top:50%;width:58cqw;transform:translate(-50%,-50%);background:#1b1b21;border:1px solid #34323f;border-radius:5cqw;padding:1.7cqw 2.6cqw;color:#f0eef6;font-size:1.9cqw;animation:p1p 13s cubic-bezier(.7,0,.2,1)}
+.p1 .type{display:block;overflow:hidden;white-space:nowrap;width:0;border-right:2px solid var(--b);animation:p1t 13s steps(44,end)}
+.p1 .card{position:absolute;left:58cqw;top:10cqw;width:32cqw;height:36cqw;border-radius:2cqw;background:#fff;color:var(--ink);padding:2.4cqw;opacity:0;animation:p1c 13s ease}
+.p1 .card h4{margin:0 0 .6cqw;font-size:2.2cqw;font-weight:600;letter-spacing:-.02em}
+.p1 .card p{margin:0 0 2cqw;font-size:1.25cqw;color:#77727e}
+.p1 .drops{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2cqw}
+.p1 .drops i{display:block;aspect-ratio:1;border-radius:50%;background:#ece9e5;animation:p1d 13s ease}
+.p1 .drops i:nth-child(1){animation-delay:.0s}.p1 .drops i:nth-child(2){animation-delay:.25s}.p1 .drops i:nth-child(3){animation-delay:.5s}.p1 .drops i:nth-child(n+4){animation:none}
+.p1 .btn{position:absolute;left:2.4cqw;right:2.4cqw;bottom:2.4cqw;text-align:center;background:var(--ink);color:#fff;font-size:1.4cqw;padding:1.1cqw;border-radius:3cqw}
+.p1 .tag{position:absolute;left:2.4cqw;bottom:6.8cqw;display:flex;align-items:center;gap:.6cqw;font-size:1.1cqw;color:#77727e}
+.p1 .tag i{display:block;width:.8cqw;height:.8cqw;border-radius:50%;background:var(--a)}
+@keyframes p1p{0%,4%{opacity:0;transform:translate(-50%,-50%) scale(.96)}9%,50%{opacity:1;left:50%;transform:translate(-50%,-50%) scale(1)}64%,92%{opacity:1;left:28%;transform:translate(-50%,-50%) scale(.62)}98%,100%{opacity:0;left:28%;transform:translate(-50%,-50%) scale(.62)}}
+@keyframes p1t{0%,10%{width:0}42%,100%{width:100%}}
+@keyframes p1c{0%,62%{opacity:0;transform:translateY(2cqw);filter:blur(8px)}72%,92%{opacity:1;transform:none;filter:none}98%,100%{opacity:0}}
+@keyframes p1d{0%,76%{background:#ece9e5}82%,100%{background:#7C5CF0}}
+
+/* p2 se estira desde la esquina */
+.p2{background:#f6f4f1}
+.p2 .box{position:absolute;left:36cqw;top:16cqw;width:28cqw;height:15.75cqw;animation:p2b 12s cubic-bezier(.7,0,.2,1)}
+.p2 .box .img{position:absolute;inset:0;overflow:hidden;opacity:0;animation:p2i 12s ease}
+.p2 .box .img img{width:100%;height:100%;object-fit:cover;object-position:50% 55%}
+.p2 .g{position:absolute;background:#cdc8d6;animation:p2g 12s ease}
+.p2 .gh{left:-150cqw;width:400cqw;height:1px;transform-origin:50% 50%}
+.p2 .gv{top:-150cqw;height:400cqw;width:1px}
+.p2 .gh1{top:0}.p2 .gh2{bottom:0}.p2 .gv1{left:0}.p2 .gv2{right:0}
+.p2 .h{position:absolute;width:1cqw;height:1cqw;background:#fff;border:1.5px solid var(--a);border-radius:.2cqw;animation:p2h 12s ease}
+.p2 .h1{left:-.5cqw;top:-.5cqw}.p2 .h2{right:-.5cqw;top:-.5cqw}.p2 .h3{left:-.5cqw;bottom:-.5cqw}.p2 .h4{right:-.5cqw;bottom:-.5cqw}
+.p2 .cur{position:absolute;width:2.2cqw;height:2.6cqw;left:64cqw;top:31.75cqw;animation:p2c 12s cubic-bezier(.7,0,.2,1)}
+.p2 .t{position:absolute;left:0;right:0;bottom:5cqw;text-align:center;color:#fff;font-size:2.6cqw;font-weight:500;letter-spacing:-.01em;text-shadow:0 1px 12px rgba(0,0,0,.4);opacity:0;animation:p2t 12s ease}
+@keyframes p2b{0%,44%{left:36cqw;top:16cqw;width:28cqw;height:15.75cqw}66%,86%{left:0;top:0;width:100%;height:56.25cqw}97%,100%{left:36cqw;top:16cqw;width:28cqw;height:15.75cqw}}
+@keyframes p2c{0%{opacity:0;left:82cqw;top:46cqw}14%,44%{opacity:1;left:64cqw;top:31.75cqw}66%,86%{opacity:1;left:100cqw;top:56.25cqw}93%{opacity:0;left:100cqw;top:56.25cqw}97%,100%{opacity:0;left:64cqw;top:31.75cqw}}
+@keyframes p2g{0%,4%{transform:scale(0)}16%,86%{transform:scale(1);opacity:1}94%,100%{transform:scale(1);opacity:0}}
+@keyframes p2h{0%,16%{opacity:0;transform:scale(0)}22%,84%{opacity:1;transform:scale(1)}92%,100%{opacity:0}}
+@keyframes p2i{0%,14%{opacity:0}26%,94%{opacity:1}100%{opacity:0}}
+@keyframes p2t{0%,72%{opacity:0;transform:translateY(6px)}80%,88%{opacity:1;transform:none}94%,100%{opacity:0}}
+
+/* p3 el foco baja por la lista */
+.p3{background:#fbfaf8}
+.p3 .li{position:absolute;left:14cqw;font-size:3cqw;font-weight:500;letter-spacing:-.02em;color:#c9c5cf;white-space:nowrap;line-height:1.2}
+.p3 .li::after{content:"";position:absolute;left:0;right:0;bottom:-.5cqw;height:.45cqw;border-radius:1cqw;background:linear-gradient(90deg,#7C5CF0,#C4B5FA);transform:scaleX(0);transform-origin:0 50%}
+.p3 .arrow{position:absolute;left:8cqw;font-size:3cqw;color:var(--a);line-height:1.2;opacity:0;animation:p3a 14s cubic-bezier(.65,0,.3,1)}
+.p3 .frame{position:absolute;left:66cqw;top:11cqw;width:26cqw;height:34cqw;border-radius:1.4cqw;overflow:hidden;background:#ece9e5}
+.p3 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+.p3 .li0{top:11.0cqw;animation:p3t0 14s ease}.p3 .li0::after{animation:p3b0 14s ease}.p3 .im0{animation:p3i0 14s ease}
+.p3 .li1{top:18.4cqw;animation:p3t1 14s ease}.p3 .li1::after{animation:p3b1 14s ease}.p3 .im1{animation:p3i1 14s ease}
+.p3 .li2{top:25.8cqw;animation:p3t2 14s ease}.p3 .li2::after{animation:p3b2 14s ease}.p3 .im2{animation:p3i2 14s ease}
+.p3 .li3{top:33.2cqw;animation:p3t3 14s ease}.p3 .li3::after{animation:p3b3 14s ease}.p3 .im3{animation:p3i3 14s ease}
+.p3 .li4{top:40.6cqw;animation:p3t4 14s ease}.p3 .li4::after{animation:p3b4 14s ease}.p3 .im4{animation:p3i4 14s ease}
+@keyframes p3t0{0%,5%{color:#c9c5cf}8%,22%{color:#1d1b22}24%,100%{color:#c9c5cf}}
+@keyframes p3i0{0%,5%{opacity:0}9%,22%{opacity:1}25%,100%{opacity:0}}
+@keyframes p3b0{0%,6%{transform:scaleX(0)}14%,22%{transform:scaleX(1)}24%,100%{transform:scaleX(0)}}
+@keyframes p3t1{0%,23%{color:#c9c5cf}26%,40%{color:#1d1b22}42%,100%{color:#c9c5cf}}
+@keyframes p3i1{0%,23%{opacity:0}27%,40%{opacity:1}43%,100%{opacity:0}}
+@keyframes p3b1{0%,24%{transform:scaleX(0)}32%,40%{transform:scaleX(1)}42%,100%{transform:scaleX(0)}}
+@keyframes p3t2{0%,41%{color:#c9c5cf}44%,58%{color:#1d1b22}60%,100%{color:#c9c5cf}}
+@keyframes p3i2{0%,41%{opacity:0}45%,58%{opacity:1}61%,100%{opacity:0}}
+@keyframes p3b2{0%,42%{transform:scaleX(0)}50%,58%{transform:scaleX(1)}60%,100%{transform:scaleX(0)}}
+@keyframes p3t3{0%,59%{color:#c9c5cf}62%,76%{color:#1d1b22}78%,100%{color:#c9c5cf}}
+@keyframes p3i3{0%,59%{opacity:0}63%,76%{opacity:1}79%,100%{opacity:0}}
+@keyframes p3b3{0%,60%{transform:scaleX(0)}68%,76%{transform:scaleX(1)}78%,100%{transform:scaleX(0)}}
+@keyframes p3t4{0%,77%{color:#c9c5cf}80%,94%{color:#1d1b22}96%,100%{color:#c9c5cf}}
+@keyframes p3i4{0%,77%{opacity:0}81%,94%{opacity:1}97%,100%{opacity:0}}
+@keyframes p3b4{0%,78%{transform:scaleX(0)}86%,94%{transform:scaleX(1)}96%,100%{transform:scaleX(0)}}
+@keyframes p3a{0%,4%{opacity:0;top:11.6cqw}6%{opacity:1;top:11.6cqw}21%{top:11.6cqw}24%{top:19.0cqw}39%{top:19.0cqw}42%{top:26.400000000000002cqw}57%{top:26.400000000000002cqw}60%{top:33.800000000000004cqw}75%{top:33.800000000000004cqw}78%{top:41.2cqw}94%{opacity:1}98%,100%{opacity:0}}
+
+/* p4 un objeto entre dos líneas */
+.p4{background:#f3f0ec}
+.p4 .lb{position:absolute;left:0;right:0;text-align:center;font-size:3.4cqw;font-weight:500;letter-spacing:-.025em;color:var(--ink);opacity:0}
+.p4 .lb span{color:#a49fae}
+.p4 .top{top:7cqw}.p4 .bot{bottom:7cqw}
+.p4 .obj{position:absolute;left:36cqw;top:17cqw;width:28cqw;height:22cqw;border-radius:2cqw;background:#fff;box-shadow:0 .2cqw 0 rgba(0,0,0,.03)}
+.p4 .st{position:absolute;inset:2.4cqw;opacity:0}
+.p4 .s1{animation:p4a 12s ease}.p4 .s2{animation:p4b 12s ease}.p4 .s3{animation:p4c 12s ease}
+.p4 .days{display:flex;justify-content:space-between;height:100%;align-items:center}
+.p4 .days div{width:3.8cqw;text-align:center;font-size:1.3cqw;color:#a49fae}
+.p4 .days div b{display:block;font-size:2.4cqw;font-weight:500;color:var(--ink);margin-top:.4cqw}
+.p4 .days .on{background:#1d1b22;border-radius:1cqw;padding:1cqw 0}.p4 .days .on,.p4 .days .on b{color:#fff}
+.p4 .ln{display:grid;gap:1.4cqw;align-content:center;height:100%}
+.p4 .ln i{display:block;height:1.2cqw;border-radius:1cqw;background:#e7e3de}
+.p4 .ln i:nth-child(1){width:70%}.p4 .ln i:nth-child(2){width:92%}.p4 .ln i:nth-child(3){width:55%}.p4 .ln i:nth-child(4){width:80%}
+.p4 .bars{display:flex;align-items:flex-end;gap:1.2cqw;height:100%}
+.p4 .bars i{flex:1;background:#e7e3de;border-radius:.5cqw .5cqw 0 0}
+.p4 .bars i:nth-child(1){height:35%}.p4 .bars i:nth-child(2){height:52%}.p4 .bars i:nth-child(3){height:44%}.p4 .bars i:nth-child(4){height:70%}.p4 .bars i:nth-child(5){height:92%;background:var(--a)}
+.p4 .s1.lb,.p4 .lb.s1{animation:p4a 12s ease}.p4 .lb.s2{animation:p4b 12s ease}.p4 .lb.s3{animation:p4c 12s ease}
+@keyframes p4a{0%{opacity:0}4%,29%{opacity:1}34%,100%{opacity:0}}
+@keyframes p4b{0%,33%{opacity:0}38%,62%{opacity:1}67%,100%{opacity:0}}
+@keyframes p4c{0%,66%{opacity:0}71%,95%{opacity:1}100%{opacity:0}}
+
+/* p5 una ventana sobre un paisaje y la cámara entra */
+.p5{background:#dfe6ee}
+.p5 .cam{position:absolute;inset:0;transform-origin:50% 50%;animation:p5z 15s cubic-bezier(.5,0,.25,1)}
+.p5 .dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.7) 1px,transparent 1.4px);background-size:2cqw 2cqw;animation:p5d 15s ease}
+.p5 .win{position:absolute;left:27cqw;top:13cqw;width:46cqw;height:31cqw;border-radius:1.6cqw;background:#fff;box-shadow:0 3cqw 8cqw rgba(20,20,40,.25);overflow:hidden;animation:p5w 15s cubic-bezier(.2,.7,.2,1)}
+.p5 .bar{height:3cqw;border-bottom:1px solid #eee;display:flex;align-items:center;gap:.6cqw;padding-left:1.4cqw;font-size:1.1cqw;color:#77727e}
+.p5 .bar i{display:block;width:.8cqw;height:.8cqw;border-radius:50%;background:#e1dde6}.p5 .bar b{margin-left:1cqw;font-weight:500;color:var(--ink)}
+.p5 .bub{position:absolute;border-radius:1.4cqw;padding:.9cqw 1.4cqw;font-size:1.35cqw;opacity:0}
+.p5 .msg{right:2cqw;top:5cqw;background:#f1eef6;animation:p5m 15s ease}
+.p5 .rep{left:2cqw;top:10cqw;background:#fff;border:1px solid #ebe7f0;animation:p5r 15s ease}
+.p5 .rep2{left:2cqw;top:15.5cqw;background:#fff;border:1px solid #ebe7f0;animation:p5r2 15s ease}
+.p5 .rep2 i{display:inline-block;width:.8cqw;height:.8cqw;border-radius:50%;background:var(--a);margin-right:.6cqw}
+.p5 .inp{position:absolute;left:2cqw;right:2cqw;bottom:2cqw;height:4.6cqw;border-radius:2.4cqw;border:1px solid #e3dfe9;display:flex;align-items:center;padding:0 1.6cqw;font-size:1.3cqw;color:var(--ink)}
+.p5 .inp .type{display:block;overflow:hidden;white-space:nowrap;width:0;animation:p5t 15s steps(27,end)}
+.p5 .inp .snd{margin-left:auto;width:2.6cqw;height:2.6cqw;border-radius:50%;background:var(--a);animation:p5s 15s ease}
+@keyframes p5w{0%,3%{opacity:0;transform:translateY(3cqw)}12%,92%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes p5d{0%,24%{opacity:1}52%,100%{opacity:0}}
+@keyframes p5z{0%,26%{transform:scale(1)}52%,94%{transform:scale(1.55)}100%{transform:scale(1)}}
+@keyframes p5m{0%,12%{opacity:0;transform:translateY(.6cqw)}18%,92%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes p5r{0%,19%{opacity:0;transform:translateY(.6cqw)}25%,92%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes p5r2{0%,74%{opacity:0;transform:translateY(.6cqw)}80%,92%{opacity:1;transform:none}98%,100%{opacity:0}}
+@keyframes p5t{0%,50%{width:0}66%,100%{width:100%}}
+@keyframes p5s{0%,66%{transform:scale(1)}70%{transform:scale(1.35)}76%,100%{transform:scale(1)}}
+
+/* p6 el eco de una palabra */
+.p6{background:#f3f0ec}
+.p6 .w{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:12cqw;font-weight:600;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.p6 .main{transform:translateY(-52%);color:var(--ink);animation:p6m 11s ease}
+.p6 .e{color:#d7d1e3;animation:p6e 11s cubic-bezier(.6,0,.2,1)}
+.p6 .e1{transform:translateY(-52%);--y:-11cqw}.p6 .e2{transform:translateY(-52%);--y:-22cqw}.p6 .e3{transform:translateY(-52%);--y:11cqw}.p6 .e4{transform:translateY(-52%);--y:22cqw}
+.p6 .e1,.p6 .e3{opacity:.0;color:#cbc4db}.p6 .e2,.p6 .e4{color:#ddd8e8}
+.p6 .ul{position:absolute;left:30cqw;right:30cqw;top:36cqw;height:.7cqw;border-radius:1cqw;background:linear-gradient(90deg,#7C5CF0,#C4B5FA);transform:scaleX(0);transform-origin:0 50%;animation:p6u 11s cubic-bezier(.6,0,.2,1)}
+@keyframes p6m{0%,6%{opacity:0;filter:blur(8px)}16%,92%{opacity:1;filter:none}100%{opacity:0}}
+@keyframes p6e{0%,14%{opacity:0;transform:translateY(-52%)}34%,52%{opacity:1;transform:translateY(calc(-52% + var(--y)))}74%,100%{opacity:0;transform:translateY(-52%)}}
+@keyframes p6u{0%,70%{transform:scaleX(0)}86%,92%{transform:scaleX(1)}100%{transform:scaleX(1);opacity:0}}
+
+@media (prefers-reduced-motion:reduce){.stage *{animation:none!important}}
+@media (max-width:600px){header p{display:none}}
+</style>
+</head>
+<body>
+<header><img src="a/logo.svg" alt=""><h1>Pruebas desde Pinterest</h1><p>A partir de los pines que pasaste. Se repiten solas.</p></header>
+<main>
+<h2 class="sec">Nos quedamos <small>la esquina que se arrastra</small></h2>
+<figure>
+<div class="stage p2"><div class="box"><div class="g gh gh1"></div><div class="g gh gh2"></div><div class="g gv gv1"></div><div class="g gv gv2"></div><div class="img"><img src="a/campo.webp" alt=""></div><i class="h h1"></i><i class="h h2"></i><i class="h h3"></i><i class="h h4"></i></div>
+<svg class="cur" viewBox="0 0 22 26"><path d="M2 1l17 11-7.5 1.5L8 21z" fill="#1d1b22" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><div class="t">Tú decides hasta dónde.</div></div>
+<figcaption><b><span class="badge">nos quedamos</span>Se estira desde la esquina</b><span>Unas guías finas cruzan la pantalla y marcan un recuadro con asas. Aparece la imagen y un cursor arrastra la esquina hasta llenar todo el plano.</span><button class="replay">Repetir</button><small>De los pines de InVideo: el recuadro con asas en las esquinas y las líneas guía de una herramienta de diseño.</small></figcaption>
+</figure>
+<h2 class="sec">Rehecha <small>la idea gustó, la primera versión no</small></h2>
+<figure>
+<div class="stage p5"><div class="cam"><img class="fill" src="a/campo.webp" alt=""><div class="dots"></div>
+<div class="win"><div class="bar"><i></i><i></i><i></i><b>Medra</b></div><div class="bub msg">¿Mañana llueve?</div><div class="bub rep">Sí, por la tarde. Te aviso a las 7:30.</div><div class="bub rep2"><i></i>Hecho. Lo tienes en tu lista.</div><div class="inp"><span class="type">Pon el paraguas en la lista</span><span class="snd"></span></div></div></div>
+</div>
+<figcaption><b><span class="badge">rehecha</span>Una ventana sobre un paisaje</b><span>La ventana de Medra flota sobre una foto con una trama de puntos. La cámara se acerca despacio hasta que la ventana llena el plano, se escribe una petición y Medra contesta que ya está hecho.</span><button class="replay">Repetir</button><small>De los pines de InVideo: la ventana de la app flotando sobre un paisaje con puntos y el zoom hasta el prompt.</small></figcaption>
+</figure>
+<h2 class="sec">Descartadas <small>de los pines de Pinterest; no gustaron</small></h2>
+<figure>
+<div class="stage p1"><div class="prompt"><span class="type">Quiero una app para apuntar el agua que bebo</span></div>
+<div class="card"><h4>Agua de hoy</h4><p>3 de 8 vasos</p><div class="drops"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="tag"><i></i>Hecha por Medra</div><div class="btn">Un vaso más</div></div></div>
+<figcaption><b><span class="badge off">descartada</span>Se pide y aparece</b><span>Se escribe lo que quieres, el texto se hace pequeño a un lado y al otro aparece la app ya hecha. Es la idea de los mini-apps de Medra.</span><button class="replay">Repetir</button><small>Del pin de la presentación de Lovable: el prompt que se escribe y se convierte en la app de verdad.</small></figcaption>
+</figure>
+<figure>
+<div class="stage p3"><div class="arrow">→</div>
+<div class="li li0">Te propone cosas</div><div class="li li1">Más allá del chat</div><div class="li li2">Apps que haces tú</div><div class="li li3">Agentes que trabajan solos</div><div class="li li4">Tú decides qué sabe</div>
+<div class="frame"><img class="im0" src="a/manana.webp" alt=""><img class="im1" src="a/noche.webp" alt=""><img class="im2" src="a/campo.webp" alt=""><img class="im3" src="a/ciudad.webp" alt=""><img class="im4" src="a/astro.webp" alt=""></div></div>
+<figcaption><b><span class="badge off">descartada</span>El foco baja por la lista</b><span>Cinco cosas que tiene Medra en gris. Una flecha va bajando, la fila activa se pone en negro con una barra violeta y a la derecha cambia la imagen.</span><button class="replay">Repetir</button><small>Del pin de InVideo con "Matching visuals, Dialogue, Music, Sound effects": una lista con una flecha y una fila resaltada.</small></figcaption>
+</figure>
+<figure>
+<div class="stage p4"><div class="lb top s1">Tu agenda <span>completa</span></div><div class="lb top s2">Tus notas <span>ordenadas</span></div><div class="lb top s3">Tus cuentas <span>claras</span></div>
+<div class="obj"><div class="st s1"><div class="days"><div>L<b>4</b></div><div class="on">M<b>5</b></div><div>X<b>6</b></div><div>J<b>7</b></div><div>V<b>8</b></div></div></div><div class="st s2"><div class="ln"><i></i><i></i><i></i><i></i></div></div><div class="st s3"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="lb bot s1">Hecho por <span>ti</span></div><div class="lb bot s2">Hecho por <span>ti</span></div><div class="lb bot s3">Hecho por <span>ti</span></div></div>
+<figcaption><b><span class="badge off">descartada</span>Un objeto entre dos líneas</b><span>Una tarjeta en el centro con una línea arriba y otra abajo. La segunda palabra va en gris claro. Las tres cambian a la vez: agenda, notas y cuentas.</span><button class="replay">Repetir</button><small>Del pin de InVideo con "The entire edit / Complete sound": el objeto en medio y la palabra final más clara.</small></figcaption>
+</figure>
+<figure>
+<div class="stage p6"><div class="w e e1">tú decides</div><div class="w e e2">tú decides</div><div class="w e e3">tú decides</div><div class="w e e4">tú decides</div><div class="w main">tú decides</div><div class="ul"></div></div>
+<figcaption><b><span class="badge off">descartada</span>El eco</b><span>La palabra suelta copias pálidas hacia arriba y hacia abajo, como un eco, y se vuelven a juntar. Al final se subraya con una barra violeta.</span><button class="replay">Repetir</button><small>Del pin de la presentación verde: las palabras grandes y difusas de fondo ("GROWTH", "CLARITY").</small></figcaption>
+</figure>
+</main>
+<script>
+const play = stage => {
+  stage.querySelectorAll("*").forEach(el => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; });
+};
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) play(e.target); }), {threshold:.4});
+document.querySelectorAll(".stage").forEach(s => io.observe(s));
+document.querySelectorAll(".replay").forEach(b => b.addEventListener("click", () => play(b.closest("figure").querySelector(".stage"))));
+</script>
+</body>
+</html>
