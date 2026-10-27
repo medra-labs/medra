@@ -172,7 +172,7 @@ class HostScreenDriver(
     val after = then(host.setText(el.bounds.centerX, el.bounds.centerY, text), "typing")
     if (after !is ScreenOutcome.Done) return after
     // Done only when a field now shows the text, unless the field hides what is typed in it.
-    val shows = el.password || after.screen.elements.any { it.role == ElementRole.Field && it.text == text }
+    val shows = el.password || after.screen.elements.any { it.role == ElementRole.Field && sameTyped(it.text, text) }
     return if (shows) after else ScreenOutcome.Failed(ScreenWhy.NOT_TYPED, "the field does not show the text after typing")
   }
 
@@ -195,6 +195,16 @@ class HostScreenDriver(
   }
 
   companion object {
+    /**
+     * Whether a field showing [shown] holds what was typed ([typed]): the same letters and digits in the same order, so a
+     * field that formats as it goes ("600 12 34 56" for "600123456", "+34 600...") still counts.
+     */
+    fun sameTyped(shown: String, typed: String): Boolean {
+      fun bare(s: String) = s.filter { it.isLetterOrDigit() }.lowercase()
+      val want = bare(typed)
+      return shown == typed || want.isNotEmpty() && bare(shown).contains(want)
+    }
+
     /** Where a swipe starts and ends: through the middle of the screen, [share] of its side long. */
     fun swipeLine(direction: SwipeDirection, width: Int, height: Int, share: Float): List<Int> {
       val cx = width / 2

@@ -79,7 +79,7 @@ sealed interface PhoneTarget {
  * What an agent asks the phone to do: the kind, its fields as the server sent them, the line that says it, which app an
  * `open_app` means ([target]) and until when it may still be done ([until], ISO 8601 with its offset, null when not said).
  */
-data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null, val options: JsonObject = JsonObject(emptyMap())) {
+data class PhoneAction(val kind: String, val params: JsonObject, val title: String, val target: PhoneTarget = PhoneTarget.Installed, val until: String? = null, val options: JsonObject = JsonObject(emptyMap()), val line: String = "") {
   /**
    * Whether it needs a Medra screen in front: an intent does, since Android starts another app's screen only from there; a
    * screen action does not, since it acts on whatever app is in front, which is the point.
@@ -96,7 +96,8 @@ data class PhoneAction(val kind: String, val params: JsonObject, val title: Stri
       val params = o["params"] as? JsonObject ?: return null
       val until = (o["until"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
       // A capability's action (phone/Capabilities.kt) carries how the person set it: the voice's language, how much text.
-      return PhoneAction(kind, params, (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), PhoneTarget.of(o["target"] as? JsonObject), until, o["options"] as? JsonObject ?: JsonObject(emptyMap()))
+      // A screen step also carries its few words without the app (`line`), for the run's block and notification.
+      return PhoneAction(kind, params, (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), PhoneTarget.of(o["target"] as? JsonObject), until, o["options"] as? JsonObject ?: JsonObject(emptyMap()), (o["line"] as? JsonPrimitive)?.contentOrNull.orEmpty())
     }
   }
 }

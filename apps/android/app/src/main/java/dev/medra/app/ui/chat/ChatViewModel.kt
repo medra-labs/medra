@@ -14,6 +14,7 @@ import dev.medra.app.data.AssistantEvent
 import dev.medra.app.data.AskCard
 import dev.medra.app.data.CardAnswer
 import dev.medra.app.phone.PhoneActor
+import dev.medra.app.phone.screen.ScreenRuns
 import dev.medra.app.phone.PhoneActionsApi
 import dev.medra.app.phone.PhoneClaims
 import dev.medra.app.phone.PhoneDoer
@@ -129,6 +130,8 @@ data class ChatTurn(
   val opened: List<OpenedPage> = emptyList(),
   /** What showed when the server began the answer again (data/Held.kt): it stays until the new text replaces it. */
   val held: Held? = null,
+  /** Why the agent's run on the phone screen stopped before it ended, when it did (phone/screen/ScreenRun.kt). */
+  val screenStop: AssistantEvent.ScreenStop? = null,
   /** Which of what shows is still held, and so marked as being fixed while the turn works. */
   val stale: Stale = Stale(),
 )
@@ -652,6 +655,8 @@ class ChatViewModel(
       is AssistantEvent.Title -> { _title.value = event.title; titleBy = event.by; persist() }
       else -> Unit
     }
+    // While an agent uses an app on this phone, the notification follows the run live (never a log read again).
+    if (n > liveFrom) id?.let { ScreenRuns.after(context, it, _agent.value.name, event) }
   }
 
   /** A tap that may answer back, while it runs: the turn, the group and the label of what was tapped (ui/render/Choices.kt). */

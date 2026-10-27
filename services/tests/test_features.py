@@ -70,6 +70,7 @@ ON: dict[str, dict[str, Any]] = {
     "form.compare": {"form.compare.on": True},
     "sycophancy": {"sycophancy.on": True},
     "backup": {"backup.on": True},
+    "phone_control": {"phone_control.on": True},
 }
 
 # The older tests that prove each feature's own off in detail, as "module::test". A feature with none is proven by the
@@ -114,6 +115,7 @@ OLDER: dict[str, list[str]] = {
     "form.compare": ["test_form_compare::test_off_by_default", "test_form_compare::test_nothing_is_counted_while_off_and_old_days_are_dropped"],
     "sycophancy": ["test_sycophancy::test_it_goes_through_the_gate_and_off_holds_only_a_scheduled_run"],
     "backup": ["test_backup::test_off_makes_no_copy"],
+    "phone_control": ["test_screen::test_the_settings_keep_it_off_and_ask_before_a_step_that_commits"],
 }
 
 
@@ -289,6 +291,7 @@ def test_the_endpoint_lists_every_feature_with_its_settings_its_switch_and_where
     assert by["learning.places"]["sends"] == [{"to": "places", "provider": "osm", "host": "overpass-api.de"}]
     assert by["router.llm"]["sends"] == [{"to": "model", "role": "router", "host": "api.deepseek.com"}]
     assert by["memory.search"]["sends"] == [] and by["form"]["sends"] == []
+    assert by["phone_control"]["sends"] == [{"to": "model", "role": "agent", "host": None}, {"to": "model", "role": "checker", "host": "api.deepseek.com"}]
     assert by["connectors"]["sends"] == [{"to": "connector", "name": "fake", "host": None}]
 
 

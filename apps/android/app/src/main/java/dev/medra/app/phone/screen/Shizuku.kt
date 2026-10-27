@@ -45,17 +45,22 @@ enum class ShizukuStatus(val wire: String, @StringRes val title: Int, @StringRes
 }
 
 /**
- * Whether an agent may use the screen now: the person's switch on this phone ([on]) and Shizuku ready. Null when it may;
- * otherwise the `why` the agent is told. Every screen action goes through this one check.
+ * Whether an agent may use the screen now: the person's switch on this phone ([on]), not stopped from the notification
+ * ([halted], phone/screen/ScreenRun.kt), and Shizuku ready. Null when it may; otherwise the `why` the agent is told. Every
+ * screen action goes through this one check.
  */
-fun screenGate(on: Boolean, status: ShizukuStatus): String? = when {
+fun screenGate(on: Boolean, status: ShizukuStatus, halted: Boolean = false): String? = when {
   !on -> SCREEN_OFF
+  halted -> SCREEN_STOPPED
   status != ShizukuStatus.Ready -> status.wire
   else -> null
 }
 
 /** The `why` of a screen action while the person has not let agents use the screen on this phone. */
 const val SCREEN_OFF = "phone_control_off"
+
+/** The `why` of a screen action after the person pressed Parar: nothing more is done in that run. */
+const val SCREEN_STOPPED = "stopped"
 
 /** Shizuku on this phone: where it is, asking for its permission, and the screen service it runs for Medra. */
 object ShizukuAccess {

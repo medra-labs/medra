@@ -4542,5 +4542,17 @@
   "routines.phone_plan.report_line_chars": {
     "title": "Largo de cada línea",
     "description": "Cuántos caracteres puede tener la línea o el error de un paso que manda el móvil; lo que pase se corta."
+  },
+  "phone_control.own_packages": {
+    "title": "La app de Medra",
+    "description": "El paquete de Medra en el móvil (cuenta también una copia con sufijo). En su pantalla empieza una tarea: al leerla, el agente abre antes la app y no toca nada en ella."
+  },
+  "phone_control.passing_packages": {
+    "title": "Pantallas de paso",
+    "description": "Pantallas del sistema que tapan la app un momento, como la cortina de notificaciones que bajas para ver o parar la tarea. El agente espera y vuelve a leer, no toca nada y la tarea sigue."
+  },
+  "phone_control.step_lines": {
+    "title": "Cómo se cuenta cada paso",
+    "description": "Cada paso en pantalla en pocas palabras y sin la app, por paso e idioma, tal como sale bajo la tarea y en su notificación. Se rellenan {element}, {text} y {direction}."
   }
 }

@@ -128,6 +128,39 @@ def test_what_is_denied_whatever_the_app_s_choice(action, origin):
     assert first == ((Permission.ALLOW, Why.FIRST_READ) if action is Action.READ else (Permission.DENY, Why.NO_SCREEN))
 
 
+@pytest.mark.parametrize("action", list(Action))
+@pytest.mark.parametrize("package", ["dev.medra.app", "dev.medra.app.q"])
+def test_medra_s_own_screen_is_read_and_never_acted_on_whatever_was_granted(action, package):
+    given = agent((screen.key(APP), Permission.ALLOW), (screen.key(package), Permission.ALLOW))
+    assert may_drive(on(), given, package, action, Origin.CONVERSATION) == ((Permission.ALLOW if action is Action.READ else Permission.DENY), Why.OWN)
+    assert not screen.is_own(on(), "dev.medra.application") and not screen.is_own(on(), APP)
+
+
+@pytest.mark.parametrize("action", list(Action))
+def test_the_notification_shade_over_the_app_is_read_and_never_acted_on(action):
+    given = agent((screen.key(APP), Permission.ALLOW), (screen.key("com.android.systemui"), Permission.ALLOW))
+    assert may_drive(on(), given, "com.android.systemui", action, Origin.ROUTINE) == ((Permission.ALLOW if action is Action.READ else Permission.DENY), Why.PASSING)
+
+
+def test_a_tap_whose_screen_comes_back_under_the_shade_goes_on_without_stopping(tmp_path, monkeypatch):
+    shade = {"done": True, "screen": {"id": "s2", "package": "com.android.systemui", "elements": [{"i": 0, "role": "text", "text": "Medra te pregunta"}]}}
+    monkeypatch.setattr(screen, "ask", Phone(shown("form"), shade, shown("booked")))
+    log = Recorded(monkeypatch)
+    _, tapped, again = results(on(tmp_path, confirm_commits="follow", checker=False), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_tap", {"screen_id": "s1", "index": 4}), ("screen_read", {})], "Reserva")
+    assert "notification shade" in tapped and "Medra te pregunta" not in tapped
+    assert "Screen s3 in com.example.booking" in again and log.events == []
+
+
+def test_a_run_that_starts_on_medra_goes_on_once_the_app_is_open(tmp_path, monkeypatch):
+    medra = {"done": True, "screen": {"id": "s0", "package": "dev.medra.app", "elements": [{"i": 0, "role": "text", "text": "Crea un contacto"}]}}
+    phone = Phone(medra, shown("form"))
+    monkeypatch.setattr(screen, "ask", phone)
+    log = Recorded(monkeypatch)
+    first, then = results(on(tmp_path), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_read", {})], "Reserva")
+    assert "Medra itself is in front" in first and "Crea un contacto" not in first
+    assert "Screen s1 in com.example.booking" in then and log.events == []
+
+
 def test_the_way_of_starting_is_read_from_the_run():
     assert origin_now() is Origin.CONVERSATION
     turn = TURN.set(TurnScope("general", "r1", False))
@@ -234,7 +267,8 @@ def test_with_the_right_date_the_checker_lets_it_through_and_the_step_is_done_on
     _, _, tapped = results(s, who, [("screen_read", {}), ("screen_type", {"screen_id": "s1", "index": 1, "text": "30/10/2026"}), ("screen_tap", {"screen_id": "s2", "index": 4})], ASKED, checker)
     assert tapped.startswith('Done on the phone: tap element 4 "Reservar", and the screen shows it.')
     assert 'came: text "Reserva confirmada"' in tapped and 'went: ' in tapped and "Screen s3" in tapped
-    assert phone.sent[2] == {"action": "screen_tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "detail": ""}
+    assert phone.sent[2] == {"action": "screen_tap", "params": {"screen_id": "s2", "index": 4}, "title": "Pulsar «Reservar» en com.example.booking", "line": "Pulsa «Reservar»", "detail": ""}
+    assert [b["line"] for b in phone.sent[:2]] == ["Mira la pantalla", "Escribe «30/10/2026»"]
 
 
 def test_a_checker_that_cannot_be_read_or_reached_stops_the_step(tmp_path, monkeypatch):
@@ -290,6 +324,61 @@ def test_steps_need_a_read_of_the_same_screen_and_a_run_has_its_steps(tmp_path, 
     assert "used its 2 steps" in told[3] and len(phone.sent) == 2
 
 
+class Recorded:
+    """The events a run on the screen puts in the log besides its steps."""
+
+    def __init__(self, monkeypatch):
+        self.events: list[tuple[str, dict]] = []
+
+        async def record(type_, data):
+            self.events.append((type_, data))
+            return True
+
+        monkeypatch.setattr(screen, "record", record)
+
+
+@pytest.mark.parametrize(
+    ("case", "stop"),
+    [
+        ("checker", {"why": "checker", "package": APP, "field": "Fecha"}),
+        ("not_granted", {"why": "not_granted", "package": "com.whatsapp"}),
+        ("never", {"why": "never", "package": "com.whatsapp"}),
+        ("excluded", {"why": "excluded", "package": "com.whatsapp"}),
+        ("steps", {"why": "steps", "package": APP}),
+    ],
+)
+def test_a_run_that_stops_on_its_own_tells_the_phone_why_once(tmp_path, monkeypatch, case, stop):
+    log = Recorded(monkeypatch)
+    s = on(tmp_path, confirm_commits="follow", excluded_packages=["com.whatsapp"] if case == "excluded" else [], max_steps=1 if case == "steps" else 40)
+    grants = [(screen.key(APP), Permission.ALLOW)] + ([("screen:com.whatsapp", Permission.DENY)] if case == "never" else [])
+    if case == "checker":
+        monkeypatch.setattr(screen, "ask", Phone(shown("date_typed")))
+        calls = [("screen_read", {}), ("screen_tap", {"screen_id": "s2", "index": 4}), ("screen_read", {})]
+        checker = lambda prompt: _said('{"verdict": "stop", "field": "Fecha", "why": "wrong day"}')  # noqa: E731
+    elif case == "steps":
+        monkeypatch.setattr(screen, "ask", Phone(shown("form")))
+        calls, checker = [("screen_read", {}), ("screen_read", {}), ("screen_read", {})], None
+    else:
+        monkeypatch.setattr(screen, "ask", Phone(shown("chat")))
+        calls, checker = [("screen_read", {}), ("screen_read", {})], None
+    results(s, agent(*grants), calls, ASKED, checker)
+    assert log.events == [("screen_stop", stop)]
+
+
+def test_a_run_that_goes_well_says_no_stop(tmp_path, monkeypatch):
+    log = Recorded(monkeypatch)
+    monkeypatch.setattr(screen, "ask", Phone(shown("form"), shown("date_typed")))
+    results(on(tmp_path), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_type", {"screen_id": "s1", "index": 1, "text": "31/10/2026"})], "Reserva")
+    assert log.events == []
+
+
+def test_a_step_line_the_person_rewrote_with_a_blank_it_does_not_have_still_shows():
+    s = on(step_lines={"tap": {"es": "Pulsa {nada}"}})
+    assert screen.short_line(s, Action.TAP, screen.Said("screen_tap", {"element": "OK"}), "es") == "Pulsa {nada}"
+    assert screen.short_line(Settings(), Action.SWIPE, screen.Said("screen_swipe", {"direction": "hacia arriba"}), "es") == "Desliza hacia arriba"
+    assert set(Settings().phone_control.step_lines) == {a.value for a in Action}
+
+
 def test_phone_answers_that_are_not_a_screen(tmp_path, monkeypatch):
     s = on(tmp_path)
     who = agent((screen.key(APP), Permission.ALLOW))
@@ -323,6 +412,21 @@ def test_the_screen_is_given_one_line_per_element():
     assert lines[0].startswith("Screen s9 in com.whatsapp (4 elements)")
     assert lines[1:] == ['0 text "Ana"', '1 text "Nos vemos a las 8 en la plaza"', '2 field hint "Mensaje"', '3 button hint "Enviar"']
     assert "bounds" not in text
+
+
+def test_an_element_that_can_be_checked_says_whether_it_is_and_turning_it_shows_as_a_change():
+    s = on()
+    raw = {"id": "s1", "package": "com.android.settings", "elements": [
+        {"i": 0, "role": "switch", "text": "Wi-Fi", "checked": True},
+        {"i": 1, "role": "switch", "text": "Bluetooth", "checked": False},
+        {"i": 2, "role": "button", "text": "Guardar"},
+        {"i": 3, "role": "switch", "text": "NFC", "checked": "yes"},
+    ]}
+    before = screen.screen_of(raw)
+    assert [e.checked for e in before.elements] == [True, False, None, None]
+    assert [screen.element_line(s, e) for e in before.elements] == ['0 switch "Wi-Fi" checked', '1 switch "Bluetooth" not checked', '2 button "Guardar"', '3 switch "NFC"']
+    turned = dict(raw, id="s2", elements=[dict(raw["elements"][0]), dict(raw["elements"][1], checked=True), *raw["elements"][2:]])
+    assert screen.changes(s, before, screen.screen_of(turned)) == ['came: switch "Bluetooth" checked', 'went: switch "Bluetooth" not checked']
 
 
 def test_the_person_gives_an_agent_one_app_on_the_screen(tmp_path):

@@ -7,8 +7,9 @@ phone, which does it through Shizuku, reads the screen again and answers with it
 
 - read `{}`, tap `{screen_id, index}`, type `{screen_id, index, text}`, swipe `{direction}`, back `{}`, each with an
   optional `shot: true` (`phone_control.shot_every_step`).
-- The answer: `{done: true, screen: {id, package, elements: [{i, role, text, hint, enabled, focused, bounds}]}, shot?}`,
-  a fresh read after every step, or `{done: false, why}`. Indices refer to the screen whose id they carry.
+- The answer: `{done: true, screen: {id, package, elements: [{i, role, text, hint, enabled, focused, checked?, bounds}]},
+  shot?}`, a fresh read after every step, or `{done: false, why}`. Indices refer to the screen whose id they carry;
+  `checked` comes only on an element that can be checked (a switch, a box, a radio button).
 
 Who may drive which app is one rule, `may_drive`, for every tool and every way of starting (a conversation, a routine, an
 agent another agent handed a task to): the person gives an agent each app (`screen:<package>`) with Siempre, Preguntar or
@@ -20,6 +21,12 @@ first goes to a separate model, the `checker` role, with what the person asked a
 and the agent tells the person why. With `phone_control.confirm_commits: ask` such a step also asks the person, even in an
 app on Siempre. After every step the agent is told what changed between the screen before and the fresh one, and a step
 is reported done only when the change shows.
+
+What the person sees of a run (batch 4): each step's `ask` also carries `line`, the step in a few words without the app
+(`phone_control.step_lines`), for the phone's block in the conversation and its notification, and the answer's `shot`
+gives the block its thumbnail. When the run on the screen stops on its own (the checker, an app it may not use, its steps
+used up) a `screen_stop` event says why, as a code the phone words: `{why: checker|not_granted|excluded|never|steps,
+package?, field?}`. The person's own Parar stops the whole run (POST /conversations/{id}/stop).
 """
 
 import json
@@ -31,7 +38,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, NamedTuple
 
-from medra.harness.asking import NOBODY, ask, where_run
+from medra.harness.asking import NOBODY, ask, record, where_run
 from medra.harness.manifest import Effect, Permission, Runs
 from medra.settings import Settings
 from medra.tools.phone import KIND, said_line
@@ -70,6 +77,8 @@ class Why(StrEnum):
     NOT_GIVEN = "not_given"  # the agent does not have the tool, or the person said Nunca to the tool
     NO_SCREEN = "no_screen"  # a step other than a read with no screen read yet
     EXCLUDED = "excluded"  # an app no agent drives
+    OWN = "own"  # Medra itself is in front: nothing is done in it, and the run goes on once an app is opened
+    PASSING = "passing"  # a system screen over the app (the notification shade): nothing is done in it, and the run waits
     NOT_GRANTED = "not_granted"  # the agent was not given this app
     NEVER = "never"  # the person said Nunca to this agent in this app
 
@@ -107,6 +116,13 @@ def may_drive(settings: Settings, agent: Any, package: str | None, action: Actio
         return Verdict(Permission.DENY, Why.NOT_GIVEN)
     if not package:
         return Verdict(Permission.ALLOW, Why.FIRST_READ) if action is Action.READ else Verdict(Permission.DENY, Why.NO_SCREEN)
+    if is_own(settings, package):
+        # Medra's own screen (the conversation the run started from) is where a run begins, not an app to use: a read
+        # there is fine and tells the agent to open the app; nothing else is done in it.
+        return Verdict(Permission.ALLOW if action is Action.READ else Permission.DENY, Why.OWN)
+    if package in p.passing_packages:
+        # The person pulled down the shade (to see the run, or to answer it): the app is still there under it.
+        return Verdict(Permission.ALLOW if action is Action.READ else Permission.DENY, Why.PASSING)
     if package in p.excluded_packages:
         return Verdict(Permission.DENY, Why.EXCLUDED)
     given = granted(agent, key(package))
@@ -119,6 +135,11 @@ def may_drive(settings: Settings, agent: Any, package: str | None, action: Actio
     if commits and p.confirm_commits == "ask":
         return Verdict(Permission.ASK, Why.COMMIT)
     return Verdict(given, Why.ALLOWED if given is Permission.ALLOW else Why.ASK)
+
+
+def is_own(settings: Settings, package: str) -> bool:
+    """Whether [package] is Medra itself on the phone: one of `phone_control.own_packages`, or a copy of it (`.q`)."""
+    return any(package == own or package.startswith(own + ".") for own in settings.phone_control.own_packages)
 
 
 def origin_now() -> Origin:
@@ -157,10 +178,11 @@ class Element:
     hint: str
     enabled: bool
     focused: bool
+    checked: bool | None = None  # None: an element that cannot be checked
 
-    def mark(self) -> tuple[str, str, str, bool, bool]:
-        """What the element is, whatever its index: two screens differ when these differ."""
-        return (self.role, self.text, self.hint, self.enabled, self.focused)
+    def mark(self) -> tuple[str, str, str, bool, bool, bool | None]:
+        """What the element is, whatever its index: two screens differ when these differ, a switch turned on included."""
+        return (self.role, self.text, self.hint, self.enabled, self.focused, self.checked)
 
 
 @dataclass(frozen=True)
@@ -190,6 +212,7 @@ def screen_of(raw: Any) -> Screen | None:
                 " ".join(str(e.get("hint") or "").split()),
                 e.get("enabled") is not False,
                 e.get("focused") is True,
+                e["checked"] if isinstance(e.get("checked"), bool) else None,
             )
         )
     return Screen(str(raw["id"]), str(raw["package"]), tuple(elements))
@@ -201,7 +224,8 @@ def clip(settings: Settings, text: str) -> str:
 
 
 def element_line(settings: Settings, e: Element, index: bool = True) -> str:
-    """One element as one line: `3 button "Enviar" disabled`, its hint when it says more than its text."""
+    """One element as one line: `3 button "Enviar" disabled`, `5 switch "Wi-Fi" checked`, its hint when it says more than
+    its text. An element that can be checked says `checked` or `not checked`; one that cannot says neither."""
     parts = [str(e.i)] if index else []
     parts.append(e.role)
     if e.text:
@@ -212,6 +236,8 @@ def element_line(settings: Settings, e: Element, index: bool = True) -> str:
         parts.append("disabled")
     if e.focused:
         parts.append("focused")
+    if e.checked is not None:
+        parts.append("checked" if e.checked else "not checked")
     return " ".join(parts)
 
 
@@ -259,6 +285,20 @@ def step_words(action: Action, args: dict[str, Any], element: Element | None) ->
     if action is Action.SWIPE:
         return f"swipe {args.get('direction')}"
     return "go back" if action is Action.BACK else "read the screen"
+
+
+def short_line(settings: Settings, action: Action, said: Said, language: str | None) -> str:
+    """The step in a few words without the app, for the person's block and notification: «Pulsa «Guardar»»."""
+    words = in_language(settings.phone_control.step_lines.get(action.value) or {}, language) or action.value
+    try:
+        return words.format(**{k: str(v) for k, v in said.fields.items()})
+    except (KeyError, IndexError, ValueError):  # a line the person rewrote with a blank this step does not fill
+        return words
+
+
+async def stop_said(why: str, **fields: Any) -> None:
+    """Tells the person's phone why the run on the screen stopped on its own (`screen_stop`), as a code it words."""
+    await record("screen_stop", {"why": why, **{k: v for k, v in fields.items() if v}})
 
 
 # Sends the checker's prompt to the `checker` role's model and gives back all it said.
@@ -413,6 +453,7 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 return t["stopped"].format(why=drive.stopped)
             if drive.steps >= p.max_steps:
                 drive.stopped = t["steps"].format(steps=p.max_steps)
+                await stop_said("steps", package=drive.screen.package if drive.screen else None)
                 return drive.stopped
             before = drive.screen
             fields: dict[str, Any] = {}
@@ -435,12 +476,14 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
                 checked = await check_step(settings, checker, calling.request if calling else "", before, step)
                 if not checked.ok:
                     drive.stopped = t["checker_stop"].format(step=step, field=checked.field or "something", why=checked.why or "the checker gave no reason")
+                    await stop_said("checker", package=before.package, field=checked.field)
                     return drive.stopped
             if p.shot_every_step:
                 fields["shot"] = True
-            line = said_line(settings, describe(args, language), language)
+            phrase = describe(args, language)
+            line = said_line(settings, phrase, language)
             drive.steps += 1
-            answer = await ask(KIND, {"action": f"screen_{action.value}", "params": fields, "title": line, "detail": ""}, p.step_timeout_seconds)
+            answer = await ask(KIND, {"action": f"screen_{action.value}", "params": fields, "title": line, "line": short_line(settings, action, phrase, language), "detail": ""}, p.step_timeout_seconds)
             if answer is NOBODY:
                 return t["nobody"]
             if not isinstance(answer, dict):
@@ -449,11 +492,17 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
             if fresh is None:
                 return t["failed"].format(action=step, why=str(answer.get("why") or "no screen came back")[:200])
             allowed = may_drive(settings, agent, fresh.package, Action.READ, origin_now())
+            if allowed.why in (Why.OWN, Why.PASSING):
+                # Medra, or a system screen over the app, is in front: the run goes on, but there is nothing to act on
+                # there, and the agent is never told what it shows.
+                drive.screen = None
+                return t["own" if allowed.why is Why.OWN else "passing"]
             if allowed.permission is Permission.DENY:
                 # The run stops at an app the agent may not use; the model is told which app, never what it shows.
                 drive.screen = None
                 said = {Why.NOT_GRANTED: "not_granted", Why.EXCLUDED: "excluded", Why.NEVER: "never"}.get(allowed.why)
                 drive.stopped = t[said].format(package=fresh.package, agent=name) if said else t["stopped"].format(why=allowed.why.value + ".")
+                await stop_said(said or allowed.why.value, package=fresh.package)
                 return drive.stopped
             drive.screen = fresh
             changed = changes(settings, before, fresh)

@@ -106,6 +106,12 @@ sealed interface AssistantEvent {
   ) : AssistantEvent
   /** The turn was stopped on request. */
   data object Stopped : AssistantEvent
+  /**
+   * An agent's run on the phone screen stopped on its own (services/src/medra/tools/screen.py): [why] is a code the phone
+   * words (`checker`, `not_granted`, `excluded`, `never`, `steps`), with the app in front ([pkg]) and the field the checker
+   * found wrong ([field]) when there are.
+   */
+  data class ScreenStop(val why: String, val pkg: String? = null, val field: String? = null) : AssistantEvent
   /** The person made the offer [id] on the phone; [app] is what it became. Kept in the log so it is drawn again as made. */
   data class OfferMade(val id: String, val app: MedraApp?) : AssistantEvent
   /** The person turned the offer [id] down. */
@@ -454,6 +460,11 @@ class AssistantClient(private val connection: Connection = Connection.shared(), 
             it["always"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() },
             it["never"]?.jsonPrimitive?.contentOrNull?.takeIf { a -> a.isNotBlank() },
           )
+        }
+        "screen_stop" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.let { d ->
+          d["why"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+            AssistantEvent.ScreenStop(it, d["package"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank), d["field"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank))
+          }
         }
         "offer" -> MedraAppsClient.offer(text)?.let { AssistantEvent.Offer(it) }
         "app" -> runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()?.takeIf { it["id"] != null }?.let {

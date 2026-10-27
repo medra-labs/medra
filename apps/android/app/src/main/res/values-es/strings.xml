@@ -469,4 +469,22 @@
     <string name="alarm_fallback_exact_allow">Permitir alarmas exactas</string>
     <string name="alarm_fallback_full">La alarma no puede ocupar la pantalla de bloqueo. Saldrá como notificación.</string>
     <string name="alarm_fallback_full_allow">Permitir pantalla completa</string>
+    <!-- Un agente usando una app del móvil (phone/screen/ScreenRun.kt, ui/chat/ScreenRunBlock.kt). -->
+    <string name="screen_run_channel">Agentes usando apps</string>
+    <string name="screen_run_using">%1$s está usando %2$s</string>
+    <string name="screen_run_using_phone">%1$s está usando tu móvil</string>
+    <string name="screen_run_stop">Parar</string>
+    <string name="screen_run_phone">Tu móvil</string>
+    <string name="screen_run_done">Terminado</string>
+    <string name="screen_run_unfinished">No terminó</string>
+    <string name="screen_run_stopped">Lo paraste</string>
+    <string name="screen_run_checker">Parado: %1$s no cuadra con lo que pediste</string>
+    <string name="screen_run_not_granted">Parado: %1$s no está permitida</string>
+    <string name="screen_run_never">Parado: %1$s está en Nunca</string>
+    <string name="screen_run_excluded">Parado: ningún agente usa %1$s</string>
+    <string name="screen_run_steps">Parado: usó todos sus pasos</string>
+    <string name="screen_run_other">Parado</string>
+    <string name="screen_run_all">Ver todo (%1$d)</string>
+    <string name="screen_run_fewer">Ver menos</string>
+    <string name="screen_run_shot">Pantalla tras: %1$s</string>
 </resources>
