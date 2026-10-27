@@ -174,7 +174,8 @@ class OpenAppsActions(
 @Composable
 fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSettings, actions: OpenAppsActions, look: HomeLook, modifier: Modifier = Modifier) {
   val motion = LocalMotion.current
-  BackHandler(enabled = visible) { actions.onClose() }
+  // Registered when it shows, so it is the newest and comes before the screens' own back.
+  if (visible) BackHandler { actions.onClose() }
   AnimatedVisibility(
     visible,
     modifier,

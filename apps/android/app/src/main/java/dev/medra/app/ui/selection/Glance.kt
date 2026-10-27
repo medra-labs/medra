@@ -95,7 +95,8 @@ fun glanceTop(anchor: Rect, height: Int, screen: Int, gap: Int, margin: Int): In
 fun GlanceHost(request: GlanceRequest?, settings: SelectionSettings, onClose: () -> Unit, onAsk: (String) -> Unit, modifier: Modifier = Modifier) {
   val motion = LocalMotion.current
   var origin by remember { mutableStateOf(Offset.Zero) }
-  BackHandler(enabled = request != null) { onClose() }
+  // Registered when it shows, so it is the newest and comes before the screens' own back.
+  if (request != null) BackHandler { onClose() }
   Box(modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
     if (request != null) Box(Modifier.fillMaxSize().testTag("glance-scrim").clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose))
     // The last request stays drawn while the card folds away.

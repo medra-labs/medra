@@ -570,6 +570,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val chatsOpen = remember { mutableSetOf<String>() }
   LaunchedEffect(backStack.size) {
     val now = backStack.filterIsInstance<Chat>().mapNotNull { it.id }.toSet()
+    // A glance belongs to the screen it was opened on.
+    glance = null
     // Open apps shows the conversations opened in this session, latest first.
     backStack.filterIsInstance<Chat>().mapNotNull { it.id }.forEach { id -> openedChats.remove(id); openedChats.add(0, id) }
     (chatsOpen - now).forEach(homeModel::sawConversation)

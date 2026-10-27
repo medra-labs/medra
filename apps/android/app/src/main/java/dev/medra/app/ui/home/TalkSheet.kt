@@ -50,7 +50,8 @@ data class TalkRequest(val quote: String? = null, val nonce: Long = System.nanoT
 @Composable
 fun TalkSheet(request: TalkRequest?, onSend: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
   val motion = LocalMotion.current
-  BackHandler(enabled = request != null) { onClose() }
+  // Registered when it shows, so it is the newest and comes before the screens' own back.
+  if (request != null) BackHandler { onClose() }
   Box(modifier.fillMaxSize()) {
     if (request != null) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose))
     AnimatedVisibility(
