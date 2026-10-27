@@ -7,6 +7,10 @@ package dev.medra.app.settings
 data class ScreenDriverSettings(
   /** How long the phone waits after a tap, a swipe or a key for the screen to settle before it reads it again. */
   val settleMillis: Long = 800,
+  /** How far apart two reads after an action must agree for the screen to count as settled, in milliseconds. */
+  val stableMillis: Long = 300,
+  /** The most reads after an action while waiting for the screen to stop changing (a list still flinging). */
+  val stableReads: Int = 6,
   /** The most elements a read gives back, top to bottom; the rest are left out and the read says so. */
   val maxElements: Int = 80,
   /** The smallest side an element may have and be listed, in pixels: a thinner one is a sliver no finger can tap. */

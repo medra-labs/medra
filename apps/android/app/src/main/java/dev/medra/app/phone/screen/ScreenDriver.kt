@@ -91,22 +91,52 @@ class HostScreenDriver(
   @Volatile var last: Screen? = null
     private set
 
-  override suspend fun read(): ScreenOutcome {
+  /** One look at the screen, tried again when it comes back unreadable; the error when it never does. */
+  private suspend fun look(): Pair<ParsedScreen?, String> {
     var error = "the screen could not be read"
     repeat(settings.readRetries.coerceAtLeast(0) + 1) { attempt ->
       if (attempt > 0) pause(settings.settleMillis)
       val dump = host.dump()
       val parsed = dump.getOrNull()?.let { UiDump.parse(it, settings) }
-      if (parsed != null) {
-        val screen = Screen("s${counter.incrementAndGet()}", parsed.pkg, parsed.elements, parsed.width, parsed.height, parsed.cut)
-        last = screen
-        return ScreenOutcome.Done(screen)
-      }
+      if (parsed != null) return parsed to ""
       error = dump.exceptionOrNull()?.message ?: "the screen's dump could not be read"
     }
+    return null to error
+  }
+
+  /** The read an action names: it gets an id and becomes the only one an action may name. */
+  private fun named(parsed: ParsedScreen): ScreenOutcome.Done {
+    val screen = Screen("s${counter.incrementAndGet()}", parsed.pkg, parsed.elements, parsed.width, parsed.height, parsed.cut)
+    last = screen
+    return ScreenOutcome.Done(screen)
+  }
+
+  private fun failedRead(error: String): ScreenOutcome.Failed {
     // A failed read leaves no screen to act on.
     last = null
     return ScreenOutcome.Failed(ScreenWhy.READ_FAILED, error)
+  }
+
+  override suspend fun read(): ScreenOutcome {
+    val (parsed, error) = look()
+    return parsed?.let(::named) ?: failedRead(error)
+  }
+
+  /**
+   * The screen once it stopped changing: read until two reads [ScreenDriverSettings.stableMillis] apart are the same, at
+   * most [ScreenDriverSettings.stableReads] times. A list still flinging after a swipe is not read half way.
+   */
+  private suspend fun settled(): ScreenOutcome {
+    var (before, error) = look()
+    repeat(settings.stableReads.coerceAtLeast(1) - 1) {
+      if (before == null) return failedRead(error)
+      pause(settings.stableMillis)
+      val (now, nowError) = look()
+      if (now == before) return named(now!!)
+      before = now
+      error = nowError
+    }
+    return before?.let(::named) ?: failedRead(error)
   }
 
   /** The element [index] of the read [screenId] when that read is the last one, or why not. */
@@ -126,7 +156,7 @@ class HostScreenDriver(
     last = null
     step.exceptionOrNull()?.let { return ScreenOutcome.Failed(ScreenWhy.FAILED, it.message ?: "$what failed") }
     pause(settings.settleMillis)
-    return read()
+    return settled()
   }
 
   override suspend fun tap(screenId: String, index: Int): ScreenOutcome {

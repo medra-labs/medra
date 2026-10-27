@@ -238,6 +238,41 @@ The photos need their credits shown somewhere in the app before it is shared. Th
 
 An agent working on the Android app uses the `android` CLI instead of Android Studio, and reads the skills in `~/.claude/skills` before it writes Compose, navigation or tests. Skills update with `android skills update --all`.
 
+## Using apps on the phone
+
+An agent the person allowed can read the screen of the app in front and tap, type, swipe and go back in it
+(`docs/plans/phone-control.md`). The server sends `screen_read`, `screen_tap`, `screen_type`, `screen_swipe` and
+`screen_back` as `ask` events of `kind: phone`, and the phone answers each with the screen as it is once it stopped
+changing: `{done: true, screen: {id, package, elements: [{i, role, text, hint, enabled, focused, bounds}]}, shot?}`, or
+`{done: false, why, error}`. A tap or a typing names the `screen_id` of the last read and an element's index in it; any
+other id is refused as `stale_screen`. Typing is done only when the field shows the text afterwards.
+
+The phone does it through Shizuku: `phone/screen/ScreenHostService.kt` runs in a process Shizuku starts with the shell's
+rights, reads the window through UiAutomation and writes it as a `uiautomator`-style XML that `UiDump` turns into the
+element list. Two things must be on, and both show in Ajustes > Usar apps: the person's switch "Agentes en otras apps"
+(off until turned on) and Shizuku ready (installed, started, and Medra allowed in it). Otherwise the answer's `why` is
+`phone_control_off`, `not_installed`, `not_running` or `no_permission`. The numbers (how long to wait for the screen to
+settle, how many elements, the picture's size and quality) are in `settings/ScreenDriverSettings.kt`.
+
+On the emulator:
+
+```bash
+adb install -r shizuku.apk    # from github.com/RikkaApps/Shizuku/releases
+adb shell 'p=$(pm path moe.shizuku.privileged.api | cut -d: -f2); ${p%/base.apk}/lib/x86_64/libshizuku.so'
+```
+
+A debug build walks the driver from a terminal through the same path an agent's action takes, and logs the answer under
+the tag `MedraScreen`:
+
+```bash
+adb shell am broadcast -n dev.medra.app/.debug.ScreenProbe --es action status
+adb shell am broadcast -n dev.medra.app/.debug.ScreenProbe --es action on --ez value true
+adb shell am broadcast -n dev.medra.app/.debug.ScreenProbe --es action allow      # Shizuku's dialog
+adb shell am broadcast -n dev.medra.app/.debug.ScreenProbe --es action screen_read
+adb shell "am broadcast -n dev.medra.app/.debug.ScreenProbe --es action screen_tap --es params '{\"screen_id\":\"s1\",\"index\":2}'"
+adb logcat -d -s MedraScreen
+```
+
 ## Learning through permissions
 
 Ajustes has "Añadir a Medra" (`GET /offers`) and "Lo que sé de ti", in `ui/learning/`. "Lo que sé de ti" shows what Medra knows by section (`GET /memory/about`: facts, places, preferences, notes and proposals), each item with the actions it offers, such as correct, invalidate, restore or forget; a proposal for a note is accepted, in the person's own words, or rejected there, and a place Medra is unsure of is asked about there. The signals and learners it lists come from `GET /signals` and `GET /learning`. The first offer also

@@ -53,6 +53,16 @@ class ScreenDriverTest {
   }
 
   @Test
+  fun anActionAnswersOnlyOnceTheScreenStoppedChanging() = runTest {
+    // After the swipe, the first read is mid-fling (the form), the next two agree (the list).
+    val (d, _) = driver(dump("dialog"), dump("form"), dump("list"))
+    read(d)
+    val after = d.swipe(SwipeDirection.Up) as ScreenOutcome.Done
+    assertEquals("com.android.settings", after.screen.pkg)
+    assertEquals(UiDump.parse(dump("list"))!!.elements, after.screen.elements)
+  }
+
+  @Test
   fun anActionOnAnOlderReadIsRefusedAndDoesNothing() = runTest {
     val (d, host) = driver(dump("dialog"), dump("dialog"))
     val first = read(d)
