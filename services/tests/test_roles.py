@@ -37,6 +37,7 @@ DEFAULTS = [
     ("memory", "default"),
     ("router", "default"),
     ("checker", "default"),
+    ("explainer", "default"),
 ]
 
 
