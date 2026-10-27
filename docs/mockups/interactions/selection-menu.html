@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seleccionar · funcional</title>
+<style>
+:root{
+  --bg:#ecebe8; --surface:#f6f5f2; --raised:#fbfaf8; --tray:#e6e4df; --hair:#d9d6cf;
+  --ink:#23262b; --ink2:#6b6f76; --fill:#2c3138; --onfill:#f4f4f2; --sel:#c9d3f4; --hl:#e3e0d8;
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+:root[data-theme=dark]{
+  --bg:#0f1114; --surface:#17191d; --raised:#1f2227; --tray:#272a30; --hair:#33363d;
+  --ink:#e8e8e6; --ink2:#9a9ea6; --fill:#dcdcda; --onfill:#1b1d21; --sel:#34406b; --hl:#2d3037;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:24px 16px 48px}
+header{max-width:420px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:16px;font-weight:600}
+.tools{display:flex;gap:8px}
+.tools button{height:36px;min-width:36px;padding:0 12px;border-radius:12px;border:0;background:var(--tray);color:var(--ink);display:grid;place-items:center;cursor:pointer;font:inherit}
+.tools button.on{background:var(--fill);color:var(--onfill)}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.phone{position:relative;width:360px;height:680px;margin:0 auto;border-radius:32px;background:var(--surface);border:1px solid var(--hair);overflow:hidden}
+.doc{position:absolute;inset:0;padding:56px 24px 0;overflow:auto}
+.doc small{display:block;color:var(--ink2);font-size:12px;margin-bottom:12px}
+.doc h2{font-size:22px;font-weight:600;letter-spacing:-.01em;margin-bottom:14px}
+.doc p{font-size:17px;line-height:1.6;margin-bottom:16px}
+::selection{background:var(--sel);color:inherit}
+.hl{background:var(--hl);border-radius:4px}
+.w{cursor:pointer}
+
+.ib{width:42px;height:42px;border-radius:14px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;flex:none;transition:background .25s var(--ease)}
+.ib:hover,.ib:active{background:var(--tray)}
+.ib.main{background:var(--fill);color:var(--onfill)}
+.ib.done{color:var(--ink2)}
+.bar{position:absolute;z-index:5;display:flex;gap:2px;padding:4px;border-radius:24px;background:var(--raised);border:1px solid var(--hair);opacity:0;transform:scale(.9);pointer-events:none;transition:opacity .2s var(--ease),transform .3s var(--ease)}
+.bar.on{opacity:1;transform:none;pointer-events:auto}
+.menu{position:absolute;z-index:6;width:176px;padding:6px;border-radius:20px;background:var(--raised);border:1px solid var(--hair);opacity:0;transform:scale(.92);transform-origin:100% 0;pointer-events:none;transition:opacity .2s var(--ease),transform .3s var(--ease)}
+.menu.on{opacity:1;transform:none;pointer-events:auto}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;height:40px;padding:0 10px;border:0;background:none;border-radius:14px;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.menu button:hover{background:var(--tray)}
+.menu .i{color:var(--ink2)}
+
+.pop{position:absolute;z-index:5;left:14px;right:14px;border-radius:22px;background:var(--raised);border:1px solid var(--hair);padding:14px 16px 10px;opacity:0;transform:scale(.94);transform-origin:50% 0;pointer-events:none;transition:opacity .25s var(--ease),transform .4s var(--ease)}
+.pop.on{opacity:1;transform:none;pointer-events:auto}
+.pop h3{font-size:15px;font-weight:600;margin-bottom:4px}
+.pop .g{font-size:13.5px;color:var(--ink2);line-height:1.45}
+.pop .more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
+.pop.big .more{grid-template-rows:1fr}
+.pop .more>div{overflow:hidden}
+.pop .more p{font-size:13.5px;line-height:1.5;margin:12px 0 0;color:var(--ink)}
+.pop .more em{display:block;font-style:normal;font-size:12px;color:var(--ink2);margin:12px 0 2px}
+.pop .foot{display:flex;justify-content:flex-end;margin-top:6px}
+.pop .foot button{width:34px;height:34px;border:0;background:none;border-radius:12px;color:var(--ink2);display:grid;place-items:center;cursor:pointer;transition:transform .4s var(--ease)}
+.pop.big .foot button{transform:rotate(90deg)}
+
+.ask{position:absolute;left:12px;right:12px;bottom:12px;z-index:7;border-radius:26px;background:var(--raised);border:1px solid var(--hair);padding:12px;transform:translateY(120%);opacity:0;pointer-events:none;transition:transform .45s var(--ease),opacity .3s var(--ease)}
+.ask.on{transform:none;opacity:1;pointer-events:auto}
+.quote{font-size:13px;color:var(--ink2);border-left:2px solid var(--hair);padding:2px 0 2px 10px;margin:0 4px 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.field{display:flex;align-items:center;height:50px;border-radius:25px;background:var(--tray);padding:0 7px 0 18px}
+.field input{flex:1;min-width:0;border:0;background:none;outline:0;color:var(--ink);font:inherit;font-size:15px}
+.field .mic{width:38px;height:38px;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="all" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></symbol>
+  <symbol id="more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="vol" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+</defs></svg>
+
+<header>
+  <h1>Seleccionar</h1>
+  <div class="tools">
+    <button id="v1" class="on" aria-label="Todos iguales">1</button>
+    <button id="v2" aria-label="Explicar destacado">2</button>
+    <button id="theme" aria-label="Claro u oscuro"><svg class="i"><use href="#moon"/></svg></button>
+  </div>
+</header>
+
+<div class="phone" id="phone">
+  <div class="doc" id="doc">
+    <small>Historia de la ciencia</small>
+    <h2>El Sol en el centro</h2>
+    <p>Copérnico propuso un modelo heliocéntrico en el siglo XVI, aunque tardó décadas en aceptarse entre los astrónomos de su época.</p>
+    <p>Hasta entonces dominaba el modelo geocéntrico de Ptolomeo, que explicaba el movimiento de los planetas con epiciclos y una Tierra inmóvil.</p>
+    <p>Galileo aportó después las observaciones con telescopio que hicieron difícil seguir defendiéndolo.</p>
+  </div>
+
+  <div class="bar" id="bar">
+    <button class="ib" data-a="copy" aria-label="Copiar"><svg class="i"><use href="#copy"/></svg></button>
+    <button class="ib" data-a="all" aria-label="Seleccionar todo"><svg class="i"><use href="#all"/></svg></button>
+    <button class="ib" data-a="explain" id="bExplain" aria-label="Explicar"><svg class="i"><use href="#bulb"/></svg></button>
+    <button class="ib" data-a="ask" aria-label="Preguntar a Medra"><svg class="i"><use href="#chat"/></svg></button>
+    <button class="ib" data-a="more" aria-label="Más"><svg class="i"><use href="#more"/></svg></button>
+  </div>
+
+  <div class="menu" id="menu">
+    <button data-a="share"><svg class="i"><use href="#share"/></svg>Compartir</button>
+    <button data-a="search"><svg class="i"><use href="#search"/></svg>Buscar</button>
+    <button data-a="listen"><svg class="i"><use href="#vol"/></svg>Escuchar</button>
+    <button data-a="remind"><svg class="i"><use href="#bell"/></svg>Recordar</button>
+    <button data-a="save"><svg class="i"><use href="#save"/></svg>Guardar</button>
+  </div>
+
+  <div class="pop" id="pop">
+    <h3 id="pT"></h3><div class="g" id="pG"></div>
+    <div class="more"><div><p id="pD"></p><em>En este texto</em><p id="pC" style="margin-top:2px"></p></div></div>
+    <div class="foot"><button id="pMore" aria-label="Ver más"><svg class="i"><use href="#chev"/></svg></button></div>
+  </div>
+
+  <div class="ask" id="ask">
+    <div class="quote" id="quote"></div>
+    <div class="field"><input id="askIn" autocomplete="off" aria-label="Pregunta"><span class="mic"><svg class="i"><use href="#mic"/></svg></span></div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const root=document.documentElement,phone=$('phone'),doc=$('doc'),bar=$('bar'),menu=$('menu'),pop=$('pop'),ask=$('ask');
+try{const t=localStorage.getItem('t');if(t)root.dataset.theme=t}catch(e){}
+$('theme').onclick=()=>{const d=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=d;try{localStorage.setItem('t',d)}catch(e){}};
+$('v1').onclick=()=>{$('bExplain').classList.remove('main');$('v1').classList.add('on');$('v2').classList.remove('on')};
+$('v2').onclick=()=>{$('bExplain').classList.add('main');$('v2').classList.add('on');$('v1').classList.remove('on')};
+
+const DICT={
+ 'heliocéntrico':['modelo heliocéntrico','El Sol en el centro y la Tierra girando a su alrededor.','Modelo del cosmos en el que los planetas, la Tierra incluida, orbitan alrededor del Sol.','Copérnico lo plantea frente al modelo de Ptolomeo, y tarda décadas en convencer a los astrónomos.'],
+ 'geocéntrico':['modelo geocéntrico','La Tierra inmóvil en el centro de todo.','Modelo en el que el Sol, la Luna y los planetas giran alrededor de una Tierra quieta.','Es el modelo que Copérnico discute: el que daba por bueno la astronomía hasta entonces.'],
+ 'copérnico':['Copérnico','Astrónomo polaco que puso el Sol en el centro.','Nicolás Copérnico (1473–1543) publicó su modelo heliocéntrico poco antes de morir.','Aquí es quien propone el cambio de modelo en el siglo XVI.'],
+ 'ptolomeo':['Ptolomeo','Astrónomo griego del siglo II.','Su Almagesto sistematizó el modelo geocéntrico y se usó más de mil años.','Aquí es el modelo contra el que se mide Copérnico.'],
+ 'epiciclos':['epiciclos','Círculos pequeños sobre círculos grandes.','Trayectorias circulares añadidas para explicar por qué los planetas parecen ir hacia atrás.','En este texto, el truco con el que el modelo de Ptolomeo cuadraba las observaciones.'],
+ 'galileo':['Galileo','Físico italiano que miró el cielo con telescopio.','Galileo Galilei (1564–1642) observó las lunas de Júpiter y las fases de Venus.','Aquí sus observaciones son el empujón que faltaba al modelo de Copérnico.']
+};
+const FALL=t=>[t,'Curio lo explicaría aquí, según esta frase.','Aquí iría la definición compuesta por el modelo.','Aquí iría lo que significa dentro de este párrafo.'];
+const lookup=t=>{const k=t.toLowerCase().normalize('NFC');for(const w in DICT)if(k.includes(w))return DICT[w];return FALL(t.trim())};
+
+/* geometry */
+const rel=r=>{const p=phone.getBoundingClientRect();return{l:r.left-p.left,t:r.top-p.top,r:r.right-p.left,b:r.bottom-p.top,w:r.width,h:r.height}};
+function selRect(){const s=getSelection();if(!s.rangeCount)return null;const r=s.getRangeAt(0).getBoundingClientRect();return r.width||r.height?rel(r):null}
+
+/* toolbar */
+let popFor=null;
+function showBar(){
+  const s=getSelection();
+  if(s.isCollapsed||!doc.contains(s.anchorNode)){hideBar();return}
+  const r=selRect();if(!r)return;
+  bar.classList.add('on');
+  const bw=bar.offsetWidth;
+  let x=r.l+r.w/2-bw/2;x=Math.max(10,Math.min(phone.clientWidth-bw-10,x));
+  let y=r.t-60;if(y<10)y=r.b+16;
+  bar.style.left=x+'px';bar.style.top=y+'px';
+}
+function hideBar(){bar.classList.remove('on');menu.classList.remove('on')}
+document.addEventListener('selectionchange',()=>{if(!pop.classList.contains('on')&&!ask.classList.contains('on'))showBar()});
+
+/* glance */
+function openPop(entry,rect){
+  $('pT').textContent=entry[0];$('pG').textContent=entry[1];$('pD').textContent=entry[2];$('pC').textContent=entry[3];
+  pop.classList.remove('big');
+  const h=190;let y=rect.b+14;if(y+h>phone.clientHeight-10)y=Math.max(10,rect.t-h-14);
+  pop.style.top=y+'px';pop.classList.add('on');hideBar();
+}
+function closePop(){pop.classList.remove('on','big');unwrap()}
+$('pMore').onclick=()=>pop.classList.toggle('big');
+
+/* click a word */
+let hlSpan=null;
+function unwrap(){if(hlSpan&&hlSpan.parentNode){const p=hlSpan.parentNode;while(hlSpan.firstChild)p.insertBefore(hlSpan.firstChild,hlSpan);p.removeChild(hlSpan);p.normalize()}hlSpan=null}
+function wordAt(x,y){
+  let r;
+  if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);
+  else if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);if(!c)return null;r=document.createRange();r.setStart(c.offsetNode,c.offset)}
+  if(!r||r.startContainer.nodeType!==3||!doc.contains(r.startContainer))return null;
+  const t=r.startContainer.textContent;let a=r.startOffset,b=a;
+  const isW=ch=>/[\p{L}\p{N}]/u.test(ch||'');
+  while(a>0&&isW(t[a-1]))a--;while(b<t.length&&isW(t[b]))b++;
+  if(a===b)return null;
+  const w=document.createRange();w.setStart(r.startContainer,a);w.setEnd(r.startContainer,b);
+  const bb=w.getBoundingClientRect();
+  if(x<bb.left-2||x>bb.right+2||y<bb.top-2||y>bb.bottom+2)return null;
+  return w;
+}
+doc.addEventListener('click',e=>{
+  if(!getSelection().isCollapsed)return;
+  closePop();
+  const w=wordAt(e.clientX,e.clientY);if(!w)return;
+  const text=w.toString();
+  const span=document.createElement('span');span.className='hl';
+  w.surroundContents(span);hlSpan=span;
+  openPop(lookup(text),rel(span.getBoundingClientRect()));
+});
+
+/* keep selection when pressing UI */
+[bar,menu,pop,ask].forEach(el=>el.addEventListener('pointerdown',e=>{if(el!==ask)e.preventDefault()}));
+document.addEventListener('pointerdown',e=>{
+  if(!phone.contains(e.target)||doc.contains(e.target)&&!bar.contains(e.target)&&!pop.contains(e.target)){
+    if(!menu.contains(e.target))menu.classList.remove('on');
+    if(pop.classList.contains('on')&&!pop.contains(e.target))closePop();
+    if(ask.classList.contains('on')&&!ask.contains(e.target))ask.classList.remove('on');
+  }
+});
+
+/* actions */
+const saved=new Set();
+function act(a){
+  const s=getSelection(),text=s.toString();
+  if(a==='copy'){navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{});
+    const b=bar.querySelector('[data-a=copy] use');b.setAttribute('href','#check');setTimeout(()=>b.setAttribute('href','#copy'),1100)}
+  if(a==='all'){const r=document.createRange();r.selectNodeContents(doc);s.removeAllRanges();s.addRange(r);showBar()}
+  if(a==='explain'){const r=selRect();if(r)openPop(lookup(text),r)}
+  if(a==='ask'){$('quote').textContent=text;ask.classList.add('on');hideBar();setTimeout(()=>$('askIn').focus(),250)}
+  if(a==='more'){const bx=bar.getBoundingClientRect(),p=phone.getBoundingClientRect();
+    menu.style.left=Math.min(phone.clientWidth-menu.offsetWidth-10,bx.right-p.left-menu.offsetWidth)+'px';
+    const top=bx.bottom-p.top+8;menu.style.top=(top+menu.offsetHeight>phone.clientHeight?bx.top-p.top-menu.offsetHeight-8:top)+'px';
+    menu.classList.toggle('on')}
+  if(['share','search','listen','remind','save'].includes(a)){
+    if(a==='save'){const u=menu.querySelector('[data-a=save] use');u.setAttribute('href',saved.has(1)?'#save':'#check');saved.has(1)?saved.delete(1):saved.add(1)}
+    if(a==='search')window.open('https://www.google.com/search?q='+encodeURIComponent(text),'_blank','noopener');
+    if(a==='share'&&navigator.share)navigator.share({text}).catch(()=>{});
+    if(a==='listen'&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.lang='es-ES';speechSynthesis.speak(u)}
+    menu.classList.remove('on');
+  }
+}
+document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();act(b.dataset.a)}));
+</script>
+</body>
+</html>

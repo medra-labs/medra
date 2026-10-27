@@ -24,3 +24,5 @@ Review of the latest round (2026-10-26):
 - Two eras split by a vertical word: no.
 
 A second page, `inspiracion.html` (2026-10-27), keeps four sketches taken from motion-design references: a rack focus with a closing title, a looping light, letters that flip from one word to another, and a contact sheet that opens to one image. All four were dropped.
+
+Planned, not made (2026-10-27): short clips of the new ways of interacting, kept only as a plan until Jose decides to show Medra. Candidates so far are holding home to talk to Medra (`docs/mockups/interactions/bottom-bar.html`) and tapping or selecting a word to get Curio's glance in place (`docs/mockups/interactions/selection-menu.html`). Nothing is recorded or published.

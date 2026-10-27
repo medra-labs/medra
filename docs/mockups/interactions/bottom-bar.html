@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barra inferior · elegida</title>
+<style>
+:root{
+  --bg:#ecebe8; --surface:#f6f5f2; --raised:#fbfaf8; --tray:#e6e4df; --hair:#d9d6cf;
+  --ink:#23262b; --ink2:#6b6f76; --violet:#7c5cf0;
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+:root[data-theme=dark]{
+  --bg:#0f1114; --surface:#17191d; --raised:#1f2227; --tray:#272a30; --hair:#33363d;
+  --ink:#e8e8e6; --ink2:#9a9ea6;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:24px 16px 48px}
+header{max-width:1100px;margin:0 auto 20px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:16px;font-weight:600}
+.theme{width:36px;height:36px;border-radius:12px;border:0;background:var(--tray);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.row{max-width:1100px;margin:0 auto;display:flex;gap:32px;flex-wrap:wrap;justify-content:center}
+figure{width:300px}
+figcaption{margin-top:12px;font-size:13px;color:var(--ink2)}
+figcaption b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.phone{position:relative;width:300px;height:620px;border-radius:30px;background:var(--surface);border:1px solid var(--hair);overflow:hidden;display:flex;flex-direction:column}
+.top{padding:44px 22px 0;flex:1}
+.top h2{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.card{margin-top:18px;border-radius:20px;background:var(--raised);border:1px solid var(--hair);padding:14px 16px;font-size:13px;color:var(--ink2)}
+.card b{display:block;color:var(--ink);font-weight:600;font-size:14px;margin-bottom:2px}
+.bottom{padding:0 12px 6px;display:flex;flex-direction:column;gap:10px;position:relative;z-index:2}
+
+.app{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tray);color:var(--ink);flex:none}
+.t1{background:#cfd8e4}.t2{background:#d9e3d2}.t3{background:#eadfcb}.t4{background:#e2d4d4}
+:root[data-theme=dark] .t1{background:#2c3644}:root[data-theme=dark] .t2{background:#2c382b}:root[data-theme=dark] .t3{background:#3d3627}:root[data-theme=dark] .t4{background:#3d2e2e}
+.dock{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 10px;border-radius:26px;background:var(--raised);border:1px solid var(--hair)}
+
+/* ask bar: avatars in, microphone in, no words */
+.ask{display:flex;align-items:center;height:50px;padding:0 7px 0 9px;border-radius:25px;background:var(--tray)}
+.ask .sp{flex:1}
+.ask .mic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.avs{display:flex;align-items:center;border:0;background:none;padding:0;cursor:pointer}
+.av{width:34px;height:34px;border-radius:46% 54% 50% 50%;background:var(--violet);position:relative;flex:none;margin-right:-8px;border:2px solid var(--tray)}
+.av::before,.av::after{content:"";position:absolute;top:13px;width:4px;height:4px;border-radius:50%;background:#fff}
+.av::before{left:8px}.av::after{right:8px}
+.av.idle{opacity:.5}
+.av.work i{position:absolute;inset:-6px;border-radius:50%;animation:spin 1.6s linear infinite}
+.av.work i::after{content:"";position:absolute;top:0;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--violet)}
+.av.wait{animation:hop 1.8s var(--ease) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes hop{0%,55%,100%{transform:none}28%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.av.work i,.av.wait{animation:none}}
+
+/* three-button nav, S21 order: recents, home, back */
+.s21{display:flex;justify-content:space-around;align-items:center;height:40px}
+.s21 button{width:72px;height:36px;border:0;background:none;color:var(--ink2);display:grid;place-items:center;border-radius:18px;cursor:pointer}
+.s21 button:active{background:var(--tray)}
+.s21 .i{width:20px;height:20px}
+
+/* recents: cards you swipe sideways, up to dismiss */
+.rec{position:absolute;inset:0;z-index:6;background:color-mix(in srgb,var(--surface) 80%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);display:flex;flex-direction:column;justify-content:center;padding-bottom:60px;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
+.phone.sh .rec{opacity:1;pointer-events:auto}
+.cards{display:flex;gap:14px;padding:0 70px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.cards::-webkit-scrollbar{display:none}
+.rc{flex:none;width:160px;scroll-snap-align:center;cursor:pointer;transition:transform .45s var(--ease),opacity .3s var(--ease)}
+.rc .hd{display:flex;align-items:center;gap:8px;font-size:12px;margin:0 4px 8px}
+.rc .hd .app{width:22px;height:22px;border-radius:8px}
+.rc .hd .i{width:13px;height:13px}
+.rc .pg{height:290px;border-radius:22px;background:var(--raised);border:1px solid var(--hair);display:grid;place-items:center}
+.rc .pg .app{width:56px;height:56px;border-radius:18px}
+.rc .pg .i{width:28px;height:28px}
+.rc.gone{transform:translateY(-130%);opacity:0;pointer-events:none}
+.clear{align-self:center;margin-top:22px;width:48px;height:48px;border-radius:50%;border:0;background:var(--tray);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.recnav{position:absolute;left:12px;right:12px;bottom:6px;z-index:7;display:none}
+.phone.sh .recnav{display:block}
+
+/* agents sheet */
+.ag{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;border-radius:28px;background:var(--raised);border:1px solid var(--hair);padding:10px 8px;transform:translateY(110%);opacity:0;pointer-events:none;transition:transform .45s var(--ease),opacity .3s var(--ease)}
+.phone.sa .ag{transform:none;opacity:1;pointer-events:auto}
+.agr{display:flex;align-items:center;gap:12px;padding:10px;border-radius:18px;font-size:14px}
+.agr .av{margin:0;border-color:var(--raised)}
+.agr small{display:block;color:var(--ink2);font-size:12px}
+.scrim{position:absolute;inset:0;z-index:5;display:none}
+.phone.sa .scrim{display:block}
+
+.s21 .hm{width:72px}
+.av.big{width:30px;height:30px;margin:0;border:0}
+.av.big::before,.av.big::after{top:11px}
+.av.big::before{left:7px}.av.big::after{right:7px}
+.pressing .av.big{transform:scale(1.18);transition:transform .35s var(--ease)}
+.dock .av{margin:0;border:0;width:46px;height:46px;border-radius:46% 54% 50% 50%}
+.dock .av::before,.dock .av::after{top:18px;width:5px;height:5px}
+.dock .av::before{left:11px}.dock .av::after{right:11px}
+.dock .sep{width:1px;height:28px;background:var(--hair)}
+.dock button.avb{border:0;background:none;padding:0;cursor:pointer}
+.talk{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;border-radius:28px;background:var(--raised);border:1px solid var(--hair);padding:14px 12px 12px;transform:translateY(110%);opacity:0;pointer-events:none;transition:transform .45s var(--ease),opacity .3s var(--ease)}
+.phone.st .talk{transform:none;opacity:1;pointer-events:auto}
+.tav{display:flex;gap:18px;justify-content:center;padding:6px 0 16px}
+.tav .av{margin:0;border-color:var(--raised);width:40px;height:40px}
+.tav .av::before,.tav .av::after{top:15px}
+.tav .av::before{left:10px}.tav .av::after{right:10px}
+.tf{display:flex;align-items:center;height:50px;padding:0 7px 0 18px;border-radius:25px;background:var(--tray)}
+.tf .caret{width:2px;height:20px;background:var(--ink);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.phone.st .scrim2{display:block}
+.scrim2{position:absolute;inset:0;z-index:5;display:none}
+
+.hr{position:relative;width:24px;height:24px;display:grid;place-items:center}
+.hr .i{width:22px;height:22px;transition:stroke .3s var(--ease)}
+.hr i{position:absolute;inset:-4px;border-radius:50%;opacity:0}
+.hr i::after{content:"";position:absolute;top:0;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--violet)}
+[data-state=work] .phone:not(.nostate) .hr .i,[data-state=wait] .phone:not(.nostate) .hr .i{stroke:var(--violet)}
+[data-state=work] .phone:not(.nostate) .hr i{opacity:1;animation:spin 1.6s linear infinite}
+[data-state=wait] .phone:not(.nostate) .hr{animation:hop 1.8s var(--ease) infinite}
+.pressing .hr{transform:scale(1.25);transition:transform .4s var(--ease)}
+.sw{max-width:1100px;margin:0 auto 22px;display:flex;gap:10px;justify-content:center}
+.sw button{width:44px;height:44px;border-radius:14px;border:0;background:var(--tray);display:grid;place-items:center;cursor:pointer}
+.sw button.on{outline:2px solid var(--ink2);outline-offset:-2px}
+.sw .av{margin:0;border:0;width:26px;height:26px}
+.sw .av::before,.sw .av::after{top:10px}.sw .av::before{left:6px}.sw .av::after{right:6px}
+.sw .av.work i{inset:-5px}
+@media (prefers-reduced-motion:reduce){[data-state=work] .hr i,[data-state=wait] .phone:not(.nostate) .hr{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="rec" viewBox="0 0 24 24"><path d="M6 5v14M12 5v14M18 5v14"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+</defs></svg>
+
+<header>
+  <h1>Barra inferior · elegida</h1>
+  <button class="theme" id="theme" aria-label="Claro u oscuro"><svg class="i"><use href="#moon"/></svg></button>
+</header>
+
+<div class="sw" id="sw">
+  <button data-s="idle" class="on" aria-label="En reposo"><span class="av idle"></span></button>
+  <button data-s="work" aria-label="Trabajando"><span class="av work"><i></i></span></button>
+  <button data-s="wait" aria-label="Te espera"><span class="av wait"></span></button>
+</div>
+<template id="recents">
+  <div class="rec" data-close>
+    <div class="cards">
+      <div class="rc"><div class="hd"><div class="app t2"><svg class="i"><use href="#pin"/></svg></div>Mapas</div><div class="pg"><div class="app t2"><svg class="i"><use href="#pin"/></svg></div></div></div>
+      <div class="rc"><div class="hd"><div class="app t3"><svg class="i"><use href="#music"/></svg></div>Música</div><div class="pg"><div class="app t3"><svg class="i"><use href="#music"/></svg></div></div></div>
+      <div class="rc"><div class="hd"><div class="app t4"><svg class="i"><use href="#mail"/></svg></div>Correo</div><div class="pg"><div class="app t4"><svg class="i"><use href="#mail"/></svg></div></div></div>
+    </div>
+    <button class="clear" aria-label="Cerrar todas"><svg class="i"><use href="#x"/></svg></button>
+  </div>
+</template>
+
+<div class="row"><figure><div class="phone">
+    <div class="top"><h2>Buenos días, Jose</h2><div class="card"><b>Hoy</b>Dos cosas pendientes</div></div>
+    <div class="bottom"><div class="dock"><div class="app t1"><svg class="i"><use href="#cam"/></svg></div><div class="app t2"><svg class="i"><use href="#pin"/></svg></div><div class="app t3"><svg class="i"><use href="#music"/></svg></div><div class="app t4"><svg class="i"><use href="#mail"/></svg></div></div><div class="s21"><button data-open aria-label="Abiertas"><svg class="i"><use href="#rec"/></svg></button><button class="hm" data-hold aria-label="Inicio"><span class="hr"><i></i><svg class="i"><use href="#home"/></svg></span></button><button aria-label="Atrás"><svg class="i"><use href="#back"/></svg></button></div></div>
+    <div class="scrim2" data-close-talk></div>
+    <div class="talk"><div class="tf"><span class="caret"></span><span style="flex:1"></span><span class="mic"><svg class="i"><use href="#mic"/></svg></span></div></div>
+  </div><figcaption><b>Dock y tres botones</b>Mantén inicio o desliza hacia arriba desde él para hablar.</figcaption></figure></div>
+
+<script>
+const root=document.documentElement;
+try{const t=localStorage.getItem('t');if(t)root.dataset.theme=t}catch(e){}
+document.getElementById('theme').onclick=()=>{
+  const d=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=d;
+  try{localStorage.setItem('t',d)}catch(e){}
+};
+const tpl=document.getElementById('recents');
+document.querySelectorAll('.phone').forEach(p=>{
+  p.appendChild(tpl.content.cloneNode(true));
+  const rec=p.querySelector('.rec');
+  const bar=p.querySelector('.s21').cloneNode(true);bar.classList.add('recnav');
+  bar.style.cssText='position:absolute;left:12px;right:12px;bottom:6px;z-index:7;display:none';
+  p.appendChild(bar);
+  const closeAll=()=>{p.classList.remove('sh','st');bar.style.display='none'};
+  p.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{p.classList.add('sh');bar.style.display='flex'});
+  bar.children[0].onclick=closeAll;bar.children[1].onclick=closeAll;bar.children[2].onclick=closeAll;
+  rec.onclick=e=>{if(e.target===rec||e.target.classList.contains('cards'))closeAll()};
+  rec.querySelectorAll('.rc').forEach(c=>c.onclick=e=>{e.stopPropagation();closeAll()});
+  rec.querySelector('.clear').onclick=e=>{e.stopPropagation();rec.querySelectorAll('.rc').forEach((c,i)=>setTimeout(()=>c.classList.add('gone'),i*70))};
+  const openTalk=()=>p.classList.add('st');
+  p.querySelectorAll('[data-talk]').forEach(b=>b.onclick=openTalk);
+  p.querySelectorAll('[data-hold]').forEach(b=>{let t;
+    const start=()=>{p.classList.add('pressing');t=setTimeout(()=>{p.classList.remove('pressing');openTalk();t=0},450)};
+    const end=()=>{p.classList.remove('pressing');clearTimeout(t)};
+    b.addEventListener('pointerdown',start);['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,end));});
+  p.querySelector('[data-close-talk]').onclick=()=>p.classList.remove('st');
+});
+
+document.body.dataset.state='idle';
+document.querySelectorAll('#sw button').forEach(b=>b.onclick=()=>{document.body.dataset.state=b.dataset.s;document.querySelectorAll('#sw button').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('[data-hold]').forEach(b=>{let y0;
+  b.addEventListener('pointerdown',e=>{y0=e.clientY});
+  b.addEventListener('pointerup',e=>{const p=b.closest('.phone');if(y0-e.clientY>30)p.classList.add('st')});
+});
+</script>
+</body>
+</html>
