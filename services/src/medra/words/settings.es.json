@@ -4594,5 +4594,9 @@
   "prompts.explain_context": {
     "title": "Contexto del vistazo",
     "description": ""
+  },
+  "app_maker_measure.widget_label_texts": {
+    "title": "Textos de un widget vacío",
+    "description": "Cuántos textos puede mostrar un widget sin imagen y seguir contando como vacío: uno es solo una etiqueta (el nombre de la app), no un widget."
   }
 }
