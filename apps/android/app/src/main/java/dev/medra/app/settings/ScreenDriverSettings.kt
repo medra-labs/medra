@@ -1,0 +1,38 @@
+package dev.medra.app.settings
+
+/**
+ * How the phone reads its own screen and acts on it for an agent (phone/screen/, docs/plans/phone-control.md). Whether an
+ * agent may do it at all is the person's switch in Ajustes and the server's `phone_control`; these are how it is done.
+ */
+data class ScreenDriverSettings(
+  /** How long the phone waits after a tap, a swipe or a key for the screen to settle before it reads it again. */
+  val settleMillis: Long = 800,
+  /** The most elements a read gives back, top to bottom; the rest are left out and the read says so. */
+  val maxElements: Int = 80,
+  /** The smallest side an element may have and be listed, in pixels: a thinner one is a sliver no finger can tap. */
+  val minSidePx: Int = 12,
+  /** The longest text or hint of one element; a longer one is cut with an ellipsis. */
+  val maxTextChars: Int = 120,
+  /** How long the screen must be quiet before it is read, in milliseconds. */
+  val idleMillis: Long = 300,
+  /** How long a read waits for that quiet; a screen that never goes quiet (a blinking cursor) is read as it is then. */
+  val idleTimeoutMillis: Long = 1_500,
+  /** How many times a read is tried again when it comes back empty (a window changing as it is read). */
+  val readRetries: Int = 2,
+  /** How long a tap, a key or a swipe may take before it fails. */
+  val actTimeoutMillis: Long = 5_000,
+  /** How far a swipe goes, as a share of the screen's side along it. */
+  val swipeShare: Float = 0.6f,
+  /** How long a swipe's finger takes to move, in milliseconds. */
+  val swipeMillis: Int = 300,
+  /** The longest side of the picture a shot gives back, in pixels. */
+  val shotMaxSide: Int = 480,
+  /** The JPEG quality of a shot, from 1 to 100. */
+  val shotQuality: Int = 60,
+  /** How long binding Shizuku's shell service may take before the phone says it is not running. */
+  val bindTimeoutMillis: Long = 5_000,
+  /** The Shizuku app's package, to tell "not installed" from "not running". */
+  val shizukuPackage: String = "moe.shizuku.privileged.api",
+  /** Where the person gets Shizuku when it is not installed. */
+  val shizukuDownloadUrl: String = "https://shizuku.rikka.app/download/",
+)

@@ -62,7 +62,8 @@ android {
     }
     buildFeatures {
       compose = true
-      aidl = false
+      // The screen service Shizuku runs for Medra (phone/screen/IScreenHost.aidl).
+      aidl = true
       buildConfig = true
       shaders = false
     }
@@ -102,6 +103,8 @@ kotlin {
 licensee {
     allow("Apache-2.0")
     allow("BSD-3-Clause")
+    // Shizuku's API (phone/screen/) is MIT, named by the URL of its licence file.
+    allowUrl("https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE")
     // Google's Play services libraries name their terms by URL instead of an SPDX id.
     allowUrl("https://developer.android.com/studio/terms.html")
     allowUrl("https://developers.google.com/ml-kit/terms")
@@ -225,6 +228,11 @@ dependencies {
 
   // Optional instant notifications through the person's own UnifiedPush distributor (ntfy). No Google service involved.
   implementation(libs.unifiedpush.connector)
+
+  // Shizuku: the phone reads and acts on its own screen with ADB's rights, for an agent the person allowed (phone/screen/,
+  // docs/plans/phone-control.md). The provider hands Medra Shizuku's binder.
+  implementation(libs.shizuku.api)
+  implementation(libs.shizuku.provider)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)

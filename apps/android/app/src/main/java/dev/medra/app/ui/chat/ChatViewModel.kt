@@ -927,14 +927,15 @@ class ChatViewModel(
 
   /**
    * Does what an agent asked the phone to do in turn [index] ([card], waiting under [id]). Only while the conversation is on
-   * screen: Android lets an app in front open another's screen, and the person sees it come up. It goes the one way every
+   * screen: Android lets an app in front open another's screen, and the person sees it come up. A screen action (a read, a
+   * tap) is done at once, since it acts on the app in front ([PhoneAction.needsFront]). It goes the one way every
    * phone action goes ([PhoneDoer]): taken on once, left when its time has passed, asked whether it still waits (so an
    * action read again from the log is never done twice), done, and the server told what really showed; the card says it
    * from [PhoneClaims.results].
    */
   private fun act(index: Int, id: String, card: AskCard.Phone) {
     if (claims.claimed(id)) return
-    if (!onScreen) {
+    if (!onScreen && card.action.needsFront) {
       actLater[id] = index to card
       return
     }

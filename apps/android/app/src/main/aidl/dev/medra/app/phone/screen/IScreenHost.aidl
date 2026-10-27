@@ -1,0 +1,22 @@
+package dev.medra.app.phone.screen;
+
+import android.os.Bundle;
+
+// The screen service Shizuku runs with the shell's rights (ScreenHostService.kt). Every call answers with a Bundle: "error"
+// when it failed, and what it gives back otherwise ("xml", "jpeg").
+interface IScreenHost {
+    // Shizuku's own number for ending a user service.
+    void destroy() = 16777114;
+
+    // The active window as a uiautomator-style XML dump, after at most idleTimeoutMillis waiting for idleMillis of quiet.
+    Bundle dump(long idleMillis, long idleTimeoutMillis) = 1;
+
+    // Runs `input` with these arguments, for at most timeoutMillis.
+    Bundle input(in String[] args, long timeoutMillis) = 2;
+
+    // Puts text into the editable element under (x, y) of the active window, replacing what it held.
+    Bundle setText(int x, int y, String text) = 3;
+
+    // A JPEG of the screen, no larger than maxSide on its longest side.
+    Bundle shot(int maxSide, int quality) = 4;
+}

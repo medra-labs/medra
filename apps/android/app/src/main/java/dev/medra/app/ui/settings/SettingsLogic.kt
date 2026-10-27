@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Autonomy, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios }
+enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Autonomy, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios, PhoneControl }
 
 /**
  * The groups of the Ajustes screen, in order, each with its heading: the person, their agents, what Medra connects to, what
@@ -49,6 +49,7 @@ val SETTINGS_ENTRIES: List<SettingsEntry> =
     SettingsEntry(SettingsPlace.Skills, "book-open", R.string.skills_title, R.string.settings_skills_summary, R.string.settings_skills_words, SettingsSection.Agents),
     SettingsEntry(SettingsPlace.Offers, "circle-plus", R.string.offers_title, R.string.settings_offers_summary, R.string.settings_offers_words, SettingsSection.Agents),
     SettingsEntry(SettingsPlace.Autonomy, "shield-half", R.string.settings_autonomy, R.string.settings_autonomy_words, R.string.settings_autonomy_words, SettingsSection.Agents),
+    SettingsEntry(SettingsPlace.PhoneControl, "hand", R.string.phone_control_title, R.string.phone_control_summary, R.string.phone_control_words, SettingsSection.Agents),
     SettingsEntry(SettingsPlace.Connections, "plug", R.string.connections, R.string.settings_connections_summary, R.string.settings_connections_words, SettingsSection.Connections),
     SettingsEntry(SettingsPlace.HomeAssistant, "house", R.string.home_assistant_title, R.string.settings_home_assistant_summary, R.string.settings_home_assistant_words, SettingsSection.Connections),
     SettingsEntry(SettingsPlace.Server, "server", R.string.pair_link, R.string.settings_server_summary, R.string.settings_server_words, SettingsSection.Connections),
