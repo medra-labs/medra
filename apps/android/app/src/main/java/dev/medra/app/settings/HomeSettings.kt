@@ -94,8 +94,20 @@ data class HomeSettings(
   val tints: List<Long?> = listOf(null, 0xFF5B7A99, 0xFF4F8A7B, 0xFFB0703F, 0xFFA65A6A, 0xFF6F7F52),
   /** How long a drag holds over another icon before dropping on it makes a folder (or over a widget, a stack). */
   val mergeHoverMillis: Int = 350,
-  /** The strip at the top of the home that holds the edit mode's bar, in dp. It is there at rest too, so the grid never moves. */
-  val editBarDp: Int = 52,
+  /** The room over the grid, in dp, so the first row is not under the status bar line. */
+  val topRoomDp: Int = 8,
+  /**
+   * The zoomed-out pages that holding the background opens, as on One UI: how small a page gets (1 is its own size), where
+   * it shrinks toward (0 its top, 1 its bottom, so the buttons have room under it), and the room between two pages.
+   */
+  val overviewScale: Float = 0.68f,
+  val overviewPivotY: Float = 0.28f,
+  val overviewGapDp: Int = 14,
+  /** A page held in the zoomed-out view moves one place once it is dragged this share of a page's width. */
+  val pageMoveShare: Float = 0.5f,
+  /** How many of an app's own shortcuts its popup shows at most, and their icons' size in pixels. */
+  val popupShortcuts: Int = 4,
+  val shortcutIconPx: Int = 96,
   /** How opaque the glass under Medra's blocks, the page dots, the dock and Medra's bar is while a photo is the wallpaper (0 to 1), so their words stay readable. */
   val glassAlpha: Float = 0.72f,
   /** How strong the hairline round that glass is (0 to 1 of the ink). */
@@ -107,11 +119,6 @@ data class HomeSettings(
   val edgeDwellMillis: Int = 600,
   /** How long the other icons take to make room for the one being moved. */
   val reflowMillis: Int = 220,
-  /** Edit mode: how far an icon tilts each way, and how long one tilt takes. Off (0) or with less motion, icons take a tone instead. */
-  val wobbleDegrees: Float = 0f,
-  val wobbleMillis: Int = 240,
-  /** Edit mode: how strong the tone under each icon is (0 to 1 of the ink), so the person sees the home can be changed. */
-  val editToneAlpha: Float = 0.07f,
   /** The drawer of all apps, a sheet that comes up from the bottom. */
   val drawer: DrawerSettings = DrawerSettings(),
   /** The system's own navigation bar is replaced by Medra's while Medra is in front. */

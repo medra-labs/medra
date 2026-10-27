@@ -1,5 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="hold_select">Seleccionar</string>
+    <string name="hold_widget_settings">Ajustes del widget</string>
+    <string name="hold_remove">Quitar</string>
+    <string name="widgets_title">Widgets</string>
+    <string name="widgets_search">Buscar widgets</string>
+    <plurals name="widget_count">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="many">%1$d widgets</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <string name="widget_group_open">Abierto</string>
+    <string name="widget_group_closed">Cerrado</string>
+    <string name="add_widget_named">Añadir %1$s</string>
+    <string name="overview_wallpapers">Fondos</string>
+    <string name="overview_widgets">Widgets</string>
+    <string name="overview_settings">Ajustes</string>
+    <string name="home_settings">Ajustes de inicio</string>
+    <string name="overview_add_page">Añadir una página</string>
+    <string name="overview_remove_page">Quitar la página %1$d</string>
+    <string name="overview_remove_page_confirm">Quitarla con lo que tiene</string>
+    <plurals name="chosen_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="many">%1$d seleccionados</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
+    <string name="choosing_folder">Crear carpeta</string>
+    <string name="show_dock">Mostrar dock</string>
+    <string name="shortcut_added">%1$s está en el inicio</string>
     <string name="add">Añadir</string>
     <string name="customize">Personalizar</string>
     <string name="customize_home">Personalizar el inicio</string>

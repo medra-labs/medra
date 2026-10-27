@@ -58,10 +58,10 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * One line of the edit mode's Add sheet that puts a widget on the home. [key] tells it apart from the others: two apps an
- * agent made can share a name, so the label cannot.
+ * One of Medra's own widgets in the widget picker, at the size it goes on at. [key] tells it apart from the others: two apps
+ * an agent made can share a name, so the label cannot.
  */
-class WidgetOffer(val key: String, val label: String, val icon: String, val onPick: () -> Unit)
+class WidgetOffer(val key: String, val label: String, val icon: String, val columns: Int = 4, val rows: Int = 1, val onPick: () -> Unit)
 
 /** Whether the finger now down landed on a piece that answers a hold itself, so the item round it does not open its menu. */
 class HoldClaim {
@@ -194,35 +194,19 @@ internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, 
   }
 }
 
-/** The other apps' widgets, to put one on the home. A plain list: the app's name, then the widget's. */
-@Composable
-internal fun OtherWidgetsDialog(onPick: (AppWidgetProviderInfo) -> Unit, onDismiss: () -> Unit) {
-  val context = LocalContext.current
-  val providers = remember { MedraWidgetHost.othersInstalled(context) }
-  val colors = MaterialTheme.colorScheme
-  Dialog(onDismissRequest = onDismiss) {
-    Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).background(colors.surfaceContainer, RoundedCornerShape(28.dp)).padding(vertical = 16.dp)) {
-      Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.other_widgets_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        val close = stringResource(R.string.back)
-        Box(Modifier.size(40.dp).pressTone(RoundedCornerShape(20.dp), onClick = onDismiss).semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
-          lucide("x")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
-        }
-      }
-      if (providers.isEmpty()) {
-        Text(stringResource(R.string.other_widgets_none), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-      } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          items(providers, key = { it.provider.flattenToString() }) { info ->
-            val appName = remember(info) { runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(info.provider.packageName, 0)).toString() }.getOrDefault(info.provider.packageName) }
-            val name = remember(info) { info.loadLabel(context.packageManager) }
-            Column(Modifier.fillMaxWidth().pressTone(RoundedCornerShape(16.dp)) { onPick(info) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
-              Text(name, style = MaterialTheme.typography.bodyLarge)
-              Text(appName, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-            }
-          }
-        }
-      }
+/**
+ * A placed widget's own settings screen, opened again ("Ajustes del widget" in its popup), or null when it has none: only a
+ * widget that says it can be set again (Android 9's reconfigurable widgets) offers it, as on One UI.
+ */
+internal fun widgetSettingsOf(context: android.content.Context, widget: HomeItem.Widget): (() -> Unit)? {
+  if (android.os.Build.VERSION.SDK_INT < 28) return null
+  val info = runCatching { dev.medra.app.widgets.MedraWidgetHost.manager(context).getAppWidgetInfo(widget.widgetId) }.getOrNull() ?: return null
+  if (info.configure == null || info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE == 0) return null
+  val activity = context as? android.app.Activity ?: return null
+  return {
+    runCatching {
+      dev.medra.app.widgets.MedraWidgetHost.host(context)
+        .startAppWidgetConfigureActivityForResult(activity, widget.widgetId, 0, dev.medra.app.widgets.MedraWidgetHost.CONFIGURE_REQUEST, null)
     }
   }
 }

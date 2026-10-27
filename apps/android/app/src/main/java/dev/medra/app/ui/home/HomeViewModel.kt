@@ -77,11 +77,43 @@ class HomeViewModel(
   val uiState: StateFlow<HomeUiState> = state.asStateFlow()
 
   private val editingState = MutableStateFlow(false)
+  /** Whether the pages are zoomed out (held background, as on One UI), with Wallpapers, Widgets and Settings under them. */
   val editing: StateFlow<Boolean> = editingState.asStateFlow()
 
   private val selectedState = MutableStateFlow<String?>(null)
-  /** The widget or block whose handles show while editing. */
+  /** The widget or block that was held, whose resize handles show round it until a tap elsewhere or Back. */
   val selected: StateFlow<String?> = selectedState.asStateFlow()
+
+  private val selectingState = MutableStateFlow<Set<String>?>(null)
+  /** One UI's Select: the icons chosen, or null when no choosing is going on. */
+  val selecting: StateFlow<Set<String>?> = selectingState.asStateFlow()
+
+  private val folderAsks = Channel<String>(Channel.CONFLATED)
+  /** A folder to open over the home (one in the dock is opened from there). */
+  val folderRequests: Flow<String> = folderAsks.receiveAsFlow()
+
+  fun openFolder(id: String) { folderAsks.trySend(id) }
+
+  /** Starts choosing with [id] chosen, as Select in an icon's popup does. */
+  fun startSelecting(id: String) { editingState.value = false; selectedState.value = null; selectingState.value = setOf(id) }
+
+  fun toggleSelected(id: String) { selectingState.value = selectingState.value?.let { if (id in it) it - id else it + id } }
+
+  fun stopSelecting() { selectingState.value = null }
+
+  /** Makes a folder of the chosen icons, at the first one's place, and stops choosing. */
+  fun groupSelected() {
+    val ids = selectingState.value ?: return
+    change { group(ids.toList(), newKey()) }
+    selectingState.value = null
+  }
+
+  /** Takes the chosen icons off the home (installed apps stay in the drawer) and stops choosing. */
+  fun removeSelected() {
+    val ids = selectingState.value ?: return
+    change { ids.fold(this) { l, id -> l.remove(id) } }
+    selectingState.value = null
+  }
 
   private val feedState = MutableStateFlow(HomeFeed())
   val feed: StateFlow<HomeFeed> = feedState.asStateFlow()
@@ -283,9 +315,48 @@ class HomeViewModel(
 
   fun renameFolder(folderId: String, name: String) = change { renameFolder(folderId, name) }
 
-  fun toDock(id: String) = change { toDock(id, settings.dockSize) }
+  fun toDock(id: String, at: Int? = null) = change { toDock(id, settings.dockSize, at) }
+
+  /** Something dragged onto the dock from the drawer: it may be on no page yet. */
+  fun toDockItem(item: HomeItem, at: Int? = null) = change { toDockItem(item, settings.dockSize, at) }
+
+  fun moveInDock(id: String, to: Int) = change { moveInDock(id, to) }
 
   fun fromDock(id: String) = change { fromDock(id) }
+
+  /** A dock item dragged out onto a cell of a page. */
+  fun fromDockTo(id: String, page: Int, row: Int, col: Int) = change { fromDockTo(id, page, row, col) }
+
+  /**
+   * Something dragged in from outside the pages (the drawer, an app's popup) and let go over a cell: it goes there, through
+   * the one way anything is added ([addItem]), and joins [onto] when it was held over an icon or a widget long enough.
+   */
+  fun dropIn(item: HomeItem, page: Int, row: Int, col: Int, onto: String? = null): Boolean {
+    val l = layout ?: return false
+    val added = l.addItem(item, page, row to col)
+    if (!added.placed) return false
+    update(if (onto != null && canMerge(item, l.find(onto)?.item ?: item)) added.layout.merge(item.id, onto, newKey()) else added.layout)
+    reveal(item.id)
+    return true
+  }
+
+  /** Pins one of an app's shortcuts on the home, at the first free place from [page] on. */
+  fun addShortcut(shortcut: HomeItem.Shortcut, page: Int = 0) {
+    change { addItem(shortcut, page).layout }
+    reveal(shortcut.id)
+  }
+
+  /** The shortcuts the home keeps for [packageName], so the system is told which ones are pinned. */
+  fun pinnedShortcuts(packageName: String): List<String> = layout?.allItems()?.filterIsInstance<HomeItem.Shortcut>()?.filter { it.packageName == packageName }?.map { it.shortcutId }.orEmpty()
+
+  /** A handle on any edge of a widget or block: its new place and size together. */
+  fun resizeTo(id: String, row: Int, col: Int, columns: Int, rows: Int) = change { resizeTo(id, row, col, columns, rows, settings::sizes) }
+
+  fun addPage() = change { addPage() }
+
+  fun removePage(index: Int) = change { removePage(index) }
+
+  fun movePage(from: Int, to: Int) = change { movePage(from, to) }
 
   /** Changes how the home looks: icons, labels, wallpaper. */
   /** A new look; with [save] off it only shows (a slider still moving), and the last one is kept when it is let go. */

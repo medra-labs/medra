@@ -68,13 +68,9 @@ import dev.medra.app.ui.selection.LocalSelectionActions
 import dev.medra.app.ui.selection.SelectionActions
 import dev.medra.app.settings.SelectionSettings
 import dev.medra.app.ui.home.open
-import dev.medra.app.ui.home.rememberWobble
 import dev.medra.app.ui.home.showInfo
-import dev.medra.app.ui.home.AppAction
 import dev.medra.app.ui.home.DrawerSheet
-import dev.medra.app.ui.home.MenuPlace
 import dev.medra.app.ui.home.UninstallOutcome
-import dev.medra.app.ui.home.appActions
 import dev.medra.app.ui.home.isInstalled
 import dev.medra.app.ui.home.rememberDrawerSheet
 import dev.medra.app.ui.home.uninstallIntent
@@ -138,7 +134,22 @@ import androidx.navigation3.ui.NavDisplay
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.settings.WidgetSettings
-import dev.medra.app.ui.home.OtherWidgetsDialog
+import dev.medra.app.ui.home.HoldAction
+import dev.medra.app.ui.home.HoldFacts
+import dev.medra.app.ui.home.HoldKind
+import dev.medra.app.ui.home.HoldPlace
+import dev.medra.app.ui.home.holdOf
+import dev.medra.app.ui.home.heldMenuOf
+import dev.medra.app.ui.home.HomeDrags
+import dev.medra.app.ui.home.DragFrom
+import dev.medra.app.ui.home.followHomeDrags
+import dev.medra.app.ui.home.AppShortcuts
+import dev.medra.app.ui.home.otherWidgetGroups
+import dev.medra.app.ui.home.PageActions
+import dev.medra.app.ui.home.DropActions
+import dev.medra.app.ui.home.ChoosingActions
+import dev.medra.app.ui.home.dockItems
+import dev.medra.app.ui.home.widgetSettingsOf
 import dev.medra.app.ui.home.WidgetOffer
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.ConversationStore
@@ -223,12 +234,12 @@ import dev.medra.app.ui.motion.tweenOrSnap
 import kotlin.math.roundToInt
 
 /** The widgets the home's Add menu offers: the Ask bar, today's card, one for each of the person's apps, then the other apps' widgets. */
-private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, place: (WidgetAsk) -> Unit, others: () -> Unit): List<WidgetOffer> =
+/** Medra's own widgets in the widget picker: the Ask bar, today's card, then one for each of the person's apps. */
+private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, place: (WidgetAsk) -> Unit): List<WidgetOffer> =
   buildList {
-    add(WidgetOffer("ask", context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle") { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
-    add(WidgetOffer("day", context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun") { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
-    minis.forEach { app -> add(WidgetOffer("app:" + app.id, context.getString(R.string.add_widget_of, app.name), app.icon) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
-    if (settings.offerOtherApps) add(WidgetOffer("others", context.getString(R.string.other_widgets), "layout-grid", others))
+    add(WidgetOffer("ask", context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle", settings.askSpan.columns, settings.askSpan.rows) { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
+    add(WidgetOffer("day", context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun", settings.daySpan.columns, settings.daySpan.rows) { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
+    minis.forEach { app -> add(WidgetOffer("app:" + app.id, context.getString(R.string.add_widget_of, app.name), app.icon, settings.appSpan.columns, settings.appSpan.rows) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
   }
 
 /** Marks the entries that hand the ask bar to each other, so only the home and a conversation travel together. */
@@ -315,6 +326,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val state by homeModel.uiState.collectAsStateWithLifecycle()
   val editing by homeModel.editing.collectAsStateWithLifecycle()
   val selected by homeModel.selected.collectAsStateWithLifecycle()
+  val choosing by homeModel.selecting.collectAsStateWithLifecycle()
   val feed by homeModel.feed.collectAsStateWithLifecycle()
   val homeSettings = homeModel.settings
   val barSettings = homeSettings.bar
@@ -342,7 +354,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   }
   val ready = state as? HomeUiState.Ready
   val homeLayout = ready?.home ?: HomeModel(HomeLayout(), emptyMap())
-  val dockApps = homeLayout.dock()
+  val dockApps = homeLayout.layout.dockItems().filter { it !is HomeItem.App || it.id in homeLayout.entries }
 
   val origins = remember { OpenOrigins() }
   val menus = remember { HeldMenus() }
@@ -413,7 +425,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     },
     onFailed = { toasts.show(context.getString(R.string.widget_not_placed)) },
   )
-  var otherWidgets by rememberSaveable { mutableStateOf(false) }
   /** An app's widget always goes on Medra's own home, where it can be moved and resized like anything else. */
   val addAppWidget: (MedraApp) -> Unit = { app -> widgetPage = 0; widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id)) }
   /** The second way, from a widget's menu: ask the phone's launcher to pin one of Medra's widgets there too. */
@@ -460,12 +471,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
   // The dock folds away in a conversation; the handle brings it back until the person moves on. With no apps and no All apps
   // button it has nothing to show.
-  val mode = if (dockApps.isEmpty() && !dockHasAllApps) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
+  // Hidden in the home's settings ("Mostrar dock"), it is gone and the pages take its room.
+  val mode = if (!homeLayout.layout.look.dock || (dockApps.isEmpty() && !dockHasAllApps)) DockMode.Gone else dockModeFor(backStack.lastOrNull().place(), homeSettings.hideDockInConversation)
   var peeking by remember { mutableStateOf(false) }
   LaunchedEffect(backStack.size, mode) { peeking = false }
-  val dockOpen = mode.isOpen(peeking)
+  // The zoomed-out pages have the room under them for their buttons, as on One UI: the dock steps aside meanwhile.
+  val dockOpen = mode.isOpen(peeking) && !editing
   val fold = rememberDockFold(dockOpen)
-  val wobble = rememberWobble(homeSettings, editing)
+  val homeDrags = remember { HomeDrags() }
   // Leaving the home ends the editing: the screens above it are not part of it.
   LaunchedEffect(backStack.size) { if (backStack.size > 1) homeModel.setEditing(false) }
 
@@ -478,7 +491,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
-  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); homeModel.stopSelecting(); homeModel.select(null); while (backStack.pop()) Unit; homeModel.showToday() }
   LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
   // Uninstalling goes through the system, which asks the person and answers here.
   var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
@@ -496,28 +509,45 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     runCatching { uninstaller.launch(uninstallIntent(app)) }.onFailure { uninstalling = null; toasts.show(context.getString(R.string.app_not_uninstalled, app.label)) }
   }
   val latestLayout by rememberUpdatedState(homeLayout.layout)
-  /** Holds the menu open at an app's icon, with what can be done to it from where it was held. */
-  val showMenu: (AppEntry, Rect, MenuPlace) -> Unit = { app, anchor, place ->
-    val id = app.packageName
-    val layout = latestLayout
-    val list = appActions(app, place, onHome = homeModel.isOnHome(id), inDock = id in layout.dock, dockFull = layout.dock.size >= homeSettings.dockSize, editing = homeModel.editing.value)
+  val holdWords = HoldAction.entries.associateWith { stringResource(it.label) }
+  /**
+   * Shows the popup by something held on a page, in the dock or in the drawer, as [holdOf] says for its kind and place: an
+   * installed app's own shortcuts first (holding one pins it on the home), then the system's actions.
+   */
+  val showMenu: (AppEntry?, HomeItem, Rect, HoldPlace) -> Unit = { app, item, anchor, place ->
+    val id = item.id
+    val hold = holdOf(dev.medra.app.ui.home.holdKindOf(item), HoldFacts(place = place, onHome = homeModel.isOnHome(id), removable = app?.removable ?: false))
+    val shortcuts = if (hold.shortcuts && app != null && app.mini == null) {
+      AppShortcuts.of(context, app.packageName, homeSettings.popupShortcuts, homeSettings.shortcutIconPx).map { s ->
+        MenuItem(
+          s.label, "link", image = s.image,
+          onHold = {
+            homeModel.addShortcut(HomeItem.Shortcut(s.packageName, s.id, s.label))
+            AppShortcuts.pin(context, s.packageName, homeModel.pinnedShortcuts(s.packageName))
+            drawer.close()
+            toasts.show(context.getString(R.string.shortcut_added, s.label))
+          },
+        ) { AppShortcuts.open(context, s.packageName, s.id, android.graphics.Rect(anchor.left.toInt(), anchor.top.toInt(), anchor.right.toInt(), anchor.bottom.toInt())) }
+      }
+    } else emptyList()
+    val name = app?.label ?: (item as? HomeItem.Folder)?.name?.ifBlank { null } ?: context.getString(R.string.folder)
     val radius = with(density) { 20.dp.toPx() }
     menus.show(
-      HeldMenu(anchor, context.getString(R.string.app_menu, app.label), radius = radius, items = list.map { action ->
-        MenuItem(context.getString(action.label), action.icon) {
-          when (action) {
-            AppAction.AddToHome -> { homeModel.addToHome(id); drawer.close() }
-            AppAction.RemoveFromHome -> homeModel.removeFromHome(id)
-            AppAction.PutInDock -> homeModel.toDock(id)
-            AppAction.TakeOutOfDock -> homeModel.fromDock(id)
-            AppAction.AppInfo -> context.showInfo(app)
-            AppAction.Uninstall -> uninstall(app)
-            AppAction.EditHome -> { homeModel.select(null); homeModel.setEditing(true) }
-          }
+      heldMenuOf(hold, anchor, context.getString(R.string.app_menu, name), radius, { holdWords[it].orEmpty() }, shortcuts = shortcuts, run = { action ->
+        when (action) {
+          HoldAction.AddToHome -> { homeModel.addToHome(id); drawer.close() }
+          HoldAction.RemoveFromHome, HoldAction.RemoveFolder, HoldAction.Remove -> homeModel.removeFromHome(id)
+          HoldAction.TakeOutOfDock -> homeModel.fromDock(id)
+          HoldAction.AppInfo -> app?.let { context.showInfo(it) }
+          HoldAction.Uninstall -> app?.let(uninstall)
+          HoldAction.Select -> homeModel.startSelecting(id)
+          else -> Unit
         }
       }),
     )
   }
+  /** What an entry of the drawer or the dock is as a home item. */
+  fun itemOf(entry: AppEntry): HomeItem = entry.mini?.let { HomeItem.MiniApp(it.app, entry.label, it.icon) } ?: HomeItem.App(entry.packageName)
   val medraIsHome = remember(context) { WidgetPin.medraIsHome(context) }
   val actions = remember(homeModel, context, medraIsHome) {
     HomeActions(
@@ -535,16 +565,32 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onRotate = homeModel::setRotate,
       onRenameFolder = homeModel::renameFolder,
       onAddBlock = homeModel::addBlock,
-      onAddMini = homeModel::addMiniApp,
-      onAddApp = homeModel::addToHome,
       onAddingOn = { widgetPage = it },
       onLook = homeModel::setLook,
       onLookPreview = { homeModel.setLook(it, save = false) },
       onPickPhoto = { runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
       onSettings = { backStack.add(MedraSettings) },
-      onAppMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Page) },
+      onAppMenu = { app, anchor -> showMenu(app, itemOf(app), anchor, HoldPlace.Page) },
       // When Medra is the phone's launcher, there is no other home screen to pin to.
       onPinToLauncher = if (medraIsHome) null else pinToLauncher,
+      widgetSettings = { w -> widgetSettingsOf(context, w) },
+      onOpenShortcut = { s, box -> AppShortcuts.open(context, s.packageName, s.shortcutId, android.graphics.Rect(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())) },
+      onResizeTo = homeModel::resizeTo,
+      pages = PageActions(onAdd = homeModel::addPage, onRemove = homeModel::removePage, onMove = homeModel::movePage),
+      drops = DropActions(
+        onToDock = { id, at -> homeModel.toDock(id, at) },
+        onToDockItem = { item, at -> homeModel.toDockItem(item, at) },
+        onMoveInDock = homeModel::moveInDock,
+        onFromDockTo = homeModel::fromDockTo,
+        onDropIn = homeModel::dropIn,
+      ),
+      choosing = ChoosingActions(
+        onStart = homeModel::startSelecting,
+        onToggle = homeModel::toggleSelected,
+        onStop = homeModel::stopSelecting,
+        onGroup = homeModel::groupSelected,
+        onRemove = homeModel::removeSelected,
+      ),
       blocks = BlockActions(
         onAsk = { askOrigin.armed = true; backStack.add(Chat()) },
         onAgents = { backStack.add(Agents) },
@@ -593,7 +639,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     onDispose { lifecycle.removeObserver(observer) }
   }
   val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-  val canGoBack = backStack.size > 1 || drawer.isOpen || editing || menus.current != null
+  val canGoBack = backStack.size > 1 || drawer.isOpen || editing || menus.current != null || choosing != null || selected != null
 
   val openNote = remember(backStack) { { name: String, line: Int? -> backStack.add(MemoryNotePage(name, line)); Unit } }
   val openConnections = remember(backStack) { { entry: String? -> backStack.add(Connections(add = entry)); Unit } }
@@ -697,7 +743,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val onHome = backStack.lastOrNull() is Home
   val wallpaperShown by animateFloatAsState(if (onHome) 1f else 0f, motion.tweenOrSnap(if (onHome) look.pageInMillis else look.pageOutMillis), label = "wallpaper")
   if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, homeSettings.wallpapers, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
-  Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
+  // Drags that cross between the drawer, the dock and the pages are followed over all of them.
+  val dragSlop = with(density) { homeSettings.drawer.pullSlopDp.dp.toPx() }
+  Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
     Layout(
@@ -711,8 +759,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           },
         ) {
           Dock(
-            dockApps, open = dockOpen, fold = fold, settings = homeSettings, editing = editing, wobble = wobble,
-            onOpen = { context.open(it) }, onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Dock) },
+            dockApps, homeLayout.entries, open = dockOpen, fold = fold, settings = homeSettings, drags = homeDrags,
+            onOpen = { entry -> entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
+            onOpenFolder = homeModel::openFolder,
+            onHold = { item, anchor -> showMenu(homeLayout.entries[item.id], item, anchor, HoldPlace.Dock) },
             onAllApps = if (dockHasAllApps) openDrawer else null,
             look = homeLayout.layout.look,
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
@@ -745,10 +795,17 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             entryProvider {
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
                 HomeScreen(
-                  model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage, wobble = wobble,
-                  modifier = Modifier.safeDrawingPadding(), feed = feed, minis = ready?.minis.orEmpty(), installed = ready?.apps.orEmpty(), drawer = drawer,
-                  widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place, others = { otherWidgets = true }),
+                  model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage,
+                  modifier = Modifier.safeDrawingPadding(), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
+                  widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place),
+                  otherWidgets = {
+                    if (!widgetSettings.offerOtherApps) emptyList()
+                    else otherWidgetGroups(context, widgetSettings, homeSettings.appColumns, homeSettings.pageRows) { info, span -> widgetPlacer.place(WidgetAsk(info.provider, span)) }
+                  },
                   customizeRequests = homeModel.customizeRequests,
+                  folderRequests = homeModel.folderRequests,
+                  choosing = choosing,
+                  drags = homeDrags,
                   dayCard = { each, glass ->
                     val ask = stringResource(R.string.day_card_ask_message)
                     DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each, glass = glass, morning = morning, onMorning = dayCardModel::changeMorning)
@@ -933,22 +990,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         settings = homeSettings,
         actions = DrawerActions(
           onOpen = { entry -> drawer.close(); entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
-          onMenu = { app, anchor -> showMenu(app, anchor, MenuPlace.Drawer) },
+          // Held, an app shows its popup; moving the finger then drags it out of the drawer onto a page or the dock, as on One UI.
+          onMenu = { app, anchor ->
+            val item = itemOf(app)
+            showMenu(app, item, anchor, HoldPlace.Drawer)
+            homeDrags.arm(item, app, DragFrom.Drawer)
+          },
         ),
         sheet = drawer,
-      )
-    }
-    if (otherWidgets) {
-      OtherWidgetsDialog(
-        onPick = { info ->
-          otherWidgets = false
-          val dm = context.resources.displayMetrics
-          val cellsW = if (android.os.Build.VERSION.SDK_INT >= 31) info.targetCellWidth else 0
-          val cellsH = if (android.os.Build.VERSION.SDK_INT >= 31) info.targetCellHeight else 0
-          val span = spanFor(cellsW, cellsH, info.minWidth / dm.density, info.minHeight / dm.density, widgetSettings, homeSettings.appColumns, homeSettings.pageRows)
-          widgetPlacer.place(WidgetAsk(info.provider, span))
-        },
-        onDismiss = { otherWidgets = false },
       )
     }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.

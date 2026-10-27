@@ -47,6 +47,8 @@ data class ContainerMotion(
   /** A menu held open at a thing (an app's icon): how wide it is and the room between it and the thing. */
   val anchoredMenuWidth: Dp = 232.dp,
   val anchoredMenuGap: Dp = 6.dp,
+  /** How wide each of the buttons under a held menu's rows is (an icon with its name under it), so the menu grows to hold them. */
+  val anchoredButtonWidth: Dp = 70.dp,
   /** A toast arrives from past the edge: this share of its own height away. */
   val toastTravel: Float = 1.2f,
   /** The label of the chat's bar fades out over the first part of the opening, as the box leaves it. */

@@ -64,8 +64,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** An action in a menu: its words, an icon of the contract's set if it has one, and what choosing it does. */
-data class MenuItem(val label: String, val icon: String? = null, val enabled: Boolean = true, val tag: String? = null, val onSelect: () -> Unit)
+/**
+ * An action in a menu: its words, an icon of the contract's set if it has one, and what choosing it does. [image] is a
+ * picture in place of the icon (an app shortcut's own), and [onHold] what holding the row does (an app shortcut is pinned).
+ */
+data class MenuItem(
+  val label: String,
+  val icon: String? = null,
+  val enabled: Boolean = true,
+  val tag: String? = null,
+  val image: androidx.compose.ui.graphics.ImageBitmap? = null,
+  val onHold: (() -> Unit)? = null,
+  val onSelect: () -> Unit,
+)
 
 /**
  * A button that becomes its menu (elastic-ui's PopoverMorph with `role="menu"`): the button's own box grows into the panel
@@ -202,13 +213,15 @@ internal fun MenuRow(item: MenuItem, picked: Boolean, modifier: Modifier, onPick
         if (picked) drawRect(colors.onSurface, alpha = look.pressedTone)
         drawContent()
       }
+      .then(item.onHold?.let { Modifier.holdToo(it) } ?: Modifier)
       .pressTone(RoundedCornerShape(12.dp), enabled = item.enabled, role = Role.Button, onClick = onPick)
       .padding(horizontal = 12.dp).then(item.tag?.let { Modifier.testTag(it) } ?: Modifier),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     // An empty icon keeps its room, so a menu where one item is checked keeps its words in line.
-    item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } ?: Box(Modifier.size(18.dp)) }
+    if (item.image != null) androidx.compose.foundation.Image(item.image, null, Modifier.size(24.dp))
+    else item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) } ?: Box(Modifier.size(18.dp)) }
     Text(item.label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.alpha(if (item.enabled) 1f else 0.5f))
   }
 }
