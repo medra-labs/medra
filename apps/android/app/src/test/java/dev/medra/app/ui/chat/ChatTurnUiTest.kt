@@ -71,6 +71,23 @@ class ChatTurnUiTest {
   private fun countOf(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
 
   @Test
+  fun anAppMadeInOneCallOpensStraightToItsStepsWithoutSayingTheCallTwice() {
+    show()
+    send(Status("Haciendo una app"))
+    send(AssistantEvent.RoleStart("r2", "r1", "builder", "Haciendo una app"))
+    send(Status("Leyendo una guía", nested = true, run = "r2"))
+    send(Status("Pensando", nested = true, run = "r2"))
+    send(Status("Comprobando que funciona", nested = true, run = "r2"))
+    send(Done("Hecha."))
+    // Folded, one line says the call and how many steps it took (Pensando is not one of them).
+    rule.onNodeWithText("Haciendo una app · 2 steps").performClick()
+    settle()
+    assertEquals(1, countOf("Haciendo una app"))
+    assertEquals(1, countOf("Leyendo una guía"))
+    assertEquals(0, countOf("Pensando"))
+  }
+
+  @Test
   fun theStatusShowsOnceThroughAWholeStream() {
     show()
     assertEquals(1, countOf("Making the answer"))

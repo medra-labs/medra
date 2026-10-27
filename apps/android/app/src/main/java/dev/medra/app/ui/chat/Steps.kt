@@ -174,6 +174,54 @@ internal fun buildProgress(children: List<ChatStep>, recent: Int, all: Boolean):
 /** The steps that are over: they sit in the compartment, and the one still running is the shimmering line. */
 internal fun finishedSteps(steps: List<ChatStep>): List<ChatStep> = steps.filter { it.state != StepState.Working }
 
+/**
+ * The steps as a list shows them, at every depth (the compartment, a call's nested steps, an app being made, an agent's
+ * block). A [passing] line (thinking, trying again) that is over is not a step: it only said the agent was between two.
+ * The one running stays, since it is what happens now; one a failure cut is not a step either, as the failure says it.
+ * Two plain steps in a row with the same words are one, which is
+ * what dropping a passing line between them leaves ("Reading a guide, Thinking, Reading a guide").
+ */
+internal fun stepsShown(steps: List<ChatStep>, passing: Set<String>): List<ChatStep> {
+  val out = ArrayList<ChatStep>()
+  steps.forEachIndexed { i, step ->
+    val plain = step.helper == null && step.children.isEmpty() && step.roles.isEmpty() && step.run == null
+    val running = step.state == StepState.Working && i == steps.lastIndex
+    if (plain && step.label in passing && !running) return@forEachIndexed
+    val shown = if (step.children.isEmpty()) step else step.copy(children = stepsShown(step.children, passing))
+    val before = out.lastOrNull()
+    val samePlain = before != null && plain && before.label == shown.label && before.helper == null && before.children.isEmpty() && before.roles.isEmpty() && before.run == null && before.state == StepState.Done
+    if (samePlain) out[out.lastIndex] = shown else out += shown
+  }
+  return out
+}
+
+/**
+ * The turn's own steps with what each call did in the person's words ([ToolCall.line], "Search «flights» in your notes")
+ * in place of the tool's title ("Searching your notes"), which only says what kind of thing ran. Calls are matched to the
+ * steps in order by that title; a step that ran several calls (two searches in a row) becomes one step per call. A call
+ * that handed work over (making an app, an agent's task) keeps its steps under it and takes the call's words.
+ */
+internal fun stepsWithCalls(steps: List<ChatStep>, calls: List<ToolCall>): List<ChatStep> {
+  if (calls.isEmpty()) return steps
+  val byStep = HashMap<Int, MutableList<ToolCall>>()
+  var at = 0
+  for (call in calls) {
+    if (call.title.isBlank()) continue
+    val j = (at until steps.size).firstOrNull { steps[it].helper == null && steps[it].label == call.title } ?: continue
+    byStep.getOrPut(j) { ArrayList() } += call
+    at = j
+  }
+  return steps.flatMapIndexed { j, step ->
+    val mine = byStep[j]
+    when {
+      mine == null -> listOf(step)
+      step.children.isNotEmpty() || step.roles.isNotEmpty() || mine.size == 1 -> listOf(step.copy(label = mine.last().line))
+      // The calls before the last are over even while the step runs.
+      else -> mine.mapIndexed { k, call -> step.copy(label = call.line, state = if (k < mine.lastIndex && step.state == StepState.Working) StepState.Done else step.state) }
+    }
+  }
+}
+
 /** A question the assistant asked, once the person has answered it. It stays in the thread as a quiet line. */
 data class Answered(val title: String, val allowed: Boolean, val kept: String? = null)
 

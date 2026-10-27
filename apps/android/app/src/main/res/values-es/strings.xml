@@ -208,6 +208,11 @@
     </plurals>
     <string name="search_card_title">Búsqueda en la web</string>
     <string name="search_card_line">Buscado en la web · %1$s</string>
+    <plurals name="search_cards_title">
+        <item quantity="one">%1$d búsqueda en la web</item>
+        <item quantity="many">%1$d búsquedas en la web</item>
+        <item quantity="other">%1$d búsquedas en la web</item>
+    </plurals>
     <plurals name="search_card_sources">
         <item quantity="one">%1$d fuente</item>
         <item quantity="many">%1$d fuentes</item>

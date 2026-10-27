@@ -523,6 +523,41 @@ private fun SearchCard(card: ChatCard.Search, modifier: Modifier) {
   }
 }
 
+/**
+ * The web searches of one answer in one card ([cardsShown]): how many and how many sources, opening in place to each search
+ * with its sources, so a turn that searched three times shows one card, not three.
+ */
+@Composable
+internal fun SearchesCard(searches: List<ChatCard.Search>, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val motion = LocalMotion.current
+  var open by rememberSaveable(searches.joinToString("\n") { it.query }) { mutableStateOf(false) }
+  val turn by animateFloatAsState(if (open) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
+  val total = searches.sumOf { it.sources.size }
+  val count = pluralStringResource(R.plurals.search_card_sources, total, total)
+  Column(modifier.fillMaxWidth().testTag("searches").clip(cardShape).background(colors.surfaceVariant.copy(alpha = 0.6f), cardShape)) {
+    Row(
+      Modifier.fillMaxWidth().heightIn(min = 64.dp).pressTone(cardShape, role = Role.Button) { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      IconTile("search")
+      TwoLines(pluralStringResource(R.plurals.search_cards_title, searches.size, searches.size), count, Modifier.weight(1f))
+      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp).rotate(turn), tint = colors.outline) }
+    }
+    Disclosure(open) {
+      Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        searches.forEach { search ->
+          Column {
+            Text(search.query, Modifier.padding(start = 4.dp, top = 4.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            search.sources.forEach { SourceRow(it) }
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun SourceRow(source: Source) {
   val context = LocalContext.current

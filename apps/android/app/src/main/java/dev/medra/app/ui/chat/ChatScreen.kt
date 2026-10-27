@@ -292,7 +292,7 @@ internal fun TurnView(
 ) {
   val motion = LocalMotion.current
   val settings = LocalChatSettings.current
-  val progress = progressOf(turn)
+  val progress = progressOf(turn, settings)
   // Only an answer that is written now arrives with motion. One that comes back from storage is just there.
   val arriving = remember { turn.working }
   val stagger = remember { Stagger(motion.staggerMillis) }
@@ -315,9 +315,9 @@ internal fun TurnView(
     // While an app is made, what its planner and builder did last and what they are on now show under the plan, so a
     // build of several minutes is never one silent line. Asked to see each step, all of them stay open.
     val eachStep = turn.working && showsEachStep(turn)
-    val making = if (turn.working) makingStep(turn.steps) else null
-    if (making != null) BuildProgress(making.children, all = eachStep, recent = settings.buildStepsShown)
-    else if (eachStep) OpenSteps(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty())
+    val building = progress.build
+    if (building != null) BuildProgress(building, all = eachStep, recent = settings.buildStepsShown)
+    else if (eachStep && turn.exchanges.none { it.pending }) OpenSteps(stepsShown(turn.steps.lastOrNull { it.children.isNotEmpty() }?.children.orEmpty(), settings.passingLines))
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
     val stale = if (turn.working) turn.stale else Stale()
@@ -327,18 +327,23 @@ internal fun TurnView(
     if (turn.after.isNotEmpty()) dev.medra.app.ui.selection.MedraSelectable(turn.after, Modifier.fixing(stale.after)) { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     // The pages opened from this screen: a quiet line each, under the answer, that opens it again from what the server kept.
     turn.opened.forEach { page -> OpenedLine(page.title) { onReopen(page) } }
-    if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
+    if (progress.proposal) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)
     turn.offers.forEach { offer -> OfferCard(offer, { onOffer(offer.id, it) }) }
     turn.apps.forEach { made -> AppCard(made.app, appCardLine(made)) }
-    turn.cards.forEach { card -> ChatCardView(card) }
+    progress.cards.forEach { shown ->
+      when (shown) {
+        is ShownCard.One -> ChatCardView(shown.card)
+        is ShownCard.Searches -> SearchesCard(shown.searches)
+      }
+    }
     // Only an answer that is written can be copied, and only its words: a screen is not text.
     val words = listOf(turn.before, turn.after).filter { it.isNotEmpty() }.joinToString("\n\n")
     if (!turn.working && words.isNotEmpty()) CopyButton(words, settings.copiedMillis, Modifier.offset(x = (-12).dp))
     FailureLine(turn.failure, turn.working, canRetry = turn.retry && canRetry, onRetry = onRetry)
-    val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep || making != null }
+    val line = (progress.line ?: if (progress.makingAnswer) stringResource(R.string.making_answer) else null)?.takeUnless { eachStep || building != null }
     if (line != null) WipeIn(true, null) { StatusText(line, working = true, style = MaterialTheme.typography.labelMedium) }
     // Before the first words, what the agent did so far, in its own words, under the line: it leaves when the words come.
-    CallLines(if (eachStep || making != null) emptyList() else callsShown(turn, settings.callsShown))
+    CallLines(if (eachStep) emptyList() else progress.calls)
     // By the working line, the directions the agent offers, if it offered any. Writing in the bar is the way to steer it.
     if (onSteer != null && turn.working && !turn.pending && turn.asking == null) SteerControl(turn.nudges, turn.steers.map { it.text }, onSteer)
   }

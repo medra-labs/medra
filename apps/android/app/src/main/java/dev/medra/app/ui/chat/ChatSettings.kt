@@ -33,6 +33,18 @@ data class ChatSettings(
   val planPoints: Int = 5,
   /** Before the first words, how many of the calls the agent made show under the status line, the latest last. */
   val callsShown: Int = 3,
+  /**
+   * Status lines that only say the agent is between two steps: thinking, trying the model again, fixing a screen, taking
+   * a message into account. While one runs it is the shimmering line; once over it is not a step, so a list of steps never
+   * reads "Thinking, Reading a guide, Thinking". The server's own words for them (`prompts.thinking_status`,
+   * `retry_status`, `repair_status`, `steer_status`, in English and Spanish), and one an older server used.
+   */
+  val passingLines: Set<String> = setOf(
+    "Thinking", "Pensando",
+    "The model did not answer, trying again", "El modelo no respondió, lo intento otra vez",
+    "Touching up the screen", "Retocando la pantalla", "Corrigiendo la pantalla",
+    "Taking your message into account", "Teniendo en cuenta tu mensaje",
+  ),
   /** Whether a new, empty conversation opens with the cursor in the bar and the keyboard up, ready to write. */
   val keyboardOnNew: Boolean = true,
   /**

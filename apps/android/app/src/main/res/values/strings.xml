@@ -224,6 +224,10 @@
     </plurals>
     <string name="search_card_title">Web search</string>
     <string name="search_card_line">Searched the web · %1$s</string>
+    <plurals name="search_cards_title">
+        <item quantity="one">%1$d web search</item>
+        <item quantity="other">%1$d web searches</item>
+    </plurals>
     <plurals name="search_card_sources">
         <item quantity="one">%1$d source</item>
         <item quantity="other">%1$d sources</item>
