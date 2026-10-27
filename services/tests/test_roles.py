@@ -36,6 +36,7 @@ DEFAULTS = [
     ("page", "default"),
     ("memory", "default"),
     ("router", "default"),
+    ("checker", "default"),
 ]
 
 

@@ -2787,6 +2787,82 @@
     "title": "Aviso cuando no estás",
     "description": "La notificación cuando no estás mirando, por idioma: cuando una acción del móvil pregunta (Preguntar) y cuando una espera en la cola (Siempre). Se rellenan {action} y {until}."
   },
+  "phone_control": {
+    "title": "Usar apps en la pantalla",
+    "description": "Agentes que usan apps en la pantalla del móvil: la leen, pulsan, escriben, deslizan y vuelven atrás, cada app con su propio permiso."
+  },
+  "phone_control.on": {
+    "title": "Permitir usar apps en la pantalla",
+    "description": "Si los agentes pueden usar apps en la pantalla del móvil: leerla, pulsar, escribir, deslizar y volver atrás. Apagado de serie; además cada app necesita su propio permiso para cada agente."
+  },
+  "phone_control.step_timeout_seconds": {
+    "title": "Espera por paso",
+    "description": "Cuánto espera un paso a que el móvil lo haga y vuelva a leer la pantalla. Un paso nunca queda en cola: si no hay respuesta a tiempo, al agente se le dice que puede haber pasado o no."
+  },
+  "phone_control.max_steps": {
+    "title": "Pasos por tarea",
+    "description": "Cuántos pasos (lecturas incluidas) puede dar una tarea en la pantalla del móvil. Al llegar, la tarea se para y lo dice."
+  },
+  "phone_control.shot_every_step": {
+    "title": "Captura en cada paso",
+    "description": "Si el móvil hace también una captura pequeña de la pantalla después de cada paso, para que veas lo que hizo el agente."
+  },
+  "phone_control.excluded_packages": {
+    "title": "Apps que nunca se usan",
+    "description": "Apps que ningún agente usa nunca en la pantalla, por nombre de paquete (com.example.bank), tengan el permiso que tengan: bancos y gestores de contraseñas, los que tú elijas."
+  },
+  "phone_control.origins": {
+    "title": "Desde dónde se puede",
+    "description": "Qué formas de empezar pueden usar apps en la pantalla: una conversación contigo, una rutina y un agente al que otro agente le pasó una tarea."
+  },
+  "phone_control.confirm_commits": {
+    "title": "Confirmar pasos sin vuelta atrás",
+    "description": "Un paso que envía, paga, confirma o borra algo: `ask` te pregunta siempre antes, también en una app puesta en Siempre; `follow` hace lo que diga el permiso de la app."
+  },
+  "phone_control.commit_words": {
+    "title": "Palabras de pasos sin vuelta atrás",
+    "description": "Palabras de un botón que hacen que pulsarlo sea un paso sin vuelta atrás (enviar, pagar, confirmar, borrar), por idioma. Cuentan las de todos los idiomas, porque la app puede no estar en tu idioma."
+  },
+  "phone_control.checker": {
+    "title": "Revisar antes de enviar",
+    "description": "Si un paso sin vuelta atrás lo lee antes otro modelo (el rol `checker`) comparándolo con lo que pediste, y para la tarea cuando un campo está mal."
+  },
+  "phone_control.checker_prompt": {
+    "title": "Instrucciones del revisor",
+    "description": "Lo que se le dice al revisor, en inglés: se rellenan {request}, {package}, {screen} y {step}."
+  },
+  "phone_control.request_messages": {
+    "title": "Mensajes que lee el revisor",
+    "description": "Cuántos de tus últimos mensajes lee el revisor como lo que pediste."
+  },
+  "phone_control.max_elements": {
+    "title": "Elementos por pantalla",
+    "description": "Cuántos elementos de una pantalla recibe el agente como mucho, en el orden de la pantalla."
+  },
+  "phone_control.element_chars": {
+    "title": "Texto por elemento",
+    "description": "Cuánto del texto de un elemento recibe el agente."
+  },
+  "phone_control.changes_shown": {
+    "title": "Cambios que se cuentan",
+    "description": "De cuántos elementos que aparecieron o se fueron después de un paso se le habla al agente."
+  },
+  "phone_control.text_chars": {
+    "title": "Texto por paso",
+    "description": "El texto más largo que puede escribir un paso."
+  },
+  "phone_control.directions": {
+    "title": "Direcciones",
+    "description": "Las direcciones en que se puede deslizar, con cómo dice cada una la pregunta, por idioma."
+  },
+  "phone_control.told": {
+    "title": "Lo que se le dice al agente",
+    "description": "Lo que se le dice al agente después de cada paso en la pantalla, según el resultado, en inglés. Se rellena lo que va entre llaves."
+  },
+  "checker_model": {
+    "title": "Modelo del revisor",
+    "description": "El modelo que revisa un paso en la pantalla del móvil que envía, paga, confirma o borra algo (el rol `checker`), por su nombre en `models`; solo se usa con phone_control.on."
+  },
   "prompts.app_maker_icons": {
     "title": "Iconos por significado",
     "description": ""

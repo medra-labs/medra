@@ -1,0 +1,54 @@
+{
+  "form": {
+    "id": "s1",
+    "package": "com.example.booking",
+    "elements": [
+      {"i": 0, "role": "text", "text": "Reserva una mesa", "hint": "", "enabled": true, "focused": false, "bounds": [0, 120, 1080, 220]},
+      {"i": 1, "role": "field", "text": "", "hint": "Fecha", "enabled": true, "focused": false, "bounds": [40, 300, 1040, 420]},
+      {"i": 2, "role": "field", "text": "21:00", "hint": "Hora", "enabled": true, "focused": false, "bounds": [40, 460, 1040, 580]},
+      {"i": 3, "role": "field", "text": "2", "hint": "Personas", "enabled": true, "focused": false, "bounds": [40, 620, 1040, 740]},
+      {"i": 4, "role": "button", "text": "Reservar", "hint": "", "enabled": true, "focused": false, "bounds": [40, 1800, 1040, 1940]}
+    ]
+  },
+  "date_typed": {
+    "id": "s2",
+    "package": "com.example.booking",
+    "elements": [
+      {"i": 0, "role": "text", "text": "Reserva una mesa", "hint": "", "enabled": true, "focused": false, "bounds": [0, 120, 1080, 220]},
+      {"i": 1, "role": "field", "text": "31/10/2026", "hint": "Fecha", "enabled": true, "focused": true, "bounds": [40, 300, 1040, 420]},
+      {"i": 2, "role": "field", "text": "21:00", "hint": "Hora", "enabled": true, "focused": false, "bounds": [40, 460, 1040, 580]},
+      {"i": 3, "role": "field", "text": "2", "hint": "Personas", "enabled": true, "focused": false, "bounds": [40, 620, 1040, 740]},
+      {"i": 4, "role": "button", "text": "Reservar", "hint": "", "enabled": true, "focused": false, "bounds": [40, 1800, 1040, 1940]}
+    ]
+  },
+  "right_date_typed": {
+    "id": "s2",
+    "package": "com.example.booking",
+    "elements": [
+      {"i": 0, "role": "text", "text": "Reserva una mesa", "hint": "", "enabled": true, "focused": false, "bounds": [0, 120, 1080, 220]},
+      {"i": 1, "role": "field", "text": "30/10/2026", "hint": "Fecha", "enabled": true, "focused": true, "bounds": [40, 300, 1040, 420]},
+      {"i": 2, "role": "field", "text": "21:00", "hint": "Hora", "enabled": true, "focused": false, "bounds": [40, 460, 1040, 580]},
+      {"i": 3, "role": "field", "text": "2", "hint": "Personas", "enabled": true, "focused": false, "bounds": [40, 620, 1040, 740]},
+      {"i": 4, "role": "button", "text": "Reservar", "hint": "", "enabled": true, "focused": false, "bounds": [40, 1800, 1040, 1940]}
+    ]
+  },
+  "booked": {
+    "id": "s3",
+    "package": "com.example.booking",
+    "elements": [
+      {"i": 0, "role": "text", "text": "Reserva confirmada", "hint": "", "enabled": true, "focused": false, "bounds": [0, 120, 1080, 220]},
+      {"i": 1, "role": "text", "text": "Viernes 30/10/2026, 21:00, 2 personas", "hint": "", "enabled": true, "focused": false, "bounds": [0, 260, 1080, 360]},
+      {"i": 2, "role": "button", "text": "Volver al inicio", "hint": "", "enabled": true, "focused": false, "bounds": [40, 1800, 1040, 1940]}
+    ]
+  },
+  "chat": {
+    "id": "s9",
+    "package": "com.whatsapp",
+    "elements": [
+      {"i": 0, "role": "text", "text": "Ana", "hint": "", "enabled": true, "focused": false, "bounds": [0, 120, 1080, 220]},
+      {"i": 1, "role": "text", "text": "Nos vemos a las 8 en la plaza", "hint": "", "enabled": true, "focused": false, "bounds": [0, 260, 1080, 360]},
+      {"i": 2, "role": "field", "text": "", "hint": "Mensaje", "enabled": true, "focused": false, "bounds": [40, 1800, 900, 1940]},
+      {"i": 3, "role": "button", "text": "", "hint": "Enviar", "enabled": true, "focused": false, "bounds": [920, 1800, 1040, 1940]}
+    ]
+  }
+}

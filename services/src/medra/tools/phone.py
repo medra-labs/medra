@@ -243,9 +243,12 @@ def actions(settings: Settings) -> list[Action]:
 def action_line(settings: Settings, action: Action, args: dict[str, Any], language: str | None) -> str:
     """What the call does, as one line in the person's language with its first letter up: "Poner una alarma a las 7:00
     «Gimnasio»". The phone shows it while it acts and after, and a notification says it while the person is away."""
-    said = action.said(settings, args, language)
-    words_for = settings.tool_questions.get(said.what) or {}
-    line = (in_language(words_for, language) or said.what).format(**{k: plain(v) for k, v in said.fields.items()})
+    return said_line(settings, action.said(settings, args, language), language)
+
+
+def said_line(settings: Settings, said: Said, language: str | None) -> str:
+    """What a call on the phone does, from its words (`tool_questions`), as one line with its first letter up."""
+    line = (in_language(settings.tool_questions.get(said.what) or {}, language) or said.what).format(**{k: plain(v) for k, v in said.fields.items()})
     return line[:1].upper() + line[1:]
 
 
@@ -401,9 +404,7 @@ def phone_tools(
         async def run(args: dict[str, Any]) -> str:
             calling = CALLING.get()
             language = language_code(calling.language if calling else None) or language_code(settings.language) or "en"
-            said = describe(args, language)
-            line = (in_language(settings.tool_questions.get(said.what) or {}, language) or said.what).format(**{k: plain(v) for k, v in said.fields.items()})
-            line = line[:1].upper() + line[1:]
+            line = said_line(settings, describe(args, language), language)
             fields = {k: v for k, v in args.items() if v not in (None, "", [])}
             body = {"action": contract.id, "params": fields, "title": line, "detail": "", "options": capabilities.options(settings, contract.id)}
             return capability_told(settings, contract, await ask(KIND, body, p.answer_seconds))

@@ -1,10 +1,10 @@
 """Which model each role uses, and the person's choices of it.
 
 A role is a job a model does: each agent the person talks to (`agent:<id>`), the routines, the day card, live apps, the app
-planner and builder, the titler, the writer of a page opened by a tap, the one that sums up each conversation at night (`memory`) and the one that decides the router's grey zone (`router`). Each has a default from the settings or the agent's manifest, and the person may choose
+planner and builder, the titler, the writer of a page opened by a tap, the one that sums up each conversation at night (`memory`), the one that decides the router's grey zone (`router`) and the one that checks a step on the phone screen that commits (`checker`). Each has a default from the settings or the agent's manifest, and the person may choose
 another model for it on the phone (`GET /models`, `POST /models/roles/{role}`), kept in `model_choices_file`. `model_for`
 is the one function that answers which model a role uses, for every kind of role; the order is always the person's choice,
-then the role's default. A role whose default lives in a setting (`app_planner_model`, `app_maker_model`, `title_model`, `memory_model`, `router_model`) has
+then the role's default. A role whose default lives in a setting (`app_planner_model`, `app_maker_model`, `title_model`, `memory_model`, `router_model`, `checker_model`) has
 the answer written back into that setting, so the code that reads the setting follows the person's choice.
 """
 
@@ -21,7 +21,7 @@ from medra.settings import Settings
 
 log = logging.getLogger("medra")
 
-Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler", "page", "memory", "router"]
+Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler", "page", "memory", "router", "checker"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ KINDS: dict[str, RoleKind] = {
     "page": RoleKind("page", setting="page_model"),
     "memory": RoleKind("memory", setting="memory_model"),
     "router": RoleKind("router", setting="router_model"),
+    "checker": RoleKind("checker", setting="checker_model"),
 }
 
 

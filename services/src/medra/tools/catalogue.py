@@ -25,6 +25,7 @@ from medra.tools.notify import notify_tools
 from medra.tools.phone import phone_tools
 from medra.tools.phone_queue import WAITS, PhoneQueue, tell_away
 from medra.tools.registry import ToolEntry
+from medra.tools.screen import Checker, screen_tools
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
 from medra.tools.web import web_tools
@@ -89,11 +90,24 @@ def build_tools(
     own_app = (lambda name: (found.id, found.name) if (found := book.named(name)) else None) if book is not None else None
     queued = lambda row: tell_away(settings, notices, pusher, WAITS, row.get("conversation"), row.get("run"), row.get("agent"), row.get("title", ""), row.get("until"), row.get("language"))  # noqa: E731
     entries += phone_tools(settings, own_app, PhoneQueue(settings), AccessBook(settings), queued)
+    # Using an app on the phone screen (tools/screen.py): a step that commits is first read by the `checker` role's model.
+    entries += screen_tools(settings, checker_of(settings, provider_of))
     if settings.attachments.enabled:
         entries += attachment_tools(settings)
     shelf = book
     entries += notify_tools(settings, notices or NoticeBook(settings), pusher, conversation_exists, (lambda app_id: app_known(shelf, app_id)) if shelf else None)
     return {e.tool.name: e for e in entries}
+
+
+def checker_of(settings: Settings, provider_of: Callable[[Settings, str], Any] | None) -> Checker | None:
+    """What sends a prompt to the `checker` role's model, which follows the person's choice of model (roles.py writes it
+    into `checker_model`). None without models to call, or with the screen tools off."""
+    if provider_of is None or not settings.phone_control.on:
+        return None
+    from medra.providers.fallback import route_for
+    from medra.wake.router import asker
+
+    return asker(lambda: route_for(settings, provider_of, "checker", settings.checker_model))
 
 
 def app_known(apps: AppBook, app_id: str) -> bool:

@@ -108,6 +108,9 @@ class Calling:
     # The conversation the call is made in, for a tool that keeps where what it wrote came from (notes_add). None
     # outside a conversation.
     conversation: str | None = None
+    # What the person asked in this turn, as their last messages say it, for a tool that checks a step against it (the
+    # checker of a step on the phone screen, tools/screen.py). Empty outside a turn.
+    request: str = ""
 
 
 # Set by the turn around each call (harness/loop.run_tool). None outside a turn: an app's call, a test that runs a tool alone.
