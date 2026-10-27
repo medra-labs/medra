@@ -26,6 +26,15 @@ fun wordAt(text: String, offset: Int): IntRange? {
   return if (start <= end) start..end else null
 }
 
+/**
+ * Where a glance at a selection is anchored: the selection's own text. The bounds the system gives for its menu reach down
+ * past the last line to the bottom of the handles hanging under it ([handlePx] tall), which put the glance one line too
+ * low; a tapped word has no handles and is measured at the word, so the two now land alike. Bounds no taller than the
+ * handles are kept as they are.
+ */
+fun selectionAnchor(bounds: androidx.compose.ui.geometry.Rect, handlePx: Float): androidx.compose.ui.geometry.Rect =
+  if (handlePx > 0f && bounds.height > handlePx) bounds.copy(bottom = bounds.bottom - handlePx) else bounds
+
 /** What the selection bar holds, left to right: the system's Copy and Select all, Medra's Explain and Ask, and More. All weigh the same. */
 enum class BarAction { Copy, SelectAll, Explain, Ask, More }
 

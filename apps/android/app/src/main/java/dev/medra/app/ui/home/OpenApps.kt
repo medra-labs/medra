@@ -172,7 +172,7 @@ class OpenAppsActions(
  * Back or Home closes it. Medra's bar stays under it.
  */
 @Composable
-fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSettings, actions: OpenAppsActions, look: HomeLook, modifier: Modifier = Modifier) {
+fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSettings, actions: OpenAppsActions, look: HomeLook, modifier: Modifier = Modifier, pictures: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap()) {
   val motion = LocalMotion.current
   // Registered when it shows, so it is the newest and comes before the screens' own back.
   if (visible) BackHandler { actions.onClose() }
@@ -206,7 +206,7 @@ fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSett
           ) {
             items(cards, key = { it.key }) { card ->
               val index = cards.indexOf(card)
-              CardView(card, settings, look, leaving = clearing, delayMillis = index * settings.clearStaggerMillis, onOpen = { actions.onOpen(card) }, onGone = { actions.onDismiss(card) }, modifier = Modifier.animateItem())
+              CardView(card, settings, look, picture = if (settings.previews) pictureKey(card)?.let(pictures::get) else null, leaving = clearing, delayMillis = index * settings.clearStaggerMillis, onOpen = { actions.onOpen(card) }, onGone = { actions.onDismiss(card) }, modifier = Modifier.animateItem())
             }
           }
         }
@@ -239,7 +239,7 @@ fun OpenAppsView(visible: Boolean, cards: List<OpenCard>, settings: OpenAppsSett
 }
 
 @Composable
-private fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook, leaving: Boolean, delayMillis: Int, onOpen: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
+private fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook, picture: androidx.compose.ui.graphics.ImageBitmap?, leaving: Boolean, delayMillis: Int, onOpen: () -> Unit, onGone: () -> Unit, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val density = LocalDensity.current
   val motion = LocalMotion.current
@@ -277,7 +277,13 @@ private fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook,
         .border(BorderStroke(1.dp, colors.outlineVariant), shape).pressTone(shape, onClick = onOpen),
       contentAlignment = Alignment.Center,
     ) {
-      Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
+      // The last screen, as a Samsung's recents show it, from its top; without one, the app's icon.
+      if (picture != null) {
+        androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize().testTag("open-card-picture"), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter)
+        cardLine(card)?.let { line ->
+          Text(line, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.surfaceContainer.copy(alpha = 0.92f)).padding(10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+      } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
         CardIcon(card, 56.dp, look)
         val line = cardLine(card)
         if (line != null) {

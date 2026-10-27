@@ -739,7 +739,8 @@ private fun ItemFrame(
           modifier = Modifier.align(Alignment.BottomEnd).onGloballyPositioned { host.handles[p.id] = it.boundsInRoot() },
           onDrag = { dx, dy ->
             val (nw, nh) = resizedSpan(p.width, p.height, dx, dy, cellWpx, cellHpx)
-            preview = nw.coerceIn(sizes.minColumns, minOf(sizes.maxColumns, env.settings.appColumns, 99)) to nh.coerceIn(sizes.minRows, minOf(sizes.maxRows, 99))
+            val (fw, fh) = env.settings.fitSize(p.item, nw, nh)
+            preview = fw.coerceIn(sizes.minColumns, minOf(sizes.maxColumns, env.settings.appColumns, 99)) to fh.coerceIn(sizes.minRows, minOf(sizes.maxRows, 99))
           },
           onEnd = { if (preview != (p.width to p.height)) actions.onResize(p.id, preview.first, preview.second) },
         )
@@ -897,6 +898,9 @@ private fun rememberItemMenu(settings: HomeSettings, actions: HomeActions, onOpe
           is HomeItem.Widget -> {
             add(edit)
             if (resizable) add(resize)
+            // The sizes the settings offer, as on an iPhone: a tap makes it that size where it is.
+            if (resizable) dev.medra.app.settings.widgetSizeChoices(settings.widgets, settings.appColumns).filter { it.columns != p.width || it.rows != p.height }
+              .forEach { span -> add(MenuItem(s.size.format(span.columns, span.rows), "scaling") { a.onResize(item.id, span.columns, span.rows) }) }
             a.onPinToLauncher?.takeIf { item.provider.startsWith(s.packageName + "/") }?.let { pin -> add(MenuItem(s.pin, "smartphone") { pin(item) }) }
             add(MenuItem(s.remove, "circle-minus") { a.onRemove(item.id) })
           }
@@ -920,13 +924,15 @@ private fun rememberItemMenu(settings: HomeSettings, actions: HomeActions, onOpe
 private data class MenuStrings(
   val editHome: String, val resize: String, val remove: String, val removeStack: String, val removeFolder: String, val open: String,
   val pin: String, val rotateOn: String, val rotateOff: String, val unstack: String, val menuLabel: String, val packageName: String,
+  /** "2 × 1": one of the sizes a widget's menu offers, from its columns and rows. */
+  val size: String = "%1\$d × %2\$d",
 ) {
   companion object {
     @Composable
     fun of(): MenuStrings = MenuStrings(
       stringResource(R.string.edit_home), stringResource(R.string.resize), stringResource(R.string.remove_from_home), stringResource(R.string.remove_stack),
       stringResource(R.string.remove_folder), stringResource(R.string.open_folder), stringResource(R.string.add_to_phone_home), stringResource(R.string.rotate_on),
-      stringResource(R.string.rotate_off), stringResource(R.string.take_out_of_stack), stringResource(R.string.item_menu), androidx.compose.ui.platform.LocalContext.current.packageName,
+      stringResource(R.string.rotate_off), stringResource(R.string.take_out_of_stack), stringResource(R.string.item_menu), androidx.compose.ui.platform.LocalContext.current.packageName, stringResource(R.string.widget_size),
     )
   }
 }

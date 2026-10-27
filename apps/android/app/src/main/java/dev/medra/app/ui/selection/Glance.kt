@@ -18,6 +18,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -92,7 +93,7 @@ fun glanceTop(anchor: Rect, height: Int, screen: Int, gap: Int, margin: Int): In
  * asks Medra starts a conversation with that ([onAsk]).
  */
 @Composable
-fun GlanceHost(request: GlanceRequest?, settings: SelectionSettings, onClose: () -> Unit, onAsk: (String) -> Unit, modifier: Modifier = Modifier) {
+fun GlanceHost(request: GlanceRequest?, settings: SelectionSettings, onClose: () -> Unit, onAsk: (String) -> Unit, modifier: Modifier = Modifier, onExpand: ((GlanceRequest, String) -> Unit)? = null) {
   val motion = LocalMotion.current
   var origin by remember { mutableStateOf(Offset.Zero) }
   // Registered when it shows, so it is the newest and comes before the screens' own back.
@@ -115,7 +116,7 @@ fun GlanceHost(request: GlanceRequest?, settings: SelectionSettings, onClose: ()
           exit = fadeOut(tween(if (motion.reduced) 0 else settings.closeMillis, easing = MedraEase)) +
             scaleOut(tween(if (motion.reduced) 0 else settings.closeMillis, easing = MedraEase), targetScale = 0.96f, transformOrigin = TransformOrigin(0.5f, 0f)),
         ) {
-          key(current.nonce) { GlanceCard(current, settings, onAsk) }
+          key(current.nonce) { GlanceCard(current, settings, onAsk, onExpand) }
         }
       },
     ) { measurables, constraints ->
@@ -132,7 +133,7 @@ fun GlanceHost(request: GlanceRequest?, settings: SelectionSettings, onClose: ()
 }
 
 @Composable
-private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAsk: (String) -> Unit) {
+private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAsk: (String) -> Unit, onExpand: ((GlanceRequest, String) -> Unit)?) {
   val context = LocalContext.current
   val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
@@ -145,6 +146,8 @@ private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAs
     PageViewModel(context.applicationContext, key, client, source = { client.explain(request.text, request.context) })
   }
   var more by remember { mutableStateOf(false) }
+  // What the glance said so far, the fuller answer included once it was asked for: the conversation it expands into goes on from it.
+  val said = remember { arrayOf("", "") }
   val shape = RoundedCornerShape(22.dp)
   val scroll = rememberScrollState()
   Column(
@@ -160,6 +163,7 @@ private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAs
     )
     Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       val state by glance.state.collectAsStateWithLifecycle()
+      said[0] = state.text
       val stagger = remember { Stagger(motion.staggerMillis) }
       LaunchedEffect(glance) { glance.asks.collect(onAsk) }
       // A glance is not selectable again inside itself: a word in it opens nothing more.
@@ -170,6 +174,7 @@ private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAs
             PageViewModel(context.applicationContext, key, client, source = { client.explain(request.text, request.context, more = true) })
           }
           val moreState by fuller.state.collectAsStateWithLifecycle()
+          said[1] = moreState.text
           LaunchedEffect(fuller) { fuller.asks.collect(onAsk) }
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { PageContent(moreState, fuller, remember { Stagger(motion.staggerMillis) }, onAsk) }
         }
@@ -177,7 +182,18 @@ private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAs
     }
     val turn by animateFloatAsState(if (more) 90f else 0f, tween(if (motion.reduced) 0 else settings.openMillis, easing = MedraEase), label = "arrow")
     val label = stringResource(if (more) R.string.glance_less else R.string.glance_more)
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+      // The same explanation, continued as a conversation full screen.
+      if (onExpand != null) {
+        val expand = stringResource(R.string.chat_expand)
+        Box(
+          Modifier.size(40.dp).pressTone(RoundedCornerShape(12.dp)) { onExpand(request, said.filter { it.isNotBlank() }.joinToString("\n\n")) }
+            .semantics { contentDescription = expand }.testTag("glance-expand"),
+          contentAlignment = Alignment.Center,
+        ) {
+          lucide("maximize-2")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
+        }
+      }
       Box(
         Modifier.size(40.dp).pressTone(RoundedCornerShape(12.dp)) { more = !more }.semantics { contentDescription = label }.testTag("glance-more"),
         contentAlignment = Alignment.Center,

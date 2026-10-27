@@ -7,6 +7,9 @@ import java.net.URLDecoder
 sealed interface WidgetLaunch {
   data object Chat : WidgetLaunch
 
+  /** One conversation by its id (medra://chat/<id>), as the chat over an app's own task opens it full screen. */
+  data class Conversation(val id: String) : WidgetLaunch
+
   data object Today : WidgetLaunch
 
   data class App(val id: String) : WidgetLaunch
@@ -47,7 +50,8 @@ fun parseLaunch(link: String?): WidgetLaunch? {
   val uri = runCatching { URI(link ?: return null) }.getOrNull() ?: return null
   if (uri.scheme != LINK_SCHEME) return null
   return when (uri.host) {
-    "chat" -> WidgetLaunch.Chat
+    "chat" -> uri.rawPath?.trim('/')?.takeIf { it.isNotEmpty() }?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+      ?.let { id -> if (validAppId(id)) WidgetLaunch.Conversation(id) else null } ?: WidgetLaunch.Chat
     "today" -> WidgetLaunch.Today
     "drawer" -> WidgetLaunch.Drawer
     "conversations" -> WidgetLaunch.Conversations

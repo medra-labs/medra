@@ -19,4 +19,8 @@ interface IScreenHost {
 
     // A JPEG of the screen, no larger than maxSide on its longest side.
     Bundle shot(int maxSide, int quality) = 4;
+
+    // The system's last snapshot of the recent task of each package, a JPEG no larger than maxSide, keyed by package
+    // (TaskShots.kt), for the cards of Open apps.
+    Bundle taskShots(in String[] packages, int maxSide, int quality) = 5;
 }

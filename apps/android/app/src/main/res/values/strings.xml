@@ -523,5 +523,9 @@
     <string name="ask_with_quote">«%1$s»\n\n%2$s</string>
     <string name="glance_more">See more</string>
     <string name="glance_less">See less</string>
+    <string name="chat_expand">Open full screen</string>
+    <string name="glance_continue">Tell me more about «%1$s».</string>
+    <string name="glance_prior">Explain «%1$s» in a sentence. The text it is in: %2$s</string>
+    <string name="widget_size">%1$d × %2$d</string>
     <string name="models_role_explainer">Explaining a selection</string>
 </resources>

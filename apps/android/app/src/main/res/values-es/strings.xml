@@ -507,5 +507,9 @@
     <string name="ask_with_quote">«%1$s»\n\n%2$s</string>
     <string name="glance_more">Ver más</string>
     <string name="glance_less">Ver menos</string>
+    <string name="chat_expand">Abrir en pantalla completa</string>
+    <string name="glance_continue">Cuéntame más sobre «%1$s».</string>
+    <string name="glance_prior">Explícame «%1$s» en una frase. El texto en el que está: %2$s</string>
+    <string name="widget_size">%1$d × %2$d</string>
     <string name="models_role_explainer">Explicar una selección</string>
 </resources>

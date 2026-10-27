@@ -263,7 +263,7 @@ class HomeViewModel(
   /** One cell up, down, left or right (TalkBack's move actions). */
   fun nudge(id: String, dRow: Int, dCol: Int) = change { nudge(id, dRow, dCol) }
 
-  fun resize(id: String, columns: Int, rows: Int) = change { resize(id, columns, rows, settings::sizes) }
+  fun resize(id: String, columns: Int, rows: Int) = change { resize(id, columns, rows, settings::sizes, { item, w, h -> settings.fitSize(item, w, h) }) }
 
   /** Drops one item on another: a folder of two icons, an icon into a folder, or a stack of widgets. */
   fun merge(draggedId: String, ontoId: String) = change { merge(draggedId, ontoId, newKey()) }

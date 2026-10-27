@@ -65,6 +65,8 @@ fun SearchMorph(
   modifier: Modifier = Modifier,
   label: String = stringResource(R.string.search),
   onSubmit: (() -> Boolean)? = null,
+  /** A new value opens the search with the focus in it and the keyboard up, as if it had been pressed (0 asks nothing). */
+  openRequest: Int = 0,
 ) {
   val settings = LocalFieldSettings.current
   val motion = LocalMotion.current
@@ -82,6 +84,8 @@ fun SearchMorph(
   val closed = settings.searchClosedWidth
   // Opened by a press, it takes the focus once the field is there to take it.
   LaunchedEffect(open) { if (open && query.isEmpty()) focus.requestFocus() }
+  // Asked from outside (the drawer opened by its button): open, or take the focus again if it is open already.
+  LaunchedEffect(openRequest) { if (openRequest > 0) { if (open) focus.requestFocus() else open = true } }
   Box(
     modifier.height(closed).clip(shape).background(colors.surfaceVariant.copy(alpha = if (open) 1f else 0f), shape)
       .layout { measurable, constraints ->

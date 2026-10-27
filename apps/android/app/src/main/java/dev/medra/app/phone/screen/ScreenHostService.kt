@@ -172,6 +172,12 @@ class ScreenHostService() : IScreenHost.Stub() {
     failed(e)
   }
 
+  override fun taskShots(packages: Array<String>, maxSide: Int, quality: Int): Bundle = try {
+    Bundle().apply { TaskShots.shots(packages.toList(), maxSide, quality).forEach { (pkg, bytes) -> putByteArray(pkg, bytes) } }
+  } catch (e: Throwable) {
+    failed(e)
+  }
+
   private companion object {
     /** Deeper than any real screen; it stops a tree that loops from never ending. */
     const val MAX_DEPTH = 80

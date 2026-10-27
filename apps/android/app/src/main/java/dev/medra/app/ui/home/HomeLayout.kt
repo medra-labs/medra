@@ -300,14 +300,15 @@ private fun HomeLayout.settle(index: Int, p: Placed): HomeLayout? {
  * Makes the item [id] [w] by [h] where it is, its top left kept. It never goes outside the grid (it shifts left or up when
  * it has to), and what it grows over steps aside. Null-safe: when there is no room, the layout is returned as it was.
  */
-fun HomeLayout.resize(id: String, w: Int, h: Int, sizes: (HomeItem) -> ItemSize = { ItemSize() }): HomeLayout {
+fun HomeLayout.resize(id: String, w: Int, h: Int, sizes: (HomeItem) -> ItemSize = { ItemSize() }, fit: (HomeItem, Int, Int) -> Pair<Int, Int> = { _, a, b -> a to b }): HomeLayout {
   val index = pages.indexOfFirst { p -> p.items.any { it.id == id } }
   if (index < 0) return this
   val p = pages[index].items.first { it.id == id }
   if (!p.item.resizable) return this
   val range = sizes(p.item)
-  val ww = w.coerceIn(range.minColumns.coerceAtLeast(1), minOf(range.maxColumns, columns))
-  val hh = h.coerceIn(range.minRows.coerceAtLeast(1), minOf(range.maxRows, rows))
+  val (fw, fh) = fit(p.item, w, h)
+  val ww = fw.coerceIn(range.minColumns.coerceAtLeast(1), minOf(range.maxColumns, columns))
+  val hh = fh.coerceIn(range.minRows.coerceAtLeast(1), minOf(range.maxRows, rows))
   if (ww == p.width && hh == p.height) return this
   val next = p.copy(width = ww, height = hh, col = p.col.coerceAtMost(columns - ww), row = p.row.coerceAtMost(rows - hh))
   return settle(index, next) ?: this

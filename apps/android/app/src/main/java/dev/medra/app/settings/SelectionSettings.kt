@@ -26,6 +26,13 @@ data class SelectionSettings(
   val glanceMaxHeightShare: Float = 0.6f,
   /** The most characters of the selection the glance shows as its title. */
   val glanceTitleChars: Int = 60,
+  /** The most characters of the text around a selection a glance expanded into a conversation carries with it (the server reads 1200). */
+  val contextChars: Int = 1200,
+  /**
+   * The selection handles hang under a selection's last line, and the system counts them in the selection's bounds; the
+   * glance is anchored at the text itself, so their height (Compose's handle, 25 dp) is taken off the bottom.
+   */
+  val handleDp: Int = 25,
   /** How a glance opens and closes, on Medra's one curve. */
   val openMillis: Int = 400,
   val closeMillis: Int = 250,
