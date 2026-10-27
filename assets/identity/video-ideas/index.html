@@ -179,8 +179,7 @@ h2.sec small{font-weight:400;color:var(--muted)}
 .n7 .vorb{width:2.4cqw;height:2.4cqw;left:49cqw;top:20cqw;animation:n7o 10s ease-in-out}
 .n7 .fill{transform:scale(1.2);transform-origin:50% 0}
 .n7 .sub{position:absolute;left:0;right:0;bottom:6cqw;text-align:center;font-size:1.75cqw;font-weight:500;color:#fff;opacity:0}
-.n7 .a{color:#d8ccff}
-.n7 .s1{animation:n7a 10s ease}.n7 .s2{animation:n7b 10s ease}.n7 .s3{animation:n7c 10s ease}
+.n7 .l1{animation:n7a 10s ease}.n7 .l2{animation:n7b 10s ease}.n7 .l3{animation:n7c 10s ease}
 @keyframes n7o{0%{opacity:0}8%,94%{opacity:1}100%{opacity:0}}
 @keyframes n7a{0%,8%{opacity:0}12%,34%{opacity:1}38%,100%{opacity:0}}
 @keyframes n7b{0%,38%{opacity:0}42%,62%{opacity:1}66%,100%{opacity:0}}
@@ -250,11 +249,11 @@ h2.sec small{font-weight:400;color:var(--muted)}
 
 /* m5 el subtítulo se vuelve título */
 .m5 .fill{transform:scale(1.2);transform-origin:50% 0;animation:m5img 10s ease}
-.m5 .sub{position:absolute;left:0;right:0;text-align:center;font-weight:500;color:#d8ccff;text-shadow:0 1px 3px rgba(0,0,0,.5);letter-spacing:-.01em;bottom:6cqw;font-size:1.75cqw;animation:m5s 10s cubic-bezier(.6,0,.2,1)}
+.m5 .sub{position:absolute;left:0;right:0;text-align:center;font-weight:500;color:#fff;letter-spacing:-.01em;bottom:6cqw;font-size:1.75cqw;animation:m5s 10s cubic-bezier(.6,0,.2,1)}
 .m5 .dot{display:inline-block;animation:m5dot 10s ease}
 @keyframes m5img{0%,22%{filter:none}55%,86%{filter:brightness(.12) saturate(.6)}100%{filter:none}}
-@keyframes m5s{0%,22%{bottom:6cqw;font-size:1.75cqw;color:#d8ccff;letter-spacing:-.01em}55%,86%{bottom:24cqw;font-size:6.5cqw;color:#fff;letter-spacing:-.035em}100%{bottom:6cqw;font-size:1.75cqw;color:#d8ccff}}
-@keyframes m5dot{0%,55%{color:inherit;text-shadow:none}70%,86%{color:#fff;text-shadow:0 0 .12em #fff,0 0 .3em #b9a6ff,0 0 .7em #7c5cf0}100%{text-shadow:none}}
+@keyframes m5s{0%,22%{bottom:6cqw;font-size:1.75cqw;color:#fff;letter-spacing:-.01em}55%,86%{bottom:24cqw;font-size:6.5cqw;color:#fff;letter-spacing:-.035em}100%{bottom:6cqw;font-size:1.75cqw;color:#fff}}
+@keyframes m5dot{0%,100%{color:inherit}}
 
 /* m7 el encuadre se encoge en una letra */
 .m7{background:#f3f0ec}
@@ -321,13 +320,13 @@ h2.sec small{font-weight:400;color:var(--muted)}
 <header><img src="a/logo.svg" alt=""><h1>Ideas para vídeo</h1><p>Palabra e imagen. Se repiten solas.</p></header>
 <main>
 <h2 class="sec">Nos quedamos <small>lo que funciona; "Ahora." y la luz que revela, como recurso</small></h2>
-<figure>
+<figure id="v-s3">
 <div class="stage s3" data-loop="12000">
   <div class="line"><span>Lo nuevo</span><span class="pill"><img class="p1" src="a/era-globo.webp" alt=""><img class="p2" src="a/era-fonografo.webp" alt=""><img class="p3" src="a/era-eniac.webp" alt=""><img class="p4" src="a/logo.svg" alt=""></span><span class="italic">de cada época</span></div>
   <div class="cap"><span class="c1">1668 · el globo</span><span class="c2">1877 · el fonógrafo</span><span class="c3">1946 · ENIAC</span><span class="c4">Ahora · Medra</span></div>
 </div>
 <figcaption><b>3 · La imagen dentro de la frase</b><span>Un hueco en la línea por el que pasan las épocas, en ASCII, hasta llegar al logo.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-s6">
 <div class="stage s6" data-loop="9000">
   <div class="frame"><img src="a/campo.webp" alt=""><div class="orb"></div></div>
   <i class="corner k1"></i><i class="corner k2"></i><i class="corner k3"></i><i class="corner k4"></i>
@@ -335,20 +334,20 @@ h2.sec small{font-weight:400;color:var(--muted)}
   <span class="w w5">y donde tú digas.</span>
 </div>
 <figcaption><b>6 · Palabras alrededor del encuadre</b><span>El encuadre se dibuja desde el centro y la foto se abre dentro; después las palabras se reparten a su alrededor.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n1">
 <div class="stage n1"><div class="l"><img class="fill" src="a/fono-w.webp" alt=""><span class="lab">1877</span></div><div class="r"><img class="fill" src="a/manana.webp" alt=""><span class="lab">Hoy</span></div>
 <div class="t">Siempre hubo algo nuevo. Esta vez decides cómo vive contigo.</div></div>
 <figcaption><b>Dos épocas en pantalla partida</b><span>Lo nuevo de entonces y una mañana de hoy, lado a lado.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n7">
 <div class="stage n7"><img class="fill" src="a/noche.webp" alt=""><div class="vorb"></div>
-<div class="sub s1"><span class="a">¿Apago las luces del salón?</span></div>
-<div class="sub s2">Deja solo la lámpara.</div>
-<div class="sub s3"><span class="a">Hecho. Mañana te despierto a las 7:40.</span></div></div>
+<div class="sub l1"><span class="a">¿Apago las luces del salón?</span></div>
+<div class="sub l2">Deja solo la lámpara.</div>
+<div class="sub l3"><span class="a">Hecho. Mañana te despierto a las 7:40.</span></div></div>
 <figcaption><b>Subtítulos de una conversación</b><span>Un plano de casa y la charla con tu agente como subtítulos de película.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n8">
 <div class="stage n8"><div class="half top"><div class="word">Medra</div></div><div class="half bot"><div class="word">Medra</div></div><div class="gap"><img src="a/campo.webp" alt=""></div></div>
 <figcaption><b>La palabra partida</b><span>El nombre se abre por la mitad y deja ver una escena dentro.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-s5">
 <div class="stage s5" data-loop="8000">
   <div class="streaks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="word">Medra</div>
@@ -357,37 +356,37 @@ h2.sec small{font-weight:400;color:var(--muted)}
 <figcaption><b>5 · La luz que revela</b><span>Haces morados que suben y dejan el nombre. Para el cierre del vídeo.</span><button class="replay">Repetir</button></figcaption>
 </figure><h2 class="sec">Ideas nuevas <small>palabra e imagen que se transforman una en otra</small></h2>
 
-<figure>
+<figure id="v-m3">
 <div class="stage m3"><div class="word"><span class="ltr" data-l="d" style="background-image:url(a/manana.webp);--d:0.00s">d</span><span class="ltr" data-l="í" style="background-image:url(a/campo.webp);--d:0.35s">í</span><span class="ltr" data-l="a" style="background-image:url(a/mar.webp);--d:0.70s">a</span><span class="ltr" data-l="s" style="background-image:url(a/noche.webp);--d:1.05s">s</span></div></div>
 <figcaption><b><span class="badge">nueva</span>Letras que son ventanas</b><span>La tinta de cada letra se vacía de arriba abajo y deja ver un momento distinto del día.</span><button class="replay">Repetir</button></figcaption>
 </figure>
-<figure>
+<figure id="v-m4">
 <div class="stage m4"><img class="fill a" src="a/manana.webp" alt=""><img class="fill b" src="a/noche.webp" alt=""><div class="half top"><div class="word">Medra</div></div><div class="half bot"><div class="word">Medra</div></div></div>
 <figcaption><b><span class="badge">nueva</span>La palabra partida como transición</b><span>El nombre se abre sobre la mañana, deja asomar la noche y se aparta hasta que la noche ocupa el plano.</span><button class="replay">Repetir</button></figcaption>
 </figure>
-<figure>
+<figure id="v-m5">
 <div class="stage m5"><img class="fill" src="a/noche.webp" alt=""><div class="sub">Buenas noches<span class="dot">.</span></div></div>
 <figcaption><b><span class="badge">nueva</span>El subtítulo se vuelve el título</b><span>La última línea del diálogo sube y crece mientras la escena se apaga; el punto final se enciende como la luz.</span><button class="replay">Repetir</button></figcaption>
 </figure>
 
-<figure>
+<figure id="v-m7">
 <div class="stage m7"><div class="word">M<span class="slot"><span class="e">e</span></span>dra</div><div class="box"><img src="a/campo.webp" alt=""></div></div>
 <figcaption><b><span class="badge">nueva</span>El encuadre se encoge en una letra</b><span>La foto a pantalla completa se recoge hasta el hueco de la "e" y se vuelve la letra, con la foto dentro.</span><button class="replay">Repetir</button></figcaption>
 </figure>
-<figure>
+<figure id="v-m8">
 <div class="stage m8"><img class="fill img" src="a/campo.webp" alt=""><div class="rule"></div><div class="t">El horizonte lo pones tú.</div></div>
 <figcaption><b><span class="badge">nueva</span>La frase es el horizonte</b><span>Una línea se dibuja bajo la frase y se abre hacia arriba y abajo en un paisaje cuyo horizonte es esa línea.</span><button class="replay">Repetir</button></figcaption>
 </figure>
-<figure>
+<figure id="v-m9">
 <div class="stage m9"><div class="line"><span class="l">Tu día</span><span class="slot"></span><span class="r">empieza despacio.</span></div><div class="box"><img src="a/manana.webp" alt=""></div></div>
 <figcaption><b><span class="badge">nueva</span>La imagen de la frase llena la pantalla</b><span>La foto de dentro de la frase crece, empuja las palabras hacia los lados y se queda a pantalla completa.</span><button class="replay">Repetir</button></figcaption>
 </figure>
-<figure>
+<figure id="v-m10">
 <div class="stage m10"><div class="fr"><img src="a/noche.webp" alt=""></div><span class="w w1" data-to="t1">Por la noche</span><span class="w w2" data-to="t2">baja</span><span class="w w3" data-to="t3">el ritmo</span><span class="w w4" data-to="t4">contigo.</span><div class="target"><span data-id="t1">Por la noche</span><span class="slot"></span><span data-id="t2">baja</span><span data-id="t3">el ritmo</span><span data-id="t4">contigo.</span></div></div>
 <figcaption><b><span class="badge">nueva</span>Las palabras del encuadre forman la frase</b><span>Las cuatro palabras de las esquinas viajan hasta una sola línea y el encuadre se encoge dentro de ella.</span><button class="replay">Repetir</button></figcaption>
 </figure>
 <h2 class="sec">Ronda nueva <small>sin revisar</small></h2>
-<figure>
+<figure id="v-m11">
 <div class="stage m11"><div class="line"><span class="l">¿Cómo deberíamos vivir con</span><span class="slot"></span><span class="r">la tecnología?</span></div><div class="box"><img src="a/campo.webp" alt=""></div><div class="q">¿Cómo deberíamos vivir con la tecnología?</div><div class="e">la exploración</div></div>
 <figcaption><b><span class="badge">nueva</span>La pregunta del final</b><span>La imagen del hueco se abre a pantalla completa una sola vez, sin repetir. La frase se queda abajo y entra "la exploración" debajo.</span><button class="replay">Repetir</button></figcaption>
 </figure>
@@ -398,18 +397,18 @@ h2.sec small{font-weight:400;color:var(--muted)}
 
 <h2 class="sec">Descartadas</h2>
 <div class="grid3">
-<figure>
+<figure id="v-n2">
 <div class="stage n2"><div class="line"><span style="--d:0.40s">Una</span> <span style="--d:0.80s">luz</span> <span style="--d:1.20s">que</span> <span style="--d:1.60s">pasa</span> <span style="--d:2.00s">por</span> <span style="--d:2.40s">tu</span> <span style="--d:2.80s">día</span> <span style="--d:4.00s">y</span> <span style="--d:4.33s">deja</span> <span style="--d:4.67s">cada</span> <span style="--d:5.00s">cosa</span> <span style="--d:5.33s">un</span> <span style="--d:5.67s">poco</span> <span style="--d:6.00s">más</span> <span style="--d:6.33s">a</span> <span style="--d:6.67s">mano.</span> </div><div class="vorb"></div></div>
 <figcaption><b>La luz como cursor</b><span>La luz recorre la frase y la va encendiendo al pasar.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n3">
 <div class="stage n3"><img class="fill" src="a/ciudad.webp" alt=""><i class="orb" style="left:21.1%;top:51%;--d:1.12s"></i><i class="orb" style="left:24.1%;top:52%;--d:3.08s"></i><i class="orb" style="left:28.6%;top:55%;--d:2.80s"></i><i class="orb" style="left:42.6%;top:50%;--d:3.64s"></i><i class="orb" style="left:45.1%;top:48%;--d:3.36s"></i><i class="orb" style="left:50.4%;top:54%;--d:0.84s"></i><i class="orb" style="left:53.6%;top:53%;--d:1.68s"></i><i class="orb" style="left:58.300000000000004%;top:45%;--d:0.00s"></i><i class="orb" style="left:62.4%;top:45%;--d:0.28s"></i><i class="orb" style="left:69.89999999999999%;top:40%;--d:4.20s"></i><i class="orb" style="left:73.6%;top:60%;--d:3.92s"></i><i class="orb" style="left:77.1%;top:60%;--d:1.40s"></i><i class="orb" style="left:79.6%;top:37%;--d:0.56s"></i><i class="orb" style="left:83.1%;top:43%;--d:2.24s"></i><i class="orb" style="left:93.1%;top:55%;--d:2.52s"></i><i class="orb" style="left:97.1%;top:55%;--d:1.96s"></i><div class="t">Cada persona con la suya, configurada a su manera.</div></div>
 <figcaption><b>Una multitud que se enciende</b><span>Las luces aparecen una a una junto a cada persona.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n4">
 <div class="stage n4"><div class="ph"><img class="fill p1" src="a/manana.webp" alt=""><img class="fill p2" src="a/campo.webp" alt=""><img class="fill p3" src="a/noche.webp" alt="">
 <div class="cap"><span class="c1">Te recuerda lo de hoy mientras desayunas</span><span class="c2">Se calla cuando sales a caminar</span><span class="c3">Y por la noche baja el ritmo contigo</span></div></div>
 <div class="bar"></div><div class="vorb"></div><span class="h h1">07:40</span><span class="h h2">18:10</span><span class="h h3">23:00</span></div>
 <figcaption><b>Un día que pasa</b><span>La luz avanza por una línea de horas y la escena cambia con ella.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n5">
 <div class="stage n5"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
 <g class="streets"><path d="M0 260 H1600"/><path d="M0 610 H1600"/><path d="M300 0 V900"/><path d="M820 0 V900"/><path d="M1260 0 V900"/><path d="M0 820 L700 120"/><path d="M1000 900 L1600 420"/></g>
 <path class="route" d="M300 720 V610 H820 V260 H1260 V160"/>
@@ -417,23 +416,23 @@ h2.sec small{font-weight:400;color:var(--muted)}
 <text class="lb" x="320" y="760">casa</text><text class="lb" x="840" y="420">el café</text><text class="lb" x="1280" y="150">el parque</text></svg>
 <div class="t">Conoce tu camino solo si se lo dejas ver.</div></div>
 <figcaption><b>La ruta que dibuja la luz</b><span>Un plano sencillo y una línea violeta que une tus sitios.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n6">
 <div class="stage n6"><img class="fill ph" src="a/manana.webp" alt=""><img class="fill sk" src="a/manana.webp" alt=""><div class="t">Lo que imaginas, hecho a tu manera.</div></div>
 <figcaption><b>Del boceto a la foto</b><span>La escena empieza dibujada a tinta y se vuelve real.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n9">
 <div class="stage n9"><div class="wrap"><img class="fill" src="a/campo.webp" alt=""><div class="vorb"></div></div><div class="t">De cerca es una luz pequeña; de lejos, tu día entero.</div></div>
 <figcaption><b>Zoom hacia atrás</b><span>Empieza pegado a la luz y se aleja hasta ver a la persona en su paisaje.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-n10">
 <div class="stage n10"><div class="sheet"><span class="" style="--d:0.00s">Medra</span><span class="" style="--d:0.45s">Medra</span><span class="" style="--d:0.90s">Medra</span><span class="" style="--d:1.35s">Medra</span><span class="" style="--d:1.80s">Medra</span><span class="" style="--d:2.25s">Medra</span><span class="" style="--d:2.70s">Medra</span><span class="" style="--d:3.15s">Medra</span><span class="" style="--d:3.60s">Medra</span><span class="" style="--d:4.05s">Medra</span><span class="" style="--d:4.50s">Medra</span><span class="v" style="--d:4.95s">Medra</span></div><i class="reg" style="left:2cqw;top:2cqw"></i><i class="reg" style="right:2cqw;bottom:2cqw"></i></div>
 <figcaption><b>Pliego de imprenta</b><span>Un pliego que se va sellando, como un cartel impreso; el último sale en violeta.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-s2">
 <div class="stage s2" data-loop="9000">
   <div class="ghost g1">lo que manda el algoritmo.</div>
   <div class="line" id="s2line"></div>
   <div class="ghost g2">lo que vende la publicidad.</div>
 </div>
 <figcaption><b>2 · La frase que cambia</b><span>Se escribe, una parte se selecciona y se sustituye. Cuenta que decides tú.</span><button class="replay">Repetir</button></figcaption>
-</figure><figure>
+</figure><figure id="v-s4">
 <div class="stage s4" data-loop="9000">
   <img class="fill base" src="a/astro.webp" alt="">
   <img class="fill ascii" src="a/astro-ascii.webp" alt="">
@@ -443,6 +442,14 @@ h2.sec small{font-weight:400;color:var(--muted)}
 </figure></div>
 </main>
 <script>
+const only = new URLSearchParams(location.search).get("only");
+if (only) {
+  document.querySelectorAll("figure").forEach(f => { if (f.id !== "v-" + only) f.style.display = "none"; });
+  document.querySelectorAll("header, h2.sec, figcaption, .refs").forEach(e => e.style.display = "none");
+  document.body.style.cssText += ";margin:0;background:transparent";
+  const m = document.querySelector("main"); m.style.cssText += ";padding:0;max-width:none;display:block";
+  document.querySelectorAll(".stage").forEach(s => s.style.borderRadius = "0");
+}
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const line = document.getElementById("s2line");
 let s2timers = [];
