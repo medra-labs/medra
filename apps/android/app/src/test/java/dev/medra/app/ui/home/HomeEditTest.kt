@@ -64,7 +64,7 @@ class HomeEditTest {
 
   @Test
   fun `the old ways of adding all go through the one way`() {
-    val l = grid.addToHome("com.maps").addMiniApp(MedraApp("agua", "Agua")).addWidget(HomeItem.Widget(7, "p/q", 2, 2)).addBlock(BlockKind.Agents, 4 to 1)
+    val l = grid.addToHome("com.maps").addMiniApp(MedraApp("agua", "Agua", "layout-grid", "tracker", "Tracker")).addWidget(HomeItem.Widget(7, "p/q", 2, 2)).addBlock(BlockKind.Agents, 4 to 1)
     for (id in listOf("com.maps", miniHomeId("agua"), widgetHomeId(7), blockHomeId(BlockKind.Agents))) assertEquals(id, 0, l.pageOf(id))
     assertTrue("com.maps" in l.known)
     // A block that is there is not added again.
@@ -116,7 +116,7 @@ class HomeEditTest {
     val folder = HomeItem.Folder("f", "", listOf(app(1), app(2)))
     val l = grid.place(folder).toDock(folder.id, 4).toDockItem(HomeItem.MiniApp("agua", "Agua"), 4).toDockItem(app(3), 4)
     val installed = listOf(AppEntry("1", "pkg.1"), AppEntry("2", "pkg.2"))
-    val next = reconcile(l, installed, minis = listOf(MedraApp("agua", "Agua 2")))
+    val next = reconcile(l, installed, minis = listOf(MedraApp("agua", "Agua 2", "layout-grid", "tracker", "Tracker")))
     assertEquals(listOf(folder.id, miniHomeId("agua")), next.dock)
     assertEquals("Agua 2", (next.dockItems()[1] as HomeItem.MiniApp).name)
     val text = encodeLayout(next)
@@ -125,7 +125,7 @@ class HomeEditTest {
 
   @Test
   fun `the zoomed-out view adds, removes and moves pages`() {
-    val l = grid.place(app(1)).place(HomeItem.Widget(1, "p/q", 4, 6)).place(app(2), from = 1)
+    val l = grid.place(app(1)).place(HomeItem.Widget(1, "p/q", 4, 6), 4, 6).place(app(2), from = 1)
     assertEquals(3, l.pages.size)
     assertEquals(4, l.addPage().pages.size)
     assertTrue(l.addPage().pages.last().items.isEmpty())
