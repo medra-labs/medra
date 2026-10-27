@@ -9,25 +9,19 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,11 +42,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -60,9 +53,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +68,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -78,19 +77,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -99,13 +99,12 @@ import dev.medra.app.R
 import dev.medra.app.data.AppEntry
 import dev.medra.app.data.MedraApp
 import dev.medra.app.settings.HomeSettings
+import dev.medra.app.ui.actions.ConfirmButton
 import dev.medra.app.ui.apps.appOriginKey
 import dev.medra.app.ui.components.FadingText
-import dev.medra.app.ui.motion.HeldMenu
 import dev.medra.app.ui.motion.LocalHeldMenus
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.MedraEase
-import dev.medra.app.ui.motion.MenuItem
 import dev.medra.app.ui.motion.ScreenWipe
 import dev.medra.app.ui.motion.opensFrom
 import dev.medra.app.ui.motion.pressTone
@@ -115,17 +114,44 @@ import dev.medra.app.ui.render.lucide
 import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** What the zoomed-out pages do to the pages themselves: add one, take one off, move one. */
+class PageActions(val onAdd: () -> Unit = {}, val onRemove: (Int) -> Unit = {}, val onMove: (from: Int, to: Int) -> Unit = { _, _ -> })
+
+/** What a drag that crosses the dock does: into it at a place, along it, out of it onto a cell, or in from the drawer. */
+class DropActions(
+  val onToDock: (id: String, at: Int) -> Unit = { _, _ -> },
+  val onToDockItem: (HomeItem, at: Int) -> Unit = { _, _ -> },
+  val onMoveInDock: (id: String, to: Int) -> Unit = { _, _ -> },
+  val onFromDockTo: (id: String, page: Int, row: Int, col: Int) -> Unit = { _, _, _, _ -> },
+  /** Something from the drawer let go over a cell; [onto] is the icon or widget it was held over long enough to join. */
+  val onDropIn: (HomeItem, page: Int, row: Int, col: Int, onto: String?) -> Boolean = { _, _, _, _, _ -> false },
+)
+
+/** One UI's Select: choosing icons, then making a folder of them or taking them off together. */
+class ChoosingActions(
+  val onStart: (String) -> Unit = {},
+  val onToggle: (String) -> Unit = {},
+  val onStop: () -> Unit = {},
+  val onGroup: () -> Unit = {},
+  val onRemove: () -> Unit = {},
+)
 
 /** What the home asks the person's choices to do, so the screen holds none of the layout itself. */
 @Stable
 class HomeActions(
   val onOpen: (AppEntry) -> Unit,
+  /** Zooms the pages out (true) or back in. */
   val onEditing: (Boolean) -> Unit,
+  /** The widget or block whose handles show, or none. */
   val onSelect: (String?) -> Unit,
   val onMoveTo: (id: String, page: Int, row: Int, col: Int) -> Unit,
   val onNudge: (id: String, dRow: Int, dCol: Int) -> Unit,
   val onResize: (id: String, columns: Int, rows: Int) -> Unit,
+  val onResizeTo: (id: String, row: Int, col: Int, columns: Int, rows: Int) -> Unit = { _, _, _, _, _ -> },
   val onMerge: (dragged: String, onto: String) -> Unit,
   val onRemove: (String) -> Unit,
   val onTakeOutOfFolder: (folder: String, app: String) -> Unit,
@@ -134,26 +160,35 @@ class HomeActions(
   val onRotate: (stack: String, on: Boolean) -> Unit,
   val onRenameFolder: (folder: String, name: String) -> Unit,
   val onAddBlock: (BlockKind, page: Int) -> Unit,
-  val onAddMini: (MedraApp, page: Int) -> Unit,
-  val onAddApp: (String, page: Int) -> Unit,
-  /** The Add sheet opened on [page]: a widget picked there goes to that page first. */
+  /** The widget picker opened on [page]: a widget picked there goes to that page first. */
   val onAddingOn: (page: Int) -> Unit,
   val onLook: (HomeLook) -> Unit,
   /** A look that only shows while a slider moves; [onLook] keeps the last one. */
   val onLookPreview: (HomeLook) -> Unit = onLook,
   val onPickPhoto: () -> Unit,
   val onSettings: () -> Unit,
-  /** Holds the app's own menu open at its icon (open, dock, app info, uninstall), whose box on screen is given. */
+  /** Shows the app's own popup at its icon (its shortcuts, Select, Remove, App info, Uninstall), whose box on screen is given. */
   val onAppMenu: (AppEntry, Rect) -> Unit,
   /** Asks the phone's launcher to pin one of Medra's widgets too; null when it cannot (Medra is that launcher). */
   val onPinToLauncher: ((HomeItem.Widget) -> Unit)? = null,
+  /** A widget's own settings screen, opened again; null when it has none. */
+  val widgetSettings: (HomeItem.Widget) -> (() -> Unit)? = { null },
+  val onOpenShortcut: (HomeItem.Shortcut, Rect) -> Unit = { _, _ -> },
+  val pages: PageActions = PageActions(),
+  val drops: DropActions = DropActions(),
+  val choosing: ChoosingActions = ChoosingActions(),
   val blocks: BlockActions = BlockActions(),
 )
 
+/** The panels the zoomed-out view's buttons open over the home: wallpapers, and the home's own settings. */
+enum class HomePanel { Wallpapers, Settings }
+
 /**
  * The home: pages of a free grid you swipe through, with dots under them. Anything sits at any cell (apps, folders, widgets,
- * stacks of widgets and Medra's own blocks), empty cells stay empty, and everything can be moved, resized, taken off and put
- * back. The dock belongs to the navigation, which folds it; the drawer comes up from the bottom.
+ * stacks of widgets, shortcuts and Medra's own blocks), empty cells stay empty. Editing follows One UI: holding the
+ * background zooms the pages out with Wallpapers, Widgets and Settings under them; holding anything else shows a small
+ * popup by it (and a widget's resize handles), and moving the finger from the hold drags it. The dock belongs to the
+ * navigation, which folds it; the drawer comes up from the bottom.
  */
 @Composable
 fun HomeScreen(
@@ -163,20 +198,25 @@ fun HomeScreen(
   settings: HomeSettings,
   actions: HomeActions,
   revealPage: Flow<Int>,
-  wobble: State<Float>?,
   modifier: Modifier = Modifier,
   feed: HomeFeed = HomeFeed(),
   dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)? = null,
-  /** The Medra apps the person has, for the Add sheet to offer the ones that are not on the home. */
+  /** The Medra apps the person has, for the apps block. */
   minis: List<MedraApp> = emptyList(),
-  /** Every installed app, for the Add sheet. */
-  installed: List<AppEntry> = emptyList(),
-  /** The widgets the Add sheet offers: Medra's own first, then a way to the other apps' widgets. */
+  /** Medra's own widgets, first in the widget picker. */
   widgetOffers: List<WidgetOffer> = emptyList(),
+  /** The other apps' widgets, read when the picker opens. */
+  otherWidgets: () -> List<WidgetGroup> = { emptyList() },
   /** The drawer, which a swipe up on the pages pulls up with the finger. */
   drawer: DrawerSheetState? = null,
-  /** Fires when Customize should open (asked from Medra's settings). */
-  customizeRequests: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+  /** Fires when the home's settings should open (asked from Medra's settings). */
+  customizeRequests: Flow<Unit> = emptyFlow(),
+  /** Fires with a folder to open (one in the dock is tapped there). */
+  folderRequests: Flow<String> = emptyFlow(),
+  /** The icons chosen with Select, or null when nothing is being chosen. */
+  choosing: Set<String>? = null,
+  /** What the pages share with the dock and the drawer about drags between them. */
+  drags: HomeDrags = remember { HomeDrags() },
 ) {
   val layout = model.layout
   val look = layout.look
@@ -186,7 +226,9 @@ fun HomeScreen(
   val haptic = LocalHapticFeedback.current
   val menus = LocalHeldMenus.current
   val motion = LocalMotion.current
+  val colors = MaterialTheme.colorScheme
   val wipe = rememberScreenWipe()
+  val scope = rememberCoroutineScope()
   val slopPx = with(density) { settings.drawer.pullSlopDp.dp.toPx() }
   val iconSize = (if (look.largeIcons) settings.largeIconSizeDp else settings.iconSizeDp).dp
   val labels = look.labels && !look.largeIcons
@@ -194,28 +236,37 @@ fun HomeScreen(
   val features by dev.medra.app.features.Features.states.collectAsState()
 
   var drag by remember { mutableStateOf<Drag?>(null) }
-  var adding by remember { mutableStateOf(false) }
-  var customizing by remember { mutableStateOf(false) }
-  // Customize shows the home at rest, so editing pauses while it is open and comes back when it closes.
+  var picking by remember { mutableStateOf(false) }
+  var panel by remember { mutableStateOf<HomePanel?>(null) }
+  // A panel shows the home at rest, so the zoomed-out view steps back while it is open and comes back when it closes.
   var resumeEditing by remember { mutableStateOf(false) }
   var customizeTab by rememberSaveable { mutableStateOf(CustomizeTab.Wallpaper) }
   var openFolder by remember { mutableStateOf<String?>(null) }
+  // A page held in the zoomed-out view, being moved, and how far the finger took it since its last step.
+  var reordering by remember { mutableStateOf<Int?>(null) }
+  var reorderDx by remember { mutableFloatStateOf(0f) }
   val latestLayout by rememberUpdatedState(layout)
   val latestEditing by rememberUpdatedState(editing)
+  val latestChoosing by rememberUpdatedState(choosing)
+  val latestActions by rememberUpdatedState(actions)
   val host = remember { GridHost() }
   val hour = rememberHour()
 
-  // While editing there is always one empty page after the last, to drop something on to start a new one.
-  val pageCount = (layout.pages.size + if (editing) 1 else 0).coerceAtLeast(1)
+  // While something is dragged there is one empty page after the last, to start a new one on; zoomed out, the last place is
+  // the "+" that adds a page.
+  val dragging = drag?.let { !it.armed && !it.dropped } == true
+  val pageCount = (layout.pages.size + if (editing || dragging) 1 else 0).coerceAtLeast(1)
   val count by rememberUpdatedState(pageCount)
   val pagerState = rememberPagerState { count }
+  val zoom by animateFloatAsState(if (editing) settings.overviewScale else 1f, motion.tweenOrSnap(motion.openMillis, easing = MedraEase), label = "zoom")
+  val progress = if (settings.overviewScale >= 1f) 0f else ((1f - zoom) / (1f - settings.overviewScale)).coerceIn(0f, 1f)
 
   // What the pages show: during a drag, what is in the way has already stepped aside for the one being moved.
   val shown by remember(layout) {
     derivedStateOf {
       val d = drag
       // Over something it could join, nothing steps aside: the wait there decides between joining it and moving on.
-      if (d == null || d.armed || d.page < 0 || d.merge != null) layout
+      if (d == null || d.armed || d.page < 0 || d.merge != null || d.outside != null) layout
       else layout.moveTo(d.id, d.page, d.row, d.col, keepEmpty = true).let { if (it == layout) layout else it }
     }
   }
@@ -247,12 +298,31 @@ fun HomeScreen(
 
   fun drop(d: Drag) {
     d.dropped = true
-    val target = d.merge
+    val a = latestActions
+    val o = d.outside
+    val root = d.pointer + host.rootPos
+    val target = d.merge?.takeIf { d.mergeArmed }
     when {
-      target != null && d.mergeArmed -> actions.onMerge(d.id, target)
-      d.page >= 0 && latestLayout.moveTo(d.id, d.page, d.row, d.col) != latestLayout -> actions.onMoveTo(d.id, d.page, d.row, d.col)
+      // Over the dock: into it at the place it was let go, or along it when it came from there.
+      drags.overDock(root) -> {
+        val at = drags.dockIndexAt(root.x)
+        when {
+          o?.from == DragFrom.Dock -> a.drops.onMoveInDock(d.id, at)
+          o != null -> a.drops.onToDockItem(d.item, at)
+          d.item.dockable -> a.drops.onToDock(d.id, at)
+        }
+        drag = null
+      }
+      o != null && d.page >= 0 -> {
+        if (o.from == DragFrom.Dock) a.drops.onFromDockTo(d.id, d.page, d.row, d.col) else a.drops.onDropIn(d.item, d.page, d.row, d.col, target)
+        drag = null
+      }
+      o != null -> drag = null
+      target != null -> a.onMerge(d.id, target)
+      d.page >= 0 && latestLayout.moveTo(d.id, d.page, d.row, d.col) != latestLayout -> a.onMoveTo(d.id, d.page, d.row, d.col)
       else -> drag = null
     }
+    if (o != null) drags.outside = null
   }
 
   fun startDrag(p: Placed, rect: Rect, armed: Boolean) {
@@ -264,41 +334,103 @@ fun HomeScreen(
     }
   }
 
-  val itemMenu = rememberItemMenu(settings, actions, onOpenFolder = { openFolder = it })
-  val emptyLabels = EmptyMenuLabels.of()
+  val holdWords = HoldAction.entries.associateWith { stringResource(it.label) }
+  val itemMenuLabel = stringResource(R.string.item_menu)
+  val packageName = LocalContext.current.packageName
 
-  /** An item was held: outside editing its menu opens and moving away starts the edit and the move; editing, it is picked up. */
+  /** What holding a widget, a stack, a block, a folder or a shortcut shows (an app's popup belongs to the navigation). */
+  fun itemPopup(p: Placed, rect: Rect) {
+    val a = latestActions
+    val item = p.item
+    val widget = item as? HomeItem.Widget
+    val configure = widget?.let { a.widgetSettings(it) }
+    val sizes = settings.sizes(item)
+    val hold = holdOf(
+      holdKindOf(item),
+      HoldFacts(
+        configurable = configure != null,
+        pinnable = widget != null && a.onPinToLauncher != null && widget.provider.startsWith("$packageName/"),
+        resizable = item.resizable && (sizes.minColumns < sizes.maxColumns || sizes.minRows < sizes.maxRows),
+        rotating = (item as? HomeItem.Stack)?.rotate == true,
+      ),
+    )
+    a.onSelect(if (hold.handles) p.id else null)
+    val radius = with(density) { 22.dp.toPx() }
+    menus?.show(
+      heldMenuOf(hold, rect, itemMenuLabel, radius, { holdWords[it].orEmpty() }, run = { action ->
+        when (action) {
+          HoldAction.Select -> a.choosing.onStart(p.id)
+          HoldAction.Remove, HoldAction.RemoveFolder, HoldAction.RemoveFromHome -> a.onRemove(p.id)
+          HoldAction.WidgetSettings -> configure?.invoke()
+          HoldAction.PinToPhone -> widget?.let { w -> a.onPinToLauncher?.invoke(w) }
+          HoldAction.RotateOn -> a.onRotate(p.id, true)
+          HoldAction.RotateOff -> a.onRotate(p.id, false)
+          HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
+          else -> Unit
+        }
+      }),
+    )
+  }
+
+  /** An item was held: its popup opens by it, and moving the finger away from the hold drags it, closing the popup. */
   fun held(p: Placed, rect: Rect) {
     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-    if (latestEditing) { startDrag(p, rect, armed = false); return }
-    val entry = model.entries[p.id]
-    if (entry != null) actions.onAppMenu(entry, rect) else itemMenu(p, rect, model.entries)
+    if (latestChoosing == null) {
+      val entry = model.entries[p.id]
+      if (entry != null && (p.item is HomeItem.App || p.item is HomeItem.MiniApp)) { latestActions.onSelect(null); latestActions.onAppMenu(entry, rect) }
+      else itemPopup(p, rect)
+    }
     startDrag(p, rect, armed = true)
   }
 
-  fun openCustomize() {
+  fun openPanel(which: HomePanel) {
     resumeEditing = latestEditing
-    if (latestEditing) actions.onEditing(false)
-    customizing = true
+    if (latestEditing) latestActions.onEditing(false)
+    customizeTab = if (which == HomePanel.Wallpapers) CustomizeTab.Wallpaper else CustomizeTab.Icons
+    panel = which
   }
 
-  fun closeCustomize(resume: Boolean = true) {
-    if (!customizing) return
-    customizing = false
-    if (resume && resumeEditing) actions.onEditing(true)
+  fun closePanel(resume: Boolean = true) {
+    if (panel == null) return
+    panel = null
+    if (resume && resumeEditing) latestActions.onEditing(true)
     resumeEditing = false
   }
 
   LaunchedEffect(layout) { drag?.let { if (it.dropped) drag = null } }
-  LaunchedEffect(Unit) { customizeRequests.collect { openCustomize() } }
+  LaunchedEffect(Unit) { customizeRequests.collect { openPanel(HomePanel.Settings) } }
+  LaunchedEffect(Unit) { folderRequests.collect { openFolder = it } }
   LaunchedEffect(Unit) {
     revealPage.collect {
-      // Home goes back to the first page and closes whatever is open, Customize too.
-      closeCustomize(resume = false)
+      // Home goes back to the first page and closes whatever is open, a panel too.
+      closePanel(resume = false)
+      picking = false
       pagerState.animateScrollToPage(it.coerceIn(0, pagerState.pageCount - 1))
     }
   }
   LaunchedEffect(pagerState.settledPage) { drag?.let { if (!it.dropped && !it.armed) retarget(it) } }
+  // Something held in the drawer or the dock that has started to move: the pages follow it as one of their own.
+  val outside = drags.outside
+  val outsideActive = outside?.active == true
+  LaunchedEffect(outside, outsideActive) {
+    val o = outside ?: return@LaunchedEffect
+    if (!o.active) return@LaunchedEffect
+    if (latestEditing) latestActions.onEditing(false)
+    val b = host.grids[pagerState.currentPage]
+    val cell = Size(b?.cellW ?: 200f, b?.cellH ?: 200f)
+    val d = Drag(o.item.id, o.item, 1, 1, grab = Offset(cell.width / 2, cell.height / 2)).also {
+      it.size = cell
+      it.outside = o
+      it.pointer = o.pointer - host.rootPos
+    }
+    drag = d
+    snapshotFlow { o.pointer to o.released }.collect { (at, released) ->
+      if (d.dropped) return@collect
+      d.pointer = at - host.rootPos
+      retarget(d)
+      if (released) drop(d)
+    }
+  }
   // A drag held at the edge of the screen turns the page once it has waited there; one held over another item merges after a wait.
   val holding = drag != null
   LaunchedEffect(holding) {
@@ -312,14 +444,18 @@ fun HomeScreen(
       if (d.armed) continue
       val now = System.nanoTime() / 1_000_000
       if (d.merge != null && !d.mergeArmed && now - d.mergeSince >= settings.mergeHoverMillis) { d.mergeArmed = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+      // Over the dock the page does not turn.
+      if (drags.overDock(d.pointer + host.rootPos)) { dwell.reset(); continue }
       val turn = dwell.step(edgeOf(d.pointer.x, host.rootWidth, zone), now) ?: continue
       val to = pagerState.currentPage + if (turn == Edge.Left) -1 else 1
       // Past the last page there is one page to start a new one on, and no more: turning does not make pages forever.
       if (to in 0..minOf(latestLayout.pages.size, pagerState.pageCount - 1) && !pagerState.isScrollInProgress) pagerState.animateScrollToPage(to)
     }
   }
-  BackHandler(enabled = editing && !adding && !customizing && openFolder == null) { actions.onEditing(false) }
-  BackHandler(enabled = customizing) { closeCustomize() }
+  BackHandler(enabled = editing && panel == null && !picking && openFolder == null) { actions.onEditing(false) }
+  BackHandler(enabled = panel != null) { closePanel() }
+  BackHandler(enabled = choosing != null && openFolder == null) { actions.choosing.onStop() }
+  BackHandler(enabled = selected != null && !editing && choosing == null) { actions.onSelect(null) }
 
   Box(
     modifier.fillMaxSize()
@@ -330,33 +466,23 @@ fun HomeScreen(
         awaitEachGesture {
           val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
           host.last = down.position
-          // Editing, a finger that moves off an item picks it up straight away, as on iOS; a handle is left to resize.
-          val rootDown = down.position + host.rootPos
-          val pickable = if (latestEditing && drag == null && host.handles.values.none { it.contains(rootDown) }) host.itemAt(rootDown, pagerState.currentPage) else null
           while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             host.last = change.position
             val d = drag
-            if (d == null && pickable != null && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-              val p = latestLayout.find(pickable.first)
-              if (p != null) {
-                startDrag(p, pickable.second, armed = false)
-                drag?.let { it.pointer = change.position; retarget(it) }
-                change.consume()
-              }
-            } else if (d != null && d.armed) {
-              // Held without editing: the menu is open at the item. Letting go keeps it; moving away starts the edit and the move.
+            if (d != null && d.outside == null && d.armed) {
+              // Held: the popup is open by the item. Letting go keeps it; moving away closes it and drags the item.
               if (!change.pressed) drag = null
               else if ((change.position - d.start).getDistance() > slopPx) {
                 d.armed = false
                 menus?.dismiss()
-                actions.onEditing(true)
+                latestActions.onSelect(null)
                 change.consume()
                 d.pointer = change.position
                 retarget(d)
               }
-            } else if (d != null && !d.dropped) {
+            } else if (d != null && d.outside == null && !d.dropped) {
               change.consume()
               d.pointer = change.position
               retarget(d)
@@ -371,50 +497,97 @@ fun HomeScreen(
         else Modifier.drawerPull(
           drawer,
           settings.drawer.pullSlopDp.toFloat(),
-          enabled = { !latestEditing && drag == null && menus?.current == null && openFolder == null && !adding && !customizing },
+          enabled = { !latestEditing && drag == null && menus?.current == null && openFolder == null && !picking && panel == null && latestChoosing == null },
           // A swipe up on a stack changes its widget, and the day card scrolls: the drawer starts anywhere else.
           startsAt = { at -> !pagerState.isScrollInProgress && host.scrollers.values.none { it.contains(at + host.rootPos) } },
         ),
       ),
   ) {
     Column(Modifier.fillMaxSize()) {
-      // The top strip: the edit mode's bar, and nothing at rest so the grid never moves when editing starts.
-      Box(Modifier.fillMaxWidth().height(settings.editBarDp.dp)) {
-        if (editing) {
-          EditBar(
-            onAdd = { adding = true; actions.onAddingOn(pagerState.currentPage) },
-            onCustomize = ::openCustomize,
-            onDone = { actions.onEditing(false) },
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
-          )
+      Spacer(Modifier.height(settings.topRoomDp.dp))
+      BoxWithConstraints(
+        Modifier.weight(1f).fillMaxWidth()
+          .onGloballyPositioned { host.pagesBox = it.boundsInRoot() }
+          .then(if (editing) Modifier.overviewGestures(host, pagerState, settings, latestLayout.pages.size, zoom, onTap = { target ->
+            if (target >= latestLayout.pages.size) latestActions.pages.onAdd()
+            else {
+              scope.launch { pagerState.animateScrollToPage(target) }
+              latestActions.onEditing(false)
+            }
+          }, onReorder = { page, dx ->
+            if (page == null) { reordering = null; reorderDx = 0f; return@overviewGestures }
+            if (reordering == null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            reordering = page
+            reorderDx = dx
+          }, onMovePage = { from, to ->
+            latestActions.pages.onMove(from, to)
+            scope.launch { pagerState.scrollToPage(to) }
+          }) else Modifier),
+      ) {
+        val fullW = maxWidth
+        val fullH = maxHeight
+        HorizontalPager(
+          state = pagerState,
+          // While a panel is open the home is a picture of the choices, not something to open: TalkBack stays in the panel.
+          modifier = Modifier.fillMaxSize().then(if (panel != null) Modifier.clearAndSetSemantics {} else Modifier),
+          contentPadding = PaddingValues(horizontal = fullW * (1f - zoom) / 2),
+          pageSpacing = settings.overviewGapDp.dp * progress,
+          userScrollEnabled = (drag == null || drag?.armed == true) && reordering == null,
+          key = { "page-$it" },
+        ) { page ->
+          val real = page < shown.pages.size
+          Box(Modifier.fillMaxSize()) {
+            if (real || !editing) {
+              val lift = if (reordering == page) reorderDx else 0f
+              Box(
+                Modifier.requiredSize(fullW, fullH).graphicsLayer {
+                  scaleX = zoom * if (reordering == page) 1.03f else 1f
+                  scaleY = scaleX
+                  transformOrigin = TransformOrigin(0.5f, settings.overviewPivotY)
+                  translationX = lift
+                },
+              ) {
+                GridPage(
+                  index = page,
+                  page = shown.pages.getOrNull(page) ?: HomePage(),
+                  columns = cols,
+                  rows = rows,
+                  env = PageEnv(settings, actions, model.entries, dev.medra.app.features.feedShown(feed, features), minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, dayCard = dayCard.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.DayCard, features) }),
+                  host = host,
+                  wipe = wipe,
+                  zoomed = editing,
+                  selected = selected,
+                  choosing = choosing,
+                  drag = drag,
+                  onHeld = ::held,
+                  onOpenFolder = { openFolder = it },
+                  onEmptyHeld = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    actions.onSelect(null)
+                    actions.onEditing(true)
+                  },
+                )
+                // Zoomed out, a page is a picture: nothing on it opens or moves (the view's own gestures take the touches).
+                if (editing) Box(Modifier.fillMaxSize().clearAndSetSemantics {}.pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } })
+              }
+            }
+            if (progress > 0f) {
+              PageCard(
+                index = page,
+                real = real,
+                empty = shown.pages.getOrNull(page)?.items.isNullOrEmpty(),
+                top = fullH * settings.overviewPivotY * (1f - zoom),
+                width = fullW * zoom,
+                height = fullH * zoom,
+                shown = progress,
+                lift = if (reordering == page) reorderDx else 0f,
+                host = host,
+                onRemove = { actions.pages.onRemove(page) },
+                onAdd = actions.pages.onAdd,
+              )
+            }
+          }
         }
-      }
-      HorizontalPager(
-        state = pagerState,
-        // While Customize is open the home is a picture of the choices, not something to open: TalkBack stays in the panel.
-        modifier = Modifier.weight(1f).fillMaxWidth().then(if (customizing) Modifier.clearAndSetSemantics {} else Modifier),
-        userScrollEnabled = drag == null || drag?.armed == true,
-        key = { "page-$it" },
-      ) { page ->
-        GridPage(
-          index = page,
-          page = shown.pages.getOrNull(page) ?: HomePage(),
-          columns = cols,
-          rows = rows,
-          env = PageEnv(settings, actions, model.entries, dev.medra.app.features.feedShown(feed, features), minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, dayCard = dayCard.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.DayCard, features) }),
-          host = host,
-          wipe = wipe,
-          editing = editing,
-          selected = selected,
-          drag = drag,
-          wobble = wobble,
-          onHeld = ::held,
-          onOpenFolder = { openFolder = it },
-          onEmptyHeld = { at ->
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            menus?.show(emptyMenu(at, editing, onEdit = { actions.onSelect(null); actions.onEditing(true) }, onAdd = { actions.onEditing(true); adding = true; actions.onAddingOn(page) }, onCustomize = ::openCustomize, onSettings = actions.onSettings, labels = emptyLabels))
-          },
-        )
       }
       Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
         // Over a photo the dots sit on a small glass, or the quiet ones would be lost in it.
@@ -423,60 +596,62 @@ fun HomeScreen(
         if (settings.pageDots && pageCount > 1) PageDots(pagerState, Modifier.wiped(wipe).then(dotsGlass))
       }
     }
+    // Zoomed out: Wallpapers, Widgets and Settings under the pages, as on One UI.
+    if (progress > 0f) {
+      OverviewButtons(
+        shown = progress,
+        onWallpapers = { openPanel(HomePanel.Wallpapers) },
+        onWidgets = { picking = true; actions.onAddingOn(pagerState.currentPage.coerceAtMost(layout.pages.size)) },
+        onSettings = { openPanel(HomePanel.Settings) },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+      )
+    }
+    if (choosing != null) {
+      ChoosingBar(
+        count = choosing.size,
+        onGroup = actions.choosing.onGroup,
+        onRemove = actions.choosing.onRemove,
+        onDone = actions.choosing.onStop,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 8.dp),
+      )
+    }
     // The item being moved follows the finger above everything.
     drag?.takeIf { !it.armed && !it.dropped }?.let { d ->
       DragGhost(d, model.entries, look, iconSize, labels)
     }
-    AddSheet(
-      visible = adding,
-      blocks = BlockKind.entries.filter { it !in layout.blocks() },
-      widgetOffers = widgetOffers.map { o -> WidgetOffer(o.key, o.label, o.icon) { adding = false; o.onPick() } },
-      minis = minis.filter { miniHomeId(it.id) !in layout.placed() },
-      apps = installed.filter { it.packageName !in layout.placed() },
-      look = look,
-      onBlock = { adding = false; actions.onAddBlock(it, pagerState.currentPage) },
-      onMini = { adding = false; actions.onAddMini(it, pagerState.currentPage) },
-      onApp = { adding = false; actions.onAddApp(it.packageName, pagerState.currentPage) },
-      onDismiss = { adding = false },
+    val blockNames = BlockKind.entries.associateWith { stringResource(blockName(it)) }
+    val medraName = stringResource(R.string.app_name)
+    WidgetPicker(
+      visible = picking,
+      groups = remember(picking, widgetOffers, layout) {
+        if (!picking) emptyList() else listOf(medraWidgetGroup(layout, widgetOffers, settings, medraName, blockNames) { kind -> actions.onAddBlock(kind, pagerState.currentPage) }) + otherWidgets()
+      }.map { g -> WidgetGroup(g.key, g.name, g.widgets.map { w -> PickerWidget(w.key, w.label, w.columns, w.rows, w.icon, w.preview) { picking = false; actions.onEditing(false); w.onPick() } }, g.packageName, g.icon) },
+      onDismiss = { picking = false },
     )
-    if (customizing) {
-      // Over the home and under the panel: a tap on the home closes Customize, and a swipe still turns its pages, so each
-      // page can be seen with the new look. Nothing on the home opens from here.
-      val scope = rememberCoroutineScope()
-      Box(
-        Modifier.fillMaxSize().clearAndSetSemantics {}
-          .pointerInput(Unit) { detectTapGestures(onTap = { closeCustomize() }) }
-          .draggable(
-            rememberDraggableState { pagerState.dispatchRawDelta(-it) },
-            Orientation.Horizontal,
-            onDragStopped = { velocity ->
-              val target = when {
-                velocity < -600f -> pagerState.currentPage + 1
-                velocity > 600f -> pagerState.currentPage - 1
-                else -> pagerState.currentPage
-              }.coerceIn(0, pagerState.pageCount - 1)
-              scope.launch { pagerState.animateScrollToPage(target) }
-            },
-          ),
-      )
+    if (panel != null) {
+      // Over the home and under the panel: a tap on the home closes it. Nothing on the home opens from here.
+      Box(Modifier.fillMaxSize().clearAndSetSemantics {}.pointerInput(Unit) { detectTapGestures(onTap = { closePanel() }) })
     }
     CustomizePanel(
-      visible = customizing,
+      visible = panel != null,
       look = look,
       settings = settings,
       samples = remember(model) { iconSamples(model) },
       minis = remember(model) { miniSamples(model) },
       tab = customizeTab,
+      tabs = if (panel == HomePanel.Wallpapers) listOf(CustomizeTab.Wallpaper) else listOf(CustomizeTab.Icons, CustomizeTab.Theme),
+      title = stringResource(if (panel == HomePanel.Wallpapers) R.string.overview_wallpapers else R.string.home_settings),
+      showDockSwitch = panel == HomePanel.Settings,
       onTab = { customizeTab = it },
       onLook = actions.onLook,
       onLookPreview = actions.onLookPreview,
       onPickPhoto = actions.onPickPhoto,
-      onSettings = { closeCustomize(resume = false); actions.onSettings() },
-      onDismiss = { closeCustomize() },
+      onSettings = { closePanel(resume = false); actions.onSettings() },
+      onDismiss = { closePanel() },
       modifier = Modifier.align(Alignment.BottomCenter),
     )
     FolderPanel(
-      folder = openFolder?.let { id -> layout.find(id)?.item as? HomeItem.Folder },
+      folder = openFolder?.let { id -> layout.folder(id) },
       entries = model.entries,
       look = look,
       iconSize = iconSize,
@@ -488,6 +663,17 @@ fun HomeScreen(
     )
   }
 }
+
+/** Medra's group of the widget picker: its blocks that are not on the home, then its own widgets. */
+internal fun medraWidgetGroup(layout: HomeLayout, offers: List<WidgetOffer>, settings: HomeSettings, name: String, blockNames: Map<BlockKind, String>, onBlock: (BlockKind) -> Unit): WidgetGroup =
+  WidgetGroup(
+    "medra", name,
+    BlockKind.entries.filter { it !in layout.blocks() }.map { kind ->
+      val span = settings.blockSize[kind]
+      PickerWidget("block:" + kind.name, blockNames[kind] ?: kind.name, span?.columns ?: layout.columns, span?.rows ?: 1, icon = blockIcon(kind)) { onBlock(kind) }
+    } + offers.map { o -> PickerWidget(o.key, o.label, o.columns, o.rows, icon = o.icon, onPick = o.onPick) },
+    icon = "sparkles",
+  )
 
 /** The hour now, which moves on while the home is open: stacks that rotate follow it. */
 @Composable
@@ -504,10 +690,12 @@ private fun rememberHour(): Int {
 
 /** Something being moved: what it is, where the finger is (from the top left of the home), and where it would land. */
 private class Drag(val id: String, val item: HomeItem, val width: Int, val height: Int, val grab: Offset) {
-  /** Held but not moved yet, with the menu open: it becomes a move once the finger leaves the item. */
+  /** Held but not moved yet, with the popup open: it becomes a move once the finger leaves the item. */
   var armed by mutableStateOf(false)
   var start = Offset.Zero
   var size = Size.Zero
+  /** Set when it came from outside the pages (the drawer, the dock). */
+  var outside: OutsideDrag? = null
   var pointer by mutableStateOf(Offset.Zero)
   var page by mutableIntStateOf(-1)
   var row by mutableIntStateOf(0)
@@ -524,11 +712,13 @@ private class GridHost {
   var rootPos = Offset.Zero
   var rootWidth = 0f
   var last = Offset.Zero
+  /** The pages' box in the root's coordinates. */
+  var pagesBox = Rect.Zero
   val grids = HashMap<Int, GridBounds>()
   /** Each item's box in the root's coordinates, with its page. */
   val items = HashMap<String, Pair<Int, Rect>>()
-  /** The boxes of the resize handles, which the drag leaves alone. */
-  val handles = HashMap<String, Rect>()
+  /** The zoomed-out view's buttons over each page (remove it), which its own gestures leave alone. */
+  val pageButtons = HashMap<Int, Rect>()
   /** The boxes where a vertical swipe belongs to the item (a stack, the day card), not to the drawer. */
   val scrollers = HashMap<String, Rect>()
 
@@ -536,6 +726,70 @@ private class GridHost {
 }
 
 private class GridBounds(val origin: Offset, val cellW: Float, val cellH: Float)
+
+/**
+ * The zoomed-out view's own touches, looked at before the pages: a tap goes to the page tapped (the one in the middle, or
+ * the one peeking at either side; the last place adds a page), and a hold picks the page up to move it, one place each
+ * time it is dragged [HomeSettings.pageMoveShare] of a page's width. A swipe is left to the pages.
+ */
+private fun Modifier.overviewGestures(
+  host: GridHost,
+  pager: PagerState,
+  settings: HomeSettings,
+  pages: Int,
+  zoom: Float,
+  onTap: (Int) -> Unit,
+  onReorder: (page: Int?, dx: Float) -> Unit,
+  onMovePage: (from: Int, to: Int) -> Unit,
+): Modifier = pointerInput(pages, zoom) {
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val rootDown = down.position + host.pagesBox.topLeft
+    if (host.pageButtons.values.any { it.contains(rootDown) }) return@awaitEachGesture
+    // 1 the finger went up (a tap), 0 it moved away (a swipe), null it stayed (a hold).
+    val outcome = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+      var result = 0
+      while (true) {
+        val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+        if (!c.pressed) { result = 1; break }
+        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+      }
+      result
+    }
+    val width = size.width.toFloat()
+    val slot = width * zoom
+    when (outcome) {
+      1 -> {
+        val side = (width - slot) / 2
+        val x = down.position.x
+        val target = when {
+          x < side -> pager.currentPage - 1
+          x > width - side -> pager.currentPage + 1
+          else -> pager.currentPage
+        }.coerceIn(0, pager.pageCount - 1)
+        onTap(target)
+      }
+      null -> {
+        var page = pager.currentPage
+        if (page >= pages) return@awaitEachGesture
+        var dx = 0f
+        onReorder(page, 0f)
+        val step = slot * settings.pageMoveShare
+        while (true) {
+          val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+          c.consume()
+          if (!c.pressed) break
+          dx += c.position.x - c.previousPosition.x
+          if (dx > step && page < pages - 1) { onMovePage(page, page + 1); page += 1; dx -= slot }
+          else if (dx < -step && page > 0) { onMovePage(page, page - 1); page -= 1; dx += slot }
+          onReorder(page, dx)
+        }
+        onReorder(null, 0f)
+      }
+      else -> Unit
+    }
+  }
+}
 
 /** What every cell of a page needs, in one place. */
 @Stable
@@ -554,6 +808,102 @@ private class PageEnv(
 
 internal fun Modifier.wiped(wipe: ScreenWipe): Modifier = graphicsLayer { alpha = homeAlpha(wipe.fraction.value) }
 
+/**
+ * A page zoomed out: a hairline round it, and over it its remove button (a page with things on it asks first, since they
+ * go with it). The place after the last page is a "+" that adds one.
+ */
+@Composable
+private fun PageCard(index: Int, real: Boolean, empty: Boolean, top: Dp, width: Dp, height: Dp, shown: Float, lift: Float, host: GridHost, onRemove: () -> Unit, onAdd: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(24.dp)
+  Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown; translationX = lift }) {
+    Box(
+      Modifier.align(Alignment.TopCenter).padding(top = top).size(width, height)
+        .then(if (real) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier.background(colors.onSurface.copy(alpha = 0.06f), shape))
+        .testTag(if (real) "overview-page-$index" else "overview-add"),
+      contentAlignment = Alignment.Center,
+    ) {
+      if (!real) {
+        val add = stringResource(R.string.overview_add_page)
+        Box(Modifier.size(56.dp).clip(CircleShape).pressTone(CircleShape, onClick = onAdd).semantics { contentDescription = add }, contentAlignment = Alignment.Center) {
+          lucide("plus")?.let { Icon(it, null, Modifier.size(28.dp), tint = colors.onSurfaceVariant) }
+        }
+      }
+    }
+    if (real) {
+      val label = stringResource(R.string.overview_remove_page, index + 1)
+      val holder = Modifier.align(Alignment.TopCenter).padding(top = (top - 46.dp).coerceAtLeast(0.dp))
+        .onGloballyPositioned { host.pageButtons[index] = it.boundsInRoot() }
+      DisposableEffect(index) { onDispose { host.pageButtons.remove(index) } }
+      if (empty) {
+        Box(holder.size(40.dp).clip(CircleShape).pressTone(CircleShape, onClick = onRemove).semantics { contentDescription = label }.testTag("overview-remove-$index"), contentAlignment = Alignment.Center) {
+          lucide("trash-2")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+        }
+      } else {
+        ConfirmButton(label, stringResource(R.string.overview_remove_page_confirm), stringResource(R.string.cancel), holder.testTag("overview-remove-$index"), size = 40.dp, onConfirm = onRemove)
+      }
+    }
+  }
+}
+
+/** The three buttons under the zoomed-out pages: an icon over its name each, as One UI's. */
+@Composable
+private fun OverviewButtons(shown: Float, onWallpapers: () -> Unit, onWidgets: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+  Row(modifier.graphicsLayer { alpha = shown }.testTag("overview-buttons"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    OverviewButton("image", stringResource(R.string.overview_wallpapers), onWallpapers)
+    OverviewButton("layout-grid", stringResource(R.string.overview_widgets), onWidgets)
+    OverviewButton("settings", stringResource(R.string.overview_settings), onSettings)
+  }
+}
+
+@Composable
+private fun OverviewButton(icon: String, label: String, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(
+    Modifier.width(96.dp).heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).pressTone(RoundedCornerShape(18.dp), role = Role.Button, onClick = onClick)
+      .semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Box(Modifier.size(44.dp).background(colors.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
+      lucide(icon)?.let { Icon(it, null, Modifier.size(22.dp), tint = colors.onSurface) }
+    }
+    Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurface, textAlign = TextAlign.Center, maxLines = 2)
+  }
+}
+
+/** Select's bar at the bottom: how many are chosen, Create folder and Remove, and a way out. */
+@Composable
+private fun ChoosingBar(count: Int, onGroup: () -> Unit, onRemove: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(24.dp)
+  Row(
+    modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainer).border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape).padding(horizontal = 8.dp, vertical = 6.dp).testTag("choosing-bar"),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    val close = stringResource(R.string.close)
+    Box(Modifier.size(44.dp).clip(CircleShape).pressTone(CircleShape, onClick = onDone).semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+      lucide("x")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
+    }
+    Text(pluralStringResource(R.plurals.chosen_count, count, count), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall)
+    BarAction("folder-plus", stringResource(R.string.choosing_folder), enabled = count >= 2, onClick = onGroup)
+    BarAction("circle-minus", stringResource(R.string.remove_from_home), enabled = count >= 1, onClick = onRemove)
+  }
+}
+
+@Composable
+private fun BarAction(icon: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(
+    Modifier.width(76.dp).clip(RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp), enabled = enabled, role = Role.Button, onClick = onClick)
+      .semantics(mergeDescendants = true) {}.graphicsLayer { alpha = if (enabled) 1f else 0.4f }.padding(vertical = 6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    lucide(icon)?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
+    Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2)
+  }
+}
+
 /** One page: a grid of cells where each item sits at its own place and slides to a new one when it moves. */
 @Composable
 private fun GridPage(
@@ -564,30 +914,34 @@ private fun GridPage(
   env: PageEnv,
   host: GridHost,
   wipe: ScreenWipe,
-  editing: Boolean,
+  zoomed: Boolean,
   selected: String?,
+  choosing: Set<String>?,
   drag: Drag?,
-  wobble: State<Float>?,
   onHeld: (Placed, Rect) -> Unit,
   onOpenFolder: (String) -> Unit,
-  onEmptyHeld: (Rect) -> Unit,
+  onEmptyHeld: () -> Unit,
 ) {
   val settings = env.settings
   val density = LocalDensity.current
   val colors = MaterialTheme.colorScheme
   val motion = LocalMotion.current
   val pageLabel = stringResource(R.string.home_page, index + 1)
+  val latestSelected by rememberUpdatedState(selected)
+  val latestChoosing by rememberUpdatedState(choosing)
   BoxWithConstraints(
     Modifier.fillMaxSize().padding(horizontal = 12.dp).wiped(wipe).semantics { contentDescription = pageLabel }
-      // Touching and holding empty space opens the home's menu; a tap on it lets go of the chosen widget.
-      .pointerInput(editing) {
+      // Holding empty space zooms the pages out; a tap on it lets go of the held widget, or of choosing.
+      .pointerInput(zoomed) {
         detectTapGestures(
-          // Only over a free cell: an item held has its own menu (its own hold watch sees the touch too, and does not take it).
           onLongPress = { at ->
             val root = at + host.grids[index]?.origin.orZero()
-            if (host.itemAt(root, index) == null) onEmptyHeld(Rect(root, Size(1f, 1f)))
+            if (!zoomed && latestChoosing == null && host.itemAt(root, index) == null) onEmptyHeld()
           },
-          onTap = { if (editing) env.actions.onSelect(null) },
+          onTap = {
+            if (latestSelected != null) env.actions.onSelect(null)
+            if (latestChoosing != null) env.actions.choosing.onStop()
+          },
         )
       },
   ) {
@@ -605,11 +959,11 @@ private fun GridPage(
     page.items.forEach { p ->
       key(p.id) {
         ItemFrame(
-          p, index, cellW, cellH, cellWpx, cellHpx, env, host, editing,
+          p, index, cellW, cellH, cellWpx, cellHpx, env, host,
           selected = selected == p.id,
+          chosen = choosing?.let { p.id in it },
           hidden = drag?.let { !it.armed && !it.dropped && it.id == p.id } == true,
           mergeTarget = drag?.let { it.merge == p.id && it.mergeArmed } == true,
-          wobble = wobble,
           onHeld = onHeld,
           onOpenFolder = onOpenFolder,
         )
@@ -621,8 +975,9 @@ private fun GridPage(
 private fun Offset?.orZero(): Offset = this ?: Offset.Zero
 
 /**
- * An item at its place: it slides when it moves and grows when it is resized, on Medra's curve. While editing it sits on a
- * calm tone with a "−" at its top left, and a chosen widget or block shows a handle at its bottom right to resize it.
+ * An item at its place: it slides when it moves and grows when it is resized, on Medra's curve. A held widget or block shows
+ * a frame with a handle in the middle of each edge that resizes it cell by cell; while choosing, an icon shows whether it
+ * is chosen at its corner.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -635,11 +990,11 @@ private fun ItemFrame(
   cellHpx: Float,
   env: PageEnv,
   host: GridHost,
-  editing: Boolean,
   selected: Boolean,
+  /** Null while nothing is being chosen; otherwise whether this one is. */
+  chosen: Boolean?,
   hidden: Boolean,
   mergeTarget: Boolean,
-  wobble: State<Float>?,
   onHeld: (Placed, Rect) -> Unit,
   onOpenFolder: (String) -> Unit,
 ) {
@@ -648,23 +1003,23 @@ private fun ItemFrame(
   val motion = LocalMotion.current
   val density = LocalDensity.current
   val colors = MaterialTheme.colorScheme
-  // The size the handle is showing while it is dragged, before it is let go.
-  var preview by remember(p.width, p.height) { mutableStateOf(p.width to p.height) }
+  // The place and size a handle is showing while it is dragged, before it is let go.
+  var preview by remember(p.row, p.col, p.width, p.height) { mutableStateOf(Span(p.row, p.col, p.width, p.height)) }
   val spec = motion.tweenOrSnap<IntOffset>(settings.reflowMillis, easing = MedraEase)
-  val offset by animateIntOffsetAsState(with(density) { IntOffset((cellW * p.col).roundToPx(), (cellH * p.row).roundToPx()) }, spec, label = "slot")
-  val w by animateDpAsState(cellW * preview.first, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "width")
-  val h by animateDpAsState(cellH * preview.second, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "height")
+  val offset by animateIntOffsetAsState(with(density) { IntOffset((cellW * preview.col).roundToPx(), (cellH * preview.row).roundToPx()) }, spec, label = "slot")
+  val w by animateDpAsState(cellW * preview.width, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "width")
+  val h by animateDpAsState(cellH * preview.height, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "height")
   val toneAlpha by animateFloatAsState(
-    when { mergeTarget -> 0.16f; selected -> 0.12f; editing -> settings.editToneAlpha; else -> 0f },
-    motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "edit tone",
+    when { mergeTarget -> 0.16f; chosen == true -> 0.12f; else -> 0f },
+    motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "tone",
   )
   val grow by animateFloatAsState(if (mergeTarget) 1.08f else 1f, motion.tweenOrSnap(motion.pressMillis * 2, easing = MedraEase), label = "merge")
-  val seed = remember(p.id) { wobbleSeed(p.id) }
   val box = remember { RectBox() }
-  DisposableEffect(p.id) { onDispose { host.items.remove(p.id); host.handles.remove(p.id); host.scrollers.remove(p.id) } }
+  DisposableEffect(p.id) { onDispose { host.items.remove(p.id); host.scrollers.remove(p.id) } }
   val name = itemName(p.item, env.entries)
-  val a11y = itemActions(p, editing, settings, actions, name)
+  val a11y = itemActions(p, settings, actions, name)
   val tone = colors.onSurface
+  val choosing = chosen != null
   Box(
     Modifier.offset { offset }.size(w, h)
       .onGloballyPositioned {
@@ -676,12 +1031,10 @@ private fun ItemFrame(
         alpha = if (hidden) 0f else 1f
         scaleX = grow
         scaleY = grow
-        val phase = wobble?.value
-        rotationZ = if (phase != null && editing) wobbleAngle(phase, seed, settings.wobbleDegrees) else 0f
       }
       .semantics { customActions = a11y },
   ) {
-    // An icon's tone sits behind the icon and its name only, not the whole cell; a bigger item's is a little lighter.
+    // An icon's tone sits behind the icon and its name only, not the whole cell.
     val toneW = if (p.item.isIcon) minOf(w, env.iconSize + 28.dp) else w
     val toneH = if (p.item.isIcon) minOf(h, env.iconSize + 20.dp + if (env.labels) 26.dp else 0.dp) else h
     Box(
@@ -690,25 +1043,19 @@ private fun ItemFrame(
           if (toneAlpha > 0f) {
             val tw = toneW.toPx().coerceAtMost(size.width)
             val th = toneH.toPx().coerceAtMost(size.height)
-            val a = if (p.item.isIcon || selected || mergeTarget) toneAlpha else toneAlpha * 0.7f
-            drawRoundRect(tone.copy(alpha = a), topLeft = Offset((size.width - tw) / 2, (size.height - th) / 2), size = Size(tw, th), cornerRadius = CornerRadius(22.dp.toPx()))
+            drawRoundRect(tone.copy(alpha = toneAlpha), topLeft = Offset((size.width - tw) / 2, (size.height - th) / 2), size = Size(tw, th), cornerRadius = CornerRadius(22.dp.toPx()))
           }
         },
     ) {
       when (val item = p.item) {
         is HomeItem.App, is HomeItem.MiniApp -> {
           val entry = env.entries[item.id]
-          if (entry != null) IconTile(entry, env, editing, onClick = { if (editing) actions.onAppMenu(entry, box.rect) else actions.onOpen(entry) }, onLongClick = { onHeld(p, box.rect) })
+          if (entry != null) IconTile(entry, env, chosen, onClick = { if (choosing) actions.choosing.onToggle(p.id) else actions.onOpen(entry) }, onLongClick = { onHeld(p, box.rect) })
         }
-        is HomeItem.Folder -> FolderTile(item, env, onClick = { onOpenFolder(item.id) }, onLongClick = { onHeld(p, box.rect) })
-        is HomeItem.Widget -> {
-          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { HostedWidgetView(item, w - 8.dp, h - 8.dp, settings.widgets) }
-          EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
-        }
-        is HomeItem.Stack -> {
-          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
-          EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
-        }
+        is HomeItem.Shortcut -> ShortcutTile(item, env, onClick = { if (!choosing) actions.onOpenShortcut(item, box.rect) }, onLongClick = { onHeld(p, box.rect) })
+        is HomeItem.Folder -> FolderTile(item, env, onClick = { if (choosing) actions.choosing.onToggle(p.id) else onOpenFolder(item.id) }, onLongClick = { onHeld(p, box.rect) })
+        is HomeItem.Widget -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { HostedWidgetView(item, w - 8.dp, h - 8.dp, settings.widgets) }
+        is HomeItem.Stack -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
         is HomeItem.Block -> {
           // Text over a photo sits on glass: the blocks without a tray of their own get one while a photo is behind them.
           // The day card's own pieces bring their trays; only its small actions take glass (DayCardSection).
@@ -718,62 +1065,51 @@ private fun ItemFrame(
           Box(
             Modifier.fillMaxSize()
               .then(if (trayless) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
-              .holdWatch(!editing, claim) { onHeld(p, box.rect) },
+              .holdWatch(true, claim) { onHeld(p, box.rect) },
           ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, editing, env.feed, env.minis.map { it.entry() }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, false, env.feed, env.minis.map { it.entry() }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
           }
-          EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }
       }
     }
-    if (editing && !hidden) {
-      val removeLabel = stringResource(R.string.remove_item_from_home, name)
-      // Its centre sits on the top left corner of the item's tone.
-      val inset = if (p.item.isIcon) 2.dp else 4.dp
-      RemoveBadge(removeLabel, Modifier.align(Alignment.TopStart).offset(x = maxOf((w - toneW) / 2, inset) - 18.dp, y = maxOf((h - toneH) / 2, inset) - 18.dp)) { actions.onRemove(p.id) }
-      if (selected && p.item.resizable) {
-        val sizes = settings.sizes(p.item)
-        ResizeHandle(
-          label = stringResource(R.string.resize_item, name),
-          sizeDp = settings.handleDp,
-          modifier = Modifier.align(Alignment.BottomEnd).onGloballyPositioned { host.handles[p.id] = it.boundsInRoot() },
-          onDrag = { dx, dy ->
-            val (nw, nh) = resizedSpan(p.width, p.height, dx, dy, cellWpx, cellHpx)
-            val (fw, fh) = env.settings.fitSize(p.item, nw, nh)
-            preview = fw.coerceIn(sizes.minColumns, minOf(sizes.maxColumns, env.settings.appColumns, 99)) to fh.coerceIn(sizes.minRows, minOf(sizes.maxRows, 99))
-          },
-          onEnd = { if (preview != (p.width to p.height)) actions.onResize(p.id, preview.first, preview.second) },
-        )
-      } else {
-        host.handles.remove(p.id)
-      }
+    if (chosen != null && p.item.dockable && !hidden) {
+      ChosenMark(chosen, Modifier.align(Alignment.TopEnd).offset(x = -maxOf((w - toneW) / 2 - 4.dp, 0.dp), y = maxOf((h - toneH) / 2 - 4.dp, 0.dp)))
+    }
+    if (selected && p.item.resizable && !hidden) {
+      val sizes = settings.sizes(p.item)
+      ResizeFrame(
+        label = stringResource(R.string.resize_item, name),
+        sizeDp = settings.handleDp,
+        onDrag = { edge, dx, dy -> preview = edgeResized(p, edge, dx, dy, cellWpx, cellHpx, sizes, env.settings.appColumns, env.settings.pageRows) },
+        onEnd = { if (preview != Span(p.row, p.col, p.width, p.height)) actions.onResizeTo(p.id, preview.row, preview.col, preview.width, preview.height) },
+      )
     }
   }
 }
 
-/** While editing, a widget or block is covered so its own taps do not go through: a tap chooses it, a hold picks it up. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Whether an icon is chosen, at its corner while choosing: a ring, filled with a check once it is. */
 @Composable
-private fun EditCover(editing: Boolean, name: String, onClick: () -> Unit, onLongClick: () -> Unit) {
-  if (!editing) return
+private fun ChosenMark(chosen: Boolean, modifier: Modifier) {
+  val colors = MaterialTheme.colorScheme
   Box(
-    Modifier.fillMaxSize().combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = name, onClick = onClick, onLongClick = onLongClick)
-      .semantics { contentDescription = name },
-  )
+    modifier.size(22.dp).then(if (chosen) Modifier.background(colors.primary, CircleShape) else Modifier.background(colors.surfaceContainerHighest, CircleShape).border(1.5.dp, colors.outline, CircleShape))
+      .clearAndSetSemantics {},
+    contentAlignment = Alignment.Center,
+  ) { if (chosen) lucide("check")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onPrimary) } }
 }
 
-/** An app's icon and, unless they are off, its name under it. */
+/** An app's icon and, unless they are off, its name under it. While choosing, it says whether it is chosen. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun IconTile(app: AppEntry, env: PageEnv, editing: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun IconTile(app: AppEntry, env: PageEnv, chosen: Boolean?, onClick: () -> Unit, onLongClick: () -> Unit) {
   val opens = stringResource(R.string.open_app, app.label)
   val menuLabel = stringResource(R.string.app_menu, app.label)
   // A Medra app's page grows out of its icon.
   val origin = app.mini?.let { Modifier.opensFrom(appOriginKey(it.app), 20.dp) } ?: Modifier
   Column(
     Modifier.fillMaxSize().then(origin)
-      .combinedClickable(onClickLabel = if (editing) menuLabel else opens, onClick = onClick, onLongClickLabel = menuLabel, onLongClick = onLongClick)
-      .semantics(mergeDescendants = true) { contentDescription = app.label },
+      .combinedClickable(onClickLabel = if (chosen != null) null else opens, onClick = onClick, onLongClickLabel = menuLabel, onLongClick = onLongClick)
+      .semantics(mergeDescendants = true) { contentDescription = app.label; if (chosen != null) selected = chosen },
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
@@ -782,17 +1118,47 @@ private fun IconTile(app: AppEntry, env: PageEnv, editing: Boolean, onClick: () 
   }
 }
 
+/** One of an app's shortcuts pinned on the home: its own picture (the app's icon until it is read) and its name. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShortcutTile(item: HomeItem.Shortcut, env: PageEnv, onClick: () -> Unit, onLongClick: () -> Unit) {
+  val context = LocalContext.current
+  val px = env.settings.shortcutIconPx
+  val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.id) {
+    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppShortcuts.image(context, item.packageName, item.shortcutId, px) }
+  }
+  val app = env.entries[item.packageName]
+  Column(
+    Modifier.fillMaxSize().combinedClickable(onClickLabel = item.label, onClick = onClick, onLongClick = onLongClick).semantics(mergeDescendants = true) { contentDescription = item.label },
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+  ) {
+    val picture = image
+    when {
+      picture != null -> Image(picture, null, Modifier.size(env.iconSize))
+      app != null -> AppIconImage(app, Modifier, env.iconSize, env.look.iconStyle, env.look.tint)
+      else -> Box(Modifier.size(env.iconSize).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(env.iconSize * 0.28f)))
+    }
+    if (env.labels) FadingText(item.label, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+  }
+}
+
 /** A folder: a tile of the icon's size holding its first four apps, small, and its name under it. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderTile(folder: HomeItem.Folder, env: PageEnv, onClick: () -> Unit, onLongClick: () -> Unit) {
+  FolderFace(folder, env.entries, env.iconSize, env.look, env.labels, Modifier.fillMaxSize().combinedClickable(onClickLabel = folder.name, onClick = onClick, onLongClick = onLongClick))
+}
+
+/** How a folder looks, on a page or in the dock: its first four apps small on a tile, and its name under it. */
+@Composable
+internal fun FolderFace(folder: HomeItem.Folder, entries: Map<String, AppEntry>, size: Dp, look: HomeLook, labels: Boolean, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
-  val size = env.iconSize
   val name = folder.name.ifBlank { stringResource(R.string.folder) }
   val label = pluralStringResource(R.plurals.folder_of, folder.apps.size, name, folder.apps.size)
-  val paint = iconPaint(env.look.iconStyle, env.look.tint)
+  val paint = iconPaint(look.iconStyle, look.tint)
   Column(
-    Modifier.fillMaxSize().combinedClickable(onClickLabel = label, onClick = onClick, onLongClick = onLongClick).semantics(mergeDescendants = true) { contentDescription = label },
+    modifier.semantics(mergeDescendants = true) { contentDescription = label },
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
@@ -801,12 +1167,12 @@ private fun FolderTile(folder: HomeItem.Folder, env: PageEnv, onClick: () -> Uni
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         folder.apps.take(4).chunked(2).forEach { row ->
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            row.forEach { app -> env.entries[app.id]?.let { AppIconImage(it, Modifier, mini, env.look.iconStyle, env.look.tint) } ?: Spacer(Modifier.size(mini)) }
+            row.forEach { app -> entries[app.id]?.let { AppIconImage(it, Modifier, mini, look.iconStyle, look.tint) } ?: Spacer(Modifier.size(mini)) }
           }
         }
       }
     }
-    if (env.labels) FadingText(name, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+    if (labels) FadingText(name, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
   }
 }
 
@@ -822,12 +1188,14 @@ private fun DragGhost(d: Drag, entries: Map<String, AppEntry>, look: HomeLook, i
       .graphicsLayer { scaleX = 1.06f; scaleY = 1.06f; alpha = 0.92f },
     contentAlignment = Alignment.Center,
   ) {
-    val entry = entries[d.id]
+    val entry = entries[d.id] ?: d.outside?.entry
+    val folder = d.item as? HomeItem.Folder
     when {
       entry != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
         AppIconImage(entry, Modifier, iconSize, look.iconStyle, look.tint)
         if (labels) FadingText(entry.label, Modifier.padding(top = 6.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
       }
+      folder != null -> FolderFace(folder, entries, iconSize, look, labels, Modifier)
       else -> Box(
         Modifier.fillMaxSize().padding(4.dp).background(colors.surfaceVariant, RoundedCornerShape(22.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center,
@@ -838,19 +1206,20 @@ private fun DragGhost(d: Drag, entries: Map<String, AppEntry>, look: HomeLook, i
   }
 }
 
-/** The name of an item, for its menu, TalkBack and the item being moved. */
+/** The name of an item, for its popup, TalkBack and the item being moved. */
 @Composable
 private fun itemName(item: HomeItem, entries: Map<String, AppEntry>): String = when (item) {
   is HomeItem.App, is HomeItem.MiniApp -> entries[item.id]?.label ?: ""
+  is HomeItem.Shortcut -> item.label
   is HomeItem.Folder -> item.name.ifBlank { stringResource(R.string.folder) }
   is HomeItem.Widget -> stringResource(R.string.widget_label)
   is HomeItem.Stack -> stringResource(R.string.widget_stack)
   is HomeItem.Block -> stringResource(blockName(item.kind))
 }
 
-/** TalkBack's actions on an item: while editing, move it a cell each way, make it bigger or smaller, take it off. */
+/** TalkBack's actions on an item: move it a cell each way, make it bigger or smaller, take it off. */
 @Composable
-private fun itemActions(p: Placed, editing: Boolean, settings: HomeSettings, actions: HomeActions, name: String): List<CustomAccessibilityAction> {
+private fun itemActions(p: Placed, settings: HomeSettings, actions: HomeActions, name: String): List<CustomAccessibilityAction> {
   val up = stringResource(R.string.move_up)
   val down = stringResource(R.string.move_down)
   val left = stringResource(R.string.move_left)
@@ -860,8 +1229,6 @@ private fun itemActions(p: Placed, editing: Boolean, settings: HomeSettings, act
   val taller = stringResource(R.string.make_taller)
   val shorter = stringResource(R.string.make_shorter)
   val remove = stringResource(R.string.remove_item_from_home, name)
-  val edit = stringResource(R.string.edit_home)
-  if (!editing) return listOf(CustomAccessibilityAction(edit) { actions.onEditing(true); true })
   return buildList {
     add(CustomAccessibilityAction(up) { actions.onNudge(p.id, -1, 0); true })
     add(CustomAccessibilityAction(down) { actions.onNudge(p.id, 1, 0); true })
@@ -878,124 +1245,58 @@ private fun itemActions(p: Placed, editing: Boolean, settings: HomeSettings, act
   }
 }
 
-/** The menu held open at a widget, a stack, a folder or a block (an app's own menu belongs to the navigation). */
-@Composable
-private fun rememberItemMenu(settings: HomeSettings, actions: HomeActions, onOpenFolder: (String) -> Unit): (Placed, Rect, Map<String, AppEntry>) -> Unit {
-  val menus = LocalHeldMenus.current
-  val density = LocalDensity.current
-  val s = MenuStrings.of()
-  val latest by rememberUpdatedState(actions)
-  return remember(menus, s) {
-    { p, rect, _ ->
-      val a = latest
-      val radius = with(density) { 22.dp.toPx() }
-      val resizable = p.item.resizable && settings.sizes(p.item).let { it.minColumns < it.maxColumns || it.minRows < it.maxRows }
-      val resize = MenuItem(s.resize, "scaling") { a.onEditing(true); a.onSelect(p.id) }
-      val edit = MenuItem(s.editHome, "pencil") { a.onSelect(null); a.onEditing(true) }
-      val items = buildList {
-        when (val item = p.item) {
-          is HomeItem.Folder -> { add(MenuItem(s.open, "folder-open") { onOpenFolder(item.id) }); add(edit); add(MenuItem(s.removeFolder, "circle-minus") { a.onRemove(item.id) }) }
-          is HomeItem.Widget -> {
-            add(edit)
-            if (resizable) add(resize)
-            // The sizes the settings offer, as on an iPhone: a tap makes it that size where it is.
-            if (resizable) dev.medra.app.settings.widgetSizeChoices(settings.widgets, settings.appColumns).filter { it.columns != p.width || it.rows != p.height }
-              .forEach { span -> add(MenuItem(s.size.format(span.columns, span.rows), "scaling") { a.onResize(item.id, span.columns, span.rows) }) }
-            a.onPinToLauncher?.takeIf { item.provider.startsWith(s.packageName + "/") }?.let { pin -> add(MenuItem(s.pin, "smartphone") { pin(item) }) }
-            add(MenuItem(s.remove, "circle-minus") { a.onRemove(item.id) })
-          }
-          is HomeItem.Stack -> {
-            add(edit)
-            if (resizable) add(resize)
-            add(MenuItem(if (item.rotate) s.rotateOff else s.rotateOn, "clock") { a.onRotate(item.id, !item.rotate) })
-            item.widgets.getOrNull(item.current)?.let { w -> add(MenuItem(s.unstack, "layers") { a.onTakeOutOfStack(item.id, w.id) }) }
-            add(MenuItem(s.removeStack, "circle-minus") { a.onRemove(item.id) })
-          }
-          is HomeItem.Block -> { add(edit); if (resizable) add(resize); add(MenuItem(s.remove, "circle-minus") { a.onRemove(item.id) }) }
-          else -> add(edit)
-        }
-      }
-      menus?.show(HeldMenu(rect, s.menuLabel, radius = radius, items = items))
-    }
-  }
-}
-
-/** The words of the item menus, read once while composing so the menu itself can be built outside of it. */
-private data class MenuStrings(
-  val editHome: String, val resize: String, val remove: String, val removeStack: String, val removeFolder: String, val open: String,
-  val pin: String, val rotateOn: String, val rotateOff: String, val unstack: String, val menuLabel: String, val packageName: String,
-  /** "2 × 1": one of the sizes a widget's menu offers, from its columns and rows. */
-  val size: String = "%1\$d × %2\$d",
-) {
-  companion object {
-    @Composable
-    fun of(): MenuStrings = MenuStrings(
-      stringResource(R.string.edit_home), stringResource(R.string.resize), stringResource(R.string.remove_from_home), stringResource(R.string.remove_stack),
-      stringResource(R.string.remove_folder), stringResource(R.string.open_folder), stringResource(R.string.add_to_phone_home), stringResource(R.string.rotate_on),
-      stringResource(R.string.rotate_off), stringResource(R.string.take_out_of_stack), stringResource(R.string.item_menu), androidx.compose.ui.platform.LocalContext.current.packageName, stringResource(R.string.widget_size),
-    )
-  }
-}
-
-/** The words of the empty space's menu, read while composing. */
-private data class EmptyMenuLabels(val edit: String, val add: String, val customize: String, val settings: String, val menu: String) {
-  companion object {
-    @Composable
-    fun of(): EmptyMenuLabels =
-      EmptyMenuLabels(stringResource(R.string.edit_home), stringResource(R.string.add), stringResource(R.string.customize), stringResource(R.string.medra_settings), stringResource(R.string.home_menu))
-  }
-}
-
-private fun emptyMenu(at: Rect, editing: Boolean, onEdit: () -> Unit, onAdd: () -> Unit, onCustomize: () -> Unit, onSettings: () -> Unit, labels: EmptyMenuLabels): HeldMenu =
-  HeldMenu(at, labels.menu, items = buildList {
-    if (!editing) add(MenuItem(labels.edit, "pencil", onSelect = onEdit))
-    add(MenuItem(labels.add, "plus", onSelect = onAdd))
-    add(MenuItem(labels.customize, "palette", onSelect = onCustomize))
-    add(MenuItem(labels.settings, "settings", onSelect = onSettings))
-  })
-
 /** A box on screen kept for later, outside of composition state. */
 internal class RectBox {
   var rect = Rect.Zero
 }
 
-/** The small "−" on an item while editing: it takes it off the home (an app stays installed, and in the drawer). */
+/**
+ * The frame round a held widget or block, as on One UI: a line round it in the strong tone and a handle in the middle of
+ * each edge. Dragging a handle moves that edge cell by cell; the opposite edge stays.
+ */
 @Composable
-private fun RemoveBadge(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ResizeFrame(label: String, sizeDp: Int, onDrag: (ResizeEdge, Float, Float) -> Unit, onEnd: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Box(modifier.size(44.dp).clip(CircleShape).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-    Box(
-      Modifier.size(22.dp).background(colors.surfaceContainerHighest, CircleShape).border(1.dp, colors.outlineVariant, CircleShape),
-      contentAlignment = Alignment.Center,
-    ) { lucide("minus")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurface) } }
-  }
-}
-
-/** The corner handle of a chosen widget or block: dragging it makes the item bigger or smaller, cell by cell. */
-@Composable
-private fun ResizeHandle(label: String, sizeDp: Int, modifier: Modifier, onDrag: (Float, Float) -> Unit, onEnd: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  var dx by remember { mutableFloatStateOf(0f) }
-  var dy by remember { mutableFloatStateOf(0f) }
+  val line = colors.primary
   Box(
-    modifier.size(sizeDp.dp).offset(x = 8.dp, y = 8.dp)
-      .pointerInput(Unit) {
-        detectDragGestures(
-          onDragStart = { dx = 0f; dy = 0f },
-          onDragEnd = onEnd,
-          onDragCancel = onEnd,
-        ) { change, amount ->
-          change.consume()
-          dx += amount.x
-          dy += amount.y
-          onDrag(dx, dy)
-        }
+    Modifier.fillMaxSize().padding(2.dp).drawBehind {
+      val stroke = 2.dp.toPx()
+      drawRoundRect(line, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(stroke))
+    }.testTag("resize-frame"),
+  )
+  Box(Modifier.fillMaxSize()) {
+    for (edge in ResizeEdge.entries) {
+      val align = when (edge) {
+        ResizeEdge.Left -> Alignment.CenterStart
+        ResizeEdge.Top -> Alignment.TopCenter
+        ResizeEdge.Right -> Alignment.CenterEnd
+        ResizeEdge.Bottom -> Alignment.BottomCenter
       }
-      .semantics { contentDescription = label },
-    contentAlignment = Alignment.Center,
-  ) {
-    Box(Modifier.size(24.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-      lucide("move-diagonal-2")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onPrimary) }
+      val half = (sizeDp / 2).dp
+      val shift = when (edge) {
+        ResizeEdge.Left -> Modifier.offset(x = -half + 2.dp)
+        ResizeEdge.Top -> Modifier.offset(y = -half + 2.dp)
+        ResizeEdge.Right -> Modifier.offset(x = half - 2.dp)
+        ResizeEdge.Bottom -> Modifier.offset(y = half - 2.dp)
+      }
+      var dx by remember { mutableFloatStateOf(0f) }
+      var dy by remember { mutableFloatStateOf(0f) }
+      Box(
+        Modifier.align(align).then(shift).size(sizeDp.dp)
+          .pointerInput(edge) {
+            detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = onEnd, onDragCancel = onEnd) { change, amount ->
+              change.consume()
+              dx += amount.x
+              dy += amount.y
+              onDrag(edge, dx, dy)
+            }
+          }
+          .semantics { contentDescription = label; role = Role.Button }
+          .testTag("resize-" + edge.name.lowercase()),
+        contentAlignment = Alignment.Center,
+      ) {
+        Box(Modifier.size(14.dp).background(colors.surface, CircleShape).border(2.dp, line, CircleShape))
+      }
     }
   }
 }
@@ -1015,35 +1316,6 @@ private fun PageDots(state: PagerState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun tweenSoft() = LocalMotion.current.tweenOrSnap<Float>(LocalMotion.current.pressMillis * 2, easing = MedraEase)
-
-/**
- * The top of the home while it is edited: Add and Customize at the left, Done (the one strong tone) at the right. They
- * are icons with their names for TalkBack, so no word breaks on a narrow phone or in a longer language.
- */
-@Composable
-private fun EditBar(onAdd: () -> Unit, onCustomize: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
-  val colors = MaterialTheme.colorScheme
-  Row(
-    modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = -1f },
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    BarButton("plus", stringResource(R.string.add), colors.surfaceVariant, colors.onSurface, onAdd)
-    BarButton("palette", stringResource(R.string.customize), colors.surfaceVariant, colors.onSurface, onCustomize)
-    Spacer(Modifier.weight(1f))
-    BarButton("check", stringResource(R.string.done), colors.primary, colors.onPrimary, onDone)
-  }
-}
-
-@Composable
-private fun BarButton(icon: String, label: String, fill: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-  Box(
-    Modifier.size(48.dp).background(fill, CircleShape).pressTone(CircleShape, onClick = onClick).semantics { contentDescription = label; role = Role.Button },
-    contentAlignment = Alignment.Center,
-  ) {
-    lucide(icon)?.let { Icon(it, null, Modifier.size(22.dp), tint = ink) }
-  }
-}
 
 internal fun Context.open(app: AppEntry) {
   packageManager.getLaunchIntentForPackage(app.packageName)?.let { startActivity(it) }

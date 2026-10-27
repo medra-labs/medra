@@ -2,8 +2,6 @@ package dev.medra.app.ui.home
 
 import android.app.Activity
 import androidx.compose.ui.geometry.Rect
-import dev.medra.app.data.AppEntry
-import dev.medra.app.data.MiniFace
 import dev.medra.app.ui.motion.anchoredPlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -60,39 +58,6 @@ class DrawerAndMenuTest {
     assertEquals(-4375f, DrawerDrag.releaseVelocity(0f, -350f, 80), 0.1f)
     assertEquals(0f, DrawerDrag.releaseVelocity(0f, -350f, 900), 0f)
     assertEquals(0f, DrawerDrag.releaseVelocity(0f, -350f, 0), 0f)
-  }
-
-  private val app = AppEntry("Maps", "com.maps")
-  private val system = AppEntry("Phone", "com.phone", removable = false)
-  private val mini = AppEntry("Water", miniHomeId("agua"), MiniFace("agua", "droplet"))
-
-  @Test
-  fun aHeldIconOnAPageOffersRemoveInfoUninstallAndEdit() {
-    assertEquals(
-      listOf(AppAction.RemoveFromHome, AppAction.PutInDock, AppAction.AppInfo, AppAction.Uninstall, AppAction.EditHome),
-      appActions(app, MenuPlace.Page, onHome = true, inDock = false, dockFull = false, editing = false),
-    )
-    // While editing, Edit home is not offered again; a full dock is not offered either.
-    assertEquals(
-      listOf(AppAction.RemoveFromHome, AppAction.AppInfo, AppAction.Uninstall),
-      appActions(app, MenuPlace.Page, onHome = true, inDock = false, dockFull = true, editing = true),
-    )
-  }
-
-  @Test
-  fun aSystemAppIsNotOfferedForUninstallingAndAMedraAppHasNoSystemActions() {
-    assertFalse(AppAction.Uninstall in appActions(system, MenuPlace.Page, true, false, false, false))
-    assertEquals(listOf(AppAction.RemoveFromHome, AppAction.EditHome), appActions(mini, MenuPlace.Page, true, false, false, false))
-  }
-
-  @Test
-  fun theDockAndTheDrawerOfferWhatFitsThere() {
-    assertEquals(
-      listOf(AppAction.TakeOutOfDock, AppAction.RemoveFromHome, AppAction.AppInfo, AppAction.Uninstall, AppAction.EditHome),
-      appActions(app, MenuPlace.Dock, onHome = true, inDock = true, dockFull = true, editing = false),
-    )
-    assertEquals(listOf(AppAction.AddToHome, AppAction.AppInfo, AppAction.Uninstall), appActions(app, MenuPlace.Drawer, false, false, false, false))
-    assertEquals(listOf(AppAction.RemoveFromHome, AppAction.AppInfo, AppAction.Uninstall), appActions(app, MenuPlace.Drawer, true, false, false, false))
   }
 
   @Test

@@ -60,6 +60,16 @@ sealed interface HomeItem {
     override val id: String get() = STACK_PREFIX + key
   }
 
+  /**
+   * One of an app's own shortcuts (Android's LauncherApps shortcuts: "New message", "Navigate home"), pinned on the home from
+   * the app's popup. [label] is kept so it still draws while the app's shortcuts cannot be read.
+   */
+  @Serializable
+  @SerialName("shortcut")
+  data class Shortcut(val packageName: String, val shortcutId: String, val label: String = "") : HomeItem {
+    override val id: String get() = SHORTCUT_PREFIX + packageName + "/" + shortcutId
+  }
+
   /** One of Medra's own pieces, drawn by the home itself. There is at most one of each kind. */
   @Serializable
   @SerialName("block")
@@ -124,6 +134,8 @@ data class HomeLook(
   val drift: Boolean = true,
   val veil: Float = 0f,
   val appIcons: AppIconLook = AppIconLook.Neutral,
+  /** Whether the dock shows under the pages ("Mostrar dock" in the home's settings); hidden, the pages take its room. */
+  val dock: Boolean = true,
 )
 
 /**
@@ -146,6 +158,11 @@ data class HomeLayout(
   val look: HomeLook = HomeLook(),
   val knownMinis: Set<String>? = null,
   val offeredBlocks: Set<BlockKind> = emptySet(),
+  /**
+   * The dock's items that are not installed apps (a Medra app, a folder), by the id [dock] names them with. [dock] keeps the
+   * order and holds an installed app by its package name alone, as it always did.
+   */
+  val dockHeld: List<HomeItem> = emptyList(),
 )
 
 const val LAYOUT_VERSION = 2
@@ -155,6 +172,7 @@ private const val WIDGET_PREFIX = "widget:"
 private const val FOLDER_PREFIX = "folder:"
 private const val STACK_PREFIX = "stack:"
 private const val BLOCK_PREFIX = "block:"
+private const val SHORTCUT_PREFIX = "shortcut:"
 
 /** The id a Medra app has on the home, apart from any package name (which never has a colon). */
 fun miniHomeId(app: String): String = MINI_PREFIX + app
@@ -168,13 +186,19 @@ fun isWidgetHomeId(id: String): Boolean = id.startsWith(WIDGET_PREFIX)
 fun blockHomeId(kind: BlockKind): String = BLOCK_PREFIX + kind.name
 
 /** Whether the item is drawn as one icon (an app, a Medra app or a folder), which can go in a folder or make one. */
-val HomeItem.isIcon: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder
+val HomeItem.isIcon: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder || this is HomeItem.Shortcut
+
+/** Whether the item can sit in the dock: an app (installed or Medra's) or a folder of them. */
+val HomeItem.dockable: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder
 
 /** Whether the item can be made bigger or smaller: widgets, stacks and blocks. */
 val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block
 
-/** Every item on the home, folders and stacks opened up, so the ones inside count too. */
-fun HomeLayout.allItems(): List<HomeItem> = pages.flatMap { p -> p.items.flatMap { it.item.flatten() } }
+/** Every item on the home, the dock's too, folders and stacks opened up, so the ones inside count too. */
+fun HomeLayout.allItems(): List<HomeItem> = pages.flatMap { p -> p.items.flatMap { it.item.flatten() } } + dockItems().flatMap { it.flatten() }
+
+/** The dock's items in order: an installed app by its package name, a Medra app or a folder as kept in [HomeLayout.dockHeld]. */
+fun HomeLayout.dockItems(): List<HomeItem> = dock.map { id -> dockHeld.firstOrNull { it.id == id } ?: HomeItem.App(id) }
 
 private fun HomeItem.flatten(): List<HomeItem> = when (this) {
   is HomeItem.Folder -> listOf(this) + apps.flatMap { it.flatten() }
@@ -193,6 +217,9 @@ fun HomeLayout.placed(): Set<String> = allItems().mapTo(HashSet()) { it.id } + d
 fun HomeLayout.pageOf(id: String): Int = pages.indexOfFirst { page -> page.items.any { p -> p.item.flatten().any { it.id == id } } }
 
 fun HomeLayout.find(id: String): Placed? = pages.firstNotNullOfOrNull { page -> page.items.firstOrNull { it.id == id } }
+
+/** A folder by its id, on a page or in the dock. */
+fun HomeLayout.folder(id: String): HomeItem.Folder? = (find(id)?.item ?: dockHeld.firstOrNull { it.id == id }) as? HomeItem.Folder
 
 /** The widget items that are no longer on the home after a change, so their ids can be given back to the system. */
 fun HomeLayout.widgetsGoneIn(next: HomeLayout): List<HomeItem.Widget> {
@@ -317,7 +344,7 @@ fun HomeLayout.resize(id: String, w: Int, h: Int, sizes: (HomeItem) -> ItemSize 
 /** Whether dropping [dragged] on [onto] would put them together: an icon on an icon makes a folder, a widget on a widget a stack. */
 fun canMerge(dragged: HomeItem, onto: HomeItem): Boolean = when {
   dragged.id == onto.id -> false
-  (dragged is HomeItem.App || dragged is HomeItem.MiniApp || dragged is HomeItem.Folder) && onto.isIcon -> true
+  (dragged is HomeItem.App || dragged is HomeItem.MiniApp || dragged is HomeItem.Folder) && onto.isIcon && onto !is HomeItem.Shortcut -> true
   (dragged is HomeItem.Widget || dragged is HomeItem.Stack) && (onto is HomeItem.Widget || onto is HomeItem.Stack) -> true
   else -> false
 }
@@ -353,8 +380,22 @@ private fun HomeLayout.removeTop(id: String): HomeLayout = copy(pages = pages.ma
  */
 fun HomeLayout.remove(id: String): HomeLayout {
   val inDock = id in dock
+  // A folder in the dock loses the app the same way; one left with one app is that app, in the folder's place.
+  var held = dockHeld.filter { it.id != id }
+  var order = dock - id
+  for (f in held.filterIsInstance<HomeItem.Folder>()) {
+    val left = Placed(f, 0, 0).without(id)?.item
+    if (left == f) continue
+    held = held - f
+    if (left == null) order = order - f.id
+    else {
+      order = order.map { if (it == f.id) left.id else it }
+      if (left !is HomeItem.App) held = held + left
+    }
+  }
   val next = copy(
-    dock = dock - id,
+    dock = order,
+    dockHeld = held,
     pages = pages.map { page -> HomePage(page.items.mapNotNull { p -> if (p.id == id) null else p.without(id) }) },
   )
   return if (next == this && !inDock) this else next.dropEmptyPages()
@@ -373,7 +414,12 @@ private fun Placed.without(id: String): Placed? = when (val i = item) {
 /** Takes an app out of its folder and puts it on the home, on the folder's page when it has room. */
 fun HomeLayout.takeOutOfFolder(folderId: String, appId: String): HomeLayout {
   val page = pages.indexOfFirst { p -> p.items.any { it.id == folderId } }
-  if (page < 0) return this
+  if (page < 0) {
+    // A folder in the dock: the app goes to the first free place of the pages.
+    val docked = dockHeld.firstOrNull { it.id == folderId } as? HomeItem.Folder ?: return this
+    val app = docked.apps.firstOrNull { it.id == appId } ?: return this
+    return remove(appId).place(app, 1, 1)
+  }
   val folder = pages[page].items.first { it.id == folderId }.item as? HomeItem.Folder ?: return this
   val app = folder.apps.firstOrNull { it.id == appId } ?: return this
   return remove(appId).let { l -> l.place(app, 1, 1, from = l.pageOf(folderId).takeIf { it >= 0 } ?: page.coerceAtMost(l.pages.size)) }
@@ -400,7 +446,8 @@ fun HomeLayout.setRotate(stackId: String, on: Boolean): HomeLayout {
 }
 
 fun HomeLayout.renameFolder(folderId: String, name: String): HomeLayout {
-  val folder = find(folderId)?.item as? HomeItem.Folder ?: return this
+  val folder = find(folderId)?.item as? HomeItem.Folder
+    ?: return copy(dockHeld = dockHeld.map { if (it.id == folderId && it is HomeItem.Folder) it.copy(name = name) else it })
   return replace(folderId, folder.copy(name = name))
 }
 
@@ -503,11 +550,14 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
       is HomeItem.Widget -> item.takeIf(::keepWidget)
       is HomeItem.Folder -> item.apps.mapNotNull(::keep).let { rest -> when (rest.size) { 0 -> null; 1 -> rest.single(); else -> item.copy(apps = rest) } }
       is HomeItem.Stack -> item.widgets.filter(::keepWidget).let { rest -> when (rest.size) { 0 -> null; 1 -> rest.single(); else -> item.copy(widgets = rest, current = item.current.coerceIn(0, rest.lastIndex)) } }
+      is HomeItem.Shortcut -> item.takeIf { it.packageName in present }
       is HomeItem.Block -> item
     }
+  val docked = layout.dockItems().mapNotNull(::keep).filter { it.dockable }
   var out = layout.copy(
     pages = layout.pages.map { page -> HomePage(page.items.mapNotNull { p -> keep(p.item)?.let { p.copy(item = it) } }) },
-    dock = layout.dock.filter { it in present },
+    dock = docked.map { it.id },
+    dockHeld = docked.filter { it !is HomeItem.App },
     known = layout.known.filterTo(LinkedHashSet()) { it in present },
   )
   for (pkg in present) if (pkg !in out.known) out = out.addToHome(pkg)
@@ -533,17 +583,16 @@ fun HomeLayout.seeMinis(minis: List<MedraApp>, place: Boolean): HomeLayout {
 }
 
 /** Puts an app that is not placed at the first free place, from the first page on. */
-fun HomeLayout.addToHome(id: String, page: Int = 0): HomeLayout = (if (id in placed()) this else place(HomeItem.App(id), from = page)).let { it.copy(known = it.known + id) }
+fun HomeLayout.addToHome(id: String, page: Int = 0): HomeLayout = addItem(HomeItem.App(id), page).layout.let { it.copy(known = it.known + id) }
 
 /** Puts a Medra app on the home, like an installed one. */
-fun HomeLayout.addMiniApp(app: MedraApp, page: Int = 0): HomeLayout =
-  place(HomeItem.MiniApp(app.id, app.name, app.icon), from = page).let { it.copy(knownMinis = it.knownMinis?.plus(app.id)) }
+fun HomeLayout.addMiniApp(app: MedraApp, page: Int = 0): HomeLayout = addItem(HomeItem.MiniApp(app.id, app.name, app.icon), page).layout
 
 /** Puts a widget on the home at the size it asked for, on the first page with room from [page] on. */
-fun HomeLayout.addWidget(widget: HomeItem.Widget, page: Int = 0): HomeLayout = place(widget, widget.columns, widget.rows, from = page)
+fun HomeLayout.addWidget(widget: HomeItem.Widget, page: Int = 0): HomeLayout = addItem(widget, page).layout
 
 /** Puts one of Medra's blocks on the home at [size], unless it is there already. */
-fun HomeLayout.addBlock(kind: BlockKind, size: Pair<Int, Int>, page: Int = 0): HomeLayout = if (kind in blocks()) this else place(HomeItem.Block(kind), size.first, size.second, from = page)
+fun HomeLayout.addBlock(kind: BlockKind, size: Pair<Int, Int>, page: Int = 0): HomeLayout = addItem(HomeItem.Block(kind), page, size = size).layout
 
 /**
  * Gives the home a block it has not been given yet (one Medra added after the home was made, such as "while you were
@@ -557,14 +606,151 @@ fun HomeLayout.offerBlock(kind: BlockKind, size: Pair<Int, Int>): HomeLayout =
     else -> place(HomeItem.Block(kind), size.first, size.second, from = 0).let { it.copy(offeredBlocks = it.offeredBlocks + kind) }
   }
 
-/** Puts an app in the dock, if it has room. The dock holds installed apps only, by package name. */
-fun HomeLayout.toDock(id: String, dockSize: Int): HomeLayout {
-  if (id in dock || dock.size >= dockSize || isMiniHomeId(id) || isWidgetHomeId(id) || id.contains(':')) return this
-  return remove(id).let { it.copy(dock = it.dock + id, known = it.known + id) }
+/**
+ * Puts [id] in the dock at [at] (the end when null), as on One UI: an installed app, a Medra app or a folder, from a page,
+ * a folder, the drawer, or the dock itself (which only changes its place there). A widget, a stack, a block or a shortcut
+ * stays where it is, and so does everything when the dock is full. An app named by its package that is on no page yet (the
+ * drawer) goes straight in.
+ */
+fun HomeLayout.toDock(id: String, dockSize: Int, at: Int? = null): HomeLayout {
+  if (id in dock) return moveInDock(id, at ?: dock.lastIndex)
+  val item = find(id)?.item ?: allItems().firstOrNull { it.id == id } ?: if (id.contains(':')) return this else HomeItem.App(id)
+  return toDockItem(item, dockSize, at)
 }
 
-/** Takes an app out of the dock and onto the first free place of the pages. */
-fun HomeLayout.fromDock(id: String): HomeLayout = if (id !in dock) this else copy(dock = dock - id).addToHome(id)
+/** [toDock] for an item that may be on no page yet (a Medra app dragged from the drawer). */
+fun HomeLayout.toDockItem(item: HomeItem, dockSize: Int, at: Int? = null): HomeLayout {
+  if (item.id in dock) return moveInDock(item.id, at ?: dock.lastIndex)
+  if (!item.dockable || dock.size >= dockSize) return this
+  val l = remove(item.id)
+  val index = (at ?: l.dock.size).coerceIn(0, l.dock.size)
+  return l.copy(
+    dock = l.dock.toMutableList().also { it.add(index, item.id) },
+    dockHeld = if (item is HomeItem.App) l.dockHeld else l.dockHeld + item,
+    known = if (item is HomeItem.App) l.known + item.id else l.known,
+    knownMinis = if (item is HomeItem.MiniApp) l.knownMinis?.plus(item.app) else l.knownMinis,
+  )
+}
+
+/** Moves a dock item to [to], the others closing up round it. */
+fun HomeLayout.moveInDock(id: String, to: Int): HomeLayout {
+  val from = dock.indexOf(id)
+  if (from < 0) return this
+  val list = dock.toMutableList().also { it.removeAt(from) }
+  list.add(to.coerceIn(0, list.size), id)
+  return if (list == dock) this else copy(dock = list)
+}
+
+/** Takes an item out of the dock and onto the first free place of the pages. */
+fun HomeLayout.fromDock(id: String): HomeLayout {
+  if (id !in dock) return this
+  val item = dockItems().first { it.id == id }
+  return copy(dock = dock - id, dockHeld = dockHeld.filter { it.id != id }).addItem(item).layout
+}
+
+// ---- Adding -----------------------------------------------------------------------------------------------------------
+
+/** What putting something on the home came to: the layout, and whether it is now there (false: no room, or not allowed). */
+data class Added(val layout: HomeLayout, val placed: Boolean)
+
+/**
+ * The one way anything is put on the pages, from wherever it comes (the drawer's Add to home and a drag out of it, the
+ * widget picker, an app's popup, Medra's own apps, the system's install): an installed app, a Medra app, a shortcut, a
+ * widget or a block. With [at] it goes at that cell of [page] (what is there steps aside, or it goes to the nearest free
+ * place of that page); without, at the first free place from [page] on, or on a new page after the last. An app already on
+ * the home is moved there instead of drawn twice, the dock included; a block that is already there stays.
+ */
+fun HomeLayout.addItem(item: HomeItem, page: Int = 0, at: Pair<Int, Int>? = null, size: Pair<Int, Int> = 1 to 1): Added {
+  val (w, h) = when (item) {
+    is HomeItem.Widget -> item.columns to item.rows
+    else -> size
+  }
+  // Something already on the home moves to where it was dropped, out of a folder or the dock if it was there; without a
+  // place to go to, it stays where it is.
+  val existing = find(item.id)
+  if (at == null && (existing != null || (item.isIcon && item.id in placed()))) return Added(this, true)
+  var base = this
+  if (existing == null && item.id in placed()) base = remove(item.id)
+  val seen = when (item) {
+    is HomeItem.App -> base.copy(known = base.known + item.id)
+    is HomeItem.MiniApp -> base.copy(knownMinis = base.knownMinis?.plus(item.app))
+    else -> base
+  }
+  if (at != null) {
+    val target = page.coerceIn(0, seen.pages.size)
+    val moved = if (existing != null) seen.moveTo(item.id, target, at.first, at.second) else null
+    if (moved != null && moved != seen) return Added(moved, true)
+    if (existing == null) {
+      val withPage = if (target == seen.pages.size) seen.copy(pages = seen.pages + HomePage()) else seen
+      val ww = w.coerceIn(1, columns)
+      val hh = h.coerceIn(1, rows)
+      val p = Placed(item, at.first.coerceIn(0, rows - hh), at.second.coerceIn(0, columns - ww), ww, hh)
+      withPage.settle(target, p)?.let { return Added(it.dropEmptyPages(), true) }
+      withPage.nearestFree(withPage.pages[target], ww, hh, p.row, p.col)?.let { (r, c) ->
+        return Added(withPage.withPage(target, HomePage(withPage.pages[target].items + p.copy(row = r, col = c))), true)
+      }
+      return Added(this, false)
+    }
+    return Added(this, false)
+  }
+  val next = seen.place(item, w, h, from = page)
+  return Added(next, next.find(item.id) != null)
+}
+
+/** Takes an item out of the dock and puts it at a cell of a page, as a drag out of the dock does. */
+fun HomeLayout.fromDockTo(id: String, page: Int, row: Int, col: Int): HomeLayout {
+  if (id !in dock) return this
+  val item = dockItems().first { it.id == id }
+  val out = copy(dock = dock - id, dockHeld = dockHeld.filter { it.id != id }).addItem(item, page, row to col)
+  return if (out.placed) out.layout else this
+}
+
+/**
+ * Makes a folder of [ids] (apps, Medra apps or folders), at the place of the first one that is on a page, as One UI's
+ * Select and Create folder do. Fewer than two that can go in a folder change nothing.
+ */
+fun HomeLayout.group(ids: List<String>, newKey: String): HomeLayout {
+  val icons = ids.distinct().mapNotNull { find(it) }.filter { it.item.dockable }
+  if (icons.size < 2) return this
+  var l = merge(icons[1].id, icons[0].id, newKey)
+  val folder = if (icons[0].item is HomeItem.Folder) icons[0].id else HomeItem.Folder(newKey).id
+  for (p in icons.drop(2)) l = l.merge(p.id, folder, newKey)
+  return l
+}
+
+// ---- Pages ------------------------------------------------------------------------------------------------------------
+
+/** An empty page after the last, which the zoomed-out view's "+" adds. It goes again once a change leaves it empty. */
+fun HomeLayout.addPage(): HomeLayout = copy(pages = pages + HomePage())
+
+/** Takes page [index] off, with what is on it (an app stays installed and in the drawer). */
+fun HomeLayout.removePage(index: Int): HomeLayout = if (index !in pages.indices) this else copy(pages = pages.filterIndexed { i, _ -> i != index })
+
+/** Moves page [from] to [to], the others closing up round it. */
+fun HomeLayout.movePage(from: Int, to: Int): HomeLayout {
+  if (from !in pages.indices) return this
+  val list = pages.toMutableList()
+  val page = list.removeAt(from)
+  list.add(to.coerceIn(0, list.size), page)
+  return copy(pages = list)
+}
+
+/**
+ * Makes the item [id] [w] by [h] with its top left at [row], [col], as a handle on any of its four edges does: within its
+ * range and the grid, what it grows over stepping aside. When there is no room, nothing changes.
+ */
+fun HomeLayout.resizeTo(id: String, row: Int, col: Int, w: Int, h: Int, sizes: (HomeItem) -> ItemSize = { ItemSize() }): HomeLayout {
+  val index = pages.indexOfFirst { p -> p.items.any { it.id == id } }
+  if (index < 0) return this
+  val p = pages[index].items.first { it.id == id }
+  if (!p.item.resizable) return this
+  val range = sizes(p.item)
+  val ww = w.coerceIn(range.minColumns.coerceAtLeast(1), minOf(range.maxColumns, columns))
+  val hh = h.coerceIn(range.minRows.coerceAtLeast(1), minOf(range.maxRows, rows))
+  val next = p.copy(width = ww, height = hh, col = col.coerceIn(0, columns - ww), row = row.coerceIn(0, rows - hh))
+  if (next == p) return this
+  return settle(index, next) ?: this
+}
 
 /** One cell in a direction, for TalkBack's move actions: the item goes there if it fits, pushing what is there aside. */
 fun HomeLayout.nudge(id: String, dRow: Int, dCol: Int): HomeLayout {
@@ -603,6 +789,39 @@ fun dropCell(x: Float, y: Float, grabX: Float, grabY: Float, cellW: Float, cellH
 /** The size, in cells, a resize handle dragged by [dx], [dy] pixels gives an item that was [w] by [h]. */
 fun resizedSpan(w: Int, h: Int, dx: Float, dy: Float, cellW: Float, cellH: Float): Pair<Int, Int> =
   (w + Math.round(dx / cellW.coerceAtLeast(1f))).coerceAtLeast(1) to (h + Math.round(dy / cellH.coerceAtLeast(1f))).coerceAtLeast(1)
+
+/** The four handles round a held widget or block, one in the middle of each edge, as on One UI. */
+enum class ResizeEdge { Left, Top, Right, Bottom }
+
+/** A place and size on the grid: its top left cell and how many cells it takes across and down. */
+data class Span(val row: Int, val col: Int, val width: Int, val height: Int)
+
+/**
+ * Where [p] is and how big while its [edge] handle has been dragged [dx], [dy] pixels: the opposite edge stays put, the
+ * size moves by whole cells inside [range] and the grid of [columns] by [rows].
+ */
+fun edgeResized(p: Placed, edge: ResizeEdge, dx: Float, dy: Float, cellW: Float, cellH: Float, range: ItemSize, columns: Int, rows: Int): Span {
+  val minW = range.minColumns.coerceAtLeast(1)
+  val maxW = minOf(range.maxColumns, columns)
+  val minH = range.minRows.coerceAtLeast(1)
+  val maxH = minOf(range.maxRows, rows)
+  val stepX = Math.round(dx / cellW.coerceAtLeast(1f))
+  val stepY = Math.round(dy / cellH.coerceAtLeast(1f))
+  return when (edge) {
+    ResizeEdge.Right -> Span(p.row, p.col, (p.width + stepX).coerceIn(minW, maxOf(minW, minOf(maxW, columns - p.col))), p.height)
+    ResizeEdge.Bottom -> Span(p.row, p.col, p.width, (p.height + stepY).coerceIn(minH, maxOf(minH, minOf(maxH, rows - p.row))))
+    ResizeEdge.Left -> {
+      val right = p.col + p.width
+      val w = (p.width - stepX).coerceIn(minW, maxOf(minW, minOf(maxW, right)))
+      Span(p.row, (right - w).coerceAtLeast(0), w, p.height)
+    }
+    ResizeEdge.Top -> {
+      val bottom = p.row + p.height
+      val h = (p.height - stepY).coerceIn(minH, maxOf(minH, minOf(maxH, bottom)))
+      Span((bottom - h).coerceAtLeast(0), p.col, p.width, h)
+    }
+  }
+}
 
 enum class Edge { None, Left, Right }
 

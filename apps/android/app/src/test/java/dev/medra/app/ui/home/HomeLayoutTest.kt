@@ -134,7 +134,8 @@ class HomeLayoutTest {
     assertEquals(l, l.addMiniApp(mini("agua")))
     assertFalse(miniHomeId("agua") in l.known)
     assertEquals(base, l.remove(miniHomeId("agua")))
-    assertEquals(l, l.toDock(miniHomeId("agua"), 9))
+    // The dock takes it too, as any app (One UI).
+    assertEquals(miniHomeId("agua"), l.toDock(miniHomeId("agua"), 9).dock.last())
   }
 
   @Test
@@ -155,7 +156,7 @@ class HomeLayoutTest {
   }
 
   @Test
-  fun `the dock takes installed apps only, and an app comes back from it to a free cell`() {
+  fun `the dock takes an app, and the app comes back from it to a free cell`() {
     val l = firstRun(apps(4), small.copy(dockSize = 1))
     val docked = l.toDock("pkg.2", 2)
     assertEquals(listOf("pkg.1", "pkg.2"), docked.dock)

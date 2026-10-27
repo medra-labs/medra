@@ -115,6 +115,11 @@ internal fun CustomizePanel(
   onSettings: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  /** The tabs it shows: Wallpapers opens it with the wallpaper alone, the home's Settings with the icons and the theme. */
+  tabs: List<CustomizeTab> = CustomizeTab.entries,
+  title: String? = null,
+  /** Whether "Show dock" heads it (the home's Settings). */
+  showDockSwitch: Boolean = false,
 ) {
   val motion = LocalMotion.current
   AnimatedVisibility(
@@ -125,7 +130,8 @@ internal fun CustomizePanel(
   ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
-    val title = stringResource(R.string.customize)
+    val title = title ?: stringResource(R.string.customize)
+    val shownTab = if (tab in tabs) tab else tabs.first()
     Column(
       Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).fillMaxWidth()
         .clip(shape).background(colors.surfaceContainer).border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), shape)
@@ -136,16 +142,19 @@ internal fun CustomizePanel(
         .animateContentSize(motion.tweenOrSnap(motion.openMillis, easing = MedraEase)),
     ) {
       Header(title, onSettings, onDismiss)
-      Tabs(tab, onTab, Modifier.padding(horizontal = 16.dp))
+      if (showDockSwitch) {
+        Box(Modifier.padding(horizontal = 20.dp).testTag("dock-switch")) {
+          ToggleRow(stringResource(R.string.show_dock), look.dock) { onLook(look.copy(dock = it)) }
+        }
+      }
+      if (tabs.size > 1) Tabs(shownTab, tabs, onTab, Modifier.padding(horizontal = 16.dp))
       // Every tab is measured and the panel takes the tallest, so changing tab never moves its top over the home.
-      TallestOf(
-        CustomizeTab.entries.indexOf(tab),
-        listOf(
-          { Column { WallpaperChoices(look, settings, onLook, onLookPreview, onPickPhoto) } },
-          { Column { IconChoices(look, settings.tints, samples, onLook); AppIconChoices(look, minis, onLook) } },
-          { Column { ThemeChoices() } },
-        ),
+      val contents = mapOf<CustomizeTab, @Composable () -> Unit>(
+        CustomizeTab.Wallpaper to { Column { WallpaperChoices(look, settings, onLook, onLookPreview, onPickPhoto) } },
+        CustomizeTab.Icons to { Column { IconChoices(look, settings.tints, samples, onLook); AppIconChoices(look, minis, onLook) } },
+        CustomizeTab.Theme to { Column { ThemeChoices() } },
       )
+      TallestOf(tabs.indexOf(shownTab), tabs.map { contents.getValue(it) })
     }
   }
 }
@@ -189,13 +198,13 @@ private fun Header(title: String, onSettings: () -> Unit, onDismiss: () -> Unit)
 }
 
 @Composable
-private fun Tabs(tab: CustomizeTab, onTab: (CustomizeTab) -> Unit, modifier: Modifier = Modifier) {
+private fun Tabs(tab: CustomizeTab, tabs: List<CustomizeTab>, onTab: (CustomizeTab) -> Unit, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   Row(
     modifier.padding(top = 4.dp).fillMaxWidth().background(colors.onSurface.copy(alpha = 0.06f), RoundedCornerShape(16.dp)).padding(4.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    CustomizeTab.entries.forEach { t ->
+    tabs.forEach { t ->
       val chosen = t == tab
       val shape = RoundedCornerShape(12.dp)
       Box(

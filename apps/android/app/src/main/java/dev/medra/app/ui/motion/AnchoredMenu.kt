@@ -12,6 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import dev.medra.app.ui.render.lucide
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,8 +61,34 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** A menu held open at a thing: [anchor] is the thing's box in the root's coordinates, [radius] its corners, in pixels. */
-data class HeldMenu(val anchor: Rect, val label: String, val items: List<MenuItem>, val radius: Float = 0f)
+/**
+ * A menu held open at a thing: [anchor] is the thing's box in the root's coordinates, [radius] its corners, in pixels.
+ * [items] are rows (an app's shortcuts first, as on One UI), and [buttons] a row of icons with their names under them.
+ */
+data class HeldMenu(val anchor: Rect, val label: String, val items: List<MenuItem>, val radius: Float = 0f, val buttons: List<MenuItem> = emptyList())
+
+/** Holding a menu row also does something (pinning an app's shortcut): after the system's long press time, without moving. */
+internal fun Modifier.holdToo(onHold: () -> Unit): Modifier = pointerInput(onHold) {
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+      while (true) {
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+      }
+      true
+    }
+    if (ended == null) {
+      onHold()
+      // The rest of the touch is the hold's, so letting go does not also choose the row.
+      while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        event.changes.forEach { it.consume() }
+        if (event.changes.none { it.pressed }) break
+      }
+    }
+  }
+}
 
 /** The one menu that can be open at a thing, shown by [AnchoredMenuLayer] over everything. */
 @Stable
@@ -79,7 +121,7 @@ fun AnchoredMenuLayer(menus: HeldMenus, modifier: Modifier = Modifier) {
   val shape = remember { Animatable(0f) }
   val elapsed = remember { Animatable(0f) }
   val out = remember { Animatable(1f) }
-  val count = (menu ?: held)?.items?.size ?: 1
+  val count = (menu ?: held)?.let { it.items.size + if (it.buttons.isEmpty()) 0 else 1 } ?: 1
   LaunchedEffect(menu) {
     if (menu != null) {
       out.snapTo(1f)
@@ -112,7 +154,10 @@ fun AnchoredMenuLayer(menus: HeldMenus, modifier: Modifier = Modifier) {
     var panel by remember { mutableStateOf(IntSize.Zero) }
     val margin = with(density) { look.popoverMargin.toPx() }
     val gap = with(density) { look.anchoredMenuGap.toPx() }
-    val widthPx = with(density) { look.anchoredMenuWidth.toPx() }
+    // A row of buttons gives each its room, so a name such as "Información de la app" wraps under its icon and is never cut.
+    val width = maxOf(look.anchoredMenuWidth, look.anchoredButtonWidth * shown.buttons.size + 8.dp)
+      .coerceAtMost(with(density) { (constraints.maxWidth - 2 * look.popoverMargin.toPx()).toDp() })
+    val widthPx = with(density) { width.toPx() }
     val window = Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
     val place = anchoredPlacement(anchor, widthPx, panel.height.toFloat(), window, margin, gap)
     val fill = colors.surfaceContainer
@@ -131,18 +176,44 @@ fun AnchoredMenuLayer(menus: HeldMenus, modifier: Modifier = Modifier) {
       },
     )
     Column(
-      Modifier.offset { IntOffset(place.left.roundToInt(), place.top.roundToInt()) }.width(look.anchoredMenuWidth).onSizeChanged { panel = it }
+      Modifier.offset { IntOffset(place.left.roundToInt(), place.top.roundToInt()) }.width(width).onSizeChanged { panel = it }
         .semantics { paneTitle = shown.label; contentDescription = shown.label }
         .padding(4.dp),
     ) {
+      fun pick(item: MenuItem) {
+        if (menus.current != null) {
+          menus.dismiss()
+          item.onSelect()
+        }
+      }
       shown.items.forEachIndexed { i, item ->
-        MenuRow(item, picked = false, modifier = Modifier.waveIn(morph, i.coerceAtMost(count))) {
-          if (menus.current != null) {
-            menus.dismiss()
-            item.onSelect()
-          }
+        val row = item.onHold?.let { hold -> item.copy(onHold = { menus.dismiss(); hold() }) } ?: item
+        MenuRow(row, picked = false, modifier = Modifier.waveIn(morph, i.coerceAtMost(count))) { pick(item) }
+      }
+      if (shown.buttons.isNotEmpty()) {
+        if (shown.items.isNotEmpty()) Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(colors.outlineVariant))
+        Row(Modifier.fillMaxWidth().waveIn(morph, shown.items.size.coerceAtMost(count))) {
+          shown.buttons.forEach { item -> MenuButton(item, Modifier.weight(1f)) { pick(item) } }
         }
       }
     }
+  }
+}
+
+/** One of a held menu's buttons: its icon over its name, the name on up to two lines, as One UI's popup does. */
+@Composable
+private fun MenuButton(item: MenuItem, modifier: Modifier, onPick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Column(
+    modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
+      .pressTone(RoundedCornerShape(12.dp), enabled = item.enabled, role = Role.Button, onClick = onPick)
+      .semantics(mergeDescendants = true) {}
+      .then(item.tag?.let { Modifier.testTag(it) } ?: Modifier)
+      .padding(horizontal = 2.dp, vertical = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    item.icon?.let { name -> lucide(name)?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) } }
+    Text(item.label, style = MaterialTheme.typography.labelSmall, color = colors.onSurface, textAlign = TextAlign.Center, maxLines = 2)
   }
 }
