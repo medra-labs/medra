@@ -27,7 +27,7 @@ from medra.check import Reader, faults_in
 from medra.icons import app_icon_faults, drawable, icon_faults
 from medra.maker.checks import Found, rules_of, split
 from medra.maker.design import fingerprint, fitting, generic_faults, picture_faults, template_fits
-from medra.maker.pieces import widget_body
+from medra.maker.pieces import FIGURES, shows_something, widget_leaves
 from medra.maker.words import say
 from medra.settings import MakerMeasure, Settings
 from medra.tools.routines import every_ref
@@ -233,12 +233,19 @@ class Workspace:
 
     def program(self) -> str | None:
         """The screen as it is saved: each {{part.x}} written as the part's HTML."""
-        if self.screen is None:
+        return self.with_parts(self.screen)
+
+    def widget_program(self) -> str | None:
+        """The widget as it is saved: like the screen, each {{part.x}} written as the part's HTML."""
+        return self.with_parts(self.widget)
+
+    def with_parts(self, program: str | None) -> str | None:
+        if program is None:
             return None
-        missing = sorted({m for m in PART.findall(self.screen) if m not in self.parts})
+        missing = sorted({m for m in PART.findall(program) if m not in self.parts})
         if missing:
             raise Refused(self.said("missing_part", parts=", ".join(f"{{{{part.{m}}}}}" for m in missing)))
-        return PART.sub(lambda m: literal(self.parts[m.group(1)]), self.screen)
+        return PART.sub(lambda m: literal(self.parts[m.group(1)]), program)
 
     def sync(self) -> dict[str, Any]:
         """Puts the files into the scratch copy, as delivery would put them into the person's app, and reads it back."""
@@ -247,7 +254,7 @@ class Workspace:
             if self.screen_written:
                 self.book.set_screen(app_id, self.program(), self.tools)
             if self.widget_written:
-                self.book.set_widget(app_id, self.widget)
+                self.book.set_widget(app_id, self.widget_program())
             return self.book.get(app_id)
         except AppError as error:
             raise Refused(self.said("cannot_show", error=error)) from error
@@ -418,7 +425,7 @@ class Workspace:
             if self.screen_written:
                 self.real.set_screen(app_id, self.program(), self.tools)
             if self.widget_written:
-                self.real.set_widget(app_id, self.widget)
+                self.real.set_widget(app_id, self.widget_program())
         except (AppError, Refused):
             if made_now:
                 self._undo_new(app_id)
@@ -451,22 +458,27 @@ def split_parts(program: str, parts: dict[str, str]) -> tuple[str, dict[str, str
 
 
 def widget_faults(tree: dict[str, Any] | None, state: dict[str, Any], sizes: dict[str, list[int]], measure: MakerMeasure | None = None, words: dict[str, str] | None = None) -> list[str]:
-    """Whether the widget's plan fits, estimated from the length of its texts: a key figure exists, and it fits the
-    smallest size on one line at Medra's smallest figure size. The render measures it exactly (app_look). [measure] gives
+    """What the widget's program shows, judged before it is drawn: something beyond a label (a figure, a text, a
+    picture, a part), and figures that are figures. A widget is free, written with the same pieces and parts as a screen,
+    so only what a program alone tells is judged here: a figure (a Stat's or Metric's value, a Ring's label) must fit the
+    narrowest size on one line at Medra's smallest figure size, and its label on two lines, or it is a sentence put where
+    a number goes (a quote in a Stat draws nothing). The render measures every size exactly (app_look). [measure] gives
     the sizes of the estimate; without it, their defaults."""
     m = measure or MakerMeasure()
-    items = widget_body(tree, state)
-    key = next((i for i in items if i["role"] == "key"), None)
-    if key is None:
-        return [say(words, "widget_no_key")]
-    figure = str(key["props"].get("label") if key["piece"] == "Ring" else key["props"].get("value") or "")
+    leaves = widget_leaves(tree, state)
+    if not any(shows_something(leaf) for leaf in leaves):
+        return [say(words, "widget_empty")]
     faults = []
     narrowest = min(w for w, _ in sizes.values()) - m.widget_padding_dp
-    if len(figure) * m.widget_char_share * m.widget_figure_px > narrowest:
-        faults.append(say(words, "widget_figure", figure=figure, size=m.widget_figure_px))
-    for item in items:
-        for word in ("label", "sub", "text"):
-            text = str(item["props"].get(word) or "")
+    for leaf in leaves:
+        name, p = leaf.get("typeName"), leaf.get("props") or {}
+        if name not in FIGURES:
+            continue
+        figure = str((p.get("label") if name == "Ring" else p.get("value")) or "")
+        if len(figure) * m.widget_char_share * m.widget_figure_px > narrowest:
+            faults.append(say(words, "widget_figure", figure=figure[:40], size=m.widget_figure_px))
+        for word in ("sub",) if name == "Ring" else ("label",):
+            text = str(p.get(word) or "")
             if len(text) * m.widget_char_share * m.widget_line_px > narrowest * 2:
                 faults.append(say(words, "widget_long", text=text[:40]))
     return faults

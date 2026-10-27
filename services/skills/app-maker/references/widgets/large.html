@@ -1,0 +1,35 @@
+<!-- Base widget, large (4 by 4): a poster. A picture edge to edge, words on a shade at its foot. Change anything. -->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .w { position: relative; box-sizing: border-box; height: 100vh; height: 100dvh; background: var(--raised) center top / cover no-repeat; display: flex; flex-direction: column; justify-content: flex-end; }
+  .shade { padding: 40px 16px 14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0)); color: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .quote { font-size: var(--t16); line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+  .who { font-size: var(--t12); letter-spacing: 0.02em; opacity: 0.9; }
+  /* Small (2 by 2): only who it is, larger. Medium (4 by 2): the words smaller. The line that does not fit goes, whole. */
+  @media (max-width: 260px) { .quote { display: none; } .who { font-size: var(--t14); font-weight: 600; } }
+  @media (min-width: 261px) and (max-height: 260px) { .shade { padding-top: 28px; } .quote { font-size: var(--t14); } }
+  @media (min-width: 261px) and (min-height: 300px) { .quote { font-size: var(--t20); } }
+</style>
+<div class="w" id="poster" role="img">
+  <div class="shade">
+    <div class="quote" id="quote"></div>
+    <div class="who" id="who"></div>
+  </div>
+</div>
+<script>
+  // What the poster shows, from the app's context: what its picture is of (found by what it shows), the words and who.
+  function show(c) {
+    var name = (c.app && c.app.name) || "";
+    return { find: name, quote: "", who: name };
+  }
+  function draw(c) {
+    var v = show(c);
+    var poster = document.getElementById("poster");
+    poster.setAttribute("aria-label", v.who);
+    if (v.find && poster.getAttribute("data-find") !== v.find) poster.setAttribute("data-find", v.find);
+    document.getElementById("quote").textContent = v.quote;
+    document.getElementById("who").textContent = v.who;
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

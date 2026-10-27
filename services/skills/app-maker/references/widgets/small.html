@@ -1,0 +1,32 @@
+<!-- Base widget, small (2 by 2): the figure. The app's name, one figure large, one line under it. Change anything. -->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .name { font-size: var(--t12); color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .fig { margin-top: auto; font-size: var(--t28); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .line { font-size: var(--t14); line-height: 1.3; color: var(--fg2); }
+  /* Wider: the figure grows. Shorter than a small widget: the line goes, whole. */
+  @media (min-width: 300px) { .fig { font-size: 40px; } }
+  @media (max-height: 150px) { .line { display: none; } }
+</style>
+<div class="w">
+  <div class="name" id="name"></div>
+  <div class="fig" id="fig"></div>
+  <div class="line" id="line"></div>
+</div>
+<script>
+  // What the widget shows, from the app's context. Write the app's own figure and line here.
+  function show(c) {
+    var s = (c.data && c.data.summary) || {};
+    var entries = (c.data && c.data.entries) || [];
+    return { name: (c.app && c.app.name) || "", figure: String(s.today != null ? s.today : entries.length), line: s.line || "" };
+  }
+  function draw(c) {
+    var v = show(c);
+    document.getElementById("name").textContent = v.name;
+    document.getElementById("fig").textContent = v.figure;
+    document.getElementById("line").textContent = v.line;
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

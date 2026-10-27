@@ -328,6 +328,8 @@ class AppBook:
             "inputs": [{**i.model_dump(exclude_none=True), "label": template.input_label(i.name, app.lang)} for i in template.inputs],
             "program": fill(shown_screen, **parts),
             "widget_program": fill(self._shown(app, programs.widget, widget=True), **parts) if app.widget else None,
+            # A widget written for this app (by the app maker), not its template's: Medra's home draws it live.
+            "widget_written": bool(app.widget_screen),
             "data": {"entries": [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in shown], "ignored_lines": 0, "summary": summary},
             "fields": [f.model_dump() for f in self.fields_of(app, template)],
             "reminder": reminder_of(template, app, ctx),
@@ -922,6 +924,7 @@ class AppBook:
             "inputs": [],
             "program": screen,
             "widget_program": widget if app.widget else None,
+            "widget_written": bool(app.widget_screen),
             "data": {"entries": [], "ignored_lines": 0, "summary": summary},
             "reads": self.reads_shown(app),
             "writes": self.reads_shown(app, write=True),

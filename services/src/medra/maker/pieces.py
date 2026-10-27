@@ -385,12 +385,11 @@ def screen_body(tree: dict[str, Any] | None, state: dict[str, Any], part: Callab
     return renderer.piece(evaluated), renderer, None
 
 
-def widget_body(tree: dict[str, Any] | None, state: dict[str, Any]) -> list[dict[str, Any]]:
-    """What a widget's program means, as the phone's widget templates read it (references/widgets.md): the key figure,
-    the one line, a second figure, the week, the next items, one button and an icon, each with how much it matters."""
+def widget_leaves(tree: dict[str, Any] | None, state: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every piece a widget's program draws, in reading order, with its values worked out: what holds others (a reply,
+    a group, a card, the shown side of a detail) is opened."""
     if not tree:
         return []
-    evaluated = Evaluator(state).value(tree)
     flat: list[dict[str, Any]] = []
 
     def walk(node: Any) -> None:
@@ -398,33 +397,44 @@ def widget_body(tree: dict[str, Any] | None, state: dict[str, Any]) -> list[dict
             for n in node:
                 walk(n)
         elif isinstance(node, dict) and node.get("type") == "element":
-            name = node.get("typeName")
+            name, props = node.get("typeName"), node.get("props") or {}
             if name in ("Reply", "Group", "Card"):
-                walk((node.get("props") or {}).get("children"))
+                walk(props.get("children"))
+            elif name == "Detail":
+                kids, at = props.get("children") or [], props.get("selected")
+                walk(kids[int(at)] if isinstance(at, (int, float)) and 0 <= int(at) < len(kids) else kids[:1])
             else:
                 flat.append(node)
 
-    walk(evaluated)
-    out: list[dict[str, Any]] = []
-    key = next((n for n in flat if n["typeName"] in ("Ring", "Stat", "Metric", "Progress")), None)
-    if key is not None:
-        out.append({"role": "key", "piece": key["typeName"], "props": key["props"], "rank": 0})
-    text = next((n for n in flat if n["typeName"] == "Text"), None)
-    if text is not None:
-        out.append({"role": "line", "piece": "Text", "props": text["props"], "rank": 2})
-    second = next((n for n in flat if n["typeName"] == "Stat" and n is not key), None)
-    if second is not None:
-        out.append({"role": "second", "piece": "Stat", "props": second["props"], "rank": 3})
-    week = next((n for n in flat if n["typeName"] in ("Bars", "Line")), None)
-    if week is not None:
-        out.append({"role": "week", "piece": week["typeName"], "props": week["props"], "rank": 4})
-    items = next((n for n in flat if n["typeName"] == "Checklist"), None)
-    if items is not None:
-        out.append({"role": "items", "piece": "Checklist", "props": items["props"], "rank": 3})
-    button = next((n for n in flat if n["typeName"] == "Button"), None)
-    if button is not None:
-        out.append({"role": "button", "piece": "Button", "props": button["props"], "rank": 5})
-    hero = next((n for n in flat if n["typeName"] == "Hero"), None)
-    if hero is not None:
-        out.append({"role": "icon", "piece": "Hero", "props": hero["props"], "rank": 1})
-    return out
+    walk(Evaluator(state).value(tree))
+    return flat
+
+
+# The pieces whose value is a figure: a number with its unit, never a sentence.
+FIGURES = {"Stat", "Metric", "Ring"}
+
+# The pieces that only name something: a widget of these alone shows nothing.
+LABELS = {"Heading", "Badge"}
+
+
+def shows_something(leaf: dict[str, Any]) -> bool:
+    """Whether one piece of a widget shows something beyond a label: a part with HTML, a picture, a figure with its
+    value, a text, a chart. A heading or a badge alone, or a piece whose words are all empty, does not."""
+    name, p = leaf.get("typeName"), leaf.get("props") or {}
+    if name in LABELS:
+        return False
+    if name == "Sandbox":
+        return bool(str(p.get("html") or "").strip())
+    if name in ("Stat", "Metric"):
+        return bool(str(p.get("value") or "").strip())
+    if name == "Button":
+        return bool(str(p.get("label") or "").strip())
+
+    def filled(v: Any) -> bool:
+        if isinstance(v, str):
+            return bool(v.strip())
+        if isinstance(v, (list, dict)):
+            return bool(v)
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    return any(filled(v) for k, v in p.items() if k not in ("label", "title", "alt", "action"))
