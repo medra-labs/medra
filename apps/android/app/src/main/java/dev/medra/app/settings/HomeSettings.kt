@@ -206,7 +206,9 @@ data class BarSettings(
   val hideWithKeyboard: Boolean = true,
   /** How long Home is held before it opens Medra's field with the microphone. */
   val holdHomeMillis: Int = 450,
-  /** How far, in dp, a finger slides up from Home before it opens the field. */
+  /** Whether a slide up from Home also opens the field; off, only holding Home does (Jose, 2026-10-27). */
+  val swipeUpTalks: Boolean = false,
+  /** How far, in dp, a finger slides up from Home before it opens the field, when [swipeUpTalks] is on. */
   val swipeUpDp: Int = 30,
   /** How much Home grows while it is held, so the person sees the hold is counted (1 is no growth). */
   val holdScale: Float = 1.18f,

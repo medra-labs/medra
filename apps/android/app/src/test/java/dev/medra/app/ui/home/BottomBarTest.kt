@@ -80,6 +80,16 @@ class BottomBarTest {
   }
 
   @Test
+  fun by_default_only_holding_home_talks() {
+    val s = BarSettings()
+    assertEquals(false, s.swipeUpTalks)
+    // With the slide off, the bar passes an endless distance: a slide up and let go is a tap, a hold still talks.
+    val off = Float.POSITIVE_INFINITY
+    assertEquals(HomeGesture.Tap, homeGesture(80L, 500f, true, s.holdHomeMillis, off))
+    assertEquals(HomeGesture.Hold, homeGesture(s.holdHomeMillis.toLong(), 500f, false, s.holdHomeMillis, off))
+  }
+
+  @Test
   fun the_bar_is_open_apps_home_and_back_and_home_talks_when_held_or_slid_up() {
     var home = 0
     var talk = 0

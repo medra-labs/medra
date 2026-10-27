@@ -168,7 +168,7 @@ private fun RowScope.HomeButtonView(settings: BarSettings, state: HomeButtonStat
     HomeButtonState.Waiting -> stringResource(R.string.home_agent_waiting)
   }
   val hopPx = with(density) { settings.waitHopDp.dp.toPx() }
-  val swipePx = with(density) { settings.swipeUpDp.dp.toPx() }
+  val swipePx = if (settings.swipeUpTalks) with(density) { settings.swipeUpDp.dp.toPx() } else Float.POSITIVE_INFINITY
   // A blank label never shows: the line over Home is only the one that teaches the hold, once.
   Hint(if (teach) stringResource(R.string.teach_hold_home) else "", Modifier.weight(1f).fillMaxHeight(), forceShown = teach) {
     Box(
