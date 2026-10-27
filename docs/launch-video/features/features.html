@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Medra</title>
+<style>
+@page { size: 1920px 1080px; margin: 0 }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;background:#eceef1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'Inter',sans-serif;color:#17181c}
+.page{width:1920px;height:1080px;position:relative;overflow:hidden;page-break-after:always;break-after:page;background:#eceef1}
+.dark{background:#0e0e12;color:#f4f4f6}
+h1,h2{font-family:'Inter Display','Inter',sans-serif;font-weight:600;letter-spacing:-0.025em;line-height:1.04}
+.copy{position:absolute;left:160px;top:300px;width:820px}
+.copy h2{font-size:92px}
+.copy p{font-size:36px;font-weight:400;color:#6b6e78;margin-top:36px;line-height:1.35;letter-spacing:-0.005em}
+.phone{position:absolute;left:1120px;top:190px;width:600px}
+.head{position:absolute;top:110px;left:0;width:1920px;text-align:center}
+.head h2{font-size:92px}
+.head p{font-size:36px;color:#6b6e78;margin-top:26px}
+.row{position:absolute;top:372px;left:0;width:1920px;height:708px}
+.row img{position:absolute;top:0;display:block}
+.r2 img{width:560px}
+.r3 img{width:500px}
+.r2 img:nth-child(1){left:360px}
+.r2 img:nth-child(2){left:1000px}
+.r3 img:nth-child(1){left:140px}
+.r3 img:nth-child(2){left:710px}
+.r3 img:nth-child(3){left:1280px}
+.hero-img{position:absolute;left:160px;top:430px;width:1600px;-webkit-mask-image:linear-gradient(to right,transparent,#000 90px,#000 calc(100% - 90px),transparent),linear-gradient(to bottom,transparent,#000 90px);-webkit-mask-composite:source-in;mask-composite:intersect}
+.list{position:absolute;left:160px;top:250px}
+.list li{list-style:none;font-family:'Inter Display','Inter',sans-serif;font-size:80px;font-weight:600;letter-spacing:-0.025em;line-height:1.3;color:#9a9ca6}
+.list li:first-child{color:#17181c;font-size:132px;line-height:1.1;margin-bottom:22px}
+.note{position:absolute;left:160px;bottom:72px;font-size:22px;color:#9a9ca6}
+.q{position:absolute;left:0;top:0;width:1920px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.q h1{font-size:120px;text-align:center;color:#f4f4f6}
+.q p{font-size:30px;color:#8a8a94;margin-top:44px}
+.cover{display:flex;flex-direction:column;align-items:center;justify-content:center;height:1080px}
+.cover svg{width:190px;height:190px}
+.cover span{font-family:'Inter Display','Inter',sans-serif;font-size:44px;font-weight:600;letter-spacing:-0.01em;margin-top:44px;color:#f4f4f6}
+</style></head><body>
+
+<section class="page dark"><div class="cover">
+<svg viewBox="0 0 512 512"><path fill="#7C5CF0" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#C4B5FA" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></svg>
+<span>Medra</span></div></section>
+
+<section class="page">
+<div class="head"><h2>The agent isn't one more app.<br>It lives in the system.</h2><p>Your apps stay.</p></div>
+<img decoding="sync" loading="eager" class="hero-img" style="top:500px" src="../../../assets/readme/hero.png">
+</section>
+
+<section class="page"><div class="head"><h2>Each agent has one job.</h2><p>Study, planning, travel, your own. Hire one, and it stops when you say.</p></div>
+<div class="row r3"><img decoding="sync" loading="eager" src="shots/agents-conversation-list.png"><img decoding="sync" loading="eager" src="shots/agents-library.png"><img decoding="sync" loading="eager" src="shots/hire-quizzer.png"></div></section>
+
+<section class="page"><div class="head"><h2>Agents work it out between them.</h2><p>You can let them, or step in.</p></div>
+<div class="row r2"><img decoding="sync" loading="eager" src="shots/handoff-agents-talking.png"><img decoding="sync" loading="eager" src="shots/handoff-result.png"></div></section>
+
+<section class="page"><div class="head"><h2>Answers you can act on.</h2><p>Choose, change and confirm right where it answers.</p></div>
+<div class="row r2"><img decoding="sync" loading="eager" src="shots/hire-terms-controls.png"><img decoding="sync" loading="eager" src="shots/steer-agent-working.png"></div></section>
+
+<section class="page"><div class="head"><h2>Make what you need.</h2><p>It notices what you keep doing by hand and offers to build it.</p></div>
+<div class="row r2"><img decoding="sync" loading="eager" src="shots/miniapp-offer.png"><img decoding="sync" loading="eager" src="shots/miniapp-click-log-today-live.png"></div></section>
+
+<section class="page"><div class="copy"><h2>It speaks first.</h2><p>It looks at your day and tells you what matters, when it matters.</p></div>
+<img decoding="sync" loading="eager" class="phone" src="../../../assets/readme/shots/rain.png"></section>
+
+<section class="page"><div class="copy"><h2>You decide what it knows.</h2><p>Each connection goes up, down or off.</p></div>
+<img decoding="sync" loading="eager" class="phone" src="../../../assets/readme/shots/connections.png"></section>
+
+<section class="page"><ul class="list">
+<li>Yours.</li>
+<li>Hosted by you.</li>
+<li>Models on your phone, your computer or the cloud.</li>
+<li>Memory in plain notes.</li>
+<li>Every setting is yours.</li></ul>
+<div class="note">Screens from the web demo, which plays scripted scenarios.</div></section>
+
+<section class="page dark"><div class="q"><h1>How should we<br>relate to technology?</h1><p>The exploration</p></div></section>
+</body></html>
