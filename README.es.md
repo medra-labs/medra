@@ -54,4 +54,4 @@ La visión, el diseño, las decisiones y el resto están en [docs](docs/). Está
 
 ## Licencia
 
-Todavía no hay licencia.
+AGPL-3.0, por ahora. Mira [LICENSE](LICENSE).
