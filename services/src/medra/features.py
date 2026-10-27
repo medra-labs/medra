@@ -143,6 +143,14 @@ FEATURES: tuple[Feature, ...] = (
     Feature("form.compare", ("form.compare.on",), {"form.compare.on": False}, lambda n: n.settings.form.compare.on, ("form",)),
     # Nothing leaves the server: the copies stay in `backup.dir`.
     Feature("backup", ("backup.on",), {"backup.on": False}, lambda n: n.settings.backup.on),
+    # The screen's text goes to the driving agent's model, and a step that commits to the checker's too.
+    Feature(
+        "phone_control",
+        ("phone_control.on",),
+        {"phone_control.on": False},
+        lambda n: n.settings.phone_control.on,
+        sends=(Send("model", "agent"), Send("model", "checker", when=lambda s: s.phone_control.checker)),
+    ),
     Feature("sycophancy", ("sycophancy.on",), {"sycophancy.on": False}, lambda n: n.settings.sycophancy.on, sends=(Send("model", "agent"), Send("model", "memory", when=lambda s: s.sycophancy.judge == "model"))),
 )
 
@@ -176,7 +184,7 @@ def host(url: str | None) -> str | None:
 
 def model_host(s: Settings, role: str | None) -> str | None:
     """The host of the model a role uses by default; None for a role that runs as whichever agent (its own model)."""
-    name = {"memory": s.memory_model, "router": s.router_model}.get(role or "")
+    name = {"memory": s.memory_model, "router": s.router_model, "checker": s.checker_model}.get(role or "")
     ref = s.models.get(name) if name else None
     provider = s.providers.get(ref.provider) if ref else None
     return host(provider.base_url) if provider else None
