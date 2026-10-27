@@ -485,4 +485,22 @@
     <string name="alarm_fallback_exact_allow">Allow exact alarms</string>
     <string name="alarm_fallback_full">The alarm cannot cover the lock screen. It will show as a notification.</string>
     <string name="alarm_fallback_full_allow">Allow full screen</string>
+    <!-- An agent using an app on the phone (phone/screen/ScreenRun.kt, ui/chat/ScreenRunBlock.kt). -->
+    <string name="screen_run_channel">Agents using apps</string>
+    <string name="screen_run_using">%1$s is using %2$s</string>
+    <string name="screen_run_using_phone">%1$s is using your phone</string>
+    <string name="screen_run_stop">Stop</string>
+    <string name="screen_run_phone">Your phone</string>
+    <string name="screen_run_done">Finished</string>
+    <string name="screen_run_unfinished">Didn\'t finish</string>
+    <string name="screen_run_stopped">You stopped it</string>
+    <string name="screen_run_checker">Stopped: %1$s doesn\'t match what you asked</string>
+    <string name="screen_run_not_granted">Stopped: %1$s isn\'t allowed</string>
+    <string name="screen_run_never">Stopped: %1$s is set to Never</string>
+    <string name="screen_run_excluded">Stopped: no agent uses %1$s</string>
+    <string name="screen_run_steps">Stopped: it used all its steps</string>
+    <string name="screen_run_other">Stopped</string>
+    <string name="screen_run_all">See all (%1$d)</string>
+    <string name="screen_run_fewer">See fewer</string>
+    <string name="screen_run_shot">Screen after: %1$s</string>
 </resources>

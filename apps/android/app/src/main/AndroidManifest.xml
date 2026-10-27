@@ -261,6 +261,10 @@
             android:name=".alarm.AlarmRingService"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+        <!-- Parar, from the notification of an agent using an app on the phone. Only that notification's intent reaches it. -->
+        <receiver
+            android:name=".phone.screen.ScreenRunStop"
+            android:exported="false" />
         <!-- Hears how the system installer did with an update. Only the session's own pending intent reaches it. -->
         <receiver
             android:name=".data.InstallResultReceiver"

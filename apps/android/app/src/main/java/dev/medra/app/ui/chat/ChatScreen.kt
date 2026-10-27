@@ -305,7 +305,10 @@ internal fun TurnView(
     // The other agents that worked on it, each in its own block with its avatar and name, nested in the turn.
     progress.helpers.forEach { HelperBlock(it) }
     // The cards a tool put to the person (a question card, a plan) come in the order they were asked, before the answer's words.
-    turn.exchanges.forEach { exchange -> ExchangeCard(exchange, { onCard(exchange.id, it) }) }
+    // An agent's steps on the phone screen are one block for the whole run; every other card stands on its own.
+    val onScreen = remember(turn.exchanges) { screenSteps(turn).map { it.id }.toSet() }
+    turn.exchanges.forEach { exchange -> if (exchange.id !in onScreen) ExchangeCard(exchange, { onCard(exchange.id, it) }) }
+    screenRunOf(turn)?.let { ScreenRunBlock(it) }
     // While an app is made, what its planner and builder did last and what they are on now show under the plan, so a
     // build of several minutes is never one silent line. Asked to see each step, all of them stay open.
     val eachStep = turn.working && showsEachStep(turn)

@@ -99,7 +99,7 @@ class ScreenActions(
     fun of(context: Context, settings: ScreenDriverSettings = ScreenDriverSettings()): ScreenActions =
       shared ?: synchronized(this) {
         shared ?: ScreenActions(HostScreenDriver(ShizukuScreenHost(settings), settings)) {
-          screenGate(ScreenControl.on(context), ShizukuAccess.status(context, settings))
+          screenGate(ScreenControl.on(context), ShizukuAccess.status(context, settings), ScreenRuns.halted())
         }.also { shared = it }
       }
   }

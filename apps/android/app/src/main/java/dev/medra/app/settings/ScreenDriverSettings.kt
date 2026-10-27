@@ -39,4 +39,12 @@ data class ScreenDriverSettings(
   val shizukuPackage: String = "moe.shizuku.privileged.api",
   /** Where the person gets Shizuku when it is not installed. */
   val shizukuDownloadUrl: String = "https://shizuku.rikka.app/download/",
+  /** How long Parar refuses screen steps of the run it stopped when the run's end never reaches the phone, in milliseconds. */
+  val haltMillis: Long = 60_000,
+  /** How many steps of a run on the screen its block in the conversation shows before "Ver todo": the latest ones. */
+  val runStepsShown: Int = 4,
+  /** The width of a step's thumbnail in that block, in dp; its height follows the screen's shape. */
+  val thumbWidthDp: Int = 22,
+  /** The width of a thumbnail opened from the block, in dp. */
+  val shotOpenWidthDp: Int = 280,
 )

@@ -51,9 +51,13 @@ data class Waiting(val conversation: String, val agent: String, val id: String, 
 @Serializable
 data class Watched(val conversation: String, val agent: String, val after: Long)
 
-/** The question a run waits on after one more event of its log: a new one, none once it is answered or the run ended. */
+/**
+ * The question a run waits on after one more event of its log: a new one, none once it is answered or the run ended. A
+ * step on the screen is not a question: the phone answers it itself while Medra is behind the app it uses, and the run
+ * shows its own notification (phone/screen/ScreenRun.kt).
+ */
 internal fun waitingAfter(current: AssistantEvent.Ask?, event: AssistantEvent): AssistantEvent.Ask? = when (event) {
-  is AssistantEvent.Ask -> event
+  is AssistantEvent.Ask -> if ((event.card as? dev.medra.app.data.AskCard.Phone)?.action?.kind?.let { dev.medra.app.phone.screen.isScreenStep(it) } == true) current else event
   is AssistantEvent.Answered -> current?.takeUnless { it.id == event.id }
   is AssistantEvent.Done, is AssistantEvent.Failed, AssistantEvent.Stopped, is AssistantEvent.Message -> null
   else -> current

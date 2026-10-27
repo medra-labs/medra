@@ -14,6 +14,7 @@ import dev.medra.app.data.ChatFile
 import dev.medra.app.data.Held
 import dev.medra.app.data.Stale
 import dev.medra.app.data.holdOnRetry
+import dev.medra.app.phone.screen.SCREEN_STOPPED
 
 /** An app the agent made or changed in a turn, or logged an entry in ([logged]): the conversation shows it as a card that opens it. */
 data class ChatApp(val app: MedraApp, val changed: Boolean = false, val logged: Boolean = false)
@@ -73,7 +74,9 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
     turn.exchanges.any { it.id == event.id } -> turn.copy(exchanges = exchangesFromServer(turn.exchanges, event), status = null)
     else -> turn
   }
-  AssistantEvent.Stopped -> turn.settled()
+  // The person's Parar (or the stop button) ends a run on the screen too: its block says it was stopped.
+  AssistantEvent.Stopped -> turn.settled().let { if (it.screenStop == null && screenSteps(it).isNotEmpty()) it.copy(screenStop = AssistantEvent.ScreenStop(SCREEN_STOPPED)) else it }
+  is AssistantEvent.ScreenStop -> turn.copy(screenStop = event)
   // A message starts the next turn, and a decision on an offer finds its own turn: the log's business (ChatLog).
   // Files belong to the conversation, by the turn they came before (ChatLog.files).
   is AssistantEvent.Message, is AssistantEvent.OfferMade, is AssistantEvent.OfferDeclined, is AssistantEvent.Chose, is AssistantEvent.Edited, is AssistantEvent.Title, is AssistantEvent.Opened,

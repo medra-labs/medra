@@ -206,6 +206,12 @@ class QuestionWatchTest {
     assertEquals(ask, waitingAfter(ask, AssistantEvent.Answered("other", true)))
     assertNull(waitingAfter(ask, AssistantEvent.Answered("q", false)))
     assertNull(waitingAfter(ask, AssistantEvent.Stopped))
+    // A step on the screen is the phone's to answer, never a question for the person; an intent still is one.
+    val step = AssistantEvent.Ask("s", "Pulsar", "", card = dev.medra.app.data.AskCard.Phone(dev.medra.app.phone.PhoneAction("screen_tap", kotlinx.serialization.json.JsonObject(emptyMap()), "Pulsar")))
+    assertNull(waitingAfter(null, step))
+    assertEquals(ask, waitingAfter(ask, step))
+    val intent = step.copy(card = dev.medra.app.data.AskCard.Phone(dev.medra.app.phone.PhoneAction("alarm", kotlinx.serialization.json.JsonObject(emptyMap()), "Alarma")))
+    assertEquals(intent, waitingAfter(null, intent))
     val w = Waiting("c1", "Medra", "q", "t", "")
     assertEquals(listOf(w), notified(listOf(w), onScreen = null))
     assertEquals(listOf(w), notified(listOf(w), onScreen = "c2"))

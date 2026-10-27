@@ -132,10 +132,15 @@ class ScreenDriverTest {
   }
 
   @Test
-  fun theGateLetsAnAgentInOnlyWhenThePersonSaidYesAndShizukuIsReady() {
-    for (status in ShizukuStatus.entries) {
-      assertEquals(SCREEN_OFF, screenGate(false, status))
-      assertEquals(if (status == ShizukuStatus.Ready) null else status.wire, screenGate(true, status))
+  fun theGateLetsAnAgentInOnlyWhenThePersonSaidYesHasNotStoppedItAndShizukuIsReady() {
+    for (status in ShizukuStatus.entries) for (halted in listOf(false, true)) {
+      assertEquals(SCREEN_OFF, screenGate(false, status, halted))
+      val expected = when {
+        halted -> SCREEN_STOPPED
+        status == ShizukuStatus.Ready -> null
+        else -> status.wire
+      }
+      assertEquals("$status halted=$halted", expected, screenGate(true, status, halted))
     }
   }
 
