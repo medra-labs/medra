@@ -34,7 +34,7 @@ from medra.connectors_api import add_connector_routes
 from medra.home_assistant import Home, add_home_assistant_routes, the_connection
 from medra.home_assistant import _host as home_host
 from medra.net_api import add_network_routes
-from medra.harness.agents import AgentBook, AgentError, load_templates
+from medra.harness.agents import SCREEN_KEY, AgentBook, AgentError, load_templates
 from medra.harness.approvals import ALWAYS, NEVER, Approvals
 from medra.tools.phone_queue import ASKS, PhoneQueue, tell_away
 from medra.harness.delegation import TOOL as DELEGATE, delegation_tools, with_team
@@ -1301,6 +1301,10 @@ def create_app(
             if entry is None or meta is None or meta.runs is not ToolRuns.PHONE:
                 continue
             rows.append({"tool": name, "title": entry.title_in(None), "titles": entry.titles or {}, "permission": decide_call(agent, entry.tool).value, "chosen": name in chosen})
+        # Each app on the phone screen the person gave the agent (tools/screen.py), with their Siempre, Preguntar or Nunca.
+        for name, permission in chosen.items():
+            if name.startswith(SCREEN_KEY):
+                rows.append({"tool": name, "app": name[len(SCREEN_KEY) :], "title": name[len(SCREEN_KEY) :], "titles": {}, "permission": permission.value, "chosen": True})
         return rows
 
     @app.get("/agents/{agent_id}/tools", dependencies=[Depends(authorize)])
@@ -1318,6 +1322,8 @@ def create_app(
             raise refuse(error) from error
         entry = tools.get(request.tool)
         if request.permission is not None and entry is not None and decide_call(agent, entry.tool).value != request.permission:
+            raise HTTPException(500, "the choice was saved but the agent does not show it")
+        if request.tool.startswith(SCREEN_KEY) and next((g.permission.value for g in agent.grants if g.tool == request.tool), None) != request.permission:
             raise HTTPException(500, "the choice was saved but the agent does not show it")
         return {"id": agent_id, "tools": tool_rows(agent_id)}
 

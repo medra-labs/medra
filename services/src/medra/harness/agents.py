@@ -25,6 +25,8 @@ from medra.harness.manifest import AgentManifest, AgentState, AppAccess, Grant, 
 from medra.harness.skills import skills_of
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry, language_code
+from medra.tools.screen import KEY as SCREEN_KEY
+from medra.tools.screen import TOOLS as SCREEN_TOOLS
 
 TEMPLATES = Path(__file__).parents[3] / "agents"
 
@@ -36,6 +38,14 @@ class AgentError(Exception):
 def load_templates(folder: Path = TEMPLATES) -> dict[str, AgentManifest]:
     found = [AgentManifest.model_validate_json(f.read_text()) for f in sorted(folder.glob("*.json"))]
     return {a.id: a for a in found}
+
+
+def has_tool(agent: AgentManifest, tool: str) -> bool:
+    """Whether the person can keep a choice for [tool] on [agent]: a tool it has, or an app on the screen
+    (`screen:<package>`) for an agent that can use the screen."""
+    if tool.startswith(SCREEN_KEY):
+        return len(tool) > len(SCREEN_KEY) and any(t in agent.tools for t in SCREEN_TOOLS.values())
+    return tool in agent.tools
 
 
 def first_line(reply: str, max_chars: int) -> str:
@@ -168,7 +178,7 @@ class AgentBook:
         agent = self.get(agent_id)
         if agent is None:
             raise AgentError("that agent is not yours")
-        if tool not in agent.tools:
+        if not has_tool(agent, tool):
             raise AgentError("that agent does not have that tool")
         try:
             self.access.set_tool(agent_id, tool, permission)

@@ -446,7 +446,7 @@ async def run_turn(
                 else:
                     yield Event("status", label)
                 shown: list[dict] = []
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown, language)})
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": await run_tool(agent, entry, call, settings, allowed, shown, language, person_request(messages, settings.phone_control.request_messages))})
                 for card in shown:
                     if card.get("type") == "pictures":
                         pictures.append(card)
@@ -518,7 +518,13 @@ def runnable(call: ToolCall, available: dict[str, ToolEntry]) -> bool:
     return True
 
 
-async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None, language: str | None = None) -> str:
+def person_request(messages: list[Message], count: int) -> str:
+    """What the person asked, as their last [count] messages in words say it (a picture they sent is left out)."""
+    said = [m["content"] for m in messages if m.get("role") == "user" and isinstance(m.get("content"), str) and m["content"].strip()]
+    return "\n".join(said[-count:])
+
+
+async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall, settings: Settings, approved: bool = False, events: list[dict] | None = None, language: str | None = None, request: str = "") -> str:
     """What the model is told after it asked for a tool. A refusal or a failure is an answer too, never a crash.
 
     A tool may also want the person to see something (an offer): its result then carries an `event`, which goes into [events].
@@ -535,7 +541,7 @@ async def run_tool(agent: AgentManifest, entry: ToolEntry | None, call: ToolCall
         arguments = json.loads(call.arguments)
         jsonschema.validate(arguments, entry.tool.input_schema)
         scope = CURRENT.get()
-        calling = CALLING.set(Calling(agent, approved, language, scope.conversation if scope else None))
+        calling = CALLING.set(Calling(agent, approved, language, scope.conversation if scope else None, request))
         try:
             result = await entry.run(arguments)
         finally:

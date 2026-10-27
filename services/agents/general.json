@@ -51,7 +51,12 @@
     "phone_ocr",
     "phone_listen",
     "phone_speak",
-    "phone_translate"
+    "phone_translate",
+    "screen_read",
+    "screen_tap",
+    "screen_type",
+    "screen_swipe",
+    "screen_back"
   ],
   "autonomy": {
     "read": "allow",
