@@ -47,6 +47,16 @@ object SandboxDocument {
    */
   const val ORIGIN = "https://sandbox.medra.invalid/"
 
+  /** What a part counts as reacting to a tap: what takes input, and anything that says it handles a click. */
+  const val REACTS = "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[data-tap],[tabindex]"
+
+  /**
+   * A script that answers whether the part reacts to a tap at ([x], [y]) in CSS pixels: true when what is there, or
+   * something round it, is one of [REACTS]. A widget opens its app on a tap the part does not take.
+   */
+  fun reactsAt(x: Float, y: Float): String =
+    "(function(){var e=document.elementFromPoint($x,$y);return !!(e&&e.closest('${REACTS}'));})()"
+
   /**
    * The https hosts a part declares among its tools to reach from the page: "network:api.open-meteo.com" is
    * api.open-meteo.com. A host it only sends changes to ("network:<host>:write") is reached through the server, never

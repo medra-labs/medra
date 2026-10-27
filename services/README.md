@@ -968,7 +968,7 @@ An app is a small screen made from a template, with its data in its own store on
 - `params`, what the person names: each has a `label`, a `kind` (`text`, `number`, `choice` or `date`), a `default` and a `hint` that tells the model what goes in it. The first param is what the app is about, and it becomes the app's name, capitalised and without a leading article ("la lista de la compra" is "Lista de la compra"). A tracker has a plural `unit` and a singular `unit_one`; a param with `singular_of` is worked out from the plural when nobody named it ("vasos" gives "vaso").
 - `reads`, `keeps` and `unlocks`: the chips and lines an offer shows ("Its own data", "Stays here", "Your streak").
 - `entry`, the typed fields of the app's records (`date`, `number`, `text`, `check`, `time`), and the line those records had in a note before the store, such as `- {date}: {value}`. The line is used only to move an old note in and to write one back (see below).
-- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the records, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A widget's program says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log (`services/skills/app-maker/references/widgets.md`).
+- `screen` and `widget`, OpenUI Lang programs with placeholders: `{{param.x}}` for what the person named, `{{data.x}}` for the figures worked out from the records, `{{text.x}}` for the fixed words (English and Spanish, chosen by the app's `language`), `{{app.name}}` and `{{app.id}}`. Each placeholder is written as a literal, so a name with quotes in it cannot break the program. A title on screen is `{{app.name}}`, never a bare param. A template's widget says what it means and the phone lays it out with the widget template of the app's sector: the first Ring or Stat is the key figure, a Text the line under it, a Stat after it a second figure, Bars or Line the week, a Checklist the next items and a Button the quick log. A widget the app maker writes for an app is free, made of the same pieces and parts as a screen and started from a base template per size; Medra's home draws it live and other launchers get the sector snapshot (`services/skills/app-maker/references/widgets.md`). `GET /apps/{id}` says which with `widget_written`.
 - `variants`, other programs by name, picked by the view: a tracker with no goal uses `no_goal`, which shows the day's figure instead of an empty ring.
 - `locales`, the template's words outside the screen in another language: its name, the offer's chips, the labels of the question card and the form, and text defaults ("Agua" for "Water").
 - `view`, the name of the code in `src/medra/apps/views.py` that turns entries into figures (sums, streaks, days left). A live template's view is `weather` (`src/medra/apps/weather.py`) or `live`, and it has no `entry` or `inputs`.
@@ -1152,8 +1152,8 @@ read through an `AppBook` of its own, so nothing it tries reaches the person's d
 | `app_read` | The app (template, params, the placeholders it may use, its screen and widget), a part, the screen, the widget or its data |
 | `app_write`, `app_patch` | Writes a whole file or replaces one exact piece of it: the screen (with `{{part.<name>}}` for each free-form part), a part's HTML, the widget |
 | `app_params`, `app_tools` | Its params and widget switch; the `network:<host>` its parts reach |
-| `app_check` | The library's reader on the screen and the widget, the walls on each part, the declared tools, and an estimate of whether the widget's figures fit |
-| `app_look` | Renders the screen at `app_maker_width_dp` and each of `app_maker_widget_sizes`, light and dark, and reports what was measured; a model with `vision` also gets the pictures |
+| `app_check` | The library's reader on the screen and the widget, the walls on each part, the declared tools, whether the widget shows anything beyond a label, and an estimate of whether its figures fit |
+| `app_look` | Renders the screen at `app_maker_width_dp` and the widget, drawn with the same pieces and parts in a box of each of `app_maker_widget_sizes`, light and dark, and reports what was measured (a widget with text past its edge or cut, or showing nothing beyond a label, stops delivery); a model with `vision` also gets the pictures |
 | `app_try` | `app_data` calls on the copy (add, undo, params, reminder), then runs each part with the given taps and replays what it sent through the bridge |
 | `app_deliver` | Saves into the person's apps through `create`, `update`, `set_screen` and `set_widget`; refused unless the current version passed `app_check`, was looked at, and the look found nothing that stops it |
 
@@ -1258,7 +1258,7 @@ The checks, each through `maker/checks.py` (`split`), with a test over every che
 | A screen that scrolls sideways | `app_maker_sideways_check` | `block` |
 | An image slot with no picture | `app_pictures_check` | `block` |
 | A screen too close to the generic skeleton or another app | `app_generic_check` | `block` |
-| A widget with no key figure, or texts too long for its smallest size (estimate) | `app_maker_widget_fit_check` | `block` |
+| A widget that shows nothing beyond a label, a sentence in one of its figures (estimate), or text past its edge or cut at any size (render) | `app_maker_widget_fit_check` | `block` |
 
 `warn` points a fault out without stopping delivery, and `off` leaves it out of what the builder is told. The walls on a
 part, the library's reader and the declared tools always stop delivery: they keep the person safe, or the app would not
@@ -1273,7 +1273,8 @@ show.
 | `tap_start_ms`, `tap_gap_ms` | `300`, `250` |
 | `settle_ms` | `300` (fonts and pictures load, then every animation is brought to its end before the measure and the picture) |
 | `max_screens` | `4` |
-| `widget_char_share`, `widget_figure_px`, `widget_line_px`, `widget_padding_dp` | `0.56`, `20`, `12`, `32` |
+| `widget_char_share`, `widget_figure_px`, `widget_line_px`, `widget_padding_dp` | `0.56`, `20`, `12`, `32` (half of the padding is the phone's `WidgetSettings.livePaddingDp`) |
+| `widget_label_texts` | `1` (a widget with no picture and this many texts or fewer shows nothing beyond a label) |
 
 ## Live apps
 

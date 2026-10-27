@@ -80,6 +80,18 @@ object AppChanges {
   fun tell(change: AppChange) { flow.tryEmit(change) }
 }
 
+/** Where an app is drawn: its own page, or its widget on Medra's home. Each draws one of the app's programs. */
+enum class AppSurface { Page, Widget }
+
+/**
+ * The program [surface] draws of an app: the page its screen; the widget its widget program when one was written for
+ * the app (by the app maker). A template's own widget program has none here: its sector's snapshot template draws it.
+ */
+fun programOf(detail: MedraAppDetail, surface: AppSurface): String? = when (surface) {
+  AppSurface.Page -> detail.program
+  AppSurface.Widget -> detail.widgetProgram?.takeIf { detail.widgetWritten }
+}
+
 /** A line under the screen saying what came of the last thing done, kept until the next. */
 data class AppNotice(val text: String, val error: Boolean = false)
 
@@ -167,6 +179,8 @@ class AppViewModel(
   recovered: Flow<Unit> = Connection.shared().recovered,
   /** Where going back to a version is offered with Undo (ui/actions/Removals.kt). */
   private val removals: Removals = Removals.shared,
+  /** Which of the app's programs this draws: its page's screen, or its widget on Medra's home. */
+  val surface: AppSurface = AppSurface.Page,
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
@@ -260,12 +274,13 @@ class AppViewModel(
   private suspend fun show(detail: MedraAppDetail, fresh: Boolean) {
     val lib = env.library()
     val next = OpenUiSessions.open(lib, session, fresh = fresh, app = ::log) { /* An app's screen never talks to the model. */ }
-    next.push(detail.program)
+    next.push(programOf(detail, surface).orEmpty())
     next.end()
     session = next
     _state.update { it.copy(detail = detail, screen = OpenUiMapper.screen(next)) }
     // The reminder follows what the backend says, so changing it anywhere (the page, a part, an agent) reschedules it.
-    env.reminder(detail.app.id, detail.reminder.takeUnless { detail.app.paused })
+    // The page keeps it; a widget only draws.
+    if (surface == AppSurface.Page) env.reminder(detail.app.id, detail.reminder.takeUnless { detail.app.paused })
   }
 
   /** The app changed through a tool: its figures change in place, and the screen keeps its variables. */
@@ -460,5 +475,9 @@ class AppViewModel(
     /** The page of the app [id] on the phone, talking to the person's server. [task] is the page's own task. */
     fun create(context: Context, id: String, settings: AppsSettings, task: Int? = null): AppViewModel =
       AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext, task))
+
+    /** The widget of the app [id] on Medra's home: the same app, read and pressed as its page does, drawing its widget program. */
+    fun widget(context: Context, id: String, settings: AppsSettings): AppViewModel =
+      AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext), surface = AppSurface.Widget)
   }
 }

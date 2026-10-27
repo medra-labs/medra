@@ -47,7 +47,12 @@ import androidx.compose.ui.window.Dialog
 import dev.medra.app.R
 import dev.medra.app.ui.motion.pressTone
 import dev.medra.app.ui.render.lucide
+import dev.medra.app.settings.WidgetSettings
+import dev.medra.app.ui.apps.AppWidgetLive
 import dev.medra.app.widgets.MedraWidgetHost
+import dev.medra.app.widgets.MedraWidgets
+import dev.medra.app.widgets.WidgetData
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withTimeoutOrNull
@@ -110,9 +115,45 @@ internal fun Modifier.holdWatch(enabled: Boolean, claim: HoldClaim? = null, onHe
   }
 }
 
+/** How a widget on Medra's home is drawn: live from a Medra app's widget program, or by the system's host view. */
+sealed interface WidgetDrawing {
+  data class Live(val app: String) : WidgetDrawing
+
+  data object Hosted : WidgetDrawing
+}
+
+/**
+ * The one rule for every kind of widget on Medra's home: an app's widget of Medra ([provider] is [appProvider]) that
+ * knows its app (placed with it, or [mapped] when it was configured) is drawn live while [WidgetSettings.liveOnHome] is
+ * on; the Ask and day widgets, other apps' widgets and an app widget with no app yet are the system's host view.
+ */
+fun widgetDrawing(provider: String, app: String?, mapped: String?, appProvider: String, settings: WidgetSettings): WidgetDrawing {
+  val id = (app ?: mapped)?.takeIf { it.isNotBlank() }
+  return if (settings.liveOnHome && provider == appProvider && id != null) WidgetDrawing.Live(id) else WidgetDrawing.Hosted
+}
+
+/**
+ * A widget on Medra's home in the room it has ([width] by [height]): an app's widget drawn live from its program
+ * ([widgetDrawing]), anything else by the system's host view.
+ */
+@Composable
+internal fun HostedWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, settings: WidgetSettings, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val version by WidgetData.version.collectAsState()
+  val drawing = remember(widget, settings.liveOnHome, version) {
+    widgetDrawing(widget.provider, widget.app, WidgetData.appFor(context, widget.widgetId), MedraWidgets.app(context).flattenToString(), settings)
+  }
+  when (drawing) {
+    is WidgetDrawing.Live -> Box(modifier.fillMaxSize()) {
+      AppWidgetLive(drawing.app, widget.widgetId.toString(), settings) { SystemWidgetView(widget, width, height) }
+    }
+    WidgetDrawing.Hosted -> SystemWidgetView(widget, width, height, modifier)
+  }
+}
+
 /** A widget drawn by the system's host view, told the room it has ([width] by [height]) so it lays itself out for it. */
 @Composable
-internal fun HostedWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, modifier: Modifier = Modifier) {
+private fun SystemWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val view = remember(widget.widgetId) { MedraWidgetHost.createView(context, widget.widgetId) }
   if (view == null) {
@@ -133,7 +174,7 @@ internal fun HostedWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, mo
  * one shown follows the hour of the day. [onShown] keeps the one the person swiped to.
  */
 @Composable
-internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, onShown: (Int) -> Unit) {
+internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, settings: WidgetSettings, onShown: (Int) -> Unit) {
   val count = stack.widgets.size.coerceAtLeast(1)
   val start = stack.shown(hour)
   val state = rememberPagerState(initialPage = start) { count }
@@ -143,7 +184,7 @@ internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, 
   val colors = MaterialTheme.colorScheme
   Box(Modifier.fillMaxSize()) {
     VerticalPager(state, Modifier.fillMaxSize(), key = { stack.widgets.getOrNull(it)?.widgetId ?: it }) { i ->
-      stack.widgets.getOrNull(i)?.let { HostedWidgetView(it, width - 14.dp, height) }
+      stack.widgets.getOrNull(i)?.let { HostedWidgetView(it, width - 14.dp, height, settings) }
     }
     Column(Modifier.align(Alignment.CenterEnd).padding(end = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       repeat(count) { i ->

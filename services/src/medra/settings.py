@@ -493,7 +493,8 @@ class MakerMeasure(Strict):
     widget_char_share: float = Field(default=0.56, gt=0, le=2, description="A rough width of a character, as a share of its font size, for the widget estimate of app_check when nothing is rendered.")
     widget_figure_px: int = Field(default=20, ge=1, description="The smallest size a widget's key figure is drawn at, for that estimate.")
     widget_line_px: int = Field(default=12, ge=1, description="The size of a widget's other lines, for that estimate.")
-    widget_padding_dp: int = Field(default=32, ge=0, description="The room a widget's padding takes from its width, both sides, for that estimate.")
+    widget_padding_dp: int = Field(default=32, ge=0, description="The room a widget's padding takes from its width, both sides, for that estimate and for the render. Half of it is the phone's WidgetSettings.livePaddingDp; keep them the same.")
+    widget_label_texts: int = Field(default=1, ge=0, description="How many texts a widget may show with no picture and still count as empty: one is a label alone (the app's name), not a widget.")
 
 
 class MakerLimits(Strict):
@@ -4320,7 +4321,7 @@ class Settings(Strict):
     )
     app_maker_widget_fit_check: Rule = Field(
         default="block",
-        description="What app_check does when the widget has no key figure or its texts would not fit the smallest size by the estimate (app_maker_measure.widget_*): stops delivery, is pointed out, or is not checked. The render measures the widget exactly either way.",
+        description="What a widget that shows nothing beyond a label, or whose text does not fit, does: in app_check by its program and the estimate (app_maker_measure.widget_*), in app_look by what each size measures in light and dark (text past the widget's edge or cut, nothing shown). Stops delivery, is pointed out, or is not checked.",
     )
     app_maker_themes: list[Literal["light", "dark"]] = Field(
         default_factory=lambda: ["light", "dark"],

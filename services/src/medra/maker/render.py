@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from medra.apps.sandbox import hosts_of, web_hosts
-from medra.maker.pieces import CSS, screen_body, widget_body
+from medra.maker.pieces import CSS, screen_body
 from medra.settings import ROOT, MakerMeasure, Settings
 
 SANDBOX = ROOT / "packages" / "contract" / "sandbox"
@@ -150,6 +150,8 @@ HOST_JS = r"""
       var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
       var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
       if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") out.drawn++;
+      // A picture set as a box's background (a poster behind its words) is drawn too.
+      else if (/url\(/.test(cs.backgroundImage || "") && r.width >= 32 && r.height >= 32) out.drawn++;
       var hole = emptyPicture(el, cs, r);
       if (hole && out.empty_pictures.length < M.items) out.empty_pictures.push(label(el) + (el.getAttribute("alt") ? " (" + el.getAttribute("alt").slice(0, 30) + ")" : "") + " " + hole);
       var right = r.right;
@@ -258,7 +260,7 @@ HOST_JS = r"""
     }
     var s = document.getElementById("__REPORT__") || document.createElement("script");
     s.type = "application/json"; s.id = "__REPORT__";
-    s.textContent = JSON.stringify({ faults: faults, calls: calls, measure: window.__medraMeasure(), parts: kids, title: document.title, widget: window.__medraWidget || null, settled: settled });
+    s.textContent = JSON.stringify({ faults: faults, calls: calls, measure: window.__medraMeasure(), parts: kids, title: document.title, widget: window.__medraWidgetMeasure ? window.__medraWidgetMeasure(kids) : null, settled: settled });
     (document.body || document.documentElement).appendChild(s);
   }
   window.addEventListener("load", function () {
@@ -545,14 +547,23 @@ class Renderer:
         done = await asyncio.gather(*(one(theme) for theme in s.app_maker_themes))
         return [r for r, _ in done], (done[-1][1] if done else {})
 
-    async def widget(self, tree: dict[str, Any] | None, state: dict[str, Any], name: str, lang: str) -> list[Render]:
-        """The widget at every size of app_maker_widget_sizes, light and dark, laid out as the phone's templates do."""
-        items = widget_body(tree, state)
+    async def widget(self, tree: dict[str, Any] | None, state: dict[str, Any], name: str, lang: str, context: dict[str, Any] | None = None, tools: list[str] | None = None) -> list[Render]:
+        """The widget at every size of app_maker_widget_sizes, light and dark, drawn as Medra's home draws it: the same
+        pieces and parts as a screen, in a box of that size, a full part edge to edge. The measure says what reaches past
+        the box or is cut, and whether it shows anything beyond a label (widget_measure)."""
+        s = self.settings
+        wait = s.app_maker_render_wait_ms
         jobs = []
-        for size, (w, h) in self.settings.app_maker_widget_sizes.items():
-            for theme in self.settings.app_maker_themes:
-                document = page(widget_html(items, size, w, h), theme, f"{name} {size}", {"lang": lang, "theme": theme}, self.settings.app_maker_render_wait_ms, self.settings.app_maker_measure, self.css)
-                jobs.append(self.shot(f"widget-{size}", theme, document, w + 24, h + 24, False))
+        for size, (w, h) in s.app_maker_widget_sizes.items():
+            for theme in s.app_maker_themes:
+                ctx = {**(context or {}), "lang": lang, "theme": theme}
+
+                def build(w: int = w, h: int = h, theme: str = theme, ctx: dict[str, Any] = ctx, size: str = size) -> str:
+                    body, _, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools or [], wait), self.found)
+                    inner = self.part_frame(full, ctx, theme, tools or [], wait, h) if full is not None else body
+                    return page(widget_box(inner, w, h, full is not None, s.app_maker_measure), theme, f"{name} {size}", ctx, wait, s.app_maker_measure, self.css)
+
+                jobs.append(self.shot(f"widget-{size}", theme, build, w + 2 * WIDGET_MARGIN_DP, h + 2 * WIDGET_MARGIN_DP, False))
         # Every size and theme side by side, in the order they are listed.
         return list(await asyncio.gather(*jobs))
 
@@ -570,74 +581,60 @@ class Renderer:
             return {"faults": [f"the browser failed: {type(error).__name__}"]}
 
 
+# The room round a widget in its picture, in dp, so its rounded corners show.
+WIDGET_MARGIN_DP = 12
+
 WIDGET_CSS = """
-.w { box-sizing: border-box; margin: 12px; border-radius: 22px; background: var(--surface); padding: 16px; overflow: hidden;
-  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.w .fit { white-space: nowrap; max-width: 100%; overflow: hidden; } .w .wrap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.w .lab { color: var(--muted); } .w .fig { font-weight: 600; letter-spacing: -0.02em; } .w .ln { color: var(--fg2); }
-.w .wk { display: flex; align-items: flex-end; gap: 4px; height: 56px; width: 100%; flex: none; } .w .wk b { flex: 1; background: var(--data); border-radius: 4px; min-height: 3px; }
-.w svg { flex: none; }
+.wbox { box-sizing: border-box; margin: 12px; border-radius: 24px; background: var(--surface); overflow: hidden; position: relative;
+  transform: translateZ(0); display: flex; flex-direction: column; }
+.wbox > .wpad { box-sizing: border-box; padding: var(--wpad); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.wbox > iframe { flex: none; }
 """
 
+# Measures the widget once the page is at rest (the host's report calls it, with what each part measured): every text
+# that reaches past the widget's box or is cut, and how much it shows. Text and pictures inside a part are counted by the
+# part's own measure; the part's frame itself is not a picture.
 WIDGET_JS = r"""
-window.addEventListener("load", function () {
-  var sizes = [28, 20, 16, 14, 12], box = document.querySelector(".w"), out = { cut: [], left_out: [] };
-  document.querySelectorAll(".w [data-max]").forEach(function (el) {
-    var max = Number(el.dataset.max), ok = false;
-    for (var i = 0; i < sizes.length; i++) {
-      if (sizes[i] > max) continue;
-      el.style.fontSize = sizes[i] + "px";
-      if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) { ok = true; break; }
+window.__medraWidgetMeasure = function (kids) {
+  var box = document.querySelector(".wbox"), b = box.getBoundingClientRect(), out = { cut: [], texts: 0, drawn: 0, empty: false };
+  var LIMIT = __ITEMS__, LABEL = __LABEL__;
+  function name(el) { var t = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40); return el.tagName.toLowerCase() + (t ? ' "' + t + '"' : ""); }
+  var all = box.querySelectorAll("*");
+  for (var i = 0; i < all.length; i++) {
+    var el = all[i], tag = el.tagName;
+    if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME") continue;
+    var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
+    if (tag === "IMG" || tag === "CANVAS" || tag === "svg" || tag === "SVG") out.drawn++;
+    else if (/url\(/.test(cs.backgroundImage || "") && r.width >= 32 && r.height >= 32) out.drawn++;
+    var own = false;
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) own = true;
+    if (!own) continue;
+    out.texts++;
+    var range = document.createRange(), past = false;
+    for (var m = el.firstChild; m; m = m.nextSibling) {
+      if (m.nodeType !== 3 || !m.textContent.trim()) continue;
+      range.selectNodeContents(m);
+      var t = range.getBoundingClientRect();
+      if (t.bottom > b.bottom + 1 || t.right > b.right + 1 || t.top < b.top - 1 || t.left < b.left - 1) past = true;
     }
-    if (!ok) out.cut.push((el.dataset.role || "text") + ' "' + el.textContent.trim().slice(0, 40) + '"');
-  });
-  var items = Array.prototype.slice.call(box.children).sort(function (a, b) { return Number(b.dataset.rank) - Number(a.dataset.rank); });
-  for (var i = 0; i < items.length && box.scrollHeight > box.clientHeight + 1; i++) {
-    if (Number(items[i].dataset.rank) === 0) break;
-    items[i].style.display = "none";
-    out.left_out.push(items[i].dataset.role + (items[i].textContent.trim() ? ' "' + items[i].textContent.trim().slice(0, 30) + '"' : ""));
+    var clips = (cs.overflowX === "hidden" || cs.overflowX === "clip" || cs.textOverflow === "ellipsis") && el.scrollWidth > el.clientWidth + 1;
+    if ((past || clips) && out.cut.length < LIMIT) out.cut.push(name(el) + (past ? " reaches past the widget's edge" : " is cut"));
   }
-  if (box.scrollHeight > box.clientHeight + 1) out.cut.push("the key figure does not fit the widget's height");
-  window.__medraWidget = out;
-});
+  (kids || []).forEach(function (k) { var m = k.measure || {}; out.texts += m.texts || 0; out.drawn += m.drawn || 0; });
+  out.empty = out.drawn === 0 && out.texts <= LABEL;
+  return out;
+};
 """
 
 
-def widget_html(items: list[dict[str, Any]], size: str, width: int, height: int) -> str:
-    """One widget size, left-aligned, every text at the largest of Medra's sizes at which it fits, the least important
-    things left out whole when there is no room (references/widgets.md). An approximation of the phone's planWidget."""
-    esc = lambda v: html.escape("" if v is None else str(v))  # noqa: E731
-    small = size == "small"
-    parts = []
-    for item in items:
-        p, role, rank = item["props"], item["role"], item["rank"]
-        if role == "key":
-            if item["piece"] == "Ring":
-                share = max(0.0, min(1.0, float(p.get("value") or 0)))
-                ring = f'<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="var(--raised)" stroke-width="6"/><circle cx="22" cy="22" r="18" fill="none" stroke="var(--data)" stroke-width="6" stroke-dasharray="{113 * share:.0f} 113" transform="rotate(-90 22 22)"/></svg>'
-                parts.append(f'<div data-role="key" data-rank="0" style="display:flex;flex-direction:column;gap:2px;max-width:100%">{ring}<div class="fit fig" data-role="figure" data-max="28">{esc(p.get("label"))}</div><div class="fit lab" data-role="label" data-max="14">{esc(p.get("sub"))}</div></div>')
-            else:
-                value = p.get("value") if item["piece"] != "Progress" else f'{round(float(p.get("value") or 0) * 100)} %'
-                parts.append(f'<div data-role="key" data-rank="0" style="max-width:100%"><div class="fit lab" data-role="label" data-max="14">{esc(p.get("label"))}</div><div class="fit fig" data-role="figure" data-max="28">{esc(value)}</div></div>')
-        elif role == "line":
-            parts.append(f'<div class="fit wrap ln" data-role="line" data-rank="{rank}" data-max="14">{esc(p.get("text"))}</div>')
-        elif role == "second" and not small:
-            parts.append(f'<div class="fit ln" data-role="second figure" data-rank="{rank}" data-max="14">{esc(p.get("label"))} · {esc(p.get("value"))}</div>')
-        elif role == "week" and size == "large" or (role == "week" and size == "medium" and not any(i["role"] == "second" for i in items)):
-            values = [float(v or 0) for v in p.get("values") or []]
-            top = max([*values, float(p.get("goal") or 0), 1.0])
-            bars = "".join(f'<b style="height:{v / top * 100:.0f}%"></b>' for v in values)
-            parts.append(f'<div class="wk" data-role="week" data-rank="{rank}">{bars}</div>')
-        elif role == "items" and not small:
-            rows = "".join(f'<div class="fit" data-role="item" data-max="14">{esc(i.get("text") if isinstance(i, dict) else i)}</div>' for i in (p.get("items") or []) if not (isinstance(i, dict) and i.get("done")))
-            parts.append(f'<div data-role="items" data-rank="{rank}" style="max-width:100%">{rows}</div>')
-        elif role == "button" and not small:
-            parts.append(f'<button class="m-button" data-role="button" data-rank="{rank}" style="padding:8px 14px">{esc(p.get("label"))}</button>')
-        elif role == "icon":
-            parts.append(f'<div data-role="icon" data-rank="{rank}" style="width:32px;height:32px;border-radius:10px;background:var(--raised)"></div>')
-    if not items:
-        parts.append('<div class="ln" data-role="empty" data-rank="0">(no key figure)</div>')
-    return f'<style>{WIDGET_CSS}</style><div class="w" style="width:{width}px;height:{height}px">{"".join(parts)}</div><script>{WIDGET_JS}</script>'
+def widget_box(inner: str, width: int, height: int, full: bool, measure: MakerMeasure | None = None) -> str:
+    """One widget size as Medra's home draws it: a rounded box of [width] by [height] dp on the surface, its pieces inside
+    the home's padding, or a full part edge to edge ([full]). What does not fit is hidden by the box, and measured."""
+    m = measure or MakerMeasure()
+    script = WIDGET_JS.replace("__ITEMS__", str(m.items_listed)).replace("__LABEL__", str(m.widget_label_texts))
+    content = inner if full else f'<div class="wpad">{inner}</div>'
+    return f'<style>{WIDGET_CSS}</style><div class="wbox" style="width:{width}px;height:{height}px;--wpad:{m.widget_padding_dp // 2}px">{content}</div><script>{script}</script>'
 
 
 def data_url(path: Path) -> str:

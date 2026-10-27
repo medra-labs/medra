@@ -1,0 +1,47 @@
+<!-- Base widget, medium (4 by 2): a picture and words. The picture on the left, a title and a line beside it. Change anything. -->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 12px; display: flex; gap: 14px; align-items: stretch; }
+  .pic { flex: none; width: 40%; border-radius: 16px; background: var(--raised) center / cover no-repeat; }
+  .words { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 4px 4px 4px 0; }
+  .title { font-size: var(--t20); font-weight: 600; line-height: 1.2; color: var(--fg); overflow-wrap: anywhere; }
+  .line { font-size: var(--t14); line-height: 1.35; color: var(--fg2); }
+  /* Narrow (a small widget): the picture takes the top and the title sits under it; the line goes, whole. */
+  @media (max-width: 260px) {
+    .w { flex-direction: column; gap: 8px; }
+    .pic { width: 100%; flex: 1; }
+    .words { flex: none; padding: 0 4px 4px; }
+    .title { font-size: var(--t16); }
+    .line { display: none; }
+  }
+  /* Tall (a large widget): the picture on top, the words under it. */
+  @media (min-height: 300px) and (min-width: 261px) {
+    .w { flex-direction: column; }
+    .pic { width: 100%; flex: 1; }
+    .words { flex: none; }
+  }
+</style>
+<div class="w">
+  <div class="pic" id="pic" role="img"></div>
+  <div class="words">
+    <div class="title" id="title"></div>
+    <div class="line" id="line"></div>
+  </div>
+</div>
+<script>
+  // What the widget shows, from the app's context: what the picture is of (found by what it shows), a title and a line.
+  function show(c) {
+    var name = (c.app && c.app.name) || "";
+    return { find: name, title: name, line: "" };
+  }
+  function draw(c) {
+    var v = show(c);
+    var pic = document.getElementById("pic");
+    pic.setAttribute("aria-label", v.title);
+    if (v.find && pic.getAttribute("data-find") !== v.find) pic.setAttribute("data-find", v.find);
+    document.getElementById("title").textContent = v.title;
+    document.getElementById("line").textContent = v.line;
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

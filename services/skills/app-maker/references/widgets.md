@@ -1,53 +1,57 @@
 # Widgets
 
-An app's widget is a small screen of the same app, for the phone's home screen and for Medra's own home. Both draw it
-with the same templates, so it looks the same in both places.
+An app's widget is a small screen of the same app. On Medra's home it is drawn live, by the same engine as the app's
+screen, so it can hold anything a screen holds: catalogue pieces, free-form parts, pictures, type of its own and taps.
+Write it as freely as a screen; the only limits are its size and that it has to show something.
 
 ## What you write
 
-A widget is an OpenUI program like the app's screen, `root = Reply([...])`, with a few pieces. The phone does not
-draw them as pieces: it reads what each one means and lays them out in the widget template of the app's sector, at the
-size the person chose. So write meaning, not layout:
+A widget is an OpenUI program like the screen, `root = Reply([...])`, written with app_write `target: "widget"`. It
+uses the same pieces and the same parts: `{{part.<name>}}` in the widget stands for the part of that name, written with
+app_write `target: "part"` like a screen's part. A widget that is one `full` Sandbox fills the widget edge to edge; any
+other widget sits inside the home's padding, its pieces stacked as on a screen.
 
-| Piece | What the widget takes from it |
-| --- | --- |
-| The first `Ring`, `Stat`, `Metric` or `Progress` | The key figure. A Ring gives a share from 0 to 1 (the glass's level, the habit's ring, the time gone), its `label` is the figure ("1.250 ml") and its `sub` says what it is ("de 2.000 ml"). A Stat gives `value` as the figure, `label` as what it is and `note` beneath. |
-| A `Text` | The one line under the figure: "Faltan 750 ml", "Última: Press banca 60 kg × 8, hoy". |
-| A `Stat` after the key | A second figure, as "label · value": "Racha · 4 días". |
-| `Bars` or `Line` | The week: bars against the goal, a sparkline, or tiles coloured by `scores` (a mood's week). |
-| `Checklist` | The next items that are not done. |
-| A `Button` with an entry | One tap that logs (a cup of water, +1 to a habit), in the sizes that have room. |
-| `Hero` | The icon of the figure (the weather's sky). |
+A tap on the widget that lands on nothing it reacts to (no button, link or field) opens the app. A button logs, a part
+calls `medra.add` and the figures change in place, as in the app.
 
-Keep every text short and in the person's language. A label says what the figure is in two or three words.
+## Start from a base template
 
-## The templates, by sector
+Three starting points, one per size, in `references/widgets/`. Read the one that fits, copy it into a part, change
+anything (the look, the layout, what it shows) and give the widget this program:
 
-A smaller size keeps the main action before any second figure: a medium widget that has room for one more thing keeps the button, not the week.
+```
+root = Reply([widget])
+widget = Sandbox({{part.widget}}, {{app.name}}, null, "full")
+```
 
-Each sector has its own layout in three sizes: small (2 by 2 cells), medium (4 by 2) and large (4 by 4, and any widget as tall, so a narrow tall one shows its week too). The
-template is picked from the app's template id; anything else, such as a live app, gets the plain one (a figure, its
-label and the lines under it).
+| Template | Made for | What it is |
+| --- | --- | --- |
+| `references/widgets/small.html` | small, 2 by 2 cells | The figure: the app's name, one figure large, one line under it. For a tracker, a habit, a countdown. |
+| `references/widgets/medium.html` | medium, 4 by 2 | A picture and words: the picture on the left, a title and a line beside it. For a guide, a book, a place. |
+| `references/widgets/large.html` | large, 4 by 4 | A poster: a picture edge to edge, words on a shade at its foot. For a character and a quote, a photo of the day. |
 
-| Sector | Small | Medium | Large |
-| --- | --- | --- | --- |
-| Water (`hydration`) | A glass at today's level, the amount, what is left | Adds the streak and the +cup button | Adds the week's bars with the goal |
-| Habit (`counter`) | The ring, today's state, the streak | Adds the week as tiles and +1 | Bigger ring, the week and +1 |
-| Meditation | Minutes this week, today | Adds the streak and the week's bars | Taller bars |
-| Mood | Today's face and its word | Adds the week as tiles in each day's colour | Bigger face, the week, the streak |
-| Workout | The week's volume, days trained | Adds the last session and the week's bars | Taller bars |
-| Tracker | The figure and what it is | Adds a sparkline of the week | Taller sparkline |
-| Countdown | The days left, large, the date and a bar of the time gone | Adds the weeks and days in words | The same |
-| Checklist | How many are left, the next item | The next items | More of them |
-| Weather | The sky, the temperature, the place | Adds the chance of rain and the range | The same, larger |
+Each one reads the app's context in its `show(c)` function: write what the app shows there. A picture is found by
+what it shows (`data-find`, as in a screen's part).
 
-## The rules every template keeps
+## Every size
 
-- Everything starts at the left edge, like a standard widget. Nothing is centred.
-- Nothing is clipped at any edge, and a text is never cut with "…": it takes the largest of Medra's sizes (28, 20, 16,
-  14, 12) at which it fits, wraps to a second line where the template allows, and a shorter form takes its place
-  ("14:05" for "Actualizado a las 14:05") before anything is cut. What still does not fit is left out whole, least
-  important first. A number stays on the line of its unit ("2000 ml", "4 días"), and a figure never loses its unit.
-- The padding matches the system's widget corner, so the content sits evenly inside the rounded shape.
-- Light and dark, from Medra's tones. Colour only where it means something: one data hue for an amount, the
-  better-or-worse scale against a goal or for a mood. Never violet: no agent is at work in a widget.
+The person can put the widget at any size and resize it on the home, so one widget has to read well at all of them:
+small (170 by 170 dp), medium (350 by 170) and large (350 by 350), in light and dark. Lay it out with media queries on
+the part's own width and height, as the templates do: a narrow widget drops its line and keeps its figure, a short one
+keeps the name of what the picture shows and drops the quote.
+
+- Nothing is cut and nothing reaches past the widget's edge. A text never ends in "…": a smaller size takes it, a
+  shorter form takes its place, or it is left out whole at the sizes where it does not fit.
+- It shows something beyond a label: a figure, words or a picture. The app's name alone is not a widget.
+- A figure (a `Stat`'s or `Metric`'s value, a `Ring`'s label) is a number with its unit ("2000 ml", "4 días"). Words go
+  in a `Text` or a part, never in a figure: a quote in a Stat draws nothing.
+- Keep every text in the person's language. Colour only where it means something, from Medra's tones; never violet.
+
+`app_check` refuses a widget that shows nothing or puts a sentence in a figure, and `app_look` draws it at every size,
+in light and dark, and refuses one whose text reaches past its edge or is cut, or that shows nothing beyond a label.
+
+## On other launchers
+
+The phone's own launcher cannot run a program, so there the widget is a snapshot: the first `Ring`, `Stat`, `Metric` or
+`Progress` is its figure, a `Text` the line under it, a `Button` that logs its button. A widget without them shows the
+app's summary line there. Medra's own home is where the widget is drawn as written.

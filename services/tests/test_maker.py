@@ -43,8 +43,8 @@ class StubRenderer:
         self.screens += 1
         return [Render("screen", t, None, {"measure": {"width": 360, "height": 700}}) for t in ("light", "dark")], {"full_screen_part": False, "approximated": ["Stat"], "boxed": [], "parts": 0}
 
-    async def widget(self, tree, state, name, lang):
-        return [Render(f"widget-{s}", "light", None, {"widget": {"cut": [], "left_out": []}}) for s in ("small", "medium", "large")]
+    async def widget(self, tree, state, name, lang, context=None, tools=None):
+        return [Render(f"widget-{s}", "light", None, {"widget": {"cut": [], "empty": False}}) for s in ("small", "medium", "large")]
 
     async def run_part(self, props, context, tools, taps):
         return {"faults": [], "calls": [{"op": "hello", "args": {}}, {"op": "tool", "args": {"name": "app_data", "args": {"action": "add", "values": {"value": 250}}}}]}
@@ -99,6 +99,18 @@ KINDS = [
         ("hydration", {"what": "Agua"}),
         [call("app_write", target="widget", content='root = Reply([s, t])\ns = Stat("Hoy", "1,2 l")\nt = Text("Faltan 800 ml")'), call("app_check"), call("app_look"), call("app_deliver")],
         lambda app: app["widget"] and app["widget_program"].startswith("root = Reply([s, t])"),
+    ),
+    (
+        "a free widget from a base template, its part written as a file",
+        ("tracker", {"what": "Naruto"}),
+        [
+            call("app_write", target="part", name="widget", content=(Path(__file__).parents[1] / "skills/app-maker/references/widgets/large.html").read_text()),
+            call("app_write", target="widget", content="root = Reply([widget])\nwidget = Sandbox({{part.widget}}, {{app.name}}, null, \"full\")"),
+            call("app_check"),
+            call("app_look"),
+            call("app_deliver"),
+        ],
+        lambda app: app["widget_written"] and "Sandbox(" in app["widget_program"] and "data-find" in app["widget_program"] and '"Naruto"' in app["widget_program"],
     ),
 ]
 

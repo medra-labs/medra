@@ -81,8 +81,10 @@ def said(render: Render, rules: dict[str, Rule] | None = None, words: dict[str, 
         if pm and not pm.get("texts") and not pm.get("drawn"):
             out.append(say(words, "said_nothing", title=title))
     widget = r.get("widget") or {}
-    out += [say(words, "said_widget_cut", what=c) for c in widget.get("cut") or []]
-    out += [say(words, "said_left_out", what=c) for c in widget.get("left_out") or []]
+    if on("widget_fit"):
+        out += [say(words, "said_widget_cut", what=c) for c in widget.get("cut") or []]
+        if widget.get("empty"):
+            out.append(say(words, "said_widget_empty"))
     return out
 
 
@@ -105,6 +107,11 @@ def measured(renders: list[Render], picture_theme: str = "light", words: dict[st
         r, m = render.report, render.report.get("measure") or {}
         if m.get("overflowX"):
             out.append(("sideways", say(words, "fault_sideways", name=render.name, theme=render.theme, width=m.get("width"))))
+        # A widget at one size: text past its edge or cut, and a widget that shows nothing beyond a label.
+        widget = r.get("widget") or {}
+        out += [("widget_fit", say(words, "fault_widget_cut", name=render.name, theme=render.theme, what=c)) for c in widget.get("cut") or []]
+        if widget.get("empty"):
+            out.append(("widget_fit", say(words, "fault_widget_empty", name=render.name, theme=render.theme)))
         for part in r.get("parts") or []:
             title = part.get("title") or say(words, "part")
             pm = part.get("measure") or {}
@@ -210,15 +217,16 @@ def maker_tools(ws: Workspace, renderer: Renderer, settings: Settings, vision: b
         renderer.folder = folder
         verdict = ws.reader(shown["program"]) or {}
         context = ws.context(shown, verdict.get("state") or {})
-        finds = finds_in(verdict.get("tree"))
-        found = await pictures.many([f["find"] for f in finds]) if finds and pictures is not None else {}
+        # The widget is drawn with the same pieces as the screen, so the pictures its pieces find are looked for too.
+        widget = (ws.reader(shown["widget_program"]) or {}) if shown.get("widget_program") else None
+        finds = finds_in(verdict.get("tree")) + (finds_in(widget.get("tree")) if widget else [])
+        found = await pictures.many(list(dict.fromkeys(f["find"] for f in finds))) if finds and pictures is not None else {}
         renderer.found = found
         missing = find_faults(finds, found, texts) if pictures is not None else []
         # The screen and the widget are drawn at the same time (the renderer caps how many browsers run).
         drawing = [renderer.screen(verdict.get("tree"), verdict.get("state") or {}, context, ws.tools, shown["name"])]
-        if shown.get("widget_program"):
-            widget = ws.reader(shown["widget_program"]) or {}
-            drawing.append(renderer.widget(widget.get("tree"), widget.get("state") or {}, shown["name"], shown.get("lang") or "en"))
+        if widget is not None:
+            drawing.append(renderer.widget(widget.get("tree"), widget.get("state") or {}, shown["name"], shown.get("lang") or "en", context, ws.tools))
         drawn = await asyncio.gather(*drawing)
         renders, about = drawn[0]
         for more in drawn[1:]:

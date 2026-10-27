@@ -141,7 +141,17 @@ private class Question(val tool: String, val title: String, val asks: String? = 
  * asked here, under the part, and the answer is kept with the app.
  */
 @Composable
-fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
+fun PieceSandbox(
+  p: Piece.Sandbox,
+  fill: Boolean = false,
+  /**
+   * Whether the part keeps the drags that start on it. A part that is the whole app does; a widget on the home does not,
+   * so a swipe on it still turns the page or pulls the drawer.
+   */
+  ownsGestures: Boolean = fill || p.layout == SandboxLayout.Full,
+  /** Called for a tap that lands on nothing the part reacts to (no button, link, field or handler): a widget opens its app. */
+  onPlainTap: (() -> Unit)? = null,
+) {
   val look = LocalSandboxLook.current
   val hoisted = LocalHoistsBackground.current
   val host = LocalSandboxHost.current
@@ -209,10 +219,25 @@ fun PieceSandbox(p: Piece.Sandbox, fill: Boolean = false) {
   // A part that takes the screen owns the gestures that start on it, as a full-screen app does: without this the page
   // around it took every vertical drag, and a part that scrolls inside itself (a feed of cards) could never move.
   // Smaller parts leave the page's scroll alone, so a part that does not scroll never traps the page.
-  val ownsGestures = fill || p.layout == SandboxLayout.Full
+  val plainTap = rememberUpdatedState(onPlainTap)
   DisposableEffect(webView, ownsGestures) {
+    val slop = android.view.ViewConfiguration.get(webView.context).scaledTouchSlop
+    var downX = 0f
+    var downY = 0f
+    var downAt = 0L
     webView.setOnTouchListener { v, e ->
       if (ownsGestures && e.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
+      when (e.actionMasked) {
+        android.view.MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; downAt = e.eventTime }
+        android.view.MotionEvent.ACTION_UP -> {
+          val tap = plainTap.value
+          val still = kotlin.math.abs(e.x - downX) < slop && kotlin.math.abs(e.y - downY) < slop
+          if (tap != null && still && e.eventTime - downAt < android.view.ViewConfiguration.getLongPressTimeout()) {
+            val d = v.resources.displayMetrics.density
+            webView.evaluateJavascript(SandboxDocument.reactsAt(e.x / d, e.y / d)) { result -> if (result == "false") tap() }
+          }
+        }
+      }
       false
     }
     onDispose { webView.setOnTouchListener(null) }
