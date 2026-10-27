@@ -66,8 +66,13 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
       val expandable = done.size > 1 || done.any { it.state == StepState.Error || it.children.isNotEmpty() }
       // One step that failed says so on its own line, so the failure shows before the line is opened.
       val only = done.singleOrNull()
+      // One step that holds others (an app made) is the line itself, and opens straight to what it holds: its own line
+      // inside would say the same words again.
+      val inner = only?.takeIf { it.children.isNotEmpty() && it.helper == null }
+      val listed = inner?.children ?: done
       val label = if (only == null) pluralStringResource(R.plurals.steps_taken, done.size, done.size)
       else if (only.state == StepState.Error) "${only.label} · ${stringResource(failedWords(only.why))}"
+      else if (inner != null) "${only.label} · ${pluralStringResource(R.plurals.steps_nested, inner.children.size, inner.children.size)}"
       else only.label
       val turn by animateFloatAsState(if (open && expandable) 90f else 0f, motion.tweenOrSnap(LocalContainerMotion.current.disclosureOpenMillis, 0, EaseEmphasized), label = "chevron")
       Row(
@@ -82,10 +87,10 @@ fun StepsCompartment(steps: List<ChatStep>, modifier: Modifier = Modifier) {
         // What was done sits on glass, so the aurora behind it comes through; each step is a node on one line, and a step
         // that is added or goes finds its place the way the list's items do.
         Column(Modifier.padding(bottom = 4.dp).glass(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
-          AnimatedList(done.indices.toList(), key = { it }) { i ->
-            val step = done.getOrNull(i)
+          AnimatedList(listed.indices.toList(), key = { it }) { i ->
+            val step = listed.getOrNull(i)
             if (step != null) {
-              TimelineItem(last = i == done.lastIndex) {
+              TimelineItem(last = i == listed.lastIndex) {
                 if (step.children.isEmpty()) StepLine(step) else NestedSteps(step)
               }
             }

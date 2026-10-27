@@ -542,7 +542,7 @@ internal fun SearchesCard(searches: List<ChatCard.Search>, modifier: Modifier = 
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       IconTile("search")
-      TwoLines(pluralStringResource(R.plurals.search_cards_title, searches.size, searches.size), stringResource(R.string.search_card_line, count), Modifier.weight(1f))
+      TwoLines(pluralStringResource(R.plurals.search_cards_title, searches.size, searches.size), count, Modifier.weight(1f))
       lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp).rotate(turn), tint = colors.outline) }
     }
     Disclosure(open) {
