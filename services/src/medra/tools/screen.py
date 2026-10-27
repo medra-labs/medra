@@ -77,6 +77,7 @@ class Why(StrEnum):
     NOT_GIVEN = "not_given"  # the agent does not have the tool, or the person said Nunca to the tool
     NO_SCREEN = "no_screen"  # a step other than a read with no screen read yet
     EXCLUDED = "excluded"  # an app no agent drives
+    OWN = "own"  # Medra itself is in front: nothing is done in it, and the run goes on once an app is opened
     NOT_GRANTED = "not_granted"  # the agent was not given this app
     NEVER = "never"  # the person said Nunca to this agent in this app
 
@@ -114,6 +115,10 @@ def may_drive(settings: Settings, agent: Any, package: str | None, action: Actio
         return Verdict(Permission.DENY, Why.NOT_GIVEN)
     if not package:
         return Verdict(Permission.ALLOW, Why.FIRST_READ) if action is Action.READ else Verdict(Permission.DENY, Why.NO_SCREEN)
+    if is_own(settings, package):
+        # Medra's own screen (the conversation the run started from) is where a run begins, not an app to use: a read
+        # there is fine and tells the agent to open the app; nothing else is done in it.
+        return Verdict(Permission.ALLOW if action is Action.READ else Permission.DENY, Why.OWN)
     if package in p.excluded_packages:
         return Verdict(Permission.DENY, Why.EXCLUDED)
     given = granted(agent, key(package))
@@ -126,6 +131,11 @@ def may_drive(settings: Settings, agent: Any, package: str | None, action: Actio
     if commits and p.confirm_commits == "ask":
         return Verdict(Permission.ASK, Why.COMMIT)
     return Verdict(given, Why.ALLOWED if given is Permission.ALLOW else Why.ASK)
+
+
+def is_own(settings: Settings, package: str) -> bool:
+    """Whether [package] is Medra itself on the phone: one of `phone_control.own_packages`, or a copy of it (`.q`)."""
+    return any(package == own or package.startswith(own + ".") for own in settings.phone_control.own_packages)
 
 
 def origin_now() -> Origin:
@@ -478,6 +488,10 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
             if fresh is None:
                 return t["failed"].format(action=step, why=str(answer.get("why") or "no screen came back")[:200])
             allowed = may_drive(settings, agent, fresh.package, Action.READ, origin_now())
+            if allowed.why is Why.OWN:
+                # Medra is in front: the run goes on, but there is nothing to act on until the app is opened.
+                drive.screen = None
+                return t["own"]
             if allowed.permission is Permission.DENY:
                 # The run stops at an app the agent may not use; the model is told which app, never what it shows.
                 drive.screen = None

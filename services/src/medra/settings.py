@@ -2302,6 +2302,10 @@ class PhoneControl(Strict):
     max_steps: int = Field(default=40, ge=1, description="How many steps (reads included) one run may take on the phone screen. Past it the run stops and says so.")
     shot_every_step: bool = Field(default=False, description="Whether the phone also takes a small picture of the screen after each step, for the person to see what the agent did.")
     excluded_packages: list[str] = Field(default_factory=list, description="Apps no agent ever uses on the screen, by package name (com.example.bank), whatever their permission: banks and password managers, as the person picks them.")
+    own_packages: list[str] = Field(
+        default_factory=lambda: ["dev.medra.app"],
+        description="Medra's own app on the phone, by package (a copy whose package adds a suffix counts too). Its screen is where a run starts: a read there tells the agent to open the app first, and nothing is done in it.",
+    )
     origins: list[Literal["conversation", "routine", "delegated"]] = Field(
         default_factory=lambda: ["conversation", "routine", "delegated"],
         description="Which ways of starting may use apps on the screen: a conversation with the person, a routine, and an agent another agent handed a task to.",
@@ -2362,6 +2366,7 @@ class PhoneControl(Strict):
             "not_granted": "The app {package} came up on the screen, and {agent} was not given it, so the run on the phone stops here. Tell the person which app came up; they can give it to {agent} in its settings. Do not use the screen tools again in this run.",
             "excluded": "The app {package} came up on the screen, and it is one no agent uses, so the run on the phone stops here. Tell the person; do not use the screen tools again in this run.",
             "never": "The person said Never to {agent} using {package}, which came up on the screen, so the run on the phone stops here. Tell the person; do not use the screen tools again in this run.",
+            "own": "Medra itself is in front on the phone, not the app. Open the app first (phone_open_app, by its name as the phone shows it), then call screen_read again. Nothing was done.",
             "stopped": "The run on the phone has stopped: {why} Do not use the screen tools again in this run; tell the person.",
             "steps": "This run used its {steps} steps on the phone, so it stops here. Tell the person how far it got.",
             "checker_stop": "Stopped before the step that commits ({step}): the checker says {field} is wrong: {why}. Nothing was done. Tell the person exactly this, and do not use the screen tools again in this run.",

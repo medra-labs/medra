@@ -128,6 +128,24 @@ def test_what_is_denied_whatever_the_app_s_choice(action, origin):
     assert first == ((Permission.ALLOW, Why.FIRST_READ) if action is Action.READ else (Permission.DENY, Why.NO_SCREEN))
 
 
+@pytest.mark.parametrize("action", list(Action))
+@pytest.mark.parametrize("package", ["dev.medra.app", "dev.medra.app.q"])
+def test_medra_s_own_screen_is_read_and_never_acted_on_whatever_was_granted(action, package):
+    given = agent((screen.key(APP), Permission.ALLOW), (screen.key(package), Permission.ALLOW))
+    assert may_drive(on(), given, package, action, Origin.CONVERSATION) == ((Permission.ALLOW if action is Action.READ else Permission.DENY), Why.OWN)
+    assert not screen.is_own(on(), "dev.medra.application") and not screen.is_own(on(), APP)
+
+
+def test_a_run_that_starts_on_medra_goes_on_once_the_app_is_open(tmp_path, monkeypatch):
+    medra = {"done": True, "screen": {"id": "s0", "package": "dev.medra.app", "elements": [{"i": 0, "role": "text", "text": "Crea un contacto"}]}}
+    phone = Phone(medra, shown("form"))
+    monkeypatch.setattr(screen, "ask", phone)
+    log = Recorded(monkeypatch)
+    first, then = results(on(tmp_path), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_read", {})], "Reserva")
+    assert "Medra itself is in front" in first and "Crea un contacto" not in first
+    assert "Screen s1 in com.example.booking" in then and log.events == []
+
+
 def test_the_way_of_starting_is_read_from_the_run():
     assert origin_now() is Origin.CONVERSATION
     turn = TURN.set(TurnScope("general", "r1", False))
