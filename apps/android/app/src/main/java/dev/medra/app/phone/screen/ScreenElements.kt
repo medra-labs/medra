@@ -31,7 +31,8 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) 
 /**
  * One element of the screen as an agent sees it: its index in the read ([i]), what it is for, the words on it ([text]: its
  * own text, its description, or the text inside it for a row that holds several), the [hint] of an empty field, and its
- * place. [password] is kept on the phone only: a field whose text is hidden cannot be checked after typing.
+ * place. [checked] is set only for an element that can be checked (a switch, a box, a radio button): whether it is on.
+ * [password] is kept on the phone only: a field whose text is hidden cannot be checked after typing.
  */
 data class ScreenElement(
   val i: Int,
@@ -42,17 +43,20 @@ data class ScreenElement(
   val focused: Boolean = false,
   val bounds: Bounds,
   val password: Boolean = false,
+  val checked: Boolean? = null,
 ) {
+  /** The element on the wire; `checked` only when it can be checked, so an element that cannot never says "off". */
   fun json(): JsonObject = JsonObject(
-    mapOf(
-      "i" to JsonPrimitive(i),
-      "role" to JsonPrimitive(role.wire),
-      "text" to JsonPrimitive(text),
-      "hint" to JsonPrimitive(hint),
-      "enabled" to JsonPrimitive(enabled),
-      "focused" to JsonPrimitive(focused),
-      "bounds" to bounds.json(),
-    ),
+    buildMap {
+      put("i", JsonPrimitive(i))
+      put("role", JsonPrimitive(role.wire))
+      put("text", JsonPrimitive(text))
+      put("hint", JsonPrimitive(hint))
+      put("enabled", JsonPrimitive(enabled))
+      put("focused", JsonPrimitive(focused))
+      checked?.let { put("checked", JsonPrimitive(it)) }
+      put("bounds", bounds.json())
+    },
   )
 }
 
@@ -170,6 +174,7 @@ object UiDump {
           focused = node.flag("focused"),
           bounds = bounds!!,
           password = node.flag("password"),
+          checked = if (node.flag("checkable")) node.flag("checked") else null,
         )
       }
       // The words inside a kept actionable row are its own; a field, a switch or a button inside it is still listed.

@@ -325,6 +325,21 @@ def test_the_screen_is_given_one_line_per_element():
     assert "bounds" not in text
 
 
+def test_an_element_that_can_be_checked_says_whether_it_is_and_turning_it_shows_as_a_change():
+    s = on()
+    raw = {"id": "s1", "package": "com.android.settings", "elements": [
+        {"i": 0, "role": "switch", "text": "Wi-Fi", "checked": True},
+        {"i": 1, "role": "switch", "text": "Bluetooth", "checked": False},
+        {"i": 2, "role": "button", "text": "Guardar"},
+        {"i": 3, "role": "switch", "text": "NFC", "checked": "yes"},
+    ]}
+    before = screen.screen_of(raw)
+    assert [e.checked for e in before.elements] == [True, False, None, None]
+    assert [screen.element_line(s, e) for e in before.elements] == ['0 switch "Wi-Fi" checked', '1 switch "Bluetooth" not checked', '2 button "Guardar"', '3 switch "NFC"']
+    turned = dict(raw, id="s2", elements=[dict(raw["elements"][0]), dict(raw["elements"][1], checked=True), *raw["elements"][2:]])
+    assert screen.changes(s, before, screen.screen_of(turned)) == ['came: switch "Bluetooth" checked', 'went: switch "Bluetooth" not checked']
+
+
 def test_the_person_gives_an_agent_one_app_on_the_screen(tmp_path):
     book = AgentBook(Settings(agents_dir=tmp_path / "agents"))
     assert "screen_tap" in book.get("general").tools

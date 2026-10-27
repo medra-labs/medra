@@ -1,6 +1,7 @@
 package dev.medra.app.phone.screen
 
 import dev.medra.app.settings.ScreenDriverSettings
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,6 +102,22 @@ class UiDumpTest {
       </node></hierarchy>"""
     val s = UiDump.parse(xml)!!
     assertEquals(listOf(ElementRole.Button to "Airplane mode", ElementRole.Switch to "Airplane mode"), s.elements.map { it.role to it.text })
+  }
+
+  @Test
+  fun anElementThatCanBeCheckedSaysWhetherItIsAndOnlyThatOneDoes() {
+    val xml = """<hierarchy rotation="0" width="1080" height="2400">
+      <node class="android.widget.FrameLayout" package="com.android.settings" bounds="[0,0][1080,2400]">
+        <node class="android.widget.Switch" checkable="true" checked="true" clickable="true" text="Wi-Fi" package="com.android.settings" bounds="[0,200][1080,350]" />
+        <node class="android.widget.CheckBox" checkable="true" checked="false" clickable="true" text="Recordar" package="com.android.settings" bounds="[0,400][1080,550]" />
+        <node class="android.widget.Button" clickable="true" text="Guardar" package="com.android.settings" bounds="[0,600][1080,750]" />
+      </node></hierarchy>"""
+    val elements = UiDump.parse(xml)!!.elements
+    assertEquals(listOf(true, false, null), elements.map { it.checked })
+    val wire = elements.map { it.json() }
+    assertEquals(JsonPrimitive(true), wire[0]["checked"])
+    assertEquals(JsonPrimitive(false), wire[1]["checked"])
+    assertFalse(wire[2].containsKey("checked"))
   }
 
   @Test

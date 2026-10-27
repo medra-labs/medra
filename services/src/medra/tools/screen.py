@@ -7,8 +7,9 @@ phone, which does it through Shizuku, reads the screen again and answers with it
 
 - read `{}`, tap `{screen_id, index}`, type `{screen_id, index, text}`, swipe `{direction}`, back `{}`, each with an
   optional `shot: true` (`phone_control.shot_every_step`).
-- The answer: `{done: true, screen: {id, package, elements: [{i, role, text, hint, enabled, focused, bounds}]}, shot?}`,
-  a fresh read after every step, or `{done: false, why}`. Indices refer to the screen whose id they carry.
+- The answer: `{done: true, screen: {id, package, elements: [{i, role, text, hint, enabled, focused, checked?, bounds}]},
+  shot?}`, a fresh read after every step, or `{done: false, why}`. Indices refer to the screen whose id they carry;
+  `checked` comes only on an element that can be checked (a switch, a box, a radio button).
 
 Who may drive which app is one rule, `may_drive`, for every tool and every way of starting (a conversation, a routine, an
 agent another agent handed a task to): the person gives an agent each app (`screen:<package>`) with Siempre, Preguntar or
@@ -157,10 +158,11 @@ class Element:
     hint: str
     enabled: bool
     focused: bool
+    checked: bool | None = None  # None: an element that cannot be checked
 
-    def mark(self) -> tuple[str, str, str, bool, bool]:
-        """What the element is, whatever its index: two screens differ when these differ."""
-        return (self.role, self.text, self.hint, self.enabled, self.focused)
+    def mark(self) -> tuple[str, str, str, bool, bool, bool | None]:
+        """What the element is, whatever its index: two screens differ when these differ, a switch turned on included."""
+        return (self.role, self.text, self.hint, self.enabled, self.focused, self.checked)
 
 
 @dataclass(frozen=True)
@@ -190,6 +192,7 @@ def screen_of(raw: Any) -> Screen | None:
                 " ".join(str(e.get("hint") or "").split()),
                 e.get("enabled") is not False,
                 e.get("focused") is True,
+                e["checked"] if isinstance(e.get("checked"), bool) else None,
             )
         )
     return Screen(str(raw["id"]), str(raw["package"]), tuple(elements))
@@ -201,7 +204,8 @@ def clip(settings: Settings, text: str) -> str:
 
 
 def element_line(settings: Settings, e: Element, index: bool = True) -> str:
-    """One element as one line: `3 button "Enviar" disabled`, its hint when it says more than its text."""
+    """One element as one line: `3 button "Enviar" disabled`, `5 switch "Wi-Fi" checked`, its hint when it says more than
+    its text. An element that can be checked says `checked` or `not checked`; one that cannot says neither."""
     parts = [str(e.i)] if index else []
     parts.append(e.role)
     if e.text:
@@ -212,6 +216,8 @@ def element_line(settings: Settings, e: Element, index: bool = True) -> str:
         parts.append("disabled")
     if e.focused:
         parts.append("focused")
+    if e.checked is not None:
+        parts.append("checked" if e.checked else "not checked")
     return " ".join(parts)
 
 
