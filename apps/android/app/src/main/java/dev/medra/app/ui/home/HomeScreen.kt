@@ -603,7 +603,8 @@ fun HomeScreen(
         onWallpapers = { openPanel(HomePanel.Wallpapers) },
         onWidgets = { picking = true; actions.onAddingOn(pagerState.currentPage.coerceAtMost(layout.pages.size)) },
         onSettings = { openPanel(HomePanel.Settings) },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        // Over the page dots, which stay in sight under them.
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
       )
     }
     if (choosing != null) {
