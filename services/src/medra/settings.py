@@ -2306,6 +2306,10 @@ class PhoneControl(Strict):
         default_factory=lambda: ["dev.medra.app"],
         description="Medra's own app on the phone, by package (a copy whose package adds a suffix counts too). Its screen is where a run starts: a read there tells the agent to open the app first, and nothing is done in it.",
     )
+    passing_packages: list[str] = Field(
+        default_factory=lambda: ["com.android.systemui"],
+        description="System screens that come over the app for a moment, by package: the notification shade the person pulls down to see or stop the run. A read there tells the agent to wait and read again; nothing is done in them and the run is not stopped.",
+    )
     origins: list[Literal["conversation", "routine", "delegated"]] = Field(
         default_factory=lambda: ["conversation", "routine", "delegated"],
         description="Which ways of starting may use apps on the screen: a conversation with the person, a routine, and an agent another agent handed a task to.",
@@ -2367,6 +2371,7 @@ class PhoneControl(Strict):
             "excluded": "The app {package} came up on the screen, and it is one no agent uses, so the run on the phone stops here. Tell the person; do not use the screen tools again in this run.",
             "never": "The person said Never to {agent} using {package}, which came up on the screen, so the run on the phone stops here. Tell the person; do not use the screen tools again in this run.",
             "own": "Medra itself is in front on the phone, not the app. Open the app first (phone_open_app, by its name as the phone shows it), then call screen_read again. Nothing was done.",
+            "passing": "A system screen (the notification shade) is over the app for now, so there is nothing to act on, and whether the last step took effect is not known yet. Call screen_read again in a moment and check; do not tap or type until the app is back.",
             "stopped": "The run on the phone has stopped: {why} Do not use the screen tools again in this run; tell the person.",
             "steps": "This run used its {steps} steps on the phone, so it stops here. Tell the person how far it got.",
             "checker_stop": "Stopped before the step that commits ({step}): the checker says {field} is wrong: {why}. Nothing was done. Tell the person exactly this, and do not use the screen tools again in this run.",

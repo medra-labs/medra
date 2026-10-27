@@ -78,6 +78,7 @@ class Why(StrEnum):
     NO_SCREEN = "no_screen"  # a step other than a read with no screen read yet
     EXCLUDED = "excluded"  # an app no agent drives
     OWN = "own"  # Medra itself is in front: nothing is done in it, and the run goes on once an app is opened
+    PASSING = "passing"  # a system screen over the app (the notification shade): nothing is done in it, and the run waits
     NOT_GRANTED = "not_granted"  # the agent was not given this app
     NEVER = "never"  # the person said Nunca to this agent in this app
 
@@ -119,6 +120,9 @@ def may_drive(settings: Settings, agent: Any, package: str | None, action: Actio
         # Medra's own screen (the conversation the run started from) is where a run begins, not an app to use: a read
         # there is fine and tells the agent to open the app; nothing else is done in it.
         return Verdict(Permission.ALLOW if action is Action.READ else Permission.DENY, Why.OWN)
+    if package in p.passing_packages:
+        # The person pulled down the shade (to see the run, or to answer it): the app is still there under it.
+        return Verdict(Permission.ALLOW if action is Action.READ else Permission.DENY, Why.PASSING)
     if package in p.excluded_packages:
         return Verdict(Permission.DENY, Why.EXCLUDED)
     given = granted(agent, key(package))
@@ -488,10 +492,11 @@ def screen_tools(settings: Settings, checker: Checker | None = None, drives: Dri
             if fresh is None:
                 return t["failed"].format(action=step, why=str(answer.get("why") or "no screen came back")[:200])
             allowed = may_drive(settings, agent, fresh.package, Action.READ, origin_now())
-            if allowed.why is Why.OWN:
-                # Medra is in front: the run goes on, but there is nothing to act on until the app is opened.
+            if allowed.why in (Why.OWN, Why.PASSING):
+                # Medra, or a system screen over the app, is in front: the run goes on, but there is nothing to act on
+                # there, and the agent is never told what it shows.
                 drive.screen = None
-                return t["own"]
+                return t["own" if allowed.why is Why.OWN else "passing"]
             if allowed.permission is Permission.DENY:
                 # The run stops at an app the agent may not use; the model is told which app, never what it shows.
                 drive.screen = None

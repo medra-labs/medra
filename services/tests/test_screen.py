@@ -136,6 +136,21 @@ def test_medra_s_own_screen_is_read_and_never_acted_on_whatever_was_granted(acti
     assert not screen.is_own(on(), "dev.medra.application") and not screen.is_own(on(), APP)
 
 
+@pytest.mark.parametrize("action", list(Action))
+def test_the_notification_shade_over_the_app_is_read_and_never_acted_on(action):
+    given = agent((screen.key(APP), Permission.ALLOW), (screen.key("com.android.systemui"), Permission.ALLOW))
+    assert may_drive(on(), given, "com.android.systemui", action, Origin.ROUTINE) == ((Permission.ALLOW if action is Action.READ else Permission.DENY), Why.PASSING)
+
+
+def test_a_tap_whose_screen_comes_back_under_the_shade_goes_on_without_stopping(tmp_path, monkeypatch):
+    shade = {"done": True, "screen": {"id": "s2", "package": "com.android.systemui", "elements": [{"i": 0, "role": "text", "text": "Medra te pregunta"}]}}
+    monkeypatch.setattr(screen, "ask", Phone(shown("form"), shade, shown("booked")))
+    log = Recorded(monkeypatch)
+    _, tapped, again = results(on(tmp_path, confirm_commits="follow", checker=False), agent((screen.key(APP), Permission.ALLOW)), [("screen_read", {}), ("screen_tap", {"screen_id": "s1", "index": 4}), ("screen_read", {})], "Reserva")
+    assert "notification shade" in tapped and "Medra te pregunta" not in tapped
+    assert "Screen s3 in com.example.booking" in again and log.events == []
+
+
 def test_a_run_that_starts_on_medra_goes_on_once_the_app_is_open(tmp_path, monkeypatch):
     medra = {"done": True, "screen": {"id": "s0", "package": "dev.medra.app", "elements": [{"i": 0, "role": "text", "text": "Crea un contacto"}]}}
     phone = Phone(medra, shown("form"))
