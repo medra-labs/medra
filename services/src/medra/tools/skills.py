@@ -1,7 +1,9 @@
 """The tool that loads a skill into the conversation: the whole guide, or one of its references.
 
 A skill's text may name `{own_hosts}`: it is filled with the person's own hosts as they are now (name, address and the
-paths each may reach, never its headers), so know-how for a service on the home network knows where it is."""
+paths each may reach, never its headers), so know-how for a service on the home network knows where it is. Other names a
+skill uses for a setting (the widget templates' breakpoints, `{widget_short}`) come filled by [fills], so what a guide
+says follows the settings as they are now."""
 
 from collections.abc import Callable
 from typing import Any
@@ -14,7 +16,7 @@ from medra.tools.registry import ToolEntry, define, says
 OWN_HOSTS = "{own_hosts}"
 
 
-def skill_tools(skills_now: dict[str, Skill] | Callable[[], dict[str, Skill]], own_hosts: Callable[[], str] | None = None) -> list[ToolEntry]:
+def skill_tools(skills_now: dict[str, Skill] | Callable[[], dict[str, Skill]], own_hosts: Callable[[], str] | None = None, fills: Callable[[], dict[str, str]] | None = None) -> list[ToolEntry]:
     """[skills_now] is the skills, or a way to read them now, so a skill made or changed during a turn is read as it is.
     [own_hosts] says the person's own hosts, for a skill that names `{own_hosts}`."""
 
@@ -29,6 +31,8 @@ def skill_tools(skills_now: dict[str, Skill] | Callable[[], dict[str, Skill]], o
             return f"The skill {skill.name} has no file {file}. Its files are: SKILL.md, " + ", ".join(skill.references())
         if OWN_HOSTS in text:
             text = text.replace(OWN_HOSTS, (own_hosts() if own_hosts is not None else "") or "none yet")
+        for name, value in (fills() if fills is not None else {}).items():
+            text = text.replace(name, value)
         refs = skill.references()
         if file is None and refs:
             text += "\n\nMore in this skill, read with skill_read and its `file`: " + ", ".join(refs)

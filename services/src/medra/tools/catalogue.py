@@ -26,6 +26,7 @@ from medra.tools.phone import phone_tools
 from medra.tools.phone_queue import WAITS, PhoneQueue, tell_away
 from medra.tools.registry import ToolEntry
 from medra.tools.screen import Checker, screen_tools
+from medra.maker.widget_templates import widget_fills
 from medra.tools.skills import skill_tools
 from medra.tools.weather import weather_tools
 from medra.tools.web import web_tools
@@ -53,7 +54,7 @@ def build_tools(
     wrote = (lambda name: signals.emit("note_written", note=name)) if signals is not None else None
     memory = memory or MemoryBook.of(settings)
     entries = [*notes_tools(settings.notes_dir, settings.max_note_bytes, wrote, memory, settings.prompts.note_kept_out, NotesSearch.of(settings, memory)), *weather_tools(settings.tool_timeout_seconds)]
-    entries += skill_tools(lambda: skills_of(settings), lambda: hosts_line(HostBook(settings.connectors_dir).all()))
+    entries += skill_tools(lambda: skills_of(settings), lambda: hosts_line(HostBook(settings.connectors_dir).all()), fills=lambda: widget_fills(settings))
     vault = Vault(settings)
     entries += net_tools(
         settings.sandbox_fetch_timeout_seconds,

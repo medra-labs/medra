@@ -470,6 +470,16 @@ def default_profile_preferences() -> list[ProfilePreference]:
 Rule = Literal["block", "warn", "off"]
 
 
+class WidgetBreakpoints(Strict):
+    """Where the app maker's base widget templates change their layout (skills/app-maker/references/widgets/), in dp of
+    the widget's own box. The templates name them as {widget_narrow}, {widget_short} and {widget_tall}, filled in when the
+    builder reads them, so a widget written from one changes at the same sizes Medra's home offers."""
+
+    narrow_dp: int = Field(default=260, ge=40, description="Up to this width a widget is narrow, two cells across (2 by 1, 2 by 2): the narrow layout.")
+    short_dp: int = Field(default=120, ge=20, description="Up to this height a widget is one row (2 by 1, 4 by 1): one line or one figure, never a shrunken poster.")
+    tall_dp: int = Field(default=300, ge=40, description="From this height a widget is tall (4 by 4): the poster's room.")
+
+
 class MakerMeasure(Strict):
     """What the builder's renders measure and how (maker/render.py, maker/workspace.py): the thresholds of its checks and
     how much of what it found it lists. They mirror the phone where they say so; change both together."""
@@ -4352,9 +4362,10 @@ class Settings(Strict):
     app_maker_measure: MakerMeasure = Field(default_factory=MakerMeasure, description="The thresholds of the builder's checks and how much a render lists.")
     app_maker_limits: MakerLimits = Field(default_factory=MakerLimits, description="The size of the planner's and the builder's tool arguments and how much their answers list.")
     app_maker_widget_sizes: dict[str, list[int]] = Field(
-        default_factory=lambda: {"small": [170, 170], "medium": [350, 170], "large": [350, 350]},
-        description="The widget sizes it renders, width and height in dp: 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone.",
+        default_factory=lambda: {"chip": [170, 80], "strip": [350, 80], "small": [170, 170], "medium": [350, 170], "large": [350, 350]},
+        description="The widget sizes the maker checks (app_check) and draws (app_look), width and height in dp: 2 by 1, 4 by 1, 2 by 2, 4 by 2 and 4 by 4 cells on a 360 dp phone, the sizes Medra's home offers. A widget can be resized to any size between them; it adapts through the base templates' breakpoints.",
     )
+    app_maker_widget_breakpoints: WidgetBreakpoints = Field(default_factory=WidgetBreakpoints, description="Where the base widget templates change their layout, in dp of the widget's box.")
     app_maker_render_wait_ms: int = Field(default=1500, ge=0, description="How long a render lets the page's scripts and animations run before the picture is taken, in the browser's virtual time.")
     app_maker_render_timeout_seconds: float = Field(default=30.0, gt=0, description="How long one render may take before it counts as failed.")
     app_maker_render_parallel: int = Field(default=3, ge=1, le=16, description="How many browsers the builder's renders run at once: the two themes and the widget sizes are drawn side by side up to this many. Each browser takes a few hundred MB, so a small server keeps it low.")

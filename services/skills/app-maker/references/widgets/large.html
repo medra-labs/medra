@@ -3,14 +3,24 @@
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
   .w { position: relative; box-sizing: border-box; height: 100vh; height: 100dvh; background: var(--raised) center top / cover no-repeat; display: flex; flex-direction: column; justify-content: flex-end; }
   .shade { padding: 40px 16px 14px; background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0)); color: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .thumb { display: none; }
   .quote { font-size: var(--t16); line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
   .who { font-size: var(--t12); letter-spacing: 0.02em; opacity: 0.9; }
   /* Small (2 by 2): only who it is, larger. Medium (4 by 2): the words smaller. The line that does not fit goes, whole. */
-  @media (max-width: 260px) { .quote { display: none; } .who { font-size: var(--t14); font-weight: 600; } }
-  @media (min-width: 261px) and (max-height: 260px) { .shade { padding-top: 28px; } .quote { font-size: var(--t14); } }
-  @media (min-width: 261px) and (min-height: 300px) { .quote { font-size: var(--t20); } }
+  @media (max-width: {widget_narrow}px) { .quote { display: none; } .who { font-size: var(--t14); font-weight: 600; } }
+  @media (min-width: {widget_wide}px) and (max-height: 260px) { .shade { padding-top: 28px; } .quote { font-size: var(--t14); } }
+  @media (min-width: {widget_wide}px) and (min-height: {widget_tall}px) { .quote { font-size: var(--t20); } }
+  /* One row (2 by 1, 4 by 1): not a shrunken poster but one line, a round picture and who it is beside it. */
+  @media (max-height: {widget_short}px) {
+    .w { background-image: none !important; flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 14px; gap: 12px; }
+    .thumb { display: block; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--raised) center top / cover no-repeat; }
+    .shade { padding: 0; background: none; color: var(--fg); flex: 1; min-width: 0; }
+    .quote { display: none; }
+    .who { font-size: var(--t16); font-weight: 600; letter-spacing: 0; opacity: 1; overflow-wrap: anywhere; }
+  }
 </style>
 <div class="w" id="poster" role="img">
+  <div class="thumb" id="thumb"></div>
   <div class="shade">
     <div class="quote" id="quote"></div>
     <div class="who" id="who"></div>
@@ -26,7 +36,11 @@
     var v = show(c);
     var poster = document.getElementById("poster");
     poster.setAttribute("aria-label", v.who);
-    if (v.find && poster.getAttribute("data-find") !== v.find) poster.setAttribute("data-find", v.find);
+    // The poster and its one-row picture show the same thing.
+    ["poster", "thumb"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (v.find && el.getAttribute("data-find") !== v.find) el.setAttribute("data-find", v.find);
+    });
     document.getElementById("quote").textContent = v.quote;
     document.getElementById("who").textContent = v.who;
   }
