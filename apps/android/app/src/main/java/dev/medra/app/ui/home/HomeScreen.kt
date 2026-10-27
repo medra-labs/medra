@@ -702,11 +702,11 @@ private fun ItemFrame(
         }
         is HomeItem.Folder -> FolderTile(item, env, onClick = { onOpenFolder(item.id) }, onLongClick = { onHeld(p, box.rect) })
         is HomeItem.Widget -> {
-          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { HostedWidgetView(item, w - 8.dp, h - 8.dp) }
+          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { HostedWidgetView(item, w - 8.dp, h - 8.dp, settings.widgets) }
           EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }
         is HomeItem.Stack -> {
-          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour) { actions.onShowInStack(item.id, it) } }
+          Box(Modifier.fillMaxSize().holdWatch(!editing) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
           EditCover(editing, name, onClick = { actions.onSelect(p.id) }, onLongClick = { onHeld(p, box.rect) })
         }
         is HomeItem.Block -> {

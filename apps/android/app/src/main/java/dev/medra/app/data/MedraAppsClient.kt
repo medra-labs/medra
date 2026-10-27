@@ -89,6 +89,8 @@ data class MedraAppDetail(
   val ignoredLines: Int = 0,
   /** The widget's screen (OpenUI Lang), when the app has its widget on. */
   val widgetProgram: String? = null,
+  /** The widget was written for this app (by the app maker), not taken from its template: Medra's home draws it live. */
+  val widgetWritten: Boolean = false,
   /** Only for a live app. */
   val live: LiveInfo? = null,
   /** The app as the backend sent it, for what a free-form part reads (its params, data, words, reminder and grants). */
@@ -398,6 +400,7 @@ class MedraAppsClient(
         app = app(o),
         program = o.text("program").orEmpty(),
         widgetProgram = o.text("widget_program")?.takeIf { it.isNotBlank() },
+        widgetWritten = (o["widget_written"] as? JsonPrimitive)?.booleanOrNull == true,
         summary = data?.get("summary") as? JsonObject ?: JsonObject(emptyMap()),
         entries = (data?.get("entries") as? JsonArray)?.size ?: 0,
         ignoredLines = (data?.get("ignored_lines") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,

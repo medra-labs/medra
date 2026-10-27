@@ -159,9 +159,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   }
   Box(modifier.fillMaxSize()) {
   if (backdrop != null) {
-    CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null)) {
-      ProvideLive(state.screen?.live) { SandboxBackdrop(backdrop) }
-    }
+    ProvideAppScreen(state.screen?.live, sandboxHost, back = panel == null) { SandboxBackdrop(backdrop) }
   }
   Column(Modifier.fillMaxSize()) {
     StickyHeader(scrolled = scroll.value > 0) {
@@ -242,9 +240,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
     if (whole != null) {
       // A screen that is one full part is the app itself: it takes all the room under the bar, edge to edge.
       Box(Modifier.weight(1f).fillMaxWidth()) {
-        CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null)) {
-          ProvideLive(state.screen?.live) { PieceSandbox(whole, fill = true) }
-        }
+        ProvideAppScreen(state.screen?.live, sandboxHost, back = panel == null) { PieceSandbox(whole, fill = true) }
       }
     } else Column(
       Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -263,9 +259,7 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
           val dim = if (app.paused) look.pausedAlpha else if (making) look.makingAlpha else 1f
           val alpha by animateFloatAsState(dim, if (motion.reduced) snap() else tween(look.dimMillis), label = "app dim")
           Box(Modifier.graphicsLayer { this.alpha = alpha }) {
-            CompositionLocalProvider(LocalSandboxHost provides sandboxHost, LocalSandboxBack provides (panel == null), LocalHoistsBackground provides true) {
-              ProvideLive(state.screen?.live) { ProvideTap(viewModel::tap) { ScreenIn(piece, animate = true, stagger = stagger) } }
-            }
+            ProvideAppScreen(state.screen?.live, sandboxHost, back = panel == null, tap = viewModel::tap, hoisted = true) { ScreenIn(piece, animate = true, stagger = stagger) }
           }
         }
         state.gone -> EmptyState(stringResource(R.string.app_gone), icon = "trash-2", description = stringResource(R.string.app_gone_hint))
@@ -326,8 +320,27 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
   }
 }
 
+/**
+ * What an app's screen is drawn inside, wherever it is drawn: its page, or its widget on Medra's home. Its parts reach the
+ * app through [host], its pieces change the screen's variables through [live], and a press goes to [tap]. [back] lets a
+ * part close what it has open before Back leaves; [hoisted] says a background part is drawn behind the screen by the caller.
+ */
+@Composable
+internal fun ProvideAppScreen(
+  live: dev.medra.app.data.LiveHandle?,
+  host: SandboxHost,
+  back: Boolean,
+  tap: ((String) -> Unit)? = null,
+  hoisted: Boolean = false,
+  content: @Composable () -> Unit,
+) {
+  CompositionLocalProvider(LocalSandboxHost provides host, LocalSandboxBack provides back, LocalHoistsBackground provides hoisted) {
+    ProvideLive(live) { if (tap != null) ProvideTap(tap, content) else content() }
+  }
+}
+
 /** What the app's free-form parts reach: this app's context and its tools, through the page's view model. */
-private fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): SandboxHost = object : SandboxHost {
+internal fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): SandboxHost = object : SandboxHost {
   private val context = detail.sandboxContext()
   override fun context() = context
   override val app: String = detail.app.id

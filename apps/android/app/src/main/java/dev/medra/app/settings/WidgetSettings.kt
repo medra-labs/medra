@@ -29,6 +29,13 @@ data class WidgetSettings(
   /** The corner of a widget, in dp, where the system does not say its own (before Android 12). */
   val cornerDp: Int = 24,
   /**
+   * On Medra's own home, an app's widget is drawn live from its widget program with the engine of the app's page
+   * (pictures, type, taps). Off, it is the same snapshot other launchers show. Other launchers always get the snapshot.
+   */
+  val liveOnHome: Boolean = true,
+  /** The room round a live widget's pieces on Medra's home, in dp; half the server's app_maker_measure.widget_padding_dp, which renders it. A widget that is one full part goes edge to edge. */
+  val livePaddingDp: Int = 16,
+  /**
    * Which widget template an app's template takes (`WidgetTemplates.kt`): water, habit, meditation, mood, workout, tracker,
    * countdown, checklist, weather or plain. A template not listed is plain: its figure and the lines under it.
    */
