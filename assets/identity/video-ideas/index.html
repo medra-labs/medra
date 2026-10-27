@@ -230,18 +230,6 @@ h2.sec small{font-weight:400;color:var(--muted)}
 @keyframes m1ink{0%,10%{opacity:1}26%,92%{opacity:0}100%{opacity:1}}
 @keyframes m1g{0%,30%{transform:scale(1)}62%,80%{transform:scale(70)}96%,100%{transform:scale(1)}}
 
-/* m2 la palabra se vuelve su escena */
-.m2{background:#f6f4f1}
-.m2 .line{position:absolute;left:12cqw;right:12cqw;top:50%;transform:translateY(-50%);text-align:center;font-size:4.2cqw;font-weight:500;letter-spacing:-.02em;line-height:1.45;color:var(--ink)}
-.m2 .sw{position:relative;display:inline-block}
-.m2 .sw .tx{animation:m2tx 9s ease}
-.m2 .sw img{position:absolute;inset:-.12em -.08em;width:calc(100% + .16em);height:calc(100% + .24em);object-fit:cover;object-position:45% 45%;border-radius:.25em;opacity:0;animation:m2im 9s ease}
-.m2 .sw::after{content:"";position:absolute;left:0;right:0;bottom:.08em;height:.06em;background:var(--a);transform-origin:left;transform:scaleX(0)}
-.m2.play .sw::after{animation:m2ul 9s ease}
-@keyframes m2ul{0%,12%{transform:scaleX(0);opacity:1}24%{transform:scaleX(1);opacity:1}34%,100%{transform:scaleX(1);opacity:0}}
-@keyframes m2tx{0%,26%{opacity:1;filter:none}40%,88%{opacity:0;filter:blur(4px)}100%{opacity:1}}
-@keyframes m2im{0%,26%{opacity:0;transform:scale(.9)}42%,88%{opacity:1;transform:none}100%{opacity:0}}
-
 /* m3 letras que son ventanas */
 .m3{background:#f3f0ec}
 .m3 .word{position:absolute;left:0;right:0;top:50%;transform:translateY(-52%);text-align:center;font-size:27cqw;font-weight:800;letter-spacing:-.05em;line-height:1}
@@ -368,10 +356,7 @@ h2.sec small{font-weight:400;color:var(--muted)}
 </div>
 <figcaption><b>5 · La luz que revela</b><span>Haces morados que suben y dejan el nombre. Para el cierre del vídeo.</span><button class="replay">Repetir</button></figcaption>
 </figure><h2 class="sec">Ideas nuevas <small>palabra e imagen que se transforman una en otra</small></h2>
-<figure>
-<div class="stage m2"><div class="line">Cuando llega <span class="sw"><span class="tx">la noche</span><img src="a/noche.webp" alt=""></span>, todo baja el ritmo contigo.</div></div>
-<figcaption><b><span class="badge">nueva</span>La palabra se vuelve lo que nombra</b><span>Se subraya "la noche" y la palabra se convierte en la escena, sin mover la frase.</span><button class="replay">Repetir</button></figcaption>
-</figure>
+
 <figure>
 <div class="stage m3"><div class="word"><span class="ltr" data-l="d" style="background-image:url(a/manana.webp);--d:0.00s">d</span><span class="ltr" data-l="í" style="background-image:url(a/campo.webp);--d:0.35s">í</span><span class="ltr" data-l="a" style="background-image:url(a/mar.webp);--d:0.70s">a</span><span class="ltr" data-l="s" style="background-image:url(a/noche.webp);--d:1.05s">s</span></div></div>
 <figcaption><b><span class="badge">nueva</span>Letras que son ventanas</b><span>La tinta de cada letra se vacía de arriba abajo y deja ver un momento distinto del día.</span><button class="replay">Repetir</button></figcaption>
