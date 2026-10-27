@@ -86,6 +86,28 @@ class ChatThreadUiTest {
   }
 
   @Test
+  fun atTheEndItKeepsTheLastLineInSightWhenTheTurnGrowsAfterItsLastChange() {
+    // Once a turn is done its steps open above the words (an animation, not a change of the turn): the answer moves down.
+    var above by mutableStateOf(0.dp)
+    rule.setContent {
+      MaterialTheme {
+        ChatThread(turns, rememberLazyListState(), Modifier.fillMaxSize().testTag("thread"), follow) { i, turn ->
+          Column {
+            if (i == turns.lastIndex) androidx.compose.foundation.layout.Spacer(Modifier.height(above))
+            Text(turn.said)
+            turn.text.split(" ").forEach { Text(it, Modifier.fillMaxWidth().height(160.dp)) }
+          }
+        }
+      }
+    }
+    rule.waitForIdle()
+    stream("uno", "dos", "tres", "cuatro", "en")
+    rule.runOnIdle { above = 240.dp }
+    rule.waitForIdle()
+    rule.onNodeWithText("en").assertIsDisplayed()
+  }
+
+  @Test
   fun aNewMessageAlwaysGoesToTheEnd() {
     show()
     stream("uno", "dos", "tres", "cuatro", "cinco")

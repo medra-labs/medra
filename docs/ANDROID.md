@@ -319,7 +319,13 @@ pins SDK 35) gives them an Android with the app's own resources, so they see the
 - **The chat.** `TurnStateTest` folds whole streams through the turn's reducer and checks that what runs shows in one place
   only (`progressOf`). `ChatTurnUiTest` draws a turn event by event and counts the status on screen; it also taps an app
   card and a `Shortcut`. `ChatThreadUiTest` checks the thread follows a streaming answer, stays put when scrolled up and
-  offers the latest. `ChatRunTest` runs the view model against a stand-in of the server's runs: leaving mid-turn and
+  offers the latest, and keeps the answer's last line in sight when the turn grows after its last change (the steps opening
+  above the words once it is done). `ChatShownTest` replays Jose's own conversations from the server's log (test
+  resources `chat/`) and a table of every kind of event through `progressOf`, the one function that decides where a turn's
+  work shows: a passing line ("Pensando", `ChatSettings.passingLines`) is never a step once over, no list repeats a step,
+  each call is shown in its own words ("Buscar «agua» en tus notas"), the call that runs is the status line and not also
+  under it, a waiting question or plan is the only thing saying what runs, an allowed phone action is one card, and a
+  turn's web searches are one card. `ChatRunTest` runs the view model against a stand-in of the server's runs: leaving mid-turn and
   coming back, a question asked while away, a conversation drawn again with its cards and offers, and a choice in a
   screen kept with the screen the model changed for it. `ChoicesTest` taps every kind of element that answers back.
 - **The home.** `CustomizePanelUiTest` puts the panel over a stand-in home at 360 dp (Jose's phone: 1080 px at 480 dpi),

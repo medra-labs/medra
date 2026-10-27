@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +96,14 @@ internal fun ChatThread(
   // While it follows, each change of the newest turn (a word, a status, a card) keeps the end in sight.
   val newest = turns.lastOrNull()
   LaunchedEffect(newest) { if (follow.on && newest != null) list.scrollToItem(end) }
+  // The thread also grows after the turn stopped changing: the steps open above the words once it is done, a card or a
+  // screen comes into focus. Following, the end stays in sight through that too, so the last line of the answer never
+  // stops under the edge (it read "dentro de la app, en" with the rest below).
+  LaunchedEffect(list, follow) {
+    snapshotFlow { follow.on && list.canScrollForward && !list.isScrollInProgress }.collect { behind ->
+      if (behind) list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+    }
+  }
   Box(modifier) {
     LazyColumn(Modifier.nestedScroll(watch), list, contentPadding = PaddingValues(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       itemsIndexed(turns) { i, turn -> content(i, turn) }

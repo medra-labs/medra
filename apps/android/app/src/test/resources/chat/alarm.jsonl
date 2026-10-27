@@ -1,0 +1,36 @@
+{"seq": 1, "type": "message", "text": "ponme una alarma dentro d un minuto", "run": "r6dafa96883bd", "at": "2026-10-23T20:08:03+02:00", "agent": "general"}
+{"seq": 2, "type": "stopped", "text": "", "run": "r6dafa96883bd", "at": "2026-10-23T20:08:03+02:00"}
+{"seq": 3, "type": "title", "text": "{\"title\": \"Alarma en un minuto\", \"by\": \"model\"}", "run": null, "at": "2026-10-23T20:08:04+02:00"}
+{"seq": 4, "type": "message", "text": "oye", "run": "r02eb16b08988", "at": "2026-10-23T20:17:22+02:00", "agent": "general"}
+{"seq": 5, "type": "delta", "text": "¡Dime! ¿En qué te ayudo?", "run": "r02eb16b08988", "at": "2026-10-23T20:17:24+02:00"}
+{"seq": 16, "type": "done", "text": "¡Dime! ¿En qué te ayudo?", "run": "r02eb16b08988", "at": "2026-10-23T20:17:24+02:00"}
+{"seq": 17, "type": "message", "text": "una alarma t he dicho", "run": "ra69d1ae4fdd2", "at": "2026-10-23T20:17:31+02:00", "agent": "general"}
+{"seq": 18, "type": "delta", "text": "¿A qué hora la pongo, Jose?", "run": "ra69d1ae4fdd2", "at": "2026-10-23T20:17:34+02:00"}
+{"seq": 28, "type": "done", "text": "¿A qué hora la pongo, Jose?", "run": "ra69d1ae4fdd2", "at": "2026-10-23T20:17:34+02:00"}
+{"seq": 29, "type": "message", "text": "en 1 min", "run": "rea05f1282324", "at": "2026-10-23T20:17:37+02:00", "agent": "general"}
+{"seq": 30, "type": "ask", "text": "{\"id\": \"ask_APh68j7w4RkIiV9mK2qTOw\", \"title\": \"Medra quiere poner un temporizador de 1 min «Alarma»\", \"detail\": \"\"}", "run": "rea05f1282324", "at": "2026-10-23T20:17:39+02:00"}
+{"seq": 31, "type": "answered", "text": "{\"id\": \"ask_APh68j7w4RkIiV9mK2qTOw\", \"allow\": true}", "run": "rea05f1282324", "at": "2026-10-23T20:17:40+02:00"}
+{"seq": 32, "type": "status", "text": "Medra quiere poner un temporizador de 1 min «Alarma»", "run": "rea05f1282324", "at": "2026-10-23T20:17:40+02:00"}
+{"seq": 33, "type": "ask", "text": "{\"id\": \"ask_ekL6aECtqMffCdk1TsMlRw\", \"kind\": \"phone\", \"action\": \"timer\", \"params\": {\"seconds\": 60, \"label\": \"Alarma\"}, \"title\": \"Poner un temporizador de 1 min «Alarma»\", \"detail\": \"\"}", "run": "rea05f1282324", "at": "2026-10-23T20:17:40+02:00"}
+{"seq": 34, "type": "answered", "text": "{\"id\": \"ask_ekL6aECtqMffCdk1TsMlRw\", \"kind\": \"phone\", \"allow\": true, \"answer\": {\"done\": true, \"app\": \"Reloj\"}}", "run": "rea05f1282324", "at": "2026-10-23T20:17:40+02:00"}
+{"seq": 35, "type": "delta", "text": "Listo, temporizador de 1 minuto en marcha.", "run": "rea05f1282324", "at": "2026-10-23T20:17:41+02:00"}
+{"seq": 50, "type": "done", "text": "Listo, temporizador de 1 minuto en marcha.", "run": "rea05f1282324", "at": "2026-10-23T20:17:41+02:00"}
+{"seq": 51, "type": "message", "text": "eso es un cuenta atrás no alarma", "run": "r5dce931779f0", "at": "2026-10-23T20:17:50+02:00", "agent": "general"}
+{"seq": 52, "type": "delta", "text": "Tienes razón, eso era un temporizador. Para poner la alarma necesito la hora de tu reloj: dime qué hora es ahora y la pongo al minuto siguiente.", "run": "r5dce931779f0", "at": "2026-10-23T20:17:52+02:00"}
+{"seq": 92, "type": "done", "text": "Tienes razón, eso era un temporizador. Para poner la alarma necesito la hora de tu reloj: dime qué hora es ahora y la pongo al minuto siguiente.", "run": "r5dce931779f0", "at": "2026-10-23T20:17:53+02:00"}
+{"seq": 93, "type": "message", "text": "byscate la vida y hazlo", "run": "rc178b7c1483b", "at": "2026-10-23T20:18:34+02:00", "agent": "general"}
+{"seq": 94, "type": "ask", "text": "{\"id\": \"ask_K49f78pX6lFQLqfEUjwfkg\", \"title\": \"Medra quiere abrir worldtimeapi.org\", \"detail\": \"https://worldtimeapi.org/api/timezone/Europe/Madrid\"}", "run": "rc178b7c1483b", "at": "2026-10-23T20:18:36+02:00"}
+{"seq": 95, "type": "answered", "text": "{\"id\": \"ask_K49f78pX6lFQLqfEUjwfkg\", \"allow\": true}", "run": "rc178b7c1483b", "at": "2026-10-23T20:18:57+02:00"}
+{"seq": 96, "type": "status", "text": "Medra quiere abrir worldtimeapi.org", "run": "rc178b7c1483b", "at": "2026-10-23T20:18:57+02:00"}
+{"seq": 97, "type": "ask", "text": "{\"id\": \"ask_d8D1t5A8NqbgDiccjLttsg\", \"title\": \"Medra quiere abrir timeapi.io\", \"detail\": \"https://timeapi.io/api/Time/current/zone?timeZone=Europe/Madrid\"}", "run": "rc178b7c1483b", "at": "2026-10-23T20:18:59+02:00"}
+{"seq": 98, "type": "answered", "text": "{\"id\": \"ask_d8D1t5A8NqbgDiccjLttsg\", \"allow\": true}", "run": "rc178b7c1483b", "at": "2026-10-23T20:19:55+02:00"}
+{"seq": 99, "type": "status", "text": "Medra quiere abrir timeapi.io", "run": "rc178b7c1483b", "at": "2026-10-23T20:19:55+02:00"}
+{"seq": 100, "type": "delta", "text": "Son las 20:19, así que la pongo a las 20:21.", "run": "rc178b7c1483b", "at": "2026-10-23T20:19:57+02:00"}
+{"seq": 119, "type": "retry", "text": "{\"cause\": \"tool\"}", "run": "rc178b7c1483b", "at": "2026-10-23T20:19:57+02:00"}
+{"seq": 120, "type": "ask", "text": "{\"id\": \"ask_vtXjfocUZIVjwpuBOP1zQQ\", \"title\": \"Medra quiere poner una alarma a las 20:21 «Alarma»\", \"detail\": \"\"}", "run": "rc178b7c1483b", "at": "2026-10-23T20:19:58+02:00"}
+{"seq": 121, "type": "answered", "text": "{\"id\": \"ask_vtXjfocUZIVjwpuBOP1zQQ\", \"allow\": true}", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:00+02:00"}
+{"seq": 122, "type": "status", "text": "Medra quiere poner una alarma a las 20:21 «Alarma»", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:00+02:00"}
+{"seq": 123, "type": "ask", "text": "{\"id\": \"ask_p36lgMwhIFdlwC1OEnH05g\", \"kind\": \"phone\", \"action\": \"alarm\", \"params\": {\"hour\": 20, \"minute\": 21, \"label\": \"Alarma\"}, \"title\": \"Poner una alarma a las 20:21 «Alarma»\", \"detail\": \"\"}", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:00+02:00"}
+{"seq": 124, "type": "answered", "text": "{\"id\": \"ask_p36lgMwhIFdlwC1OEnH05g\", \"kind\": \"phone\", \"allow\": true, \"answer\": {\"done\": true, \"app\": \"Reloj\"}}", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:00+02:00"}
+{"seq": 125, "type": "delta", "text": "Ahí la tienes: alarma a las 20:21 en tu app de Reloj.", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:01+02:00"}
+{"seq": 146, "type": "done", "text": "Ahí la tienes: alarma a las 20:21 en tu app de Reloj.", "run": "rc178b7c1483b", "at": "2026-10-23T20:20:01+02:00"}

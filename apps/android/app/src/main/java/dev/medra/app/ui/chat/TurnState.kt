@@ -49,7 +49,7 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.RoleStart -> turn.copy(steps = stepsAfterRoleStart(turn.steps, event.run, event.parent, event.title))
   is AssistantEvent.WorkEnd -> turn.copy(steps = stepsAfterWorkEnd(turn.steps, event.run, event.ok, event.said, event.why))
   // A call of the turn's own agent (a log read again is told apart by its numbers, ChatLog.after; ids are the model's and may repeat). A sub-agent's calls stay in its block.
-  is AssistantEvent.Step -> if (event.nested) turn else turn.copy(calls = turn.calls + ToolCall(event.id, event.tool, event.line, turn.calls.size))
+  is AssistantEvent.Step -> if (event.nested) turn else turn.copy(calls = turn.calls + ToolCall(event.id, event.tool, event.line, turn.calls.size, event.title))
   is AssistantEvent.Steer -> turn.copy(steers = turn.steers + SteerLine(event.text, event.id, read = event.id == null))
   is AssistantEvent.SteerRead -> turn.copy(steers = turn.steers.map { if (it.id in event.ids) it.copy(read = true) else it })
   is AssistantEvent.SteerRemoved -> turn.copy(steers = turn.steers.filterNot { it.id == event.id })
@@ -83,8 +83,11 @@ internal fun turnAfter(turn: ChatTurn, event: AssistantEvent): ChatTurn = when (
   is AssistantEvent.Attachment, is AssistantEvent.AttachmentRemoved -> turn
 }
 
-/** A call the agent made before its first words: its id, the tool, what it did in the person's words, and its place among the turn's calls ([at]). */
-data class ToolCall(val id: String, val tool: String, val line: String, val at: Int = 0)
+/**
+ * A call the agent made before its first words: its id, the tool, what it did in the person's words, its place among the
+ * turn's calls ([at]) and the tool's title, which is the status line said while it ran ("Searching your notes").
+ */
+data class ToolCall(val id: String, val tool: String, val line: String, val at: Int = 0, val title: String = "")
 
 /**
  * The calls a turn shows under its status line (docs/DECISIONS.md, "Steps before the first words"): only while it works
@@ -94,7 +97,9 @@ data class ToolCall(val id: String, val tool: String, val line: String, val at: 
 internal fun callsShown(turn: ChatTurn, shown: Int): List<ToolCall> {
   if (!turn.working || turn.pending || turn.asking != null) return emptyList()
   if (turn.text.isNotEmpty() || turn.before.isNotEmpty() || turn.screen.piece != null || turn.after.isNotEmpty() || turn.exchanges.any { it.pending }) return emptyList()
-  return turn.calls.takeLast(shown.coerceAtLeast(0))
+  // The call running now is what the status line says: it joins the list once it is over.
+  val calls = turn.calls.let { all -> if (turn.status != null && all.lastOrNull()?.title == turn.status) all.dropLast(1) else all }
+  return calls.takeLast(shown.coerceAtLeast(0))
 }
 
 /**
@@ -194,18 +199,75 @@ data class TurnProgress(
    * or said. They show while the turn works too, and the one working says what runs in place of the status line.
    */
   val helpers: List<ChatStep> = emptyList(),
+  /** Before the first words, the calls already over, under the status line ([callsShown]). */
+  val calls: List<ToolCall> = emptyList(),
+  /**
+   * The steps of an app being made, while it is made and nothing waits for the person: they say what runs in place of
+   * the status line. Null when no app is being made, or when a question or a plan waits, which is what runs then.
+   */
+  val build: List<ChatStep>? = null,
+  /** The permission line (asked, or answered) shows: an allowed action that a phone action's card shows is not said twice. */
+  val proposal: Boolean = false,
+  /** The cards of what tools did, as they show: every web search of the turn in one card, where the first one was. */
+  val cards: List<ShownCard> = emptyList(),
 )
 
-internal fun progressOf(turn: ChatTurn): TurnProgress {
+/**
+ * The one place that decides where each thing of a turn's work shows, for every kind of event the turn has folded in
+ * (status lines, calls, agents' blocks, an app's roles, questions, plans, permissions, phone actions, cards): the same
+ * step or line never shows in two places or twice in a row, and a line that only said the agent was between two steps
+ * ([ChatSettings.passingLines]) is never kept as a step.
+ */
+internal fun progressOf(turn: ChatTurn, settings: ChatSettings = ChatSettings()): TurnProgress {
   val allowed = turn.answered?.takeIf { it.allowed }?.title
-  val waiting = turn.working && turn.asking == null && turn.exchanges.none { it.pending }
+  val waitingOnCard = turn.exchanges.any { it.pending }
+  val waiting = turn.working && turn.asking == null && !waitingOnCard
   val proposalRunning = waiting && allowed != null && (turn.status == null || turn.status == allowed)
   // While another agent works, its block says what runs: the line under the answer would say it twice.
   val inBlock = speaking(turn.steps) != null
-  val status = turn.status?.takeIf { waiting && !proposalRunning && it != allowed && !inBlock }
-  val making = waiting && !proposalRunning && !inBlock && status == null && turn.exchanges.isEmpty() && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
-  val steps = if (turn.working) emptyList() else finishedSteps(turn.steps).filterNot { (it.label == allowed && it.state == StepState.Done) || it.helper != null }
-  return TurnProgress(status, making, proposalRunning, steps, turn.steps.filter { it.helper != null })
+  // While an app is made its steps say what runs, unless a question or a plan waits for the person: then the card does.
+  val making = if (waiting) makingStep(turn.steps) else null
+  val build = making?.let { stepsShown(it.children, settings.passingLines) }?.takeIf { it.isNotEmpty() }
+  val status = turn.status?.takeIf { waiting && !proposalRunning && it != allowed && !inBlock && build == null }
+  val makingAnswer = waiting && !proposalRunning && !inBlock && build == null && status == null && turn.exchanges.isEmpty() && turn.before.isEmpty() && turn.screen.piece == null && turn.after.isEmpty()
+  val own = turn.steps.filterNot { (it.label == allowed && it.state == StepState.Done) || it.helper != null }
+  val steps = if (turn.working) emptyList() else finishedSteps(stepsShown(stepsWithCalls(own, turn.calls), settings.passingLines))
+  val helpers = stepsShown(turn.steps.filter { it.helper != null }, settings.passingLines)
+  val calls = if (build != null) emptyList() else callsShown(turn, settings.callsShown)
+  return TurnProgress(status, makingAnswer, proposalRunning, steps, helpers, calls, build, proposalShown(turn), cardsShown(turn.cards))
+}
+
+/**
+ * Whether the permission line shows. A question waiting is always there; once answered it stays as a quiet line, unless
+ * what it allowed was a phone action whose own card says it ("Poner una alarma a las 20:21" under "Medra quiere poner una
+ * alarma a las 20:21"): one action, one card.
+ */
+internal fun proposalShown(turn: ChatTurn): Boolean {
+  if (turn.asking != null) return true
+  val answered = turn.answered ?: return false
+  if (!answered.allowed) return true
+  val title = answered.title.lowercase()
+  return turn.exchanges.none { e -> (e.card as? AskCard.Phone)?.action?.title?.lowercase()?.takeIf { it.isNotBlank() }?.let { title.endsWith(it) } == true }
+}
+
+/** A card of what a tool did as it shows: one card, or the turn's web searches together. */
+sealed interface ShownCard {
+  data class One(val card: dev.medra.app.data.ChatCard) : ShownCard
+  data class Searches(val searches: List<dev.medra.app.data.ChatCard.Search>) : ShownCard
+}
+
+/** The cards as they show: two or more web searches are one card, where the first was, that opens to each search. */
+internal fun cardsShown(cards: List<dev.medra.app.data.ChatCard>): List<ShownCard> {
+  val searches = cards.filterIsInstance<dev.medra.app.data.ChatCard.Search>()
+  if (searches.size < 2) return cards.map { ShownCard.One(it) }
+  val first = cards.indexOfFirst { it is dev.medra.app.data.ChatCard.Search }
+  return cards.mapIndexedNotNull { i, card ->
+    when {
+      i == first -> ShownCard.Searches(searches)
+      card is dev.medra.app.data.ChatCard.Search -> null
+      else -> ShownCard.One(card)
+    }
+  }
 }
 
 /**
