@@ -248,8 +248,15 @@ data class OpenAppsSettings(
   /** How long a card takes to leave when it is swiped up or all are cleared, and the gap between one and the next. */
   val dismissMillis: Int = 450,
   val clearStaggerMillis: Int = 70,
-  /** How far, in dp, a card is pushed up before it leaves. */
+  /** How far, in dp, a card is pushed up before it leaves when let go; short of it, it goes back. */
   val dismissDp: Int = 80,
+  /** A card flung up faster than this, in dp per second, leaves however little it moved. */
+  val dismissVelocityDp: Int = 900,
+  /**
+   * A phone app swiped away has its task removed from the system's recents too, as the phone's own recents do, when
+   * Shizuku is ready (the shell's rights). Off, or without Shizuku, only its card goes until the app is used again.
+   */
+  val removePhoneTasksWithShizuku: Boolean = true,
   /** How much of the surface's tone covers what is behind the cards (0 to 1). */
   val veil: Float = 0.94f,
   /** A card shows a picture of its last screen, as a Samsung's recents do; off, the app's icon. */

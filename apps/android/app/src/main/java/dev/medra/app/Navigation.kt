@@ -59,13 +59,14 @@ import dev.medra.app.ui.home.TalkOverlay
 import dev.medra.app.ui.home.TalkChat
 import dev.medra.app.ui.home.homeButtonState
 import dev.medra.app.ui.home.openCards
+import dev.medra.app.ui.home.dismiss
+import dev.medra.app.ui.home.following
+import dev.medra.app.ui.home.openedChats
 import dev.medra.app.ui.selection.GlanceHost
 import dev.medra.app.ui.selection.GlanceRequest
 import dev.medra.app.ui.selection.LocalSelectionActions
 import dev.medra.app.ui.selection.SelectionActions
 import dev.medra.app.settings.SelectionSettings
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import dev.medra.app.ui.home.open
 import dev.medra.app.ui.home.rememberWobble
 import dev.medra.app.ui.home.showInfo
@@ -355,10 +356,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val talkChats = remember { TalkChat() }
   var glance by remember { mutableStateOf<GlanceRequest?>(null) }
   val selectionSettings = remember { SelectionSettings() }
-  /** The conversations opened in this session, latest first, for Open apps. */
-  val openedChats = remember { mutableStateListOf<String>() }
-  /** What the person swiped away in Open apps, and when. */
-  val dismissedCards = remember { mutableStateMapOf<String, Long>() }
+  /**
+   * What Open apps knows besides what it reads when it opens: the Medra apps whose task is open, the conversations opened
+   * in this session, and what the person took away, kept on the phone so neither a refresh nor a restart brings it back.
+   */
+  var openState by remember {
+    mutableStateOf(dev.medra.app.ui.home.OpenState(dismissed = dev.medra.app.ui.home.OpenAppsMemory.load(context, System.currentTimeMillis(), homeSettings.openApps.lookBackHours)))
+  }
+  LaunchedEffect(openState.dismissed) { dev.medra.app.ui.home.OpenAppsMemory.save(context, openState.dismissed) }
   // The All apps button (the dock's, the bar's, an app's bar) opens the drawer ready to type, as the settings say.
   val openDrawer = { drawer.open(search = homeSettings.drawer.searchOnButton) }
   // A Medra app opens as an app does: in its own task, growing out of whatever was tapped (its icon on the home, a row of
@@ -576,8 +581,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val now = backStack.filterIsInstance<Chat>().mapNotNull { it.id }.toSet()
     // A glance belongs to the screen it was opened on.
     glance = null
-    // Open apps shows the conversations opened in this session, latest first.
-    backStack.filterIsInstance<Chat>().mapNotNull { it.id }.forEach { id -> openedChats.remove(id); openedChats.add(0, id) }
+    // Open apps shows the conversations opened in this session, latest first; one opened again comes back if it was taken away.
+    openState = openState.openedChats(backStack.filterIsInstance<Chat>().mapNotNull { it.id })
     (chatsOpen - now).forEach(homeModel::sawConversation)
     chatsOpen.clear(); chatsOpen += now
     if (backStack.size == 1) { homeModel.refreshFeed(); homeModel.refreshMinis() } else homeModel.leftHome()
@@ -596,21 +601,25 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val appIconLook = (state as? HomeUiState.Ready)?.home?.layout?.look?.appIcons ?: dev.medra.app.ui.home.AppIconLook.Neutral
   // What Open apps shows is read when it opens: the phone's recent apps (with usage access) and the Medra apps' own tasks.
   var phoneRecent by remember { mutableStateOf(emptyList<Pair<AppEntry, Long>>()) }
-  var medraOpen by remember { mutableStateOf(emptyList<String>()) }
   var usageAllowed by remember { mutableStateOf(true) }
+  var shizukuReady by remember { mutableStateOf(false) }
   val taskShots = remember { dev.medra.app.phone.screen.ShizukuScreenHost() }
+  // An agent's card comes back once its state changes.
+  LaunchedEffect(feed.agents) { openState = openState.following(feed.agents) }
   LaunchedEffect(openAppsShown) {
     if (!openAppsShown) return@LaunchedEffect
     usageAllowed = dev.medra.app.learning.Permissions.granted(context, dev.medra.app.learning.PhonePermission.UsageAccess)
+    shizukuReady = dev.medra.app.phone.screen.ShizukuAccess.status(context) == dev.medra.app.phone.screen.ShizukuStatus.Ready
     val installed = (homeModel.uiState.value as? HomeUiState.Ready)?.apps.orEmpty()
     phoneRecent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (usageAllowed) OpenThings.recentApps(context, installed, homeSettings.openApps) else emptyList() }
-    medraOpen = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OpenThings.openMedraApps(context) }
+    val medraTasks = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OpenThings.openMedraApps(context) }
+    openState = openState.following(feed.agents, medraTasks)
     // The last screen of each card: Medra's own as Medra kept them, the phone's apps from the system's snapshots when
     // Shizuku is ready; without it they keep their icon.
     val open = homeSettings.openApps
     if (open.previews) {
-      dev.medra.app.ui.home.ScreenPictures.load(context, openCards(phoneRecent, medraOpen, ready?.drawer.orEmpty(), feed.recent, feed.agents, openedChats, dismissedCards, System.currentTimeMillis(), open).mapNotNull { dev.medra.app.ui.home.pictureKey(it) })
-      if (open.phonePreviewsWithShizuku && phoneRecent.isNotEmpty() && dev.medra.app.phone.screen.ShizukuAccess.status(context) == dev.medra.app.phone.screen.ShizukuStatus.Ready) {
+      dev.medra.app.ui.home.ScreenPictures.load(context, openCards(phoneRecent, openState.medraApps, ready?.drawer.orEmpty(), feed.recent, feed.agents, openState.opened, openState.dismissed, System.currentTimeMillis(), open).mapNotNull { dev.medra.app.ui.home.pictureKey(it) })
+      if (open.phonePreviewsWithShizuku && phoneRecent.isNotEmpty() && shizukuReady) {
         val maxSide = with(density) { open.cardHeightDp.dp.roundToPx() }
         taskShots.taskShots(phoneRecent.map { it.first.packageName }, maxSide, open.previewQuality).getOrNull()
           ?.forEach { (pkg, jpeg) -> dev.medra.app.ui.home.ScreenPictures.keep(context, "phone:$pkg", jpeg) }
@@ -619,7 +628,25 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   }
   LaunchedEffect(openAppsShown) { dev.medra.app.ui.home.ScreenPictures.covered = openAppsShown }
   val pictures by dev.medra.app.ui.home.ScreenPictures.shown.collectAsStateWithLifecycle()
-  val cards = openCards(phoneRecent, medraOpen, ready?.drawer.orEmpty(), feed.recent, feed.agents, openedChats, dismissedCards, System.currentTimeMillis(), homeSettings.openApps)
+  val cards = openCards(phoneRecent, openState.medraApps, ready?.drawer.orEmpty(), feed.recent, feed.agents, openState.opened, openState.dismissed, System.currentTimeMillis(), homeSettings.openApps)
+  // Taking cards away, one or all: the state first, so no refresh can bring them back, then what has to go outside, as
+  // the one rule for each kind says (removalOf).
+  val dismissCards: (List<OpenCard>) -> Unit = { gone ->
+    val removeTasks = homeSettings.openApps.removePhoneTasksWithShizuku && shizukuReady
+    val (next, removals) = openState.dismiss(gone, System.currentTimeMillis(), removeTasks)
+    openState = next
+    gone.filterNot { it is OpenCard.AgentAtWork }.forEach { dev.medra.app.ui.home.ScreenPictures.forget(context, it.key) }
+    removals.forEach { removal ->
+      when (removal) {
+        is dev.medra.app.ui.home.Removal.MedraTask -> AppLaunch.closeTasks(context, removal.id)
+        // The conversation leaves the screens behind too, so closing Open apps never lands on it.
+        is dev.medra.app.ui.home.Removal.Conversation -> backStack.removeAll { it is Chat && it.id == removal.id }
+        else -> Unit
+      }
+    }
+    val tasks = removals.filterIsInstance<dev.medra.app.ui.home.Removal.PhoneTask>().map { it.packageName }
+    if (tasks.isNotEmpty()) scope.launch { taskShots.removeTasks(tasks) }
+  }
   // Holding Home is taught once, with one quiet line over it the first time the home shows, and never again.
   var teachHold by remember { mutableStateOf(false) }
   LaunchedEffect(backStack.lastOrNull() is Home) {
@@ -945,11 +972,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             is OpenCard.AgentAtWork -> backStack.add(Chat(card.conversation, agent = card.agent.id))
           }
         },
-        onDismiss = { card ->
-          dismissedCards[card.key] = System.currentTimeMillis()
-          dev.medra.app.ui.home.ScreenPictures.forget(context, card.key)
-          if (card is OpenCard.MedraApp) { AppLaunch.closeTasks(context, card.id); medraOpen = medraOpen - card.id }
-        },
+        onDismiss = { card -> dismissCards(listOf(card)) },
+        // Close all takes every card away, seen or not, and goes back to the home, as the S21 does.
+        onDismissAll = { all -> dismissCards(all); goHome() },
         onClose = { openAppsShown = false },
         onAllowRecent = if (usageAllowed) null else ({
           (dev.medra.app.learning.Permissions.next(context, dev.medra.app.learning.PhonePermission.UsageAccess) as? dev.medra.app.learning.Ask.Screen)?.let { ask ->

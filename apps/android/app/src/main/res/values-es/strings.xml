@@ -492,9 +492,9 @@
     <string name="home_agent_working">Un agente está trabajando</string>
     <string name="home_agent_waiting">Un agente te espera</string>
     <string name="teach_hold_home">Mantén pulsado para hablar con Medra</string>
-    <string name="open_apps_none">No hay nada abierto</string>
+    <string name="open_apps_none">No hay apps abiertas</string>
     <string name="open_apps_allow_recent">Ver las apps recientes del teléfono</string>
-    <string name="open_apps_clear">Cerrar todas</string>
+    <string name="open_apps_clear">Cerrar todo</string>
     <string name="explain">Explicar</string>
     <string name="ask_medra">Preguntar a Medra</string>
     <string name="select_all">Seleccionar todo</string>

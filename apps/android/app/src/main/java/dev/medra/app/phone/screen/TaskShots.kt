@@ -30,6 +30,17 @@ object TaskShots {
     return out
   }
 
+  /**
+   * Removes every recent task of [packages] from the system's recents (`removeTask`, which the shell may call: it holds
+   * REMOVE_TASKS), as swiping the app away in the phone's own recents does. Says how many went.
+   */
+  fun remove(packages: Collection<String>, most: Int = 60): Int {
+    val manager = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null) ?: return 0
+    val wanted = packages.toSet()
+    val removeTask = manager.javaClass.methods.first { it.name == "removeTask" && it.parameterTypes.size == 1 }
+    return recentTasks(manager, most).count { (task, pkg) -> pkg in wanted && runCatching { removeTask.invoke(manager, task) as? Boolean }.getOrNull() == true }
+  }
+
   /** The recent tasks, latest first, as (task id, the package of its first activity). */
   private fun recentTasks(manager: Any, most: Int): List<Pair<Int, String>> {
     val user = runCatching { android.os.UserHandle::class.java.getMethod("myUserId").invoke(null) as Int }.getOrDefault(0)

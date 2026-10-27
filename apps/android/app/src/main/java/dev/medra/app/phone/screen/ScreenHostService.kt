@@ -178,6 +178,12 @@ class ScreenHostService() : IScreenHost.Stub() {
     failed(e)
   }
 
+  override fun removeTasks(packages: Array<String>): Bundle = try {
+    Bundle().apply { putInt("removed", TaskShots.remove(packages.toList())) }
+  } catch (e: Throwable) {
+    failed(e)
+  }
+
   private companion object {
     /** Deeper than any real screen; it stops a tree that loops from never ending. */
     const val MAX_DEPTH = 80
