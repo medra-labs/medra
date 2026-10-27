@@ -1464,6 +1464,15 @@ Which model each job uses is `roles.py`: `GET /models` lists the configured mode
 runs through a route of the role's model and its `model_fallbacks`; retries per kind of failure are `model_retries`
 (`providers/fallback.py`).
 
+## A glance at a selection
+
+`POST /explain` with `{text, context?, depth: "glance" | "more", locale?}` writes Medra's answer about a word or passage
+selected or tapped on the phone, read in the text around it (`explain.py`). It runs as the `explainer` role
+(`explain_model`) with `explain_agent`'s voice and pieces and no tools, and streams the same events as a page: `page`
+with `{id, title, cached}`, then `delta`, `retry`, `status`, and `done` or `error`. A glance is a sentence or one small
+piece (`prompts.explain_glance`); `more` is the fuller answer (`prompts.explain_more`). The last `explain_cache_size`
+are kept in memory, so the same selection asked again costs no call. `explain_enabled` off answers 404.
+
 ## The person's profile
 
 The first layer of the user model (`docs/USER_MODEL.md`), in `profile.py`. The preferences are a setting

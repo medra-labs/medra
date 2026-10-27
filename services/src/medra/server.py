@@ -65,6 +65,7 @@ from medra.notify.api import add_notify_routes
 from medra.notify.book import NoticeBook
 from medra.notify.push import Pusher, accepted
 from medra.pages import Pages, add_page_routes
+from medra.explain import add_explain_routes
 from medra.examples import add_example_routes
 from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito, mark_incognito, sweep as sweep_incognito, with_incognito
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
@@ -1700,6 +1701,8 @@ def create_app(
     pages = Pages(settings, runs)
     app.state.pages = pages
     add_page_routes(app, settings, pages, agent_for_turn, lambda agent: roles.route(provider_of, "page", agent), check, tools, authorize, library_reader(settings))
+    # A glance at a word or passage selected or tapped in Medra, and its fuller answer (medra/explain.py), by the `explainer` role.
+    app.state.explanations = add_explain_routes(app, settings, agent_for_turn, lambda agent: roles.route(provider_of, "explainer", agent), check, authorize)
     # What an empty conversation offers to ask, from what the person has (medra/examples.py).
     add_example_routes(app, settings, book, apps, connectors, authorize)
     # Files attached to a conversation for its agent to read (medra/attachments).

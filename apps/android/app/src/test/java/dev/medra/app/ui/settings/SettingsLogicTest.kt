@@ -132,9 +132,10 @@ class SettingsLogicTest {
   }
 
   @Test
-  fun the_bar_has_settings_and_home_in_the_centre_and_the_drawer_is_a_swipe_away() {
+  fun the_bar_is_open_apps_home_and_back_and_the_drawer_is_a_swipe_away() {
     val bar = BarSettings().buttons
-    assertEquals(listOf(BarButton.Conversations, BarButton.Agents, BarButton.Home, BarButton.Settings, BarButton.Back), bar)
+    // A Samsung S21's three buttons, in its order (docs/DECISIONS.md, "The bottom of the home is a dock and three buttons").
+    assertEquals(listOf(BarButton.OpenApps, BarButton.Home, BarButton.Back), bar)
     assertEquals(BarButton.Home, bar[bar.size / 2])
     assertFalse(BarButton.AllApps in bar)
     assertEquals(WidgetLaunch.Settings, parseLaunch("medra://settings"))

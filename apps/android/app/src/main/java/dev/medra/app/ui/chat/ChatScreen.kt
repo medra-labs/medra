@@ -34,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -318,10 +317,10 @@ internal fun TurnView(
     // The agent's words are plain text on the page. A screen sits between two stretches of them.
     // After a retry what showed stays, quieter, until the new text takes its place (data/Held.kt).
     val stale = if (turn.working) turn.stale else Stale()
-    if (turn.before.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.before)) { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    if (turn.before.isNotEmpty()) dev.medra.app.ui.selection.MedraSelectable(turn.before, Modifier.fixing(stale.before)) { WordsIn(turn.before, MaterialTheme.typography.bodyLarge, animate = arriving) }
     val choices = remember(turn.chosen, onPress) { Choices(turn.chosen, onPress) }
     turn.screen.piece?.let { piece -> ProvideLive(turn.screen.live) { ProvideSay(onSay) { ProvideTap(onTap) { ProvideChoices(choices) { ScreenIn(piece, arriving, stagger, stale.pieces) } } } } }
-    if (turn.after.isNotEmpty()) SelectionContainer(Modifier.fixing(stale.after)) { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
+    if (turn.after.isNotEmpty()) dev.medra.app.ui.selection.MedraSelectable(turn.after, Modifier.fixing(stale.after)) { WordsIn(turn.after, MaterialTheme.typography.bodyLarge, animate = arriving) }
     // The pages opened from this screen: a quiet line each, under the answer, that opens it again from what the server kept.
     turn.opened.forEach { page -> OpenedLine(page.title) { onReopen(page) } }
     if (turn.asking != null || turn.answered != null) Proposal(turn.asking, turn.answered, progress.proposalRunning, onAnswer = onAnswer)

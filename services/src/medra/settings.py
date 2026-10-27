@@ -811,6 +811,18 @@ class PromptTexts(Strict):
     page_parent: str = "The screen it was tapped in:\n{screen}"
     page_earlier: str = "A page opened before this one, \"{title}\":\n{screen}"
     page_answer: str = "The answer the pages started from:\n{screen}"
+    explain_glance: str = (
+        "The person selected or tapped \"{text}\" while reading in Medra and wants a glance at it, shown in place under the text. "
+        "Say what it means here, in its context, in one short sentence. Add a small screen only when a picture says it better than words: "
+        "a definition, a figure with its unit, a real image of the thing, or a list of at most three items. Never more than one piece, and no title: "
+        "the phone shows the selection above it. Do not repeat the selection, and do not ask anything back."
+    )
+    explain_more: str = (
+        "The person selected or tapped \"{text}\" while reading in Medra, saw a one-sentence glance at it and asked for more. "
+        "Write the fuller answer: what it is, then what it means in this text, with a screen that shows it (a definition, figures, a real picture, "
+        "a short timeline or comparison) where that helps. Keep it to what fits under the text on a phone; there is no title, the phone shows the selection."
+    )
+    explain_context: str = "The text it sits in:\n{context}"
     title_follow_language: str = "Write the title in the language of the message."
     title_fixed_language: str = "Write the title in {language}."
     digest: str = Field(
@@ -4427,6 +4439,13 @@ class Settings(Strict):
     title_person_max_chars: int = Field(default=80, ge=1, description="The longest name the person may give a conversation.")
     conversations_list_max: int = Field(default=200, ge=1, description="How many conversations GET /conversations returns at most, the latest first.")
     pages_enabled: bool = Field(default=True, description="Whether tapping something that carries @Open in an answer opens a page written for it (medra/pages.py). Off, the route answers 404.")
+    explain_enabled: bool = Field(default=True, description="Whether selecting or tapping a word in Medra can explain it in place (POST /explain). Off, the route answers 404 and the phone says it cannot.")
+    explain_model: str = Field(default="default", description="The model that writes a glance at a selection and its fuller answer (the `explainer` role), by its name in `models`. A glance should come quickly, so the shipped value is the cheapest model configured.")
+    explain_agent: str = Field(default="general", description="The agent whose voice and pieces a glance is written with, by its id. It gets no tools for it.")
+    explain_text_chars: int = Field(default=600, ge=1, description="How much of the selection the explainer reads.")
+    explain_context_chars: int = Field(default=1200, ge=0, description="How much of the text around the selection the explainer reads, centred on it.")
+    explain_title_chars: int = Field(default=80, ge=1, description="The longest title a glance carries back, cut from the selection.")
+    explain_cache_size: int = Field(default=200, ge=0, description="How many glances and fuller answers the server keeps in memory, so the same selection asked again costs nothing. 0 keeps none.")
     page_model: str = Field(default="default", description="The model that writes a page opened by a tap, by its name in `models`. The person can choose another on the Models screen (role `page`).")
     page_context_depth: int = Field(default=2, ge=0, description="How many of the pages opened before this one, nearest first, the page writer reads besides the screen it was tapped in.")
     page_prefetch: int = Field(default=0, ge=0, le=6, description="How many of the pages a finished page can open are written ahead, in the background, before they are tapped. 0 writes none: each costs a call.")

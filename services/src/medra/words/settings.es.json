@@ -4554,5 +4554,45 @@
   "phone_control.step_lines": {
     "title": "Cómo se cuenta cada paso",
     "description": "Cada paso en pantalla en pocas palabras y sin la app, por paso e idioma, tal como sale bajo la tarea y en su notificación. Se rellenan {element}, {text} y {direction}."
+  },
+  "explain_enabled": {
+    "title": "Explicar en el sitio",
+    "description": "Si al seleccionar o tocar una palabra en Medra se puede explicar en el sitio (POST /explain). Apagado, la ruta responde 404 y el teléfono dice que no puede."
+  },
+  "explain_model": {
+    "title": "Modelo de las explicaciones",
+    "description": "El modelo que escribe el vistazo a una selección y su respuesta más larga (el rol `explainer`), por su nombre en `models`. Un vistazo debe llegar rápido, así que el valor incluido es el modelo más barato configurado."
+  },
+  "explain_agent": {
+    "title": "Agente de las explicaciones",
+    "description": "El agente con cuya voz y piezas se escribe un vistazo, por su id. No recibe herramientas para ello."
+  },
+  "explain_text_chars": {
+    "title": "Longitud de la selección",
+    "description": "Cuánto de la selección lee quien explica."
+  },
+  "explain_context_chars": {
+    "title": "Longitud del contexto",
+    "description": "Cuánto del texto alrededor de la selección lee quien explica, centrado en ella."
+  },
+  "explain_title_chars": {
+    "title": "Longitud del título del vistazo",
+    "description": "El título más largo que devuelve un vistazo, recortado de la selección."
+  },
+  "explain_cache_size": {
+    "title": "Vistazos guardados",
+    "description": "Cuántos vistazos y respuestas largas guarda el servidor en memoria, para que la misma selección pedida otra vez no cueste nada. 0 no guarda ninguno."
+  },
+  "prompts.explain_glance": {
+    "title": "Vistazo",
+    "description": ""
+  },
+  "prompts.explain_more": {
+    "title": "Vistazo ampliado",
+    "description": ""
+  },
+  "prompts.explain_context": {
+    "title": "Contexto del vistazo",
+    "description": ""
   }
 }

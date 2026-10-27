@@ -49,6 +49,23 @@ import dev.medra.app.ui.home.HomeLayout
 import dev.medra.app.ui.home.HomeModel
 import dev.medra.app.ui.home.JsonHomeStore
 import dev.medra.app.ui.home.MedraBar
+import dev.medra.app.ui.home.HoldHintStore
+import dev.medra.app.ui.home.OpenAppsActions
+import dev.medra.app.ui.home.OpenAppsView
+import dev.medra.app.ui.home.OpenCard
+import dev.medra.app.ui.home.OpenThings
+import dev.medra.app.ui.home.TalkRequest
+import dev.medra.app.ui.home.TalkSheet
+import dev.medra.app.ui.home.homeButtonState
+import dev.medra.app.ui.home.openCards
+import dev.medra.app.ui.home.talkMessage
+import dev.medra.app.ui.selection.GlanceHost
+import dev.medra.app.ui.selection.GlanceRequest
+import dev.medra.app.ui.selection.LocalSelectionActions
+import dev.medra.app.ui.selection.SelectionActions
+import dev.medra.app.settings.SelectionSettings
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import dev.medra.app.ui.home.open
 import dev.medra.app.ui.home.rememberWobble
 import dev.medra.app.ui.home.showInfo
@@ -331,6 +348,16 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // The drawer of all apps is a sheet that comes up from the bottom: pulled up from the home with the finger, or opened by
   // the All apps button the same way.
   val drawer = rememberDrawerSheet(homeSettings.drawer)
+  // Open apps, Medra's field with the microphone, and the glance at a selection: each over whatever is open
+  // (docs/DECISIONS.md, "The bottom of the home is a dock and three buttons" and "Selecting text keeps the system's menu").
+  var openAppsShown by rememberSaveable { mutableStateOf(false) }
+  var talk by remember { mutableStateOf<TalkRequest?>(null) }
+  var glance by remember { mutableStateOf<GlanceRequest?>(null) }
+  val selectionSettings = remember { SelectionSettings() }
+  /** The conversations opened in this session, latest first, for Open apps. */
+  val openedChats = remember { mutableStateListOf<String>() }
+  /** What the person swiped away in Open apps, and when. */
+  val dismissedCards = remember { mutableStateMapOf<String, Long>() }
   val openDrawer = { drawer.open() }
   // A Medra app opens as an app does: in its own task, growing out of whatever was tapped (its icon on the home, a row of
   // Agents & apps, the line a conversation left when it was made), or with the system's app-open motion.
@@ -351,6 +378,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
       WidgetLaunch.Settings -> { drawer.close(); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) }
       WidgetLaunch.Connections -> { drawer.close(); if (backStack.lastOrNull() !is Connections) backStack.add(Connections()) }
+      WidgetLaunch.OpenApps -> { drawer.close(); talk = null; openAppsShown = true }
+      WidgetLaunch.Talk -> { drawer.close(); openAppsShown = false; talk = TalkRequest() }
       is WidgetLaunch.App -> AppLaunch.open(context, target.id, reduced = motion.reduced)
       is WidgetLaunch.Pair -> { drawer.close(); backStack.add(Connect(target.invite.url, target.invite.code)) }
     }
@@ -440,7 +469,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
-  val goHome = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
+  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
   LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
   // Uninstalling goes through the system, which asks the person and answers here.
   var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
@@ -541,6 +570,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val chatsOpen = remember { mutableSetOf<String>() }
   LaunchedEffect(backStack.size) {
     val now = backStack.filterIsInstance<Chat>().mapNotNull { it.id }.toSet()
+    // A glance belongs to the screen it was opened on.
+    glance = null
+    // Open apps shows the conversations opened in this session, latest first.
+    backStack.filterIsInstance<Chat>().mapNotNull { it.id }.forEach { id -> openedChats.remove(id); openedChats.add(0, id) }
     (chatsOpen - now).forEach(homeModel::sawConversation)
     chatsOpen.clear(); chatsOpen += now
     if (backStack.size == 1) { homeModel.refreshFeed(); homeModel.refreshMinis() } else homeModel.leftHome()
@@ -557,7 +590,37 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val openConnections = remember(backStack) { { entry: String? -> backStack.add(Connections(add = entry)); Unit } }
   // Every Medra app's icon takes the look chosen in Personalizar, wherever it is drawn (ui/apps/AppFaces.kt).
   val appIconLook = (state as? HomeUiState.Ready)?.home?.layout?.look?.appIcons ?: dev.medra.app.ui.home.AppIconLook.Neutral
-  CompositionLocalProvider(dev.medra.app.ui.actions.LocalBottomBar provides barSettings, dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
+  // What Open apps shows is read when it opens: the phone's recent apps (with usage access) and the Medra apps' own tasks.
+  var phoneRecent by remember { mutableStateOf(emptyList<Pair<AppEntry, Long>>()) }
+  var medraOpen by remember { mutableStateOf(emptyList<String>()) }
+  var usageAllowed by remember { mutableStateOf(true) }
+  LaunchedEffect(openAppsShown) {
+    if (!openAppsShown) return@LaunchedEffect
+    usageAllowed = dev.medra.app.learning.Permissions.granted(context, dev.medra.app.learning.PhonePermission.UsageAccess)
+    val installed = (homeModel.uiState.value as? HomeUiState.Ready)?.apps.orEmpty()
+    phoneRecent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { if (usageAllowed) OpenThings.recentApps(context, installed, homeSettings.openApps) else emptyList() }
+    medraOpen = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OpenThings.openMedraApps(context) }
+  }
+  val cards = openCards(phoneRecent, medraOpen, ready?.drawer.orEmpty(), feed.recent, feed.agents, openedChats, dismissedCards, System.currentTimeMillis(), homeSettings.openApps)
+  // Holding Home is taught once, with one quiet line over it the first time the home shows, and never again.
+  var teachHold by remember { mutableStateOf(false) }
+  LaunchedEffect(backStack.lastOrNull() is Home) {
+    if (backStack.lastOrNull() !is Home || !barOn || !barSettings.teachHold || BarButton.Home !in barSettings.buttons || HoldHintStore.shown(context)) return@LaunchedEffect
+    kotlinx.coroutines.delay(1200)
+    HoldHintStore.markShown(context)
+    teachHold = true
+    kotlinx.coroutines.delay(barSettings.teachHoldMillis.toLong())
+    teachHold = false
+  }
+  val selectionActions = remember(backStack, selectionSettings) {
+    SelectionActions(
+      explain = { text, around, anchor -> glance = GlanceRequest(text, around, anchor) },
+      ask = { text -> glance = null; talk = TalkRequest(quote = text) },
+      say = { message -> glance = null; backStack.add(Chat(say = message)) },
+      settings = selectionSettings,
+    )
+  }
+  CompositionLocalProvider(LocalSelectionActions provides selectionActions, dev.medra.app.ui.actions.LocalBottomBar provides barSettings, dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
   ProvideOrigins(origins) {
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
@@ -787,6 +850,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onHome = goHome,
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
+            onOpenApps = { menus.dismiss(); drawer.close(); talk = null; glance = null; openAppsShown = !openAppsShown },
+            onTalk = { menus.dismiss(); openAppsShown = false; glance = null; teachHold = false; talk = TalkRequest() },
+            home = homeButtonState(feed.agents, feed.away),
+            teachHold = teachHold,
             onConversations = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
             onAgents = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
             onSettings = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) },
@@ -842,8 +909,48 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onClick = { peeking = !peeking },
       modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = handleBottom + barDp),
     )
+    // Open apps covers the screens and the dock and stops above the bar, so its three buttons stay in reach.
+    OpenAppsView(
+      openAppsShown, cards, homeSettings.openApps,
+      OpenAppsActions(
+        onOpen = { card ->
+          openAppsShown = false
+          when (card) {
+            is OpenCard.Phone -> context.open(card.app)
+            is OpenCard.MedraApp -> openAppFrom(card.id)
+            is OpenCard.Chat -> if ((backStack.lastOrNull() as? Chat)?.id != card.conversation.id) backStack.add(Chat(card.conversation.id, agent = card.conversation.agentId))
+            is OpenCard.AgentAtWork -> backStack.add(Chat(card.conversation, agent = card.agent.id))
+          }
+        },
+        onDismiss = { card ->
+          dismissedCards[card.key] = System.currentTimeMillis()
+          if (card is OpenCard.MedraApp) { AppLaunch.closeTasks(context, card.id); medraOpen = medraOpen - card.id }
+        },
+        onClose = { openAppsShown = false },
+        onAllowRecent = if (usageAllowed) null else ({
+          (dev.medra.app.learning.Permissions.next(context, dev.medra.app.learning.PhonePermission.UsageAccess) as? dev.medra.app.learning.Ask.Screen)?.let { ask ->
+            runCatching { context.startActivity(ask.intent) }.recoverCatching { context.startActivity(ask.fallback) }
+          }
+          Unit
+        }),
+      ),
+      homeLayout.layout.look,
+      Modifier.padding(bottom = barDp),
+    )
     // The menu held open at an app's icon sits over the home, the dock and the drawer.
     AnchoredMenuLayer(menus)
+    // Medra's field, from holding Home or from Ask Medra on a selection, rises over everything.
+    TalkSheet(
+      talk,
+      onSend = { said ->
+        val quote = talk?.quote
+        talk = null
+        backStack.add(Chat(say = talkMessage(said, quote, context.getString(R.string.ask_with_quote))))
+      },
+      onClose = { talk = null },
+    )
+    // The glance at a selection or a tapped word, in place under the text.
+    GlanceHost(glance, selectionSettings, onClose = { glance = null }, onAsk = { said -> glance = null; backStack.add(Chat(say = said)) })
     // Messages that arrive and go sit over everything, at the edge the settings choose.
     Toaster(toasts, toastSettings, Modifier.align(if (toastSettings.position == ToastPosition.Top) Alignment.TopCenter else Alignment.BottomCenter))
     // What was just deleted or changed, with Undo while its time lasts (ui/actions/Removals.kt).

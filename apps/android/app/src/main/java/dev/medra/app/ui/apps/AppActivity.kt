@@ -197,6 +197,8 @@ class AppActivity : ComponentActivity() {
               onBack = { dispatcher?.onBackPressed() },
               onHome = { toMedra(null) },
               onAllApps = { toMedra("medra://drawer") },
+              onOpenApps = { toMedra("medra://open-apps") },
+              onTalk = { toMedra("medra://talk") },
               onConversations = { toMedra("medra://conversations") },
               onAgents = { toMedra("medra://agents") },
               onSettings = { toMedra("medra://settings") },

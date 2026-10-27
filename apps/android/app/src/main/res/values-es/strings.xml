@@ -487,4 +487,25 @@
     <string name="screen_run_all">Ver todo (%1$d)</string>
     <string name="screen_run_fewer">Ver menos</string>
     <string name="screen_run_shot">Pantalla tras: %1$s</string>
+    <string name="open_apps">Apps abiertas</string>
+    <string name="talk_to_medra">Hablar con Medra</string>
+    <string name="home_agent_working">Un agente está trabajando</string>
+    <string name="home_agent_waiting">Un agente te espera</string>
+    <string name="teach_hold_home">Mantén pulsado para hablar con Medra</string>
+    <string name="open_apps_none">No hay nada abierto</string>
+    <string name="open_apps_allow_recent">Ver las apps recientes del teléfono</string>
+    <string name="open_apps_clear">Cerrar todas</string>
+    <string name="explain">Explicar</string>
+    <string name="ask_medra">Preguntar a Medra</string>
+    <string name="select_all">Seleccionar todo</string>
+    <string name="share">Compartir</string>
+    <string name="listen">Escuchar</string>
+    <string name="remind">Recordar</string>
+    <string name="save_text">Guardar</string>
+    <string name="remind_message">Recuérdame esto: «%1$s»</string>
+    <string name="save_message">Guarda esto en mis notas: «%1$s»</string>
+    <string name="ask_with_quote">«%1$s»\n\n%2$s</string>
+    <string name="glance_more">Ver más</string>
+    <string name="glance_less">Ver menos</string>
+    <string name="models_role_explainer">Explicar una selección</string>
 </resources>

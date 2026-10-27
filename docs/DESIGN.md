@@ -74,6 +74,25 @@ A generated screen is something to look at before it is something to read. Text 
 - An offer is a card at the end of an answer, with two answers: "Make it" and "Not now". It can be a skill, a mini-app made from a template or a connection, and it says what it reads and what it unlocks. An offer that is turned down is not repeated unless the person asks.
 - The bar is a text field with the microphone inside it. The suggestions under an answer ("What's next?") can be turned off.
 
+## The bottom of the home
+
+From `docs/mockups/interactions/bottom-bar.html` (DECISIONS, "The bottom of the home is a dock and three buttons").
+
+- **A dock and three buttons.** The dock of apps sits at the bottom of the home, as on an iPhone or a Samsung, and under it the three icon-only buttons of a Samsung S21 in its order: open apps (three upright lines), home (a circle) and back (a chevron). There is no text field. All apps opens with a swipe up on the home.
+- **Home talks.** Holding home, or sliding up from it, opens Medra's field with the microphone, a sheet that rises from the bottom over whatever is open. Home grows a little while it is held, so the hold is seen being counted. The first time, one quiet line over it says so, and never again.
+- **Agents in the home button.** The circle turns violet with a dot turning round it while an agent works, and hops while one waits for the person. With less motion it stands still and the colour says it.
+- **Open apps.** Cards you swipe sideways, as on the S21, over the screen in the surface's tone: Medra's agents at work, its conversations and its apps, then the phone's recent apps, each a card with its icon and name. A tap goes straight back to it; a card pushed up leaves; the round button under them closes them all. The three buttons stay under it.
+
+## Selecting text
+
+From `docs/mockups/interactions/selection-menu.html` (DECISIONS, "Selecting text keeps the system's menu and adds Curio's two actions").
+
+- **The bar.** Copy, Select all, Explain, Ask Medra and More, icons only, on a raised tone with a hairline, all of one weight: a stronger Explain would be pressed by mistake by someone who only wants to copy. Each has its name on a long press.
+- **The glance.** Explain opens a card in place under the text (above it when there is no room), with the selection as its title and Medra's answer under it: a sentence, or one small piece when a picture says it better. Its arrow turns and grows the card into the fuller answer. It is drawn with the same pieces as any answer. A tap beside it puts it away.
+- **A tap on a word** gives the same glance without selecting.
+- **Ask Medra** opens Medra's field with the selection quoted above it, a line at its start and two lines at most.
+- **More** holds the actions the person chose, in their order, then the system's own.
+
 ## Free-form parts
 
 A chat answer is catalogue pieces first. An app is designed for what it is (2026-10-19): its main experience, the one interaction that makes it that app, is often a `Sandbox` part with its own layout and motion, and catalogue pieces serve the standard bits (a figure, a list, a field).
