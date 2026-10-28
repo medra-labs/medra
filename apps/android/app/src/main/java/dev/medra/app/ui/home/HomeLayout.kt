@@ -201,8 +201,6 @@ data class HomeLayout(
    * order and holds an installed app by its package name alone, as it always did.
    */
   val dockHeld: List<HomeItem> = emptyList(),
-  /** Whether this home was checked once against the copy kept from before the move to widgets ([repairedFrom]). */
-  val repaired: Boolean = false,
 )
 
 /**
@@ -644,53 +642,6 @@ fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, removed: Set<String> 
 fun HomeLayout.keepPieces(keys: Set<String>): HomeLayout {
   val next = copy(pages = pages.map { page -> HomePage(page.items.filter { p -> (p.item as? HomeItem.Piece)?.let { it.key in keys } ?: true }) })
   return if (next == this) this else next.dropEmptyPages()
-}
-
-/**
- * The one check of a home against the copy kept from before the move to widgets ([backup], `layout.v2.json` or
- * `layout.v1.json`), done once (docs/DECISIONS.md, 2026-10-28, "A home moved to widgets keeps what it had"). Version 1134
- * could take pieces off a moved home (a read of the list of apps took the widgets with no app for deleted), and a dock
- * could come out shorter than it went in. So, once the server's [defaults] are known:
- * - each app of the backup's dock that is still installed ([installed]) and is nowhere on the home now goes back into the
- *   dock, in its old order, while there is room ([dockSize]);
- * - each old block whose widget the server has and that is nowhere on the home now goes back as that widget, in its old
- *   cell when the cell is free, or the first free place of its old page.
- * What the person placed since stays where it is. A home with no backup is only marked checked.
- */
-fun HomeLayout.repairedFrom(backup: HomeLayout?, defaults: List<HomeDefault>, installed: Set<String>, dockSize: Int): HomeLayout {
-  if (repaired || version < LAYOUT_VERSION) return this
-  if (backup == null) return copy(repaired = true)
-  var l = this
-  val byKey = defaults.associateBy { it.key }
-  val lost = backup.dockItems().withIndex().filter { (_, item) ->
-    item.id !in placed() && when (item) {
-      is HomeItem.App -> item.packageName in installed
-      is HomeItem.MiniApp -> true
-      else -> false
-    }
-  }
-  // The old blocks first, so they take their old cells before anything else looks for a free one.
-  for ((pageIndex, page) in backup.pages.withIndex()) {
-    for (p in page.items) {
-      val key = (p.item as? HomeItem.Block)?.let { BLOCK_WIDGET_KEYS[it.kind] } ?: continue
-      val found = byKey[key] ?: continue
-      val piece = HomeItem.Piece(found.app, found.widget)
-      if (l.pieces().any { it.id == piece.id }) continue
-      val target = pageIndex.coerceAtMost(l.pages.size)
-      if (target == l.pages.size) l = l.copy(pages = l.pages + HomePage())
-      val onPage = l.pages[target]
-      l = if (l.fits(onPage, p.row, p.col, p.width, p.height)) l.withPage(target, HomePage(onPage.items + p.copy(item = piece)))
-      else l.place(piece, p.width, p.height, from = target)
-    }
-  }
-  if (lost.isNotEmpty()) {
-    // The old dock comes back whole: what went into the dock since, past the room left, moves to the pages, not away.
-    val since = l.dock.filter { it !in backup.dock }
-    val over = (l.dock.size + lost.size - dockSize).coerceAtLeast(0)
-    for (id in since.takeLast(over.coerceAtMost(since.size))) l = l.fromDock(id)
-    for ((index, item) in lost) l = l.toDockItem(item, dockSize, index.coerceAtMost(l.dock.size))
-  }
-  return l.copy(repaired = true)
 }
 
 /**

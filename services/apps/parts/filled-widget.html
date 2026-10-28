@@ -22,7 +22,9 @@ line that says when it is written next. It adapts to every size the home offers 
   .figure span { font-size: var(--t14); color: var(--fg2); margin-left: 4px; }
   .line { font-size: var(--t16); line-height: 1.35; overflow-wrap: anywhere; overflow: hidden; }
   .status { font-size: var(--t12); color: var(--muted); }
-  .old .short .text, .old .body { opacity: 0.55; }
+  .old .body { opacity: 0.55; }
+  /* An old line is quieter than its "when", which stays in sight at full strength inside it. */
+  .old .short .text { color: var(--muted); }
   .when { color: var(--fg2); }
   /* One row: the face alone, its short line saying when an old one is from. */
   @media (max-height: {widget_short}px) {
@@ -67,8 +69,11 @@ line that says when it is written next. It adapts to every size the home offers 
     // The short line of the face: what was written, after when it is from when it is old; else when it is written next.
     var short = document.getElementById("short");
     short.innerHTML = "";
-    if (shown && old && s.status_text) { short.appendChild(span("when", s.status_text + " · ")); }
-    short.appendChild(span("text", shown ? s.line || "" : s.status_text || ""));
+    // One run of words: when it is from goes inside the line, so the two never sit as boxes over each other.
+    var text = span("text", "");
+    if (shown && old && s.status_text) { text.appendChild(span("when", s.status_text + " · ")); }
+    text.appendChild(document.createTextNode(shown ? s.line || "" : s.status_text || ""));
+    short.appendChild(text);
     var fig = document.getElementById("figure");
     fig.innerHTML = "";
     var first = shown ? (s.sections || []).find(function (x) { return x.kind === "figure"; }) : null;

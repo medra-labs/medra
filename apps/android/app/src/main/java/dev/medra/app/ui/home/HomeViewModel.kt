@@ -161,7 +161,7 @@ class HomeViewModel(
     scope.launch {
       try {
         val now = withContext(io) { apps.launchable() }
-        val saved = layout ?: withContext(io) { store.load().also { backup = runCatching { store.backup() }.getOrNull() } }
+        val saved = layout ?: withContext(io) { store.load() }
         val alive = withContext(io) { widgets.alive() }
         val read = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
@@ -449,19 +449,13 @@ class HomeViewModel(
     }
   }
 
-  /** The home as it was kept before it was moved to widgets, read with the layout, for the one repair ([repairedFrom]). */
-  private var backup: HomeLayout? = null
-
   /**
-   * [this] with the blocks moved to [list]'s widgets (once), checked once against the copy kept before the move
-   * ([repairedFrom], when what is installed is known), and the widgets the server no longer has taken off. Nothing here
-   * reconciles the apps: a read of the widgets never changes the dock or where an app is.
+   * [this] with the blocks moved to [list]'s widgets (once) and the widgets the server no longer has taken off. Nothing
+   * here reconciles the apps and nothing is put back: a read of the widgets never changes the dock or where an app is,
+   * and never returns what the person took off.
    */
-  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout {
-    val moved = movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }
-    val checked = if (installed.isEmpty()) moved else moved.repairedFrom(backup, list.home, installed.mapTo(HashSet()) { it.packageName }, settings.dockSize)
-    return checked.keepPieces(list.keys)
-  }
+  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout =
+    movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }.keepPieces(list.keys)
 
   /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
   fun addPiece(widget: MedraWidget, page: Int = 0) {

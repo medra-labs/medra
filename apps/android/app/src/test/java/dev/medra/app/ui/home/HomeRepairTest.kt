@@ -31,7 +31,7 @@ import org.junit.Test
 /**
  * A home moved to widgets keeps what it had (docs/DECISIONS.md, 2026-10-28): a block waits for a widget the server has not
  * made yet, a read of the widgets never touches the dock or an app, a widget with no app is never taken for deleted by the
- * list of apps, and a home that lost pieces or dock apps in version 1134 gets them back once from the copy kept before.
+ * list of apps, and nothing the person took off comes back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeRepairTest {
@@ -98,44 +98,14 @@ class HomeRepairTest {
   }
 
   @Test
-  fun `a home that lost pieces and dock apps gets them back once, and keeps what was placed since`() {
-    // What 1134 left on Jose's phone: Tu día alone on page 1, WhatsApp put in the dock since, the four dock apps nowhere.
-    val after = HomeLayout(
-      pages = listOf(
-        HomePage(listOf(Placed(HomeItem.Piece("tu-dia"), 2, 0, 4, 1), Placed(HomeItem.Piece("naruto"), 3, 0, 4, 2))),
-        HomePage(listOf(Placed(HomeItem.App("com.gemini"), 0, 0))),
-      ),
-      dock = listOf("com.whatsapp"),
-      known = installed,
-    )
-    val fixed = after.repairedFrom(jose1107, defaults, installed, dockSize = 4)
-    assertEquals(listOf("gal.xunta", "es.aeat", "com.google", "com.bitwarden"), fixed.dock)
-    assertTrue("WhatsApp moved to a page, not away", fixed.pageOf("com.whatsapp") >= 0)
-    val first = fixed.pages.first().items.associate { it.id to (it.row to it.col) }
-    assertEquals(0 to 0, first["piece:saludo/main"])
-    assertEquals(1 to 0, first["piece:pregunta/main"])
-    assertEquals(2 to 0, first["piece:tu-dia/main"])
-    assertEquals(3 to 0, first["piece:naruto/main"])
-    assertTrue(fixed.repaired)
-    // Once: taking the greeting off afterwards keeps it off.
-    val off = fixed.remove("piece:saludo/main")
-    assertEquals(off, off.repairedFrom(jose1107, defaults, installed, 4))
-    // A home that lost nothing is only marked; one with no backup too; an app no longer installed does not come back.
-    val whole = jose1107.movedToWidgets(defaults)
-    assertEquals(whole.copy(repaired = true), whole.repairedFrom(jose1107, defaults, installed, 4))
-    assertEquals(after.copy(repaired = true), after.repairedFrom(null, defaults, installed, 4))
-    assertFalse("com.bitwarden" in after.repairedFrom(jose1107, defaults, installed - "com.bitwarden", 4).dock)
-  }
-
-  @Test
-  fun `the backup kept before the move is read back`() {
+  fun `the copy from before the move is kept as a file and never read back into the home`() {
     val dir = Files.createTempDirectory("home").toFile()
     val file = File(dir, "layout.json")
     JsonHomeStore(file).save(jose1107)
     JsonHomeStore(file).load()
     JsonHomeStore(file).save(jose1107.movedToWidgets(defaults))
-    assertEquals(jose1107.dock, JsonHomeStore(file).backup()!!.dock)
-    assertEquals(null, JsonHomeStore(File(Files.createTempDirectory("none").toFile(), "layout.json")).backup())
+    assertEquals(jose1107.dock, decodeLayout(File(dir, "layout.v2.json").readText(), HomeSettings())!!.dock)
+    assertEquals(jose1107.movedToWidgets(defaults), JsonHomeStore(file).load())
   }
 
   @Test
@@ -153,23 +123,22 @@ class HomeRepairTest {
 
   @After fun tearDown() = Dispatchers.resetMain()
 
-  private class Memory(var layout: HomeLayout?, val kept: HomeLayout? = null) : HomeStore {
+  private class Memory(var layout: HomeLayout?) : HomeStore {
     override fun load() = layout
     override fun save(layout: HomeLayout) { this.layout = layout }
-    override fun backup() = kept
   }
 
   @Test
-  fun `the home moves, repairs itself from the backup, and a deleted app's news leaves its widget to the widget list`() = runTest {
+  fun `what the person took off stays off, dock apps and widgets alike, and a deleted app's news leaves its widget to the widget list`() = runTest {
     val apps = object : AppsRepository {
       override suspend fun launchable() = installed.map { AppEntry(it, it) }
     }
     val rows = defaults.map { MedraWidget("main", "${it.app}/main", it.app, standalone = it.key != "day", written = true) }
     val list = WidgetsList(rows, defaults)
-    // What 1134 saved: the move done, the greeting and Ask taken off and the dock down to WhatsApp.
+    // Jose's home now: moved, the greeting and Ask taken off, and the dock down to WhatsApp, all by him.
     val moved = jose1107.movedToWidgets(defaults).remove("piece:saludo/main").remove("piece:pregunta/main")
-    val broken = moved.copy(dock = listOf("com.whatsapp"), pages = moved.pages.map { p -> HomePage(p.items.filter { it.id != "com.whatsapp" }) })
-    val store = Memory(broken, kept = jose1107)
+    val his = moved.copy(dock = listOf("com.whatsapp"), pages = moved.pages.map { p -> HomePage(p.items.filter { it.id != "com.whatsapp" }) })
+    val store = Memory(his)
     val changes = MutableSharedFlow<AppChange>()
     val source = object : dev.medra.app.data.WidgetsSource {
       override suspend fun list(): WidgetsList = list
@@ -178,12 +147,12 @@ class HomeRepairTest {
     vm.uiState.first { it is HomeUiState.Ready }
     // The view model works in the background scope, which runCurrent drives (advanceUntilIdle leaves it).
     repeat(5) { testScheduler.runCurrent() }
-    val fixed = store.layout!!
-    assertEquals(listOf("gal.xunta", "es.aeat", "com.google", "com.bitwarden"), fixed.dock)
-    assertTrue(fixed.pieces().map { it.app }.containsAll(listOf("saludo", "pregunta", "tu-dia")))
-    // The list of apps took the greeting for deleted: its widget stays while GET /widgets still has it.
-    changes.emit(AppChange.deleted("saludo"))
+    val after = store.layout!!
+    assertEquals(listOf("com.whatsapp"), after.dock)
+    assertEquals(listOf("tu-dia"), after.pieces().map { it.app })
+    // The list of apps took Tu día for deleted: its widget stays while GET /widgets still has it.
+    changes.emit(AppChange.deleted("tu-dia"))
     repeat(5) { testScheduler.runCurrent() }
-    assertTrue(store.layout!!.pieces().any { it.app == "saludo" })
+    assertTrue(store.layout!!.pieces().any { it.app == "tu-dia" })
   }
 }
