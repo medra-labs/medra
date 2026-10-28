@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import dev.medra.app.R
 import dev.medra.app.contract.Piece
 import dev.medra.app.contract.SandboxLayout
@@ -264,16 +263,13 @@ fun PieceSandbox(
   if (fill) {
     // The part is the whole app: the view fills its room, and a question sits over its bottom edge.
     Box(Modifier.fillMaxSize()) {
-      AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().semantics { p.title?.let { contentDescription = it } })
+      dev.medra.app.ui.render.HostedView(webView, Modifier.fillMaxSize().semantics { p.title?.let { contentDescription = it } })
       card(Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     return
   }
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    AndroidView(
-      factory = { webView },
-      modifier = Modifier.fillMaxWidth().height(height).semantics { p.title?.let { contentDescription = it } },
-    )
+    dev.medra.app.ui.render.HostedView(webView, Modifier.fillMaxWidth().height(height).semantics { p.title?.let { contentDescription = it } })
     card(Modifier)
   }
 }
