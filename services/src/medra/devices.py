@@ -13,10 +13,14 @@ import json
 import os
 import secrets
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+# What a token belongs to: a phone, let into the whole API, or an outside agent (a coding agent through MCP), let in only
+# at the MCP endpoint and only for what its grants name (medra/mcp_server.py).
+PHONE = "phone"
+AGENT = "agent"
 
 
 def digest(text: str) -> str:
@@ -41,9 +45,14 @@ class Device:
     token_sha256: str
     created: float
     last_seen: float | None = None
+    kind: str = PHONE
+    grants: list[str] = field(default_factory=list)
 
     def public(self) -> dict[str, object]:
-        return {"id": self.id, "name": self.name, "created": self.created, "last_seen": self.last_seen}
+        shown: dict[str, object] = {"id": self.id, "name": self.name, "kind": self.kind, "created": self.created, "last_seen": self.last_seen}
+        if self.kind == AGENT:
+            shown["grants"] = list(self.grants)
+        return shown
 
 
 class PairingRefused(Exception):
@@ -140,3 +149,13 @@ class Devices:
         device = Device(id=secrets.token_hex(6), name=device_name.strip()[:80] or "Phone", token_sha256=digest(token), created=self.now())
         self._save([*self.all(), device])
         return device, token
+
+    # Outside agents
+
+    def add_agent(self, name: str, grants: list[str]) -> tuple[Device, str]:
+        """An outside agent (a coding agent through MCP) and its token, shown once. It is listed and revoked like a phone,
+        but its token lets it in only at the MCP endpoint, for what [grants] name."""
+        token = secrets.token_urlsafe(32)
+        agent = Device(id=secrets.token_hex(6), name=name.strip()[:80] or "Agent", token_sha256=digest(token), created=self.now(), kind=AGENT, grants=list(dict.fromkeys(grants)))
+        self._save([*self.all(), agent])
+        return agent, token

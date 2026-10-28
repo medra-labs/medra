@@ -2408,6 +2408,58 @@ class PhoneControl(Strict):
     )
 
 
+def _mcp_server_texts() -> dict[str, str]:
+    return {
+        "instructions": (
+            "This is a person's own Medra server. You build and change their apps and widgets with the app maker's tools. "
+            "Read the guide first: skill_read with name app-maker. List what exists with medra_list, then open a working copy with "
+            "copy_open (an existing app, or none to start a new one with app_new). Every other tool takes the copy's id. Nothing you "
+            "write reaches the person's phone until app_deliver, which is refused unless app_check passed and app_look looked at the "
+            "current version. app_versions and app_rollback work on the published app."
+        ),
+        "medra_list": "List the person's apps and their standalone widgets that you may work on: id, name, template, whether it has a widget. Changes nothing.",
+        "copy_open": (
+            "Open a working copy to work on. Give `app` (its id or name, from medra_list) to change one that exists; leave it out to start "
+            "a new one, then call app_new on the copy. `summary` is the line the published version is summed up by. Answers the copy's id, "
+            "which every other tool takes. The person's app is not touched until app_deliver."
+        ),
+        "copy_open.app": "The app or widget to change, by its id or name from medra_list. Leave it out to start a new one.",
+        "copy_open.kind": "What a new one is: app (the default) or widget.",
+        "copy_open.summary": "The line the published version is summed up by in the app's history, such as what was asked.",
+        "copy_close": "Close a working copy you no longer need and throw away what was not delivered. The person's app stays as it is.",
+        "copy": "The id of the working copy, from copy_open.",
+        "opened": "Working copy {copy} is open ({kind}).",
+        "opened_new": "Working copy {copy} is open for a new {kind}. Call app_new on it with one of these templates: {templates}",
+        "closed": "Working copy {copy} is closed.",
+        "reopened": "The copy now works on the published app {id}, so a further app_deliver changes it rather than making another.",
+        "not_granted": "This connection may not do that: it was given {grants}. The person can change it where their devices are listed.",
+        "no_copy": "There is no open working copy {copy} for this connection. Open one with copy_open.",
+        "no_app": "There is no app or widget called {app}. medra_list shows the ones there are.",
+        "widgets_not_yet": "A widget with no app cannot be started here yet; open an app and write its widget instead.",
+        "unknown_tool": "There is no tool {name}.",
+        "no_grants": "nothing",
+    }
+
+
+class McpServing(Strict):
+    """Medra's own MCP server: an outside coding agent (Claude Code, Cursor, Codex) builds and changes the person's apps and
+    widgets through the app maker's tools (medra/mcp_server.py). Each agent is paired like a phone and given its own token
+    and grants (devices.py), which the person can take back."""
+
+    on: bool = Field(default=False, description="Whether this server answers MCP at `path`, so a paired coding agent can build and change apps and widgets. Off by default.")
+    path: str = Field(default="/mcp", pattern=r"^/[A-Za-z0-9/_-]*$", description="The address on this server where MCP is answered, after the server's own address.")
+    grants: list[Literal["apps", "widgets"]] = Field(
+        default_factory=lambda: ["apps", "widgets"],
+        description="What a newly paired coding agent may work on when no grants are named: `apps`, `widgets`, or both.",
+    )
+    copies_dir: Path = Field(default=ROOT / "data" / "mcp-copies", description="Where each open working copy of a coding agent is kept: the scratch copy of the app and the renders it looked at.")
+    copies_max: int = Field(default=8, ge=1, description="How many working copies one coding agent may have open at once. Opening one more closes its oldest.")
+    texts: dict[str, str] = Field(
+        default_factory=_mcp_server_texts,
+        description="What a coding agent reads from this server, in English: its instructions, the descriptions of the tools only it has, and the answers that refuse. The placeholders in braces are filled in.",
+    )
+
+
 class MemoryViewSettings(Strict):
     """One view of everything Medra knows about the person (memory/view.py, `GET /memory/about`): the learned facts, the
     preferences, the note lines and what is proposed, each with where it came from and while it held."""
@@ -3809,6 +3861,7 @@ class Settings(Strict):
     attachments: Attachments = Field(default_factory=Attachments)
     phone_actions: PhoneActions = Field(default_factory=PhoneActions)
     phone_control: PhoneControl = Field(default_factory=PhoneControl, description="Agents that use apps on the phone screen: reading it, tapping, typing, swiping and going back, each app with its own permission.")
+    mcp_server: McpServing = Field(default_factory=McpServing, description="Medra's own MCP server, where a paired coding agent builds and changes the person's apps and widgets.")
     capabilities: Capabilities = Field(default_factory=Capabilities, description="Small models on the phone that apps and agents can be given: reading text in photos, listening, speaking and translating.")
     providers: dict[str, Provider] = Field(
         default_factory=lambda: {"deepseek": Provider(base_url="https://api.deepseek.com", api_key_env="DEEPSEEK_API_KEY")}

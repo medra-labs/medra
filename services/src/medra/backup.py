@@ -119,6 +119,7 @@ PLACES: tuple[Place, ...] = (
     Place("pairing", lambda s: s.pairing_file, "secret"),
     Place("images", lambda s: s.image_find_cache_dir, "cache"),
     Place("maker", lambda s: s.app_maker_dir, "cache"),
+    Place("mcp_copies", lambda s: s.mcp_server.copies_dir, "cache"),
     Place("models", lambda s: s.memory_search.models_dir, "server"),
     Place("app_release", lambda s: s.app_release_apk, "server"),
     Place("app_release_info", lambda s: s.app_release_info, "server"),
