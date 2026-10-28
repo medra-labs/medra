@@ -46,12 +46,15 @@ class MedraPageUiTest {
     me = "Jose",
   )
 
+  // With less motion the working agent's face stands still, so the test can go idle.
   private fun show() = compose.setContent {
-    MaterialTheme {
-      MedraPage(
-        data, MedraPageSettings(),
-        MedraPageActions(onOpen = { opened += it }, onSeeAll = { seeAll += it }, onSettings = { settingsOpened++ }, onNew = { started++ }),
-      )
+    androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.motion.LocalMotion provides dev.medra.app.settings.MotionSettings().reducedIf(true)) {
+      MaterialTheme {
+        MedraPage(
+          data, MedraPageSettings(),
+          MedraPageActions(onOpen = { opened += it }, onSeeAll = { seeAll += it }, onSettings = { settingsOpened++ }, onNew = { started++ }),
+        )
+      }
     }
   }
 
