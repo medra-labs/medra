@@ -146,10 +146,12 @@ class HomeViewModel(
    * Follows one change to the apps agents make, whatever made it (a conversation, an app's page, a widget, the server's
    * list): a deleted app leaves the home at once, and the list is read again so a new app reaches the home, Add and the
    * drawer, and a changed one its name, icon and paused state. A deleted app stays among the seen until the server's list
-   * no longer has it ([seeMinis]), so a list read a moment too early does not put it back.
+   * no longer has it ([seeMinis]), so a list read a moment too early does not put it back. Its widgets on the home go only
+   * when the server's list of widgets no longer has them ([refreshPieces]): a widget with no app is in no list of apps, so
+   * the list of apps never decides about one.
    */
   fun follow(what: AppChange) {
-    if (what.deleted) change { remove(miniHomeId(what.id)).let { l -> l.pieces().filter { it.app == what.id }.fold(l) { acc, p -> acc.remove(p.id) } } }
+    if (what.deleted) change { remove(miniHomeId(what.id)) }
     refreshMinis()
     refreshPieces()
   }
@@ -159,7 +161,7 @@ class HomeViewModel(
     scope.launch {
       try {
         val now = withContext(io) { apps.launchable() }
-        val saved = layout ?: withContext(io) { store.load() }
+        val saved = layout ?: withContext(io) { store.load().also { backup = runCatching { store.backup() }.getOrNull() } }
         val alive = withContext(io) { widgets.alive() }
         val read = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
@@ -447,9 +449,19 @@ class HomeViewModel(
     }
   }
 
-  /** [this] with the blocks moved to [list]'s widgets (once) and the widgets the server no longer has taken off. */
-  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout =
-    reconcile(movedToWidgets(list.home) { w -> systemPiece(w, list) }, installed, null, null, settings.placeNewMedraApps, list.keys)
+  /** The home as it was kept before it was moved to widgets, read with the layout, for the one repair ([repairedFrom]). */
+  private var backup: HomeLayout? = null
+
+  /**
+   * [this] with the blocks moved to [list]'s widgets (once), checked once against the copy kept before the move
+   * ([repairedFrom], when what is installed is known), and the widgets the server no longer has taken off. Nothing here
+   * reconciles the apps: a read of the widgets never changes the dock or where an app is.
+   */
+  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout {
+    val moved = movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }
+    val checked = if (installed.isEmpty()) moved else moved.repairedFrom(backup, list.home, installed.mapTo(HashSet()) { it.packageName }, settings.dockSize)
+    return checked.keepPieces(list.keys)
+  }
 
   /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
   fun addPiece(widget: MedraWidget, page: Int = 0) {

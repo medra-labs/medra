@@ -8,6 +8,13 @@ import dev.medra.app.reminders.Reminders
 import dev.medra.app.widgets.WidgetData
 
 /**
+ * Whether the phone keeps track of [app] by the server's list of apps (`GET /apps`): every app but a widget with no app of
+ * its own, which that list leaves out (docs/DECISIONS.md, "A widget does not need an app"). Such a widget is followed by
+ * `GET /widgets` instead, so a read of the list of apps never takes it for deleted.
+ */
+fun tracks(app: MedraApp): Boolean = !app.standalone
+
+/**
  * The ids the phone keeps something for that the server no longer has as the same app: an id no longer listed, or listed
  * as another app (deleted and made again under the same id, which [MedraApp.incarnation] tells apart).
  */
@@ -54,6 +61,10 @@ object AppLocal {
 
   /** The server has [app] under its id: a different app kept under the same id before is forgotten first. */
   fun seen(context: Context, app: MedraApp, keepTask: Int? = null) {
+    if (!tracks(app)) {
+      prefs(context).edit().remove(app.id).apply()
+      return
+    }
     val before = known(context)[app.id]
     if (before != null && before != app.incarnation) forget(context, app.id, keepTask, now = app)
     prefs(context).edit().putString(app.id, app.incarnation).apply()

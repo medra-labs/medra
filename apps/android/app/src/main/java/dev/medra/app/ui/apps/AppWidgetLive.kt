@@ -73,10 +73,12 @@ val DefaultTap: () -> Unit = {}
  * first time; the live drawing comes into focus over it. [fallback] is the system's snapshot: for an app with no widget
  * program, one that is gone, a first read that failed with nothing kept, and when the settings ask for it. [widget] is
  * which of the app's widgets it draws, [background] false draws it straight over the wallpaper, and [tap] is what a tap on
- * nothing that reacts does ([DefaultTap] opens the app; null does nothing).
+ * nothing that reacts does ([DefaultTap] opens the app; null does nothing). A read that failed is tried again, more and
+ * more slowly ([WidgetSettings.retryMillis]); with [waitWhenUnreachable] (Medra's own widgets, which have no snapshot) the
+ * stand-in holds the place meanwhile instead of [fallback].
  */
 @Composable
-fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: String = "main", background: Boolean = true, tap: (() -> Unit)? = DefaultTap, fallback: @Composable () -> Unit) {
+fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: String = "main", background: Boolean = true, tap: (() -> Unit)? = DefaultTap, waitWhenUnreachable: Boolean = false, fallback: @Composable () -> Unit) {
   val context = LocalContext.current
   val look = LocalAppsSettings.current
   val viewModel: AppViewModel = viewModel(key = "home-widget-$key-$app-$widget") { AppViewModel.widget(context.applicationContext, app, look, widget) }
@@ -96,7 +98,16 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: St
   val ready = detail != null && piece != null && !state.gone
   val standIn = widgetStandIn(picture != null, settings)
   val noProgram = detail != null && piece == null && !state.loading
-  if (!ready && (state.gone || noProgram || standIn == WidgetStandIn.Snapshot || (state.unreachable && picture == null))) {
+  LaunchedEffect(viewModel, state.unreachable) {
+    if (!state.unreachable) return@LaunchedEffect
+    var wait = settings.retryMillis.coerceAtLeast(500).toLong()
+    while (true) {
+      delay(wait)
+      viewModel.load()
+      wait = (wait * 2).coerceAtMost(settings.retryMaxMillis.toLong().coerceAtLeast(wait))
+    }
+  }
+  if (!ready && (state.gone || noProgram || standIn == WidgetStandIn.Snapshot || (state.unreachable && picture == null && !waitWhenUnreachable))) {
     fallback()
     return
   }

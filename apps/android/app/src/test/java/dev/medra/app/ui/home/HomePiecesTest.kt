@@ -54,9 +54,9 @@ class HomePiecesTest {
   }
 
   @Test
-  fun `a block whose widget the server does not have goes, and a moved home is not moved again`() {
+  fun `a block whose widget the person took away goes, and a moved home is not moved again`() {
     val l = layoutOf(Placed(HomeItem.Block(BlockKind.DayCard), 1, 0, 4, 1), Placed(HomeItem.App("pkg.a"), 3, 0))
-    val moved = l.movedToWidgets(defaults.filter { it.key != "day" })
+    val moved = l.movedToWidgets(defaults.filter { it.key != "day" }, removed = setOf("day"))
     assertEquals(listOf("pkg.a"), moved.pages.single().items.map { it.id })
     // Moved once: the defaults changing later never moves anything again.
     assertEquals(moved, moved.movedToWidgets(emptyList()))

@@ -34,6 +34,11 @@ data class MedraApp(
   val templateIcon: String = "",
   /** The app's own colour, light and dark, as the server paints it; null from a server that does not send it. */
   val hue: AppHue? = null,
+  /**
+   * A widget with no app of its own (the greeting, the Ask field): the server keeps it as an app, but leaves it out of
+   * `GET /apps`, so what the phone keeps of apps by that list never counts it (`AppLocal.tracks`).
+   */
+  val standalone: Boolean = false,
 ) {
   val live: Boolean get() = templateKind == "live"
 
@@ -395,6 +400,7 @@ class MedraAppsClient(
         templateKind = o.text("template_kind") ?: "note",
         templateIcon = o.text("template_icon").orEmpty(),
         hue = AppHue.of(o["color"] as? JsonObject),
+        standalone = o.flag("standalone"),
       )
 
     private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false

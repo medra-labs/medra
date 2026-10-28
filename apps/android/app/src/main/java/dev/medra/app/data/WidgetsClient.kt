@@ -33,10 +33,17 @@ data class MedraWidget(
 private data class HomeDefaultRow(val key: String, val widget: String = "", val app: String, val columns: Int = 4, val rows: Int = 1)
 
 @Serializable
-private data class WidgetsReply(val widgets: List<MedraWidget> = emptyList(), val home: List<HomeDefaultRow> = emptyList())
+private data class WidgetsReply(
+  val widgets: List<MedraWidget> = emptyList(),
+  val home: List<HomeDefaultRow> = emptyList(),
+  @SerialName("home_removed") val homeRemoved: List<String> = emptyList(),
+)
 
-/** Every widget the home can place, and the home's default widgets still there, in order ([HomeDefault]). */
-data class WidgetsList(val widgets: List<MedraWidget> = emptyList(), val home: List<HomeDefault> = emptyList()) {
+/**
+ * Every widget the home can place, the home's default widgets still there, in order ([HomeDefault]), and the keys of the
+ * defaults the person took away ([removed]): a default in neither was not made yet.
+ */
+data class WidgetsList(val widgets: List<MedraWidget> = emptyList(), val home: List<HomeDefault> = emptyList(), val removed: Set<String> = emptySet()) {
   val keys: Set<String> get() = widgets.mapTo(HashSet()) { it.key }
 
   fun of(key: String): MedraWidget? = widgets.firstOrNull { it.key == key }
@@ -64,6 +71,7 @@ class WidgetsClient(private val connection: Connection = Connection.shared()) : 
           val widget = h.widget.substringAfter('/', "main").ifBlank { "main" }
           HomeDefault(h.key, h.app, widget, h.columns, h.rows)
         },
+        reply.homeRemoved.toSet(),
       )
     }.getOrNull()
   }
