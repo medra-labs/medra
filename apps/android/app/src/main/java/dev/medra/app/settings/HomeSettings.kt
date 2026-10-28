@@ -127,6 +127,8 @@ data class HomeSettings(
   val openApps: OpenAppsSettings = OpenAppsSettings(),
   /** Widgets, on this home and on any other launcher. */
   val widgets: WidgetSettings = WidgetSettings(),
+  /** The Medra page left of the first page. */
+  val medraPage: MedraPageSettings = MedraPageSettings(),
 ) {
   /** How many cells one page has. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)

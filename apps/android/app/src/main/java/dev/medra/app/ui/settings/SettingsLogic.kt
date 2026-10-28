@@ -11,13 +11,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /** The places the Ajustes screen opens, one per row. */
-enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Autonomy, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios, PhoneControl }
+enum class SettingsPlace { Personalization, Models, Connections, HomeAssistant, Notifications, Offers, Learning, Appearance, Agents, Skills, Autonomy, Server, Features, Advanced, WhatsNew, Welcome, Privacy, Credits, Scenarios, PhoneControl, Wallpaper }
 
 /**
- * The groups of the Ajustes screen, in order, each with its heading: the person, their agents, what Medra connects to, what
- * is rare or technical, and about the app.
+ * The groups of the Ajustes screen, in order, each with its heading: the home (first, since the zoomed-out home's Ajustes
+ * opens here), the person, their agents, what Medra connects to, what is rare or technical, and about the app.
  */
 enum class SettingsSection(@StringRes val heading: Int) {
+  Home(R.string.settings_group_home),
   You(R.string.settings_group_you),
   Agents(R.string.settings_group_agents),
   Connections(R.string.settings_group_connections),
@@ -41,8 +42,10 @@ data class SettingsEntry(
 /** Every row of the Ajustes screen (docs/DECISIONS.md, "Personalization and one settings screen with everything"). */
 val SETTINGS_ENTRIES: List<SettingsEntry> =
   listOf(
+    // The home's switches (dock, Medra page) head the Home group; they are drawn by the screen, not rows that open a place.
+    SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_icons, R.string.settings_icons_summary, R.string.settings_icons_words, SettingsSection.Home),
+    SettingsEntry(SettingsPlace.Wallpaper, "image", R.string.settings_wallpaper, R.string.settings_wallpaper_summary, R.string.settings_wallpaper_words, SettingsSection.Home),
     SettingsEntry(SettingsPlace.Personalization, "user", R.string.profile_title, R.string.settings_personalization_summary, R.string.settings_personalization_words, SettingsSection.You),
-    SettingsEntry(SettingsPlace.Appearance, "palette", R.string.settings_appearance, R.string.settings_appearance_summary, R.string.settings_appearance_words, SettingsSection.You),
     SettingsEntry(SettingsPlace.Learning, "sprout", R.string.learning_title, R.string.settings_learning_summary, R.string.settings_learning_words, SettingsSection.You),
     SettingsEntry(SettingsPlace.Notifications, "bell", R.string.sources_title, R.string.settings_notifications_summary, R.string.settings_notifications_words, SettingsSection.You),
     SettingsEntry(SettingsPlace.Agents, "users", R.string.agents_and_apps, R.string.settings_agents_summary, R.string.settings_agents_words, SettingsSection.Agents),

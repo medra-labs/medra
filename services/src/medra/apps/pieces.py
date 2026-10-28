@@ -38,12 +38,12 @@ def ask(words: dict[str, str], sources: dict[str, Callable[[], Any]], settings: 
 
 def agents(words: dict[str, str], sources: dict[str, Callable[[], Any]], settings: Settings, params: dict[str, Any]) -> dict[str, Any]:
     keep = ("id", "name", "icon", "state", "state_text")
-    return {"agents": [{k: a.get(k) for k in keep if k in a} for a in _listed(sources, "agents")], "empty": words.get("agents_empty", "")}
+    return {"agents": [{k: a.get(k) for k in keep if k in a} for a in _listed(sources, "agents")], "empty": words.get("agents_empty", ""), "see_all": words.get("see_all", "")}
 
 
 def recent(words: dict[str, str], sources: dict[str, Callable[[], Any]], settings: Settings, params: dict[str, Any]) -> dict[str, Any]:
     rows = _listed(sources, "recent")[: settings.home.recent_max]
-    return {"conversations": [{"id": r.get("id"), "title": r.get("title") or "", "at": r.get("at") or r.get("updated")} for r in rows], "empty": words.get("recent_empty", "")}
+    return {"conversations": [{"id": r.get("id"), "title": r.get("title") or "", "at": r.get("at") or r.get("updated")} for r in rows], "empty": words.get("recent_empty", ""), "see_all": words.get("see_all", "")}
 
 
 def own(words: dict[str, str], sources: dict[str, Callable[[], Any]], settings: Settings, params: dict[str, Any]) -> dict[str, Any]:

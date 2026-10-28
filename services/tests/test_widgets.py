@@ -57,8 +57,10 @@ def test_every_source_is_drawn_by_a_program_of_the_widget_template(tmp_path, sou
         assert [g["text"] for g in summary["greetings"]] == ["Buenas noches", "Buenos días", "Buenas tardes", "Buenas noches"]
     if source == "recent":
         assert len(summary["conversations"]) == b.settings.home.recent_max
+        assert summary["see_all"] == "Ver todo"
     if source == "agents":
         assert summary["agents"][0]["name"] == "Medra"
+        assert summary["see_all"] == "Ver todo"
 
 
 def test_a_source_the_server_does_not_give_is_an_empty_list(tmp_path):

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="medra_page">Medra</string>
+    <string name="medra_page_search">Search Medra</string>
+    <string name="medra_page_see_all">See more</string>
+    <string name="medra_page_settings">Medra settings</string>
+    <string name="medra_page_apps">Medra apps</string>
+    <string name="medra_page_none">Nothing in Medra matches “%1$s”</string>
+    <string name="medra_page_agent_working">working</string>
+    <string name="medra_page_agent_waiting">waiting</string>
+    <string name="medra_page_agent_failed">failed</string>
+    <string name="medra_page_agent_paused">paused</string>
+    <string name="medra_page_agent_idle">free</string>
+    <string name="medra_page_switch">Medra page</string>
+    <string name="settings_group_home">Home</string>
+    <string name="settings_wallpaper">Wallpaper</string>
+    <string name="settings_wallpaper_summary">The home\'s wallpaper</string>
+    <string name="settings_wallpaper_words">wallpaper background photo dim</string>
+    <string name="settings_icons">Icons and theme</string>
+    <string name="settings_icons_summary">Icon style, names, light and dark</string>
+    <string name="settings_icons_words">icons style tint large names theme dark light appearance</string>
+</resources>

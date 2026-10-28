@@ -20,11 +20,14 @@ sealed interface OpenRequest {
   data class Agent(val id: String) : OpenRequest
 
   data class App(val id: String) : OpenRequest
+
+  /** The Medra page left of the home ("Ver todo" of the Conversations and Agents widgets); [section] is the widget's kind. */
+  data class MedraPage(val section: PageKind? = null) : OpenRequest
 }
 
 /**
  * What `medra.open(what)` asks for, read from what the part sent: `{kind: chat, text?}`, `{kind: conversation, id}`,
- * `{kind: agent, id}` or `{kind: app, id}`. A chat opened from a part carries [fromApp] for context. Anything else, or one
+ * `{kind: agent, id}`, `{kind: app, id}` or `{kind: medra, section?}` (the Medra page). A chat opened from a part carries [fromApp] for context. Anything else, or one
  * with no id where it needs one, is null and the call is refused.
  */
 fun openRequestOf(what: JsonObject?, fromApp: String?, maxText: Int = 2000): OpenRequest? {
@@ -35,6 +38,7 @@ fun openRequestOf(what: JsonObject?, fromApp: String?, maxText: Int = 2000): Ope
     "conversation" -> id?.let { OpenRequest.Conversation(it) }
     "agent" -> id?.let { OpenRequest.Agent(it) }
     "app" -> id?.let { OpenRequest.App(it) }
+    "medra" -> OpenRequest.MedraPage(PageKind.of(text("section")))
     else -> null
   }
 }

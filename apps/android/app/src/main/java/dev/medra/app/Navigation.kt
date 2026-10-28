@@ -360,6 +360,15 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // The drawer of all apps is a sheet that comes up from the bottom: pulled up from the home with the finger, or opened by
   // the All apps button the same way.
   val drawer = rememberDrawerSheet(homeSettings.drawer)
+  // The Medra page left of the home's first page (ui/home/MedraPage.kt), what it and the drawer's search read, and whether
+  // the person has it.
+  val medraPage = dev.medra.app.ui.home.rememberMedraPageState()
+  val medraIndex = remember(context) { dev.medra.app.ui.home.MedraIndex(context) }
+  val medraData by medraIndex.data.collectAsStateWithLifecycle()
+  val medraPageOn = dev.medra.app.ui.home.medraPageOn(homeLayout.layout.look, homeSettings.medraPage)
+  LaunchedEffect(drawer.isOpen) { if (drawer.isOpen) runCatching { medraIndex.refresh() } }
+  // The one way into Medra's settings: the Medra page's gear, the zoomed-out home's Ajustes, the bar and a link all come here.
+  val openSettings = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) }
   // Open apps, Medra's field with the microphone, and the glance at a selection: each over whatever is open
   // (docs/DECISIONS.md, "The bottom of the home is a dock and three buttons" and "Selecting text keeps the system's menu").
   var openAppsShown by rememberSaveable { mutableStateOf(false) }
@@ -376,6 +385,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       is dev.medra.app.ui.home.OpenRequest.Conversation -> { talk = null; backStack.add(Chat(request.id)) }
       is dev.medra.app.ui.home.OpenRequest.Agent -> { talk = null; backStack.add(Chat(agent = request.id)) }
       is dev.medra.app.ui.home.OpenRequest.App -> AppLaunch.open(context, request.id)
+      is dev.medra.app.ui.home.OpenRequest.MedraPage -> {
+        talk = null
+        dev.medra.app.ui.home.medraPageOpen(request.section, medraPageOn, medraData.routines)?.let { backStack.add(it) } ?: medraPage.show()
+      }
     }
   }
   var glance by remember { mutableStateOf<GlanceRequest?>(null) }
@@ -409,7 +422,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open(search = homeSettings.drawer.searchOnButton) }
       WidgetLaunch.Conversations -> { drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) }
       WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
-      WidgetLaunch.Settings -> { drawer.close(); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) }
+      WidgetLaunch.Settings -> openSettings()
       WidgetLaunch.Connections -> { drawer.close(); if (backStack.lastOrNull() !is Connections) backStack.add(Connections()) }
       WidgetLaunch.OpenApps -> { drawer.close(); talk = null; openAppsShown = true }
       WidgetLaunch.Talk -> { drawer.close(); openAppsShown = false; talk = TalkRequest() }
@@ -512,7 +525,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
-  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); homeModel.stopSelecting(); homeModel.select(null); while (backStack.pop()) Unit; homeModel.showToday() }
+  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); homeModel.stopSelecting(); homeModel.select(null); while (backStack.pop()) Unit; medraPage.hide(); homeModel.showToday() }
   LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
   // Uninstalling goes through the system, which asks the person and answers here.
   var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
@@ -599,7 +612,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onLook = homeModel::setLook,
       onLookPreview = { homeModel.setLook(it, save = false) },
       onPickPhoto = { runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-      onSettings = { backStack.add(MedraSettings) },
+      onSettings = openSettings,
       onAppMenu = { app, anchor -> showMenu(app, itemOf(app), anchor, HoldPlace.Page) },
       // When Medra is the phone's launcher, there is no other home screen to pin to.
       onPinToLauncher = if (medraIsHome) null else pinToLauncher,
@@ -824,7 +837,29 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           entryProvider =
             entryProvider {
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
-                androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.home.LocalOpener provides openFromHome) { HomeScreen(
+                dev.medra.app.ui.home.RefreshWhenShown(medraPage, medraIndex)
+                dev.medra.app.ui.home.MedraPageHost(
+                  medraPage,
+                  enabled = medraPageOn && !editing && choosing == null,
+                  settings = homeSettings.medraPage,
+                  page = {
+                    dev.medra.app.ui.home.MedraPage(
+                      medraData.copy(apps = ready?.minis.orEmpty()), homeSettings.medraPage,
+                      dev.medra.app.ui.home.MedraPageActions(
+                        onOpen = { target ->
+                          when (target) {
+                            is dev.medra.app.ui.home.PageTarget.Go -> backStack.add(target.key)
+                            is dev.medra.app.ui.home.PageTarget.App -> openAppFrom(target.id)
+                          }
+                        },
+                        onSeeAll = { kind -> backStack.add(dev.medra.app.ui.home.seeAllOf(kind, medraData.routines)) },
+                        onSettings = openSettings,
+                        onNew = { backStack.add(Chat()) },
+                      ),
+                    )
+                  },
+                ) {
+                androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.home.LocalOpener provides openFromHome, dev.medra.app.ui.home.LocalMedraPage provides medraPage.takeIf { medraPageOn }) { HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage,
                   modifier = Modifier.windowInsetsPadding(behindInsets), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
                   widgets = widgetList,
@@ -838,6 +873,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   choosing = choosing,
                   drags = homeDrags,
                 ) }
+                }
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, onSkill = { backStack.add(SkillPage(it)) }, onConnection = { agent, name -> backStack.add(Connections(agent, open = name)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }
@@ -890,6 +926,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                       SettingsPlace.Learning -> backStack.add(WhatIKnow)
                       // The home's look is changed on the home itself, with the panel at its foot.
                       SettingsPlace.Appearance -> { while (backStack.pop()) Unit; homeModel.openCustomize() }
+                      SettingsPlace.Wallpaper -> { while (backStack.pop()) Unit; homeModel.openCustomize(dev.medra.app.ui.home.HomePanel.Wallpapers) }
                       SettingsPlace.Agents -> backStack.add(Agents)
                       SettingsPlace.Skills -> backStack.add(Skills)
                       SettingsPlace.Autonomy -> backStack.add(AutonomyPage)
@@ -906,6 +943,13 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                   onSetting = { backStack.add(AdvancedSettings(it)) },
                   modifier = Modifier.safeDrawingPadding(),
+                  // The home's own switches head its group: each applies at once and the switch reads the kept look back.
+                  home = homeLayout.layout.look.let { look ->
+                    listOf(
+                      dev.medra.app.ui.settings.HomeSwitch(context.getString(R.string.show_dock), look.dock, "dock", "home-switch-dock") { homeModel.setLook(look.copy(dock = it)) },
+                      dev.medra.app.ui.settings.HomeSwitch(context.getString(R.string.medra_page_switch), medraPageOn, "panel-left", "home-switch-medra-page") { homeModel.setLook(look.copy(medraPage = it)) },
+                    )
+                  },
                 )
               }
               entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
@@ -990,7 +1034,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             teachHold = teachHold,
             onConversations = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) },
             onAgents = { menus.dismiss(); drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) },
-            onSettings = { menus.dismiss(); drawer.close(); homeModel.setEditing(false); if (backStack.lastOrNull() !is MedraSettings) backStack.add(MedraSettings) },
+            onSettings = openSettings,
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
         }
@@ -1020,6 +1064,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         actions = DrawerActions(
           onOpen = { entry -> drawer.close(); entry.mini?.let { openAppFrom(it.app) } ?: context.open(entry) },
           // Held, an app shows its popup; moving the finger then drags it out of the drawer onto a page or the dock, as on One UI.
+          onFound = { item ->
+            drawer.close()
+            (dev.medra.app.ui.home.targetOf(item) as? dev.medra.app.ui.home.PageTarget.Go)?.let { backStack.add(it.key) }
+          },
           onMenu = { app, anchor ->
             val item = itemOf(app)
             showMenu(app, item, anchor, HoldPlace.Drawer)
@@ -1027,6 +1075,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           },
         ),
         sheet = drawer,
+        finds = { query -> dev.medra.app.ui.home.drawerFinds(medraData, query, homeSettings.medraPage) },
       )
     }
     // The handle sits in the strip under the screens, where the system bar is, so it costs the conversation no room.
