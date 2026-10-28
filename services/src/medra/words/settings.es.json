@@ -223,6 +223,10 @@
     "title": "Fin de la mañana del resumen",
     "description": "El final de la mañana del resumen, como HH:MM: después, la petición de la pantalla de inicio no lo escribe, así que nunca se escribe de noche. Una rutina que sustituye al resumen mantiene vigente lo que escribe hasta entonces."
   },
+  "morning.move_to_day": {
+    "title": "Pasar el resumen a Tu día",
+    "description": "Si el servidor, al arrancar, pasa un resumen que está encendido a una rutina que llena la app Tu día, una sola vez, conservando su hora, su aviso, sus indicaciones y las tarjetas pasadas (apps/migrate_morning.py). Si está apagado, el resumen sigue como está."
+  },
   "learning": {
     "title": "Aprender de ti",
     "description": ""

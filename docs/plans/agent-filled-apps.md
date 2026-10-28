@@ -238,7 +238,8 @@ over the screen, to change the widget by talking), or `said` with the person's o
 
 ### Jose's morning summary to "Tu día"
 
-One server step, run once at start and kept as a migration in `apps/migrate.py`, does it when `morning.on` is true:
+One server step, run at start and kept as a migration in `apps/migrate_morning.py`, does it when `morning.on` is true,
+recording each step as it goes so a cut start goes on and a second start does nothing:
 
 1. Makes an app "Tu día" from the filled-app base template, in the person's language, with its widget on.
 2. Makes a routine on `morning.agent` (Medra) that fills it: the time from `morning/choice.json`, the notification from

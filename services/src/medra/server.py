@@ -26,6 +26,7 @@ from medra.apps.migrate import clean_old_notes, migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.filling import Filling, FillingError
 from medra.apps.home import HomeDefaults
+from medra.apps.migrate_morning import MorningMove
 from medra.wake.reads import ReadWorld
 from medra.apps.panel import PanelSources, add_panel_routes
 from medra.apps.template import AppError as AppsError
@@ -717,6 +718,10 @@ def create_app(
     ]
     apps.sources["recent"] = lambda: titles.listing(settings.home.recent_max)
     home_defaults = HomeDefaults(settings, apps, routines)
+    # The morning summary moved to a routine that fills "Tu día", once (apps/migrate_morning.py); until it is, the home's
+    # defaults make no second "Tu día".
+    morning_move = MorningMove(settings, apps, routines, home_defaults, morning_book)
+    home_defaults.hold_day = lambda: morning.on() and not morning_move.done().get("finished")
 
     # What a routine's `reads` read (wake/reads.py): the morning summary's facts, now any routine's.
     waker.reads = lambda: ReadWorld({"weather_here": weather_here, "apps_today": apps_today, "away_block": away_block, "calendar_today": calendar_today, "sleep_last_night": sleep_last_night})
@@ -892,7 +897,13 @@ def create_app(
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice. While the
         morning summary is on, today's card is the summary: nothing before its time, and made at once if its time passed
-        and the scheduler has not made it yet."""
+        and the scheduler has not made it yet. Once the summary was moved to "Tu día" (apps/migrate_morning.py), a phone that
+        still asks for the day card gets today's fill of it as the card, and nothing before it is written."""
+        if not morning.on() and morning_move.done().get("finished"):
+            card = morning_move.today_card(day)
+            if card is None:
+                raise HTTPException(404, "today's Tu día is not written yet")
+            return card
         if morning.on():
             found = morning.today()
             if found is not None and not fresh:
@@ -923,6 +934,14 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
+        # The morning summary becomes a routine that fills "Tu día", once (apps/migrate_morning.py).
+        if settings.apps_enabled:
+            try:
+                moved = morning_move.run(waker.now())
+                if moved:
+                    log.info("moved the morning summary to %s, filled by the routine %s, with %s past cards", moved["app"], moved["routine"], moved["cards"])
+            except Exception:
+                log.exception("moving the morning summary failed; it stays as it was and is tried again at the next start")
         # The home's default widgets, each made once (apps/home.py).
         if settings.apps_enabled and settings.home.defaults:
             try:

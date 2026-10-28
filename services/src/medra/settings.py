@@ -1370,6 +1370,7 @@ class Morning(Strict):
     debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
     sleep_line: bool = Field(default=True, description="Whether the summary says how long the person slept last night. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
     until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The end of the summary's morning, as HH:MM: after it the home's request does not make it, so it is never written at night. A routine that takes over the summary keeps its fills current until then.")
+    move_to_day: bool = Field(default=True, description="Whether the server moves a summary that is on into a routine that fills the app Tu día when it starts, once, keeping its time, notification, prompt and past cards (apps/migrate_morning.py). Off, the summary stays as it is.")
 
 
 Who = Literal["fixed", "propose", "adapt"]

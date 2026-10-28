@@ -11,6 +11,7 @@ records it here first (apps/migrate.py), and no second one is made.
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from medra.apps.book import AppBook
@@ -29,6 +30,9 @@ class HomeDefaults:
         self.apps = apps
         self.routines = routines
         self.file = settings.apps_dir / "home_defaults.json"
+        # Whether "Tu día" waits for the morning summary to be moved into it (apps/migrate_morning.py): until then no
+        # second one is made, so the morning is not written twice.
+        self.hold_day: Callable[[], bool] = lambda: False
 
     def made(self) -> dict[str, str]:
         """The defaults made so far, by key: the app each one is."""
@@ -50,7 +54,7 @@ class HomeDefaults:
         now is tried again at the next start."""
         language = self.apps.language(lang)
         for spec in self.settings.home.widgets:
-            if spec.key in self.made():
+            if spec.key in self.made() or (spec.source == "day" and self.hold_day()):
                 continue
             look = {"columns": spec.columns, "rows": spec.rows, "background": spec.background, "tap": spec.tap}
             try:
