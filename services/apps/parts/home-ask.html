@@ -1,15 +1,16 @@
 <!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
 The Ask bar on Medra's home (apps/widget.json, source ask): one field. Sending what was typed, or a tap on it while it is
 empty, opens the chat over the screen with it (medra.open, kind chat).
 -->
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
-  form { box-sizing: border-box; height: 100vh; height: 100dvh; margin: 0; padding: 6px 8px; display: flex; align-items: center; }
+  .ask { box-sizing: border-box; height: 100vh; height: 100dvh; margin: 0; padding: 6px 8px; display: flex; align-items: center; }
   input { flex: 1; min-width: 0; height: 100%; max-height: 52px; box-sizing: border-box; border: none; border-radius: 999px; padding: 0 18px;
           background: var(--raised); color: var(--fg); font: inherit; font-size: var(--t16); outline: none; }
   input::placeholder { color: var(--fg2); }
 </style>
-<form id="ask"><input id="text" type="text" enterkeyhint="send" autocomplete="off"></form>
+<div class="ask"><input id="text" type="text" enterkeyhint="send" autocomplete="off"></div>
 <script>
   function open(text) { if (window.medra && medra.open) medra.open({ kind: "chat", text: text || "" }); }
   function draw(c) {
@@ -18,11 +19,11 @@ empty, opens the chat over the screen with it (medra.open, kind chat).
     input.placeholder = s.placeholder || "";
     input.setAttribute("aria-label", s.placeholder || "");
   }
-  document.getElementById("ask").addEventListener("submit", function (e) {
+  document.getElementById("text").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
     e.preventDefault();
-    var input = document.getElementById("text");
-    open(input.value);
-    input.value = "";
+    open(this.value);
+    this.value = "";
   });
   medra.ready.then(draw);
   medra.on("change", draw);
