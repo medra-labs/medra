@@ -53,3 +53,6 @@ on = true
 # Notes on how to talk to Jose, proposed from conversations and read only once he accepts them.
 [talk_notes]
 on = true
+
+[mcp_server]
+on = true
