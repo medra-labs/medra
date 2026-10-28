@@ -4,7 +4,6 @@ import android.content.Context
 import dev.medra.app.data.AgentsClient
 import dev.medra.app.data.AssistantClient
 import dev.medra.app.data.ConversationStore
-import dev.medra.app.data.ProfileClient
 import dev.medra.app.data.RoutinesClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -25,7 +24,6 @@ class MedraIndex(context: Context) {
   private val assistant = AssistantClient()
   private val agentsClient = AgentsClient()
   private val routinesClient = RoutinesClient()
-  private val profileClient = ProfileClient()
   private val state = MutableStateFlow(MedraPageData())
   val data: StateFlow<MedraPageData> = state
 
@@ -40,11 +38,7 @@ class MedraIndex(context: Context) {
       state.update { it.copy(agents = agents) }
       readRoutines(agents.filter { it.hired }.map { it.id })
     }
-    val me = async {
-      val listing = profileClient.read() ?: return@async
-      state.update { it.copy(me = listing.preferences.firstOrNull { p -> p.id == "name" }?.value?.takeIf { v -> v.isNotBlank() }) }
-    }
-    awaitAll(talks, helpers, me)
+    awaitAll(talks, helpers)
   }
 
   private suspend fun readRoutines(agents: List<String>) = coroutineScope {

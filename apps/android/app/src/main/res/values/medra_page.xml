@@ -3,6 +3,7 @@
     <string name="medra_page">Medra</string>
     <string name="medra_page_search">Search Medra</string>
     <string name="medra_page_see_all">See more</string>
+    <string name="medra_page_new">New</string>
     <string name="medra_page_settings">Medra settings</string>
     <string name="medra_page_apps">Medra apps</string>
     <string name="medra_page_none">Nothing in Medra matches “%1$s”</string>

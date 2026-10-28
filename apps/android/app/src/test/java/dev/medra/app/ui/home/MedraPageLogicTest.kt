@@ -19,12 +19,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Medra page (docs/DECISIONS.md, "Conversations, agents and the rest of Medra live on a page left of the home"): what it
+ * The Medra page (docs/DECISIONS.md, "The Medra page is minimal and horizontal, with a gear and no dock"): what it
  * shows of every kind, the search over every kind, the drawer's finds, where each tap and each "Ver todo" goes, and the way
  * in from a widget, over the whole table of kinds.
  */
 class MedraPageLogicTest {
-  private val settings = MedraPageSettings()
+  private val settings = MedraPageSettings(rows = MedraPageSettings().rows + (PageKind.Conversations to 3))
 
   private fun talk(id: String, at: Long, title: String = "Charla $id", said: String = "hola") =
     Conversation(id, title, at, "Medra", "sparkles", listOf(StoredTurn(said, "Respuesta de $id")), agentId = "general", titleBy = "server")
@@ -47,8 +47,8 @@ class MedraPageLogicTest {
     val sections = medraPageSections(data, "", settings)
     assertEquals(settings.order, sections.map { it.kind })
     val byKind = sections.associateBy { it.kind }
-    // Conversations: newest first, four of seven.
-    assertEquals(listOf("c6", "c5", "c4", "c3"), byKind.getValue(PageKind.Conversations).items.map { it.id })
+    // Conversations: newest first, three of seven.
+    assertEquals(listOf("c6", "c5", "c4"), byKind.getValue(PageKind.Conversations).items.map { it.id })
     assertEquals(7, byKind.getValue(PageKind.Conversations).total)
     // Agents: only the person's own.
     assertEquals(listOf("general", "coach"), byKind.getValue(PageKind.Agents).items.map { it.id })
@@ -70,6 +70,35 @@ class MedraPageLogicTest {
       assertFalse("$kind should have no section", kind in kinds)
       assertEquals(settings.order - kind, kinds)
     }
+  }
+
+  @Test
+  fun conversations_keep_their_row_empty_for_nueva_but_not_in_a_search() {
+    val none = data.copy(conversations = emptyList())
+    val row = medraPageSections(none, "", settings).first()
+    assertEquals(PageKind.Conversations, row.kind)
+    assertTrue(row.items.isEmpty())
+    assertTrue(endsInNew(PageKind.Conversations, searching = false))
+    assertFalse(endsInNew(PageKind.Conversations, searching = true))
+    for (kind in PageKind.entries - PageKind.Conversations) assertFalse(endsInNew(kind, searching = false))
+    assertFalse(PageKind.Conversations in medraPageSections(none, "medra", settings).map { it.kind })
+    // A kind the settings do not keep goes when it has nothing.
+    assertFalse(PageKind.Conversations in medraPageSections(none, "", settings.copy(keepEmpty = emptyList())).map { it.kind })
+  }
+
+  @Test
+  fun ver_mas_is_in_every_header_and_in_a_search_only_when_more_match() {
+    for (section in medraPageSections(data, "", settings)) assertTrue("${section.kind}", seesMore(section, searching = false))
+    assertTrue(seesMore(medraPageSections(data, "charla", settings.copy(searchRows = 2)).single(), searching = true))
+    assertFalse(seesMore(medraPageSections(data, "rondas", settings).single(), searching = true))
+  }
+
+  @Test
+  fun the_dock_fades_as_the_page_comes_in() {
+    val table = listOf(0f to 1f, 0.25f to 0.75f, 1f to 0f, 1.5f to 0f)
+    for ((shown, dock) in table) assertEquals("page $shown", dock, dockShownBeside(shown, settings), 0.0001f)
+    // With the setting off it stays whole.
+    assertEquals(1f, dockShownBeside(1f, settings.copy(hideDock = false)), 0f)
   }
 
   @Test

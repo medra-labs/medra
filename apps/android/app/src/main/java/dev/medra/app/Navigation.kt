@@ -45,7 +45,9 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import dev.medra.app.settings.BarButton
 import dev.medra.app.ui.home.AppDrawer
@@ -791,8 +793,12 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
+    // The Medra page has no dock: it fades as the page comes in and is back whole on the home, while the page's own tone
+    // fills the room it leaves, so the page reads to the bottom. The dock keeps its room, so the home does not move.
+    val pageTone = androidx.compose.material3.MaterialTheme.colorScheme.surface
+    val dockShown = { dev.medra.app.ui.home.dockShownBeside(medraPage.shown, homeSettings.medraPage) }
     Layout(
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().drawBehind { (1f - dockShown()).takeIf { it > 0f }?.let { drawRect(pageTone, alpha = it) } },
       content = {
         // The dock sits under the screens. Its height, bottom inset included, is taken out of theirs and out of their inset padding.
         Column(
@@ -809,6 +815,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             onAllApps = if (dockHasAllApps) openDrawer else null,
             look = homeLayout.layout.look,
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
+            modifier = Modifier.graphicsLayer { alpha = dockShown() }.then(if (medraPage.isOpen && homeSettings.medraPage.hideDock) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } } else Modifier),
           )
           Box(Modifier.windowInsetsBottomHeight(behindInsets))
         }

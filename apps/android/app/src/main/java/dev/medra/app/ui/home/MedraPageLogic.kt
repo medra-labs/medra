@@ -31,8 +31,6 @@ data class MedraPageData(
   val agents: List<Agent>? = null,
   val routines: List<Routine>? = null,
   val apps: List<MedraApp> = emptyList(),
-  /** The person's name, for their row at the foot of the page; null when they gave none. */
-  val me: String? = null,
 )
 
 /** One thing on the page: a conversation, an agent, a routine or one of Medra's apps. */
@@ -74,9 +72,10 @@ internal fun itemMatches(item: PageItem, query: String, titleWords: Int): Boolea
 }
 
 /**
- * The page's sections, in [MedraPageSettings.order]. With no [query] each shows its first few ([MedraPageSettings.rows]);
- * with one, what matches it, up to [MedraPageSettings.searchRows] each. A kind with nothing to show (not read yet, none,
- * or nothing matching) has no section.
+ * The page's rows, in [MedraPageSettings.order]. With no [query] each shows its first few ([MedraPageSettings.rows]); with
+ * one, what matches it, up to [MedraPageSettings.searchRows] each. A kind with nothing to show (not read yet, none, or
+ * nothing matching) has no row, except a kind in [MedraPageSettings.keepEmpty] outside a search once it is read, so
+ * Conversations keeps its "Nueva" at the end.
  */
 fun medraPageSections(data: MedraPageData, query: String, settings: MedraPageSettings, titleWords: Int = 6, kinds: List<PageKind> = settings.order): List<PageSection> {
   val searching = query.isNotBlank()
@@ -84,9 +83,25 @@ fun medraPageSections(data: MedraPageData, query: String, settings: MedraPageSet
     val all = itemsOf(kind, data) ?: return@mapNotNull null
     val found = if (searching) all.filter { itemMatches(it, query, titleWords) } else all
     val cap = if (searching) settings.searchRows else settings.rows[kind] ?: settings.searchRows
-    found.takeIf { it.isNotEmpty() }?.let { PageSection(kind, it.take(cap.coerceAtLeast(0)), it.size) }
+    val kept = !searching && kind in settings.keepEmpty
+    found.takeIf { it.isNotEmpty() || kept }?.let { PageSection(kind, it.take(cap.coerceAtLeast(0)), it.size) }
   }
 }
+
+/**
+ * Whether a row's header offers "Ver más": always outside a search, since it opens the full screen of the kind; while
+ * searching, only when more match than the row shows.
+ */
+fun seesMore(section: PageSection, searching: Boolean): Boolean = !searching || section.total > section.items.size
+
+/** Whether a row ends in "Nueva" (a new conversation): Conversations outside a search. */
+fun endsInNew(kind: PageKind, searching: Boolean): Boolean = kind == PageKind.Conversations && !searching
+
+/**
+ * How much of the dock is in sight while the Medra page is [pageShown] open (0 to 1): it fades as the page comes in, with the
+ * finger and on the page's own curve, and is back whole on the home. With [MedraPageSettings.hideDock] off it stays.
+ */
+fun dockShownBeside(pageShown: Float, settings: MedraPageSettings): Float = if (settings.hideDock) 1f - pageShown.coerceIn(0f, 1f) else 1f
 
 /** What the drawer's search adds under the apps it found: conversations and agents by name, a few of each, only while searching. */
 fun drawerFinds(data: MedraPageData, query: String, settings: MedraPageSettings, titleWords: Int = 6): List<PageSection> =
