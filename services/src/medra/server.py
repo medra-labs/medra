@@ -722,6 +722,8 @@ def create_app(
     # defaults make no second "Tu día".
     morning_move = MorningMove(settings, apps, routines, home_defaults, morning_book)
     home_defaults.hold_day = lambda: morning.on() and not morning_move.done().get("finished")
+    # A routine made from an idea names the app it fills as home:day or new:<name> (wake/templates.py, filled_app).
+    routines.resolve_fills = lambda said: home_defaults.fills_for(said, settings.language or morning_book.choice().get("language"))
 
     # What a routine's `reads` read (wake/reads.py): the morning summary's facts, now any routine's.
     waker.reads = lambda: ReadWorld({"weather_here": weather_here, "apps_today": apps_today, "away_block": away_block, "calendar_today": calendar_today, "sleep_last_night": sleep_last_night})
@@ -885,8 +887,9 @@ def create_app(
     offer_world = OfferWorld(
         settings,
         learner,
-        morning.on,
-        lambda: morning_book.choose({"on": True}),
+        # The morning offer: Tu día filled by a morning routine (apps/home.py), or the summary while it is on.
+        lambda: morning.on() or home_defaults.has_day_routine(),
+        lambda: home_defaults.add_day_routine(settings.language or morning_book.choice().get("language")),
         lambda: book.get(settings.learning.adviser) is not None,
         lambda: settings.learning.adviser in book.templates,
         lambda: hire_agent(settings.learning.adviser),
@@ -1128,6 +1131,8 @@ def create_app(
         places = [p["name"] for p in known_places(learner.inferred, settings, waker.now().date())]
         if places:
             out["place"] = places
+        if settings.apps_enabled:
+            out["filled_app"] = [a.id for a in apps.filled_apps()]
         return out
 
     templates.context = template_context

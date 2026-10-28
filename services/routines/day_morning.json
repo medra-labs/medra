@@ -1,0 +1,17 @@
+{
+  "id": "day_morning",
+  "version": 1,
+  "name": "Your day in the morning",
+  "about": "Every morning at a time, Medra writes Tu día on your home: the weather, your apps for today, what agents did and your calendar.",
+  "slots": {
+    "time": {"type": "time", "label": "Time", "default": "07:30"},
+    "app": {"type": "filled_app", "label": "Where it writes", "default": "home:day"}
+  },
+  "routine": {
+    "when": [{"kind": "time", "schedule": {"kind": "day", "at": "${time}"}}],
+    "prompt": "Write the person's morning: a short look at the day ahead they take in at a glance. Use what you were given and, when a calendar is connected, read today's events with your tools. A few sections, each one thing; leave out what is empty. A quiet day can be one line.",
+    "fills": "${app}",
+    "reads": ["weather_here", "apps_today", "away_block", "calendar_today", "sleep_last_night"],
+    "fill": {"until": "14:00"}
+  }
+}

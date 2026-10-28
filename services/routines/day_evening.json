@@ -1,0 +1,16 @@
+{
+  "id": "day_evening",
+  "version": 1,
+  "name": "Your day in the evening",
+  "about": "Every evening at a time, Medra adds to Tu día how the day went and what tomorrow brings.",
+  "slots": {
+    "time": {"type": "time", "label": "Time", "default": "21:00"},
+    "app": {"type": "filled_app", "label": "Where it writes", "default": "home:day"}
+  },
+  "routine": {
+    "when": [{"kind": "time", "schedule": {"kind": "day", "at": "${time}"}}],
+    "prompt": "Write the person's evening: how their apps went today, what agents did or wait on, and what tomorrow brings when a calendar is connected. Keep the sections that say something; a quiet evening can be one line.",
+    "fills": "${app}",
+    "reads": ["apps_today", "away_block", "calendar_today"]
+  }
+}

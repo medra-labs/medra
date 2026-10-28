@@ -1,0 +1,19 @@
+{
+  "id": "before_training",
+  "version": 1,
+  "name": "Before training",
+  "about": "A while before a training session in your calendar, Medra writes what matters for it: the weather, how you slept and your last workouts.",
+  "slots": {
+    "calendar": {"type": "calendar", "label": "Calendar"},
+    "words": {"type": "text", "label": "Words in the event", "default": "gym", "max_chars": 80},
+    "before": {"type": "minutes", "label": "Minutes before", "default": 60, "min": 5, "max": 240},
+    "app": {"type": "filled_app", "label": "Where it writes", "default": "new:Before training"}
+  },
+  "routine": {
+    "when": [{"kind": "moment", "source": "calendar", "match": {"calendar": "${calendar}", "title": "${words}"}, "offset_min": "-${before}"}],
+    "prompt": "A training session is coming. Write what matters for it: the weather if it is outside, how the person slept, and what their workout apps say of the last sessions. Short sections; leave out what is empty.",
+    "fills": "${app}",
+    "reads": ["weather_here", "sleep_last_night", "apps_today"],
+    "fill": {"notify": "always"}
+  }
+}

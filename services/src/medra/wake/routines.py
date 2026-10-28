@@ -246,6 +246,9 @@ class RoutineBook:
         # Why a routine cannot fill the app it names (no such app, not a filled one, too many filled apps), or None.
         # The server sets it from the app book; unset, any app id is taken.
         self.fillable: Callable[[Routine, list["Routine"]], str | None] | None = None
+        # Turns what a routine says it fills into an app's id: `home:day` (the home's Tu día) and `new:<name>` (a new
+        # filled app), from a template's slot (wake/templates.py, filled_app). The server sets it; unset, it stays as said.
+        self.resolve_fills: Callable[[str], str] | None = None
 
     def _file(self, agent: str) -> Path:
         # In a folder of their own, so the agents' folder still holds only manifests.
@@ -336,6 +339,18 @@ class RoutineBook:
                 raise RoutineError("it cannot be activated yet: " + "; ".join(dict.fromkeys(said)), 409)
         return routine
 
+    def _fills_of(self, said: str | None) -> str | None:
+        """The app a new routine fills, as an id: `home:day` and `new:<name>` are made into one first (resolve_fills)."""
+        said = (said or "").strip()
+        if not said:
+            return None
+        if self.resolve_fills is not None and (said == "home:day" or said.startswith("new:")):
+            try:
+                return self.resolve_fills(said)
+            except Exception as error:
+                raise RoutineError(f"the app to fill could not be made: {error}") from error
+        return said
+
     def check(self, routine: Routine) -> Routine:
         """[routine] checked as saving it would check it, without saving it (a change proposed before it is made)."""
         return self._checked(routine)
@@ -379,7 +394,7 @@ class RoutineBook:
                 notes=(change.notes or "").strip(),
                 template=template,
                 origin=origin,
-                fills=(change.fills or "").strip() or None,
+                fills=self._fills_of(change.fills),
                 reads=list(dict.fromkeys(change.reads or [])),
                 fill=change.fill or FillOptions(),
                 conversation=f"w_{Path(agent).name[:40]}_{routine_id}",

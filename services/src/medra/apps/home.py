@@ -75,21 +75,57 @@ class HomeDefaults:
         self.apps.change_widget(made["id"], "main", look)
         if home.day_routine:
             try:
-                self.routines.create(
-                    home.day_agent,
-                    RoutineChange(
-                        name=self.name("day", language),
-                        prompt=home.day_prompt,
-                        schedule=Schedule(kind="day", at=home.day_at),
-                        fills=made["id"],
-                        reads=list(home.day_reads),
-                        fill=FillOptions(until=home.day_until),
-                    ),
-                )
+                self.add_day_routine(language, made["id"])
             except RoutineError:
                 # The app stays, waiting for a routine the person adds; it says so on itself.
                 log.exception("the routine that fills %s could not be made", made["id"])
         return made["id"]
+
+    def add_day_routine(self, lang: str | None = None, app_id: str | None = None) -> Any:
+        """The morning routine that fills Tu día (`home.day_*`), into [app_id] or the home's Tu día (made when it is not
+        there). What the offer "Tu día por la mañana" does when the person takes it."""
+        home = self.settings.home
+        language = self.apps.language(lang or self.settings.language)
+        return self.routines.create(
+            home.day_agent,
+            RoutineChange(
+                name=self.name("day", language),
+                prompt=home.day_prompt,
+                schedule=Schedule(kind="day", at=home.day_at),
+                fills=app_id or self.fills_for("home:day", language),
+                reads=list(home.day_reads),
+                fill=FillOptions(until=home.day_until),
+            ),
+        )
+
+    def has_day_routine(self) -> bool:
+        """Whether a routine that is on fills the home's Tu día."""
+        day = self.made().get("day")
+        return bool(day) and any(not r.paused for r in self.routines.filling(day))
+
+    def fills_for(self, said: str, lang: str | None = None) -> str:
+        """The app a routine made from an idea fills (wake/templates.py, `filled_app`): `home:day` is the home's Tu día,
+        made (with no routine of its own) and recorded when it is not there; `new:<name>` is the person's filled app of
+        that name, or a new one. Any other value is an app's id already."""
+        language = self.apps.language(lang or self.settings.language)
+        if said == "home:day":
+            day = self.made().get("day")
+            if day:
+                try:
+                    self.apps.instance(day)
+                    return day
+                except AppError:
+                    pass
+            made = self.apps.create("filled", {"what": self.name("day", language)}, widget=True, lang=language, strict=True)["id"]
+            self.record("day", made)
+            return made
+        if said.startswith("new:"):
+            name = said[4:].strip()
+            found = self.apps.named(name)
+            if found is not None and self.apps.is_filled(found):
+                return found.id
+            return self.apps.create("filled", {"what": name}, widget=True, lang=language, strict=True)["id"]
+        return said
 
     def home(self) -> list[dict[str, Any]]:
         """The defaults still there, in order, as the phone places them on a new home: which widget and at what size."""
