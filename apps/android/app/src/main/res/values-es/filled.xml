@@ -16,7 +16,7 @@
     <string name="card_reads">Lee</string>
     <string name="card_fill_notify">Avisa</string>
     <string name="fill_notify_always">Siempre</string>
-    <string name="fill_notify_changed">Si hay algo nuevo</string>
+    <string name="fill_notify_changed">Si cambia</string>
     <string name="fill_notify_never">Nunca</string>
     <string name="read_weather_here">el tiempo</string>
     <string name="read_apps_today">tus apps de hoy</string>

@@ -161,8 +161,10 @@ class HomeViewModel(
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
         val alive = withContext(io) { widgets.alive() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
+        val read = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
+        // Widgets already read (an earlier read that came before the home was laid out) are applied now, not left waiting.
+        val next = widgetListState.value?.let { read.withPieces(it) } ?: read
         update(next, save = next != saved)
         offerAway()
         refreshMinis()
@@ -441,10 +443,13 @@ class HomeViewModel(
     scope.launch {
       val list = withContext(io) { runCatching { source.list() }.getOrNull() } ?: return@launch
       widgetListState.value = list
-      val keys = list.keys
-      change { movedToWidgets(list.home) { w -> systemPiece(w, list) }.let { l -> reconcile(l, installed, null, null, settings.placeNewMedraApps, keys) } }
+      change { withPieces(list) }
     }
   }
+
+  /** [this] with the blocks moved to [list]'s widgets (once) and the widgets the server no longer has taken off. */
+  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout =
+    reconcile(movedToWidgets(list.home) { w -> systemPiece(w, list) }, installed, null, null, settings.placeNewMedraApps, list.keys)
 
   /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
   fun addPiece(widget: MedraWidget, page: Int = 0) {

@@ -19,7 +19,7 @@
     <string name="card_reads">Reads</string>
     <string name="card_fill_notify">Notifies</string>
     <string name="fill_notify_always">Always</string>
-    <string name="fill_notify_changed">When something is new</string>
+    <string name="fill_notify_changed">On change</string>
     <string name="fill_notify_never">Never</string>
     <string name="read_weather_here">the weather</string>
     <string name="read_apps_today">your apps today</string>

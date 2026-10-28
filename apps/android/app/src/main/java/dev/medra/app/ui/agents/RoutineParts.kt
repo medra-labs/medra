@@ -133,21 +133,15 @@ private fun FillLines(routine: Routine, fill: FillView) {
     val words = fill.reads.map { key -> readWords(key)?.let { stringResource(it) } ?: key }
     PartRow(stringResource(R.string.card_reads)) { Text(words.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
   }
-  PartRow(stringResource(R.string.card_fill_notify)) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      FillNotify.entries.forEach { mode ->
-        val chosen = mode == fill.notify
-        MedraButton(
-          onClick = { if (!chosen) change?.invoke(routine.id, (routine.fill ?: dev.medra.app.data.RoutineFill()).copy(notify = mode.key)) },
-          label = stringResource(notifyWords(mode)),
-          variant = if (chosen) ButtonVariant.Tonal else ButtonVariant.Ghost,
-          size = ButtonSize.Sm,
-          enabled = change != null || chosen,
-          modifier = Modifier.testTag("fill-notify-${mode.key}"),
-        )
-      }
-    }
-  }
+  // One of three short options: the standard segmented button, on one row under its label (docs/DESIGN.md, Settings).
+  Text(stringResource(R.string.card_fill_notify), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val options = FillNotify.entries.map { dev.medra.app.ui.settings.SettingOption(it.key, stringResource(notifyWords(it))) }
+  dev.medra.app.ui.settings.Segmented(
+    options,
+    fill.notify.key,
+    onChoose = { key -> if (key != null && key != fill.notify.key) change?.invoke(routine.id, (routine.fill ?: dev.medra.app.data.RoutineFill()).copy(notify = key)) },
+    optionTag = { "fill-notify-$it" },
+  )
 }
 
 /**
