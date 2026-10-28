@@ -1,7 +1,6 @@
 package dev.medra.app.ui.home
 
 import android.appwidget.AppWidgetProviderInfo
-import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -42,7 +41,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import dev.medra.app.R
 import dev.medra.app.ui.motion.pressTone
@@ -176,11 +174,7 @@ private fun SystemWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, mod
   }
   val wDp = width.value
   val hDp = height.value
-  AndroidView(
-    factory = { (view.parent as? ViewGroup)?.removeView(view); view },
-    modifier = modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
-    update = { MedraWidgetHost.size(it, wDp, hDp) },
-  )
+  dev.medra.app.ui.render.HostedView(view, modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) { MedraWidgetHost.size(it, wDp, hDp) }
 }
 
 /**
