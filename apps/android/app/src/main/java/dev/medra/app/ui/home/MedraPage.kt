@@ -314,13 +314,15 @@ private fun PageStrip(section: PageSection, searching: Boolean, settings: MedraP
       horizontalArrangement = Arrangement.spacedBy(if (lined) 0.dp else 6.dp),
       verticalAlignment = Alignment.Top,
     ) {
-      itemsIndexed(section.items, key = { _, item -> item.id }) { i, item ->
+      // No keys: a row that fills in after it was drawn with only "Nueva" stays at its start instead of following "Nueva" to
+      // the end.
+      itemsIndexed(section.items) { i, item ->
         Row(Modifier.height(IntrinsicSize.Min)) {
           if (lined && i > 0) VerticalDivider(Modifier.padding(vertical = 6.dp), thickness = 1.dp, color = colors.outlineVariant.copy(alpha = 0.35f))
           PageTile(item, settings) { actions.onOpen(targetOf(item)) }
         }
       }
-      if (endsInNew(kind, searching)) item(key = "new") {
+      if (endsInNew(kind, searching)) item {
         Row(Modifier.height(IntrinsicSize.Min).padding(start = if (section.items.isEmpty()) 0.dp else 8.dp)) { NewTile(settings, actions.onNew) }
       }
     }
@@ -365,7 +367,7 @@ private fun PageTile(item: PageItem, settings: MedraPageSettings, onClick: () ->
       Column(tap.width(face + 20.dp).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (item) {
           is PageItem.Helper -> AgentAvatar(item.agent, face)
-          is PageItem.Made -> MiniAppIcon(item.app.icon, face, paused = item.app.paused, hue = item.app.hue)
+          is PageItem.Made -> MiniAppIcon(item.app.icon, face, paused = item.app.paused, tone = colors.surfaceContainerHigh, hue = item.app.hue)
           else -> Unit
         }
         val name = if (item is PageItem.Helper) item.agent.name else (item as PageItem.Made).app.name
