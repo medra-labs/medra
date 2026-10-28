@@ -29,6 +29,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import dev.medra.app.ui.home.KeyboardRoom
+import dev.medra.app.ui.home.barTakesRoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -486,7 +492,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
   val keyboardUp = WindowInsets.ime.getBottom(density) > 0
   var reserved by remember { mutableIntStateOf(0) }
-  val barShown = barOn && !(keyboardUp && barSettings.hideWithKeyboard)
+  // The keyboard the drawer's search raises leaves the home behind as it was: the bar, the dock and the pages keep their room.
+  val keyboardRoom = remember { KeyboardRoom() }
+  val keyboardShapes = keyboardRoom.shapesScreens(keyboardUp, drawer.visible)
+  val behindInsets = if (keyboardShapes) WindowInsets.safeDrawing else WindowInsets.systemBars.union(WindowInsets.displayCutout)
+  val barShown = barTakesRoom(barOn, keyboardShapes, barSettings.hideWithKeyboard)
   val barFraction by animateFloatAsState(if (barShown) 1f else 0f, tween(look.pageOutMillis.coerceAtLeast(1)), label = "bar")
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
@@ -767,7 +777,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
             look = homeLayout.layout.look,
             glass = homeSettings.photoGlass(homeLayout.layout.look, wallpaperShown),
           )
-          Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+          Box(Modifier.windowInsetsBottomHeight(behindInsets))
         }
         SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved })) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -796,7 +806,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
                 HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage,
-                  modifier = Modifier.safeDrawingPadding(), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
+                  modifier = Modifier.windowInsetsPadding(behindInsets), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place),
                   otherWidgets = {
                     if (!widgetSettings.offerOtherApps) emptyList()
@@ -984,7 +994,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     }
     // The drawer of all apps covers the screens and the dock, and stops above the bar so Back and Home stay in reach.
     val barDp = with(density) { (barHeightPx * barFraction).toDp() }
-    DrawerSheet(drawer, Modifier.padding(bottom = barDp).safeDrawingPadding()) {
+    // While the drawer's keyboard is up the bar keeps its room under it, so the drawer stops at whichever is higher.
+    val drawerInsets = WindowInsets(bottom = barDp).add(WindowInsets.systemBars.union(WindowInsets.displayCutout)).union(WindowInsets.safeDrawing)
+    DrawerSheet(drawer, Modifier.windowInsetsPadding(drawerInsets)) {
       AppDrawer(
         apps = ready?.drawer.orEmpty(),
         settings = homeSettings,
