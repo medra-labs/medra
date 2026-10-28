@@ -341,6 +341,27 @@ def router(s: Settings, model: Recorder) -> None:
     asyncio.run(Router(s, lambda: candidates_of(s, agents), None, asker(lambda: single(s, "default", model))).route("exams"))
 
 
+def checker(s: Settings, model: Recorder) -> None:
+    """The checker of a step on the phone screen that commits (tools/screen.py): asked about the step, told nothing about
+    the person."""
+    import asyncio
+
+    from medra.tools.catalogue import checker_of
+    from medra.tools.screen import check_step, screen_of
+
+    s = s.model_copy(update={"phone_control": s.phone_control.model_copy(update={"on": True})})
+    screen = screen_of({"id": "s1", "package": "com.example.book", "elements": [{"index": 0, "role": "button", "text": "Reservar"}]})
+    asyncio.run(check_step(s, checker_of(s, lambda _, name: model), "reserva para dos", screen, "tap Reservar"))
+
+
+def explainer(s: Settings, model: Recorder) -> None:
+    """A glance at a selected word (medra/explain.py), written as an answer is."""
+    with TestClient(create_app(s, provider_of=lambda _, name: model, check=lambda text: [])) as client:
+        with client.stream("POST", "/explain", json={"text": "heliocéntrico", "context": "Copérnico propuso un modelo heliocéntrico"}) as response:
+            assert response.status_code == 200
+            list(response.iter_lines())
+
+
 # Every kind of role in roles.py, with the real path its prompt is made on. A new kind fails the first test until it is here.
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
@@ -353,9 +374,11 @@ PATHS = {
     "page": [("page", page)],
     "memory": [("memory", memory)],
     "router": [("router", router)],
+    "checker": [("checker", checker)],
+    "explainer": [("explainer", explainer)],
 }
 # Roles whose model is asked a question about an event, not to answer the person: told nothing about them.
-TOLD_NOTHING = {"router"}
+TOLD_NOTHING = {"router", "checker"}
 
 
 def test_the_table_has_every_kind_of_role():

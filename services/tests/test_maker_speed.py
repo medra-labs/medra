@@ -109,8 +109,8 @@ async def test_renders_run_side_by_side_up_to_the_setting(tmp_path):
 
     renderer._browser_now = browser  # type: ignore[method-assign]
     renders = await renderer.widget(None, {}, "Agua", "es")
-    # Three sizes in two themes, in the order they are listed, never more than two browsers at once.
-    assert [(r.name, r.theme) for r in renders] == [(f"widget-{s}", t) for s in ("small", "medium", "large") for t in ("light", "dark")]
+    # Every size in two themes, in the order they are listed, never more than two browsers at once.
+    assert [(r.name, r.theme) for r in renders] == [(f"widget-{s}", t) for s in cfg.app_maker_widget_sizes for t in ("light", "dark")]
     assert most == 2
 
 
