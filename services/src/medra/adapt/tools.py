@@ -3,13 +3,15 @@ instructions) and `skill_write` (a new skill, or one that exists). Each goes thr
 (rule.decide_change) whether to apply, propose or refuse, from the person's setting for that kind, who calls and the
 call's grant, and answers with the change as it was kept, which the conversation shows as a card."""
 
+import json
 from typing import Any
 
 from medra.adapt.book import ChangeBook, ChangeError
 from medra.adapt.rule import Kind, Outcome, decide_change
 from medra.harness.manifest import Effect, Permission, decide
 from medra.harness.runs import CURRENT
-from medra.tools.registry import CALLING, Told, ToolEntry, define, says
+from medra.tools.registry import CALLING, Failed, Told, ToolEntry, define, says
+from medra.wake.reads import READS
 from medra.wake.waker import current_routine
 
 WHY = {"type": "string", "maxLength": 400, "description": "Why, in one sentence in the person's language, from what you saw them need. They read it before deciding."}
@@ -98,5 +100,53 @@ def change_tools(book: ChangeBook) -> list[ToolEntry]:
         run_change("skill_write", lambda args: book.kind_of_skill(str(args.get("name") or ""))),
         ["name", "description", "body", "why"],
         describe=says("skill_write", {"name": "name"}),
+    )
+
+    async def filled_by(args: dict[str, Any]) -> str:
+        """The routines that fill an app, found by the app's name or id: the one helper for changing what it contains."""
+        if book.apps is None or book.routines is None:
+            return Failed("There are no apps filled by routines on this server.")
+        try:
+            app = book.apps.match(str(args.get("app") or "")[:80])
+        except Exception as error:
+            return Failed(f"{error}.")
+        rows = [
+            {"routine": f"{r.agent}/{r.id}", "name": r.name, "prompt": r.prompt, "reads": r.reads, "fill": json.loads(r.fill.model_dump_json()), "paused": r.paused}
+            for r in book.routines.filling(app.id)
+        ]
+        kinds = book.apps.template(app.template).sections if book.apps.is_filled(app) else {}
+        return json.dumps({"app": app.id, "name": app.name, "filled": bool(kinds), "kinds": kinds, "routines": rows, "sources": {k: v.about for k, v in READS.items()}}, ensure_ascii=False)
+
+    entries["app_routines"] = define(
+        "app_routines",
+        {"en": "Looking at what fills an app", "es": "Mirando qué llena una app"},
+        "The routines that fill one of the person's apps (such as Tu día): each with its id, prompt, the sources it reads and "
+        "how it fills (when it notifies, until when its content holds). Read it before changing what such an app contains.",
+        {"app": {"type": "string", "maxLength": 80, "description": "The app's name or id."}},
+        Effect.READ,
+        filled_by,
+        ["app"],
+        describe=says("app_routines", {"app": "app"}),
+    )
+    entries["routine_edit"] = define(
+        "routine_edit",
+        {"en": "Changing a routine", "es": "Cambiando una rutina"},
+        "Change what a routine does when it runs, by its id from app_routines (agent/id): its whole new `prompt`, the "
+        "`reads` it reads first (the sources app_routines lists), and `fill` (notify: always, changed or never; important: "
+        "the section keys whose change notifies; on_open; until: HH:MM). To put something in an app a routine fills or take "
+        "it out (\"ponme también el calendario\", \"quita el tiempo\"), change the prompt and the reads of the routine that "
+        "writes it; the app draws any section of its kinds with no build. Whether it changes now or is proposed first is "
+        "the person's setting.",
+        {
+            "routine": {"type": "string", "maxLength": 80, "description": "agent/id, from app_routines."},
+            "prompt": {"type": "string"},
+            "reads": {"type": "array", "items": {"type": "string", "enum": list(READS)}},
+            "fill": {"type": "object"},
+            "why": WHY,
+        },
+        Effect.WRITE,
+        run_change("routine_edit", lambda _: Kind.ROUTINE_EDIT),
+        ["routine", "why"],
+        describe=says("routine_edit", {"name": "routine"}),
     )
     return list(entries.values())

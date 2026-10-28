@@ -1,0 +1,15 @@
+{
+  "id": "week",
+  "version": 1,
+  "name": "Your week",
+  "about": "On Sunday at 20:00, Medra writes how the week went and what the next one brings.",
+  "slots": {
+    "app": {"type": "filled_app", "label": "Where it writes", "default": "new:Your week"}
+  },
+  "routine": {
+    "when": [{"kind": "time", "schedule": {"kind": "cron", "cron": "0 20 * * 0"}}],
+    "prompt": "Write the person's week: how their apps went these days, what agents did or wait on, and what the next week brings when a calendar is connected. A few sections, each one thing.",
+    "fills": "${app}",
+    "reads": ["apps_today", "away_block", "calendar_today"]
+  }
+}

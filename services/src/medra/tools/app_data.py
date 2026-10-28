@@ -10,6 +10,7 @@ reads and the part redraws from.
 
 import json
 import re
+from datetime import datetime
 from typing import Any
 
 from medra.apps.access import AccessBook
@@ -19,8 +20,9 @@ from medra.apps.settle import OWN, NeedsBuild, settle
 from medra.apps.template import AppError
 from medra.harness.manifest import AppCaller, Effect, Permission
 from medra.tools.registry import Always, Said, Told, ToolEntry, define, in_language, plain
+from medra.wake.turn import TURN
 
-ACTIONS = ["read", "add", "undo", "set", "params", "reminder"]
+ACTIONS = ["read", "add", "undo", "set", "params", "reminder", "fill"]
 NAME = "app_data"
 
 TITLE = {"en": "Using an app's data", "es": "Usando los datos de una app"}
@@ -31,7 +33,8 @@ DESCRIPTION = (
     "{{\"value\": 330, \"unit\": \"ml\"}}, and is converted); undo takes the latest out; reminder turns its reminder on or off or moves it "
     "({{\"on\": true, \"at\": \"08:00\"}} or every, start, end). set changes its settings at once: any of its params, name, icon (any Lucide icon name that says what the app is about, such as glass-water or dumbbell), "
     "widget (true or false) and color ({colors}), such as {{\"goal\": 2500, \"color\": \"green\"}}. For a setting use set, which takes a second; "
-    "change_app is only for building something it does not have (a section, a chart, a way to use it)."
+    "change_app is only for building something it does not have (a section, a chart, a way to use it). fill writes the "
+    "content of an app a routine fills, only in that routine's own run, as its guidance says."
 )
 
 
@@ -99,6 +102,15 @@ def runner(book: AppBook):
                 return set_told(app, now, given)
             if action == "reminder":
                 return told(app, book.set_reminder(app, args.get("reminder") or {}))
+            if action == "fill":
+                # Only the turn of a routine that fills this app writes its content, into the window it woke for (wake/fill.py).
+                scope = TURN.get()
+                if scope is None or not scope.fill or scope.fill.get("app") != app:
+                    return "fill is written only by a routine that fills this app, in its own run. Nothing was kept."
+                window = scope.fill
+                now = book.add_fill(app, args.get("fill"), scope.routine, scope.agent, str(window["about"]), datetime.fromisoformat(str(window["valid_until"])))
+                window["written"] = True
+                return told(app, now)
         except AppError as error:
             return f"{error}. Nothing was changed."
         return "action is one of " + ", ".join(ACTIONS) + "."
@@ -180,6 +192,9 @@ def describe_for(book: AppBook, settings: Any):
             return Said("app_data.reminder", {"app": name}, [" · ".join(lines)] if lines else [])
         if action == "undo":
             return Said("app_data.undo", {"app": name})
+        if action == "fill":
+            lines = [str(s.get("title") or s.get("key")) for s in ((args.get("fill") or {}).get("sections") or []) if isinstance(s, dict)]
+            return Said("app_data.fill", {"app": name}, [", ".join(lines)] if lines else [])
         return Said("app_data.read", {"app": name})
 
     return describe
@@ -195,6 +210,7 @@ SCHEMA = {
     "set": {"type": "object", "description": "The settings that change, by name: its params, name, icon, widget, color."},
     "params": {"type": "object"},
     "reminder": {"type": "object"},
+    "fill": {"type": "object", "description": "For action fill: {sections: [{key, title, kind, ...its fields}], line}."},
 }
 
 

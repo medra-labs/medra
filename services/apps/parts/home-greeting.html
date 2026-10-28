@@ -1,0 +1,34 @@
+<!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
+The greeting on Medra's home (apps/widget.json, source greeting): words over the wallpaper, with no background. It says
+the greeting of the part of the day the phone's clock is in, from data.summary.greetings (each with the time it starts,
+from fill.periods), and changes when the hour moves on while it is shown. The person changes it by talking ("que el
+saludo diga qué toca entrenar hoy"): the maker rewrites this part.
+-->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: transparent; }
+  .g { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 4px 8px; display: flex; align-items: center; }
+  .g span { font-size: var(--t28, 28px); font-weight: 500; letter-spacing: -0.01em; color: var(--fg); line-height: 1.15; }
+</style>
+<div class="g"><span id="greeting"></span></div>
+<script>
+  var current = null;
+  function pick(c) {
+    var list = ((c.data && c.data.summary) || {}).greetings || [];
+    var now = new Date();
+    var minutes = now.getHours() * 60 + now.getMinutes();
+    var found = list.length ? list[list.length - 1] : null;
+    list.forEach(function (g) {
+      var p = g.from.split(":");
+      if (minutes >= Number(p[0]) * 60 + Number(p[1])) found = g;
+    });
+    return found ? found.text : "";
+  }
+  function draw(c) {
+    current = c;
+    document.getElementById("greeting").textContent = pick(c);
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+  setInterval(function () { if (current) draw(current); }, 60000);
+</script>

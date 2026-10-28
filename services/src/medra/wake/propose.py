@@ -15,11 +15,12 @@ from typing import Any
 
 from medra.harness.manifest import Effect
 from medra.tools.registry import CALLING, Failed, Said, ToolEntry, define
+from medra.wake.reads import READS
 from medra.wake.routines import Origin, Routine, RoutineBook, RoutineError, change_of
 from medra.wake.templates import TemplateError, TemplateRef, Templates, fill, ideas
 
 # What a proposal may carry: the routine's own fields, never `paused` or `proposed`.
-FIELDS = ("name", "prompt", "when", "only_if", "schedule", "events", "steps", "fallback", "prepare", "quiet", "catch_up_minutes", "away", "restore")
+FIELDS = ("name", "prompt", "when", "only_if", "schedule", "events", "steps", "fallback", "prepare", "quiet", "catch_up_minutes", "away", "restore", "fills", "reads", "fill")
 
 
 class ProposeError(Exception):
@@ -29,8 +30,8 @@ class ProposeError(Exception):
 def propose(routines: RoutineBook, agent: str, body: dict[str, Any], template: TemplateRef | None = None, origin: Origin | None = None) -> Routine:
     """The one way a routine is proposed: kept paused and `proposed`, then read back, so what the person will see is a
     routine kept off until they activate it. Raises ProposeError."""
-    if not body.get("steps"):
-        raise ProposeError("A proposed routine has steps; a routine with only a prompt is made by the person.")
+    if not body.get("steps") and not body.get("fills"):
+        raise ProposeError("A proposed routine has steps, or fills an app; a routine with only a prompt is made by the person.")
     try:
         made = routines.create(agent, change_of(body), proposed=True, template=template, origin=origin)
     except RoutineError as error:
@@ -112,7 +113,9 @@ def propose_tools(routines: RoutineBook, templates: Templates | None = None) -> 
             "title}, edge: start|end} or {kind: calendar, match, while: true}), or the older `schedule` or `events`; "
             "`only_if` when it should run only if some facts hold ({all: [...]} or {any: [...]}, each {fact, field, op, "
             "value, args}); `steps` (each {kind: call|check|wait|read|phone, ...}), and optionally `fallback`, `prepare` and "
-            "`prompt`. It is kept off: the person activates it or not. Never say it is on.",
+            "`prompt`. A routine that writes an app at its time (Tu día in the evening) has no steps: give `prompt`, what starts "
+            "it, `fills` (the app's id, from app_routines), and optionally `reads` and `fill`. It is kept off: the person "
+            "activates it or not. Never say it is on.",
             {
                 "template": {"type": "string"},
                 "values": {"type": "object"},
@@ -129,6 +132,9 @@ def propose_tools(routines: RoutineBook, templates: Templates | None = None) -> 
                 "quiet": {"type": "string", "enum": ["respect", "ignore"]},
                 "catch_up_minutes": {"type": "integer", "minimum": 0, "maximum": 1440},
                 "away": {"type": "string", "enum": ["failures", "always"]},
+                "fills": {"type": "string", "description": "The id of the app it writes at its time."},
+                "reads": {"type": "array", "items": {"type": "string", "enum": list(READS)}},
+                "fill": {"type": "object", "description": "notify (always, changed, never), important, on_open, until (HH:MM)."},
             },
             Effect.WRITE,
             run,

@@ -24,6 +24,10 @@ from medra.attachments.store import with_attachments
 from medra.apps.book import AppBook
 from medra.apps.migrate import clean_old_notes, migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
+from medra.apps.filling import Filling, FillingError
+from medra.apps.home import HomeDefaults
+from medra.apps.migrate_morning import MorningMove
+from medra.wake.reads import ReadWorld
 from medra.apps.panel import PanelSources, add_panel_routes
 from medra.apps.template import AppError as AppsError
 from medra.apps.reach import declared_app
@@ -367,6 +371,9 @@ def create_app(
     )
 
     routines = RoutineBook(settings)
+    # A routine edit (what a routine that fills an app writes) is a change like any other (adapt/).
+    changes.routines = routines
+    changes.apps = apps
 
     def step_permission(agent_id: str, entry: ToolEntry, args: dict[str, Any]) -> Permission:
         """What a routine's step may do for [agent_id] now, by the one rule for every call (decide_entry)."""
@@ -474,6 +481,10 @@ def create_app(
             raise RunError("too many conversations at once", 429)
         provider = roles.route(provider_of, "routines", agent)
         patient = settings.model_copy(update={"approval_seconds": settings.run_approval_seconds})
+        # A routine that fills an app runs within the fill's own limits (apps/fills.py).
+        limit = settings.fill.timeout_seconds if routine.fills else None
+        if routine.fills:
+            patient = patient.model_copy(update={"max_tool_rounds": settings.fill.max_rounds})
         # A routine's turn never has the routine tools: a run does not propose, run or read routines (wake/turn.py).
         agent = agent.model_copy(update={"tools": turn_tools(agent.tools, settings)})
         if PREPARING.get() is not None and "routine_prepare" in tools:
@@ -492,10 +503,11 @@ def create_app(
             # The model is told why it woke, with this run's data; the log keeps the routine's own words, which the person
             # sees as the message. It is not sent the conversation's earlier turns: what it keeps between runs is in
             # [message] (wake/turn.py), so a routine that wakes often does not grow its cost with every run.
-            async for event in run_turn(agent, patient, provider, [], message, check, locale, tools, approvals, role="routines", checkpoint=keep):
-                if event.type == "done" and not is_silent(event.text, settings):
-                    book.remember(agent.id, event.text)
-                yield event.type, event.text
+            async with asyncio.timeout(limit):
+                async for event in run_turn(agent, patient, provider, [], message, check, locale, tools, approvals, role="routines", checkpoint=keep):
+                    if event.type == "done" and not is_silent(event.text, settings):
+                        book.remember(agent.id, event.text)
+                    yield event.type, event.text
 
         def end() -> None:
             book.finished(agent.id)
@@ -633,7 +645,7 @@ def create_app(
         provider = roles.route(provider_of, "day_card", agent)
         return await quiet_turn(settings, agent, provider, instruction, morning_tools(agent), check, settings.morning.max_rounds, settings.morning.timeout_seconds, "the morning summary took too long", "day_card")
 
-    def server_notify(agent_id: str, title: str, line: str, source: str) -> dict[str, Any] | None:
+    def server_notify(agent_id: str, title: str, line: str, source: str, routine: str | None = None, opens: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """One notification the server sends as [agent_id] (the morning summary, a failed sycophancy check), decided as any
         agent's (notify/book.py): the agent's grant for notify, the person's mute, the quiet hours and the daily cap.
         [source] says where it came from in the logs."""
@@ -651,18 +663,18 @@ def create_app(
             muted=notices.muted(agent.id),
             sent_today=notices.sent_today(agent.id),
             cap=notices.cap(agent.id),
-            context={"routine": source, "from": source},
+            context={"routine": routine or source, "from": source},
         )
         row = notices.record(
             {
                 "agent": agent.id,
                 "title": clip(title, settings.notify_title_max_chars),
                 "line": clip(line, settings.notify_line_max_chars),
-                "opens": {"kind": "home", "id": None},
+                "opens": opens or {"kind": "home", "id": None},
                 "importance": "normal",
                 "conversation": None,
                 "run": None,
-                "routine": None,
+                "routine": routine,
                 "from": source,
                 "outcome": "sent" if verdict.send else "held",
                 "reason": str(verdict.reason),
@@ -677,6 +689,44 @@ def create_app(
         return server_notify(settings.morning.agent, title, line, "morning")
 
     morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write, gate)
+
+    # Apps that routines fill (apps/filling.py): the link, the guidance, the notification and opening the app.
+    filling = Filling(settings, apps, routines, waker).attach()
+    filling.notify = lambda routine, title, line, app_id: server_notify(routine.agent, title, line, "routine", routine.id, {"kind": "app", "id": app_id})
+
+    async def weather_here() -> list[str]:
+        return await weather_facts(weather_place(), forecast)
+
+    async def apps_today() -> list[str]:
+        return app_facts(apps) if settings.apps_enabled else []
+
+    async def away_block() -> list[str]:
+        return agent_facts(assemble_away(gather_away(away_world(None)), lambda e: False, settings.wake_away_max))
+
+    async def calendar_today() -> list[str]:
+        agent = morning_agent()
+        return sorted({e.service for e in morning_tools(agent).values() if e.service}) if agent else []
+
+    async def sleep_last_night() -> list[str]:
+        return learner.morning_lines(waker.now().date())
+
+    # What the home's default widgets read (apps/pieces.py): the person's agents and their latest conversations.
+    apps.sources["agents"] = lambda: [
+        {"id": r["id"], "name": r["name"], "icon": r["icon"], "state": r.get("state"), "state_text": r.get("role") or ""}
+        for r in book.listing(settings.language or morning_book.choice().get("language"))
+        if r.get("hired")
+    ]
+    apps.sources["recent"] = lambda: titles.listing(settings.home.recent_max)
+    home_defaults = HomeDefaults(settings, apps, routines)
+    # The morning summary moved to a routine that fills "Tu día", once (apps/migrate_morning.py); until it is, the home's
+    # defaults make no second "Tu día".
+    morning_move = MorningMove(settings, apps, routines, home_defaults, morning_book)
+    home_defaults.hold_day = lambda: morning.on() and not morning_move.done().get("finished")
+    # A routine made from an idea names the app it fills as home:day or new:<name> (wake/templates.py, filled_app).
+    routines.resolve_fills = lambda said: home_defaults.fills_for(said, settings.language or morning_book.choice().get("language"))
+
+    # What a routine's `reads` read (wake/reads.py): the morning summary's facts, now any routine's.
+    waker.reads = lambda: ReadWorld({"weather_here": weather_here, "apps_today": apps_today, "away_block": away_block, "calendar_today": calendar_today, "sleep_last_night": sleep_last_night})
 
     # Learning from the person through permissions (medra/learning): signals in, learners, "Lo que sé de ti", offers.
     learner = Learner(settings, SignalStore(settings, waker.now), FactBook(settings, waker.now), memory, waker.now, waker.log.write, gate)
@@ -837,8 +887,9 @@ def create_app(
     offer_world = OfferWorld(
         settings,
         learner,
-        morning.on,
-        lambda: morning_book.choose({"on": True}),
+        # The morning offer: Tu día filled by a morning routine (apps/home.py), or the summary while it is on.
+        lambda: morning.on() or home_defaults.has_day_routine(),
+        lambda: home_defaults.add_day_routine(settings.language or morning_book.choice().get("language")),
         lambda: book.get(settings.learning.adviser) is not None,
         lambda: settings.learning.adviser in book.templates,
         lambda: hire_agent(settings.learning.adviser),
@@ -849,7 +900,13 @@ def create_app(
     async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
         """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice. While the
         morning summary is on, today's card is the summary: nothing before its time, and made at once if its time passed
-        and the scheduler has not made it yet."""
+        and the scheduler has not made it yet. Once the summary was moved to "Tu día" (apps/migrate_morning.py), a phone that
+        still asks for the day card gets today's fill of it as the card, and nothing before it is written."""
+        if not morning.on() and morning_move.done().get("finished"):
+            card = morning_move.today_card(day)
+            if card is None:
+                raise HTTPException(404, "today's Tu día is not written yet")
+            return card
         if morning.on():
             found = morning.today()
             if found is not None and not fresh:
@@ -857,6 +914,9 @@ def create_app(
             if not fresh and (morning.waiting_for_time() or morning_book.made() == day.isoformat()):
                 # Before its time there is no card for today; after a failed one, a new one waits for the person's refresh.
                 raise HTTPException(404, "today's morning summary is not made yet")
+            if not fresh and morning.past_its_morning():
+                # Past `morning.until` the home's request never writes a morning summary: it would be one at night.
+                raise HTTPException(404, "today's morning is over: its summary was not made in its time")
             try:
                 return await morning.make({"kind": "manual" if fresh else "asked"}, again=fresh)
             except MorningError as error:
@@ -877,6 +937,20 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
+        # The morning summary becomes a routine that fills "Tu día", once (apps/migrate_morning.py).
+        if settings.apps_enabled:
+            try:
+                moved = morning_move.run(waker.now())
+                if moved:
+                    log.info("moved the morning summary to %s, filled by the routine %s, with %s past cards", moved["app"], moved["routine"], moved["cards"])
+            except Exception:
+                log.exception("moving the morning summary failed; it stays as it was and is tried again at the next start")
+        # The home's default widgets, each made once (apps/home.py).
+        if settings.apps_enabled and settings.home.defaults:
+            try:
+                home_defaults.ensure(settings.language or morning_book.choice().get("language"))
+            except Exception:
+                log.exception("making the home's default widgets failed")
         # Incognito conversations a phone could not delete when it closed them are deleted now (medra/incognito.py).
         try:
             swept = sweep_incognito(runs)
@@ -920,6 +994,8 @@ def create_app(
             tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
         if settings.apps_enabled and settings.app_refresh_schedule:
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
+        if settings.apps_enabled:
+            tasks.append(asyncio.create_task(filling.run()))
         if settings.wake_enabled:
             tasks.append(asyncio.create_task(waker.run()))
         # It looks each tick whether it is due, so turning it on from the phone needs no restart.
@@ -1055,6 +1131,8 @@ def create_app(
         places = [p["name"] for p in known_places(learner.inferred, settings, waker.now().date())]
         if places:
             out["place"] = places
+        if settings.apps_enabled:
+            out["filled_app"] = [a.id for a in apps.filled_apps()]
         return out
 
     templates.context = template_context
@@ -1360,7 +1438,7 @@ def create_app(
     async def app_templates(language: str | None = None) -> list[dict[str, object]]:
         """The templates an app can be made from, with the params each one takes and what it reads, keeps and unlocks, in `language` where they have it."""
         require_apps()
-        return [t.listing(apps.language(language)) for t in apps.templates.values()]
+        return [t.listing(apps.language(language)) for t in apps.templates.values() if t.listed]
 
     @app.get("/apps", dependencies=[Depends(authorize)])
     async def list_apps() -> list[dict[str, object]]:
@@ -1399,18 +1477,99 @@ def create_app(
         return {"capabilities": capabilities.listing(settings, lang), "errors": sorted(capabilities.ERRORS)}
 
     @app.get("/apps/{app_id}", dependencies=[Depends(authorize)])
-    async def get_app(app_id: str) -> dict[str, Any]:
-        """The app: its screen as a filled program, its widget's program if it has a widget, and its data as the note says it now."""
+    async def get_app(app_id: str, seen: str | None = None) -> dict[str, Any]:
+        """The app: its screen as a filled program, its widget's program if it has a widget, and its data as the note says it now.
+        For an app routines fill, opening it counts as using it and may wake a routine set to fill it on open; with
+        `seen=widget` (its widget was drawn) it only counts as used."""
         require_apps()
         try:
+            filling.opened(app_id, wake=seen != "widget")
             return await live.get(app_id)
         except AppsError as error:
             raise app_failed(error) from error
 
-    @app.post("/apps/{app_id}/refresh", dependencies=[Depends(authorize)])
-    async def refresh_app(app_id: str) -> dict[str, Any]:
-        """Makes a live app's screen again now. A note app is returned as it is. Too soon after the last forced one is a 429."""
+    # --- widgets: every piece of the home, with an app behind it or not (apps/widgets.py, apps/home.py) -------------
+
+    LOOK_KEYS = ("name", "columns", "rows", "background", "tap", "said")
+
+    @app.get("/widgets", dependencies=[Depends(authorize)])
+    async def list_widgets() -> dict[str, Any]:
+        """Every widget the home can place, each as one row (`key` app/widget, its filled `program`, size, `background`,
+        `tap`), the ones with no app of their own included; and `home`, the default widgets still there, in order and at
+        their size, for a new home."""
         require_apps()
+        return {"widgets": apps.every_widget(), "home": home_defaults.home()}
+
+    @app.get("/widgets/{app_id}/{widget_id}", dependencies=[Depends(authorize)])
+    async def get_widget(app_id: str, widget_id: str) -> dict[str, Any]:
+        """One widget as it is now. Drawing it counts as the person seeing its app (`fill.pause_unopened_days`)."""
+        require_apps()
+        try:
+            filling.opened(app_id, wake=False)
+            found = next((w for w in apps.get(app_id)["widgets"] if w["id"] == widget_id), None)
+        except AppsError as error:
+            raise app_failed(error) from error
+        if found is None:
+            raise HTTPException(404, "there is no such widget")
+        return found
+
+    @app.post("/widgets", dependencies=[Depends(authorize)])
+    async def make_widget(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """A widget with no app of its own: `name`, `source` (none, greeting, ask, agents, recent), optionally `program`
+        and its look (`columns`, `rows`, `background`, `tap`, `said`). Answers with it as an app, its widget in `widgets`."""
+        require_apps()
+        try:
+            return apps.make_widget(str(body.get("source") or "none"), str(body.get("name") or "Widget"), body.get("lang"), {k: body[k] for k in LOOK_KEYS if k in body and k != "name"}, body.get("program"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/widgets", dependencies=[Depends(authorize)])
+    async def add_widget(app_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """One more widget for an app: its `program` and look. Answers with the app as it is now."""
+        require_apps()
+        try:
+            return apps.add_widget(app_id, str(body.get("program") or ""), {k: body[k] for k in LOOK_KEYS if k in body}, body.get("id"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/widgets/{widget_id}", dependencies=[Depends(authorize)])
+    async def change_widget(app_id: str, widget_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """Changes one widget's look and, for any but the first (`main`), its program. Read back before it answers."""
+        require_apps()
+        try:
+            return apps.change_widget(app_id, widget_id, {k: body[k] for k in LOOK_KEYS if k in body}, body.get("program"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.delete("/apps/{app_id}/widgets/{widget_id}", dependencies=[Depends(authorize)])
+    async def remove_widget(app_id: str, widget_id: str) -> dict[str, Any]:
+        """Takes one widget away: `main` is turned off, any other goes. A widget with no app of its own goes whole."""
+        require_apps()
+        try:
+            if apps.instance(app_id).standalone and widget_id == "main":
+                apps.delete(app_id)
+                return {"ok": True}
+            return apps.remove_widget(app_id, widget_id)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/refresh", dependencies=[Depends(authorize)])
+    async def refresh_app(app_id: str, outside: bool = False) -> dict[str, Any]:
+        """Makes a live app's screen again now. A note app is returned as it is. Too soon after the last forced one is a 429.
+        An app routines fill wakes the routine whose time is on now (apps/filling.py); past every one's time it answers
+        409 with `reason: outside_window` and when it is written next, and with `outside=true` (the person said to write
+        it about now) it wakes it anyway. The answer is the app, with `wake` the routine's wake row."""
+        require_apps()
+        try:
+            if apps.is_filled(apps.instance(app_id)):
+                try:
+                    woke = await filling.by_hand(app_id, outside)
+                except FillingError as error:
+                    headers = {"Retry-After": str(error.facts["retry_after"])} if "retry_after" in error.facts else None
+                    raise HTTPException(error.status, {"message": str(error), **error.facts}, headers=headers) from error
+                return {**apps.get(app_id), "wake": woke}
+        except AppsError as error:
+            raise app_failed(error) from error
         now = time.monotonic()
         last = last_app_refresh.get(app_id)
         if last is not None and now - last < settings.app_refresh_min_seconds:

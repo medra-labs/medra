@@ -138,6 +138,23 @@ def _app(spec: SlotSpec, value: Any, known: Any) -> str:
     return value
 
 
+def _filled_app(spec: SlotSpec, value: Any, known: Any) -> str:
+    """An app a routine fills: one of the person's filled apps by its id, `home:day` (the home's Tu día, made when it is
+    not there) or `new:<name>` (a new one). The routine book turns the last two into an id when it saves the routine."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("an app to fill is one of the person's, home:day, or new: and its name")
+    value = value.strip()
+    if value.startswith("new:"):
+        if not 0 < len(value[4:].strip()) <= 60:
+            raise ValueError("a new app to fill has a name of at most 60 characters")
+        return value
+    if value == "home:day":
+        return value
+    if known is not None and value not in known:
+        raise ValueError(f"there is no app {value} that a routine fills")
+    return value
+
+
 def _time(spec: SlotSpec, value: Any, known: Any) -> str:
     if not isinstance(value, str) or not CLOCK.match(value):
         raise ValueError("a time is HH:MM")
@@ -183,6 +200,7 @@ SLOT_TYPES: dict[str, SlotType] = {
         SlotType("device", ("domain", "device_class"), "home_assistant", ("home_assistant",), _device, lambda s: f"{s.domain[0]}.sample"),
         SlotType("place", (), "places", (), _place, lambda s: "Sample place"),
         SlotType("app", (), "apps", (), _app, lambda s: "com.example.app"),
+        SlotType("filled_app", (), "filled_apps", (), _filled_app, lambda s: "home:day"),
         SlotType("contact", (), "contacts", (), lambda s, v, k: _text(v, 200, "a contact"), lambda s: "someone"),
         SlotType("calendar", (), "calendars", ("calendar",), lambda s, v, k: _text(v, 80, "a calendar"), lambda s: "Sample"),
         SlotType("wifi", (), "wifi", (), lambda s, v, k: _text(v, 32, "a Wi-Fi network"), lambda s: "Sample"),

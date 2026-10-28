@@ -1,0 +1,85 @@
+<!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
+Base screen of an app a routine fills (apps/filled.json). It draws what the server worked out in data.summary
+(apps/fills.py): the sections, newest per key, grouped by the period they are about, in one of the template's kinds
+(figure, line, list, picture, link), and the state of the newest fill.
+- current: drawn as written, with "Actualizado a las 07:30" under it.
+- stale (past its time): the same, dimmed, with when it is from in words ("De esta mañana"). Nothing reads as now.
+- hidden or waiting: only the line that says when it is written next.
+- failed: the last good content stays, with one quiet line that the latest run failed.
+Remix: another layout for the same records (a timeline, cards), keeping the four states.
+-->
+<style>
+  .day { box-sizing: border-box; min-height: 100vh; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 20px; color: var(--fg); }
+  .group { display: flex; flex-direction: column; gap: 14px; }
+  .group.old { opacity: 0.55; }
+  .when { font-size: var(--t12); color: var(--fg2); letter-spacing: 0.02em; }
+  .section { display: flex; flex-direction: column; gap: 4px; }
+  .section h3 { margin: 0; font-size: var(--t14); font-weight: 600; color: var(--fg2); }
+  .figure b { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .figure span { font-size: var(--t16); color: var(--fg2); margin-left: 4px; }
+  .note, .caption { font-size: var(--t14); color: var(--fg2); }
+  .line { font-size: var(--t16); line-height: 1.4; }
+  ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--t16); }
+  .picture { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: var(--raised) center / cover no-repeat; }
+  .link { align-self: flex-start; padding: 8px 14px; border-radius: 999px; background: var(--raised); color: var(--fg); font-size: var(--t14); border: none; }
+  .status { font-size: var(--t12); color: var(--muted); }
+  .failed { font-size: var(--t12); color: var(--fg2); }
+  .waiting { margin: auto 0; text-align: center; font-size: var(--t16); color: var(--fg2); }
+</style>
+<div class="day" id="day"></div>
+<script>
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function section(s) {
+    var box = el("div", "section " + s.kind);
+    if (s.title) box.appendChild(el("h3", "", s.title));
+    if (s.kind === "figure") {
+      var f = el("div", "figure");
+      f.appendChild(el("b", "", s.value || ""));
+      if (s.unit) f.appendChild(el("span", "", s.unit));
+      box.appendChild(f);
+      if (s.note) box.appendChild(el("div", "note", s.note));
+    } else if (s.kind === "line") {
+      box.appendChild(el("div", "line", s.text || ""));
+    } else if (s.kind === "list") {
+      var ul = el("ul");
+      (s.items || []).forEach(function (i) { ul.appendChild(el("li", "", i)); });
+      box.appendChild(ul);
+    } else if (s.kind === "picture") {
+      var pic = el("div", "picture");
+      pic.setAttribute("role", "img");
+      pic.setAttribute("aria-label", s.caption || s.find || "");
+      if (s.find) pic.setAttribute("data-find", s.find);
+      box.appendChild(pic);
+      if (s.caption) box.appendChild(el("div", "caption", s.caption));
+    } else if (s.kind === "link") {
+      var b = el("button", "link", s.text || "");
+      b.onclick = function () { if (window.medra && medra.open) medra.open(s.opens); };
+      box.appendChild(b);
+    }
+    return box;
+  }
+  function draw(c) {
+    var s = (c.data && c.data.summary) || {};
+    var root = document.getElementById("day");
+    root.innerHTML = "";
+    if (s.state === "waiting" || s.state === "hidden" || !(s.groups || []).length) {
+      root.appendChild(el("div", "waiting", s.status_text || (c.words && c.words.waiting) || ""));
+      return;
+    }
+    (s.groups || []).forEach(function (g) {
+      var box = el("div", "group" + (g.current ? "" : " old"));
+      box.appendChild(el("div", "when", g.current ? g.updated_text : g.age_text));
+      (g.sections || []).forEach(function (x) { box.appendChild(section(x)); });
+      root.appendChild(box);
+    });
+    if (s.failed && s.failed_text) root.appendChild(el("div", "failed", s.failed_text));
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

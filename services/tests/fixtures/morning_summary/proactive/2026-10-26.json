@@ -1,0 +1,9 @@
+{
+  "date": "2026-10-26",
+  "agent": "general",
+  "kind": "morning",
+  "screen": "root = Reply([weather, sleep, water])\nweather = Stat(\"Tiempo\", \"17 °C\", \"Lluvia hacia las 18:00\")\nsleep = Text(\"Dormiste 7 h 10 min.\")\nwater = Text(\"Agua: 0 de 2000 ml.\")",
+  "line": "Lluvia por la tarde; dormiste 7 h 10 min.",
+  "created_at": "2026-10-26T07:15:12+01:00",
+  "tools_used": ["weather_forecast"]
+}

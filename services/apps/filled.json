@@ -1,0 +1,62 @@
+{
+  "id": "filled",
+  "name": "Filled by a routine",
+  "icon": "sun",
+  "description": "An app a routine writes on its own time: a summary of the day, of the evening or of the week, in sections the screen draws. The routine fills it; the person reads it.",
+  "fits": ["summary"],
+  "kind": "live",
+  "view": "filled",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Your day",
+      "hint": "the app's name in the person's language: Tu día, Antes de entrenar, Tu semana"
+    }
+  ],
+  "reads": ["What its routines write"],
+  "keeps": ["Stays here"],
+  "unlocks": ["A summary written at its time"],
+  "sections": {
+    "figure": ["value", "unit", "note"],
+    "line": ["text"],
+    "list": ["items"],
+    "picture": ["find", "caption"],
+    "link": ["text", "opens"]
+  },
+  "texts": {
+    "en": {
+      "part_title": "Its content",
+      "waiting": "Nothing written yet"
+    },
+    "es": {
+      "part_title": "Su contenido",
+      "waiting": "Aún no hay nada escrito"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Llenada por una rutina",
+      "reads": ["Lo que escriben sus rutinas"],
+      "keeps": ["Se queda aquí"],
+      "unlocks": ["Un resumen escrito a su hora"],
+      "title": "{what}",
+      "params": {"what": "Nombre"},
+      "defaults": {"what": "Tu día"}
+    }
+  },
+  "parts": {
+    "day": "filled-day.html",
+    "day_widget": "filled-widget.html"
+  },
+  "screen": [
+    "root = Reply([day])",
+    "day = Sandbox({{part.day}}, {{text.part_title}}, null, \"full\")"
+  ],
+  "widget": [
+    "root = Reply([widget])",
+    "widget = Sandbox({{part.day_widget}}, {{app.name}}, null, \"full\")"
+  ]
+}

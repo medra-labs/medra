@@ -5,6 +5,7 @@ agent and no code names a vendor's model. Secrets are never stored here: a provi
 holds its key, read from the environment or from the repository's `.env`.
 """
 
+import re
 import json
 import os
 import tomllib
@@ -304,6 +305,18 @@ class AppWords(Strict):
     version_restored: str = Field(default="Back to version {n}", description="The summary of a rollback. {n} is the version it went back to.")
     version_copied: str = Field(default="Copied from {name}", description="The summary of a copy's first version.")
     version_earlier: str = Field(default="As it was before", description="The summary of the look an app had before it kept versions.")
+    filled_period: dict[str, str] = Field(
+        default_factory=lambda: {"night": "From last night", "morning": "From this morning", "afternoon": "From this afternoon", "evening": "From this evening"},
+        description="How an old fill of a filled app says when it is from, made today, by the part of the day it was made in (fill.periods).",
+    )
+    filled_yesterday: str = Field(default="From yesterday", description="How an old fill made yesterday says when it is from.")
+    filled_on: str = Field(default="From {date}", description="How an old fill made before yesterday says when it is from. {date} is a short date.")
+    filled_waiting: str = Field(default="{name} is written at {time}", description="The line a filled app shows while it has nothing current: {name} is the app's name and {time} when it is filled next.")
+    filled_waiting_day: str = Field(default="{name} is written {date} at {time}", description="The same line when it is filled next on another day. {date} is a short date or tomorrow.")
+    filled_none: str = Field(default="Nothing fills {name} now", description="The line a filled app shows when no routine fills it any more.")
+    filled_failed: str = Field(default="Could not update at {time}", description="The quiet line a filled app shows when its latest run failed. {time} is HH:MM.")
+    filled_paused: str = Field(default="Paused: not opened for {days} days", description="The line a filled app shows when its routines paused themselves because nobody opened it. {days} is the setting's number.")
+    tomorrow: str = "tomorrow"
 
 
 def default_app_words() -> dict[str, AppWords]:
@@ -333,6 +346,15 @@ def default_app_words() -> dict[str, AppWords]:
             version_restored="Vuelta a la versión {n}",
             version_copied="Copia de {name}",
             version_earlier="Como estaba antes",
+            filled_period={"night": "De anoche", "morning": "De esta mañana", "afternoon": "De esta tarde", "evening": "De esta noche"},
+            filled_yesterday="De ayer",
+            filled_on="Del {date}",
+            filled_waiting="{name} se escribe a las {time}",
+            filled_waiting_day="{name} se escribe {date} a las {time}",
+            filled_none="Ya no hay nada que escriba {name}",
+            filled_failed="No se pudo actualizar a las {time}",
+            filled_paused="En pausa: nadie la abrió en {days} días",
+            tomorrow="mañana",
         ),
     }
 
@@ -652,6 +674,18 @@ class PromptTexts(Strict):
     )
     wake_by_time: str = "on its schedule, for {slot}"
     wake_by_hand: str = "by hand"
+    wake_by_open: str = Field(default="because the person opened the app it fills and its content was old", description="Why a routine that fills an app was woken when the person opened it.")
+    fill: str = Field(
+        default=(
+            "This routine fills the app \"{name}\" (id {app}). Write its content once, with app_data, action fill, app \"{app}\", and "
+            "fill {{\"sections\": [...], \"line\": \"...\"}}. Each section has a key you keep the same from run to run (weather, "
+            "calendar), a short title, and a kind with its fields: {kinds}. Leave out a section with nothing in it. The line is one "
+            "sentence of at most {line_chars} characters that sums it up for a notification and a small widget. It is about {about} "
+            "and stays current until {until}, so write what holds until then, and nothing that only holds now. Write every word in "
+            "the language with the code {language}. After the fill, answer with the line."
+        ),
+        description="What the turn of a routine that fills an app is told after its prompt (apps/fills.py). {name} and {app} are the app's name and id, {kinds} the kinds of section its template draws, {about} the period and {until} the time its fill stops being current.",
+    )
     wake_by_event: dict[str, str] = Field(
         default_factory=lambda: {
             "note_written": "because the note {note} was written",
@@ -1335,6 +1369,8 @@ class Morning(Strict):
     titles: dict[str, str] = Field(default_factory=lambda: {"en": "Your morning", "es": "Tu mañana"}, description="The title of its notification, by language code.")
     debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
     sleep_line: bool = Field(default=True, description="Whether the summary says how long the person slept last night. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
+    until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The end of the summary's morning, as HH:MM: after it the home's request does not make it, so it is never written at night. A routine that takes over the summary keeps its fills current until then.")
+    move_to_day: bool = Field(default=True, description="Whether the server moves a summary that is on into a routine that fills the app Tu día when it starts, once, keeping its time, notification, prompt and past cards (apps/migrate_morning.py). Off, the summary stays as it is.")
 
 
 Who = Literal["fixed", "propose", "adapt"]
@@ -1347,6 +1383,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "agent_instructions": "{name}'s instructions",
             "new_skill": "New skill: {name}",
             "skill_edit": "The skill {name}",
+            "routine_edit": "The routine {name}",
             "proposed": "Proposes: {what}",
             "applied": "Changed: {what}",
             "undo": "Undo of {what}",
@@ -1359,6 +1396,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "agent_instructions": "Instrucciones de {name}",
             "new_skill": "Skill nueva: {name}",
             "skill_edit": "La skill {name}",
+            "routine_edit": "La rutina {name}",
             "proposed": "Propone: {what}",
             "applied": "Cambió: {what}",
             "undo": "Deshecho: {what}",
@@ -1379,6 +1417,7 @@ class Adapting(Strict):
     agent_instructions: Who = Field(default="propose", description="Who may change an agent's instructions.")
     new_skill: Who = Field(default="propose", description="Who may add a new skill.")
     skill_edit: Who = Field(default="propose", description="Who may change a skill that exists.")
+    routine_edit: Who = Field(default="propose", description="Who may change what a routine does when it runs: its prompt, what it reads and how it fills its app.")
     dir: Path = Field(default=ROOT / "data" / "adapting", description="Where the person's choices, every proposal and change, each agent's and skill's history and the agents made this way are kept.")
     skills_dir: Path = Field(default=ROOT / "data" / "skills", description="The person's own skills, made or changed this way. One here with the name of a shipped skill is used instead of it.")
     instructions_chars: int = Field(default=6000, ge=200, description="The longest instructions an agent may be given this way.")
@@ -2967,6 +3006,8 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "status.finished": "Ended",
             "missing.held": "On hold: {needs}",
             "missing.paused": "Paused by itself after {hours} h: {needs}",
+            "fill.app_gone": "Paused: the app it filled was deleted",
+            "fill.unopened": "Paused by itself: nobody opened its app in {days} days",
             "missing.title": "{name} is paused",
             "problem.too_often": "A routine with a prompt runs at most once every {minutes} min",
             "failing.title": "{name} failed {count} times in a row",
@@ -3164,6 +3205,8 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "status.finished": "Terminada",
             "missing.held": "En espera: {needs}",
             "missing.paused": "Se pausó sola tras {hours} h: {needs}",
+            "fill.app_gone": "En pausa: se borró la app que llenaba",
+            "fill.unopened": "Se pausó sola: nadie abrió su app en {days} días",
             "missing.title": "{name} está en pausa",
             "problem.too_often": "Una rutina con indicaciones se hace como mucho una vez cada {minutes} min",
             "failing.title": "{name} ha fallado {count} veces seguidas",
@@ -3231,6 +3274,26 @@ def _routine_words() -> dict[str, dict[str, str]]:
             "template.class_quiet.name": "Móvil en silencio en clase",
             "template.class_quiet.about": "Mientras dura un evento de un calendario, No molestar está activado; al acabar, el móvil vuelve como estaba.",
             "template.class_quiet.slot.calendar": "Calendario",
+            "template.day_morning.name": "Tu día por la mañana",
+            "template.day_morning.about": "Cada mañana a una hora, Medra escribe Tu día en tu pantalla de inicio: el tiempo, tus apps de hoy, lo que hicieron los agentes y tu calendario.",
+            "template.day_morning.slot.time": "Hora",
+            "template.day_morning.slot.app": "Dónde escribe",
+            "template.day_evening.name": "Tu día por la noche",
+            "template.day_evening.about": "Cada noche a una hora, Medra añade a Tu día cómo fue el día y qué trae mañana.",
+            "template.day_evening.slot.time": "Hora",
+            "template.day_evening.slot.app": "Dónde escribe",
+            "template.before_training.name": "Antes de entrenar",
+            "template.before_training.about": "Un rato antes de un entrenamiento de tu calendario, Medra escribe lo que importa para él: el tiempo, cómo dormiste y tus últimos entrenos.",
+            "template.before_training.slot.calendar": "Calendario",
+            "template.before_training.slot.words": "Palabras del evento",
+            "template.before_training.slot.before": "Minutos antes",
+            "template.before_training.slot.app": "Dónde escribe",
+            "template.before_training.default.words": "gimnasio",
+            "template.before_training.default.app": "new:Antes de entrenar",
+            "template.week.name": "Tu semana",
+            "template.week.about": "El domingo a las 20:00, Medra escribe cómo fue la semana y qué trae la siguiente.",
+            "template.week.slot.app": "Dónde escribe",
+            "template.week.default.app": "new:Tu semana",
             "template.exam_eve.name": "Recordatorio la tarde antes",
             "template.exam_eve.about": "A una hora cada tarde, solo si mañana hay un evento con ciertas palabras en el título, un aviso te lo recuerda.",
             "template.exam_eve.slot.time": "Hora",
@@ -3452,6 +3515,92 @@ class Routines(Strict):
     repeat: RoutineRepeat = Field(default_factory=RoutineRepeat, description="Noticing a change the person repeats, and proposing it as a routine.")
     phone_plan: RoutinePhonePlan = Field(default_factory=RoutinePhonePlan, description="The routines that run on the phone by themselves, with no network.")
     words: dict[str, dict[str, str]] = Field(default_factory=_routine_words, description="How a routine's starts, what it needs and where to turn it on are said to the person, by language code; English is the fallback.")
+
+
+
+class HomeWidget(Strict):
+    """One of the widgets a new home starts with (apps/home.py): which, where its data comes from, its size and look."""
+
+    key: str = Field(pattern=r"^[a-z][a-z0-9_]*$", description="Which default it is, so it is made once: greeting, ask, day, agents, recent.")
+    source: Literal["greeting", "ask", "agents", "recent", "none", "day"] = Field(description="What it shows: a source of apps/pieces.py, or day for the app Tu día that a routine fills.")
+    columns: int = Field(default=4, ge=1, le=8, description="How many cells across it takes on a new home.")
+    rows: int = Field(default=2, ge=1, le=8, description="How many cells down it takes on a new home.")
+    background: bool = Field(default=True, description="Whether it is drawn on a surface of its own, or as words over the wallpaper.")
+    tap: Literal["app", "nothing", "chat", "said"] | None = Field(default=None, description="What a tap does; unset, it opens its app when it has one and does nothing otherwise.")
+
+
+def _home_widgets() -> list[HomeWidget]:
+    return [
+        HomeWidget(key="greeting", source="greeting", columns=4, rows=1, background=False, tap="chat"),
+        HomeWidget(key="ask", source="ask", columns=4, rows=1, tap="chat"),
+        HomeWidget(key="day", source="day", columns=4, rows=2),
+        HomeWidget(key="agents", source="agents", columns=4, rows=2, tap="nothing"),
+        HomeWidget(key="recent", source="recent", columns=4, rows=2, tap="nothing"),
+    ]
+
+
+class Home(Strict):
+    """The widgets Medra's home starts with (apps/home.py, docs/DECISIONS.md "Nothing on the home is fixed"). Each is a
+    widget like any other: the person changes or removes it by talking, and a default the person removed is not made again."""
+
+    defaults: bool = Field(default=True, description="Whether the server makes the default widgets when it starts, each once. Off, a home starts empty.")
+    widgets: list[HomeWidget] = Field(default_factory=_home_widgets, description="The widgets a new home starts with, in order: what each shows, its size and look.")
+    names: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "greeting": {"en": "Greeting", "es": "Saludo"},
+            "ask": {"en": "Ask", "es": "Pregunta"},
+            "day": {"en": "Your day", "es": "Tu día"},
+            "agents": {"en": "Your agents", "es": "Tus agentes"},
+            "recent": {"en": "Recent conversations", "es": "Conversaciones recientes"},
+        },
+        description="The name of each default widget, by its key and language code; English is the fallback.",
+    )
+    recent_max: int = Field(default=4, ge=1, le=20, description="How many conversations the recent conversations widget lists.")
+    day_routine: bool = Field(default=True, description="Whether Tu día comes with a morning routine that fills it. Off, it waits until the person adds one.")
+    day_agent: str = Field(default="general", description="The agent whose routine fills Tu día.")
+    day_at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the routine that fills Tu día runs, as HH:MM.")
+    day_until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="Until when what it writes in the morning is current, as HH:MM.")
+    day_reads: list[str] = Field(default_factory=lambda: ["weather_here", "apps_today", "away_block", "calendar_today", "sleep_last_night"], description="What the routine that fills Tu día reads before it writes.")
+    day_prompt: str = Field(
+        default=(
+            "Write the person's morning: a short look at the day ahead they take in at a glance. Use what you were given "
+            "(the weather here, their apps' goals and reminders, what agents did or wait on, last night's sleep) and, when "
+            "a calendar is connected, read today's events with your tools. A few sections, each one thing; leave out what is "
+            "empty and do not mention what is not connected. A quiet day can be one line."
+        ),
+        description="What the routine that fills Tu día is asked to do.",
+    )
+
+
+class Fill(Strict):
+    """Apps a routine fills (apps/fills.py, docs/plans/agent-filled-apps.md): what one run may cost, when a fill counts as
+    old, and how often an app may be filled."""
+
+    max_per_app_per_day: int = Field(default=6, ge=1, description="How many times one app may be filled in a day, by every routine that fills it, on open and by hand together.")
+    on_open_after_minutes: int = Field(default=60, ge=1, description="How old an app's newest fill must be, in minutes, before opening the app wakes a routine set to fill it on open.")
+    manual_min_seconds: int = Field(default=120, ge=0, description="The least time between two refreshes by hand of the same app, in seconds.")
+    max_rounds: int = Field(default=6, ge=0, description="How many times one run of a routine that fills an app may ask for tools before it has to answer.")
+    timeout_seconds: float = Field(default=90.0, gt=0, description="How long one run of a routine that fills an app may take in all, in seconds.")
+    stale_hide_hours: float = Field(default=18.0, gt=0, description="How long after it was made an old fill is still shown dimmed, in hours; after that the widget shows the line that says when it is written next.")
+    max_apps: int = Field(default=8, ge=1, description="How many apps the person's routines may fill at once. Past it, a routine cannot be linked to one more app until another stops.")
+    pause_unopened_days: int = Field(default=14, ge=1, description="Days with no opening of a filled app or its widget before the routines that fill it pause themselves, with a line on the app that says why.")
+    notify_default: Literal["always", "changed", "never"] = Field(default="changed", description="Whether a routine that fills an app notifies on every fill, only when something it marks as important changed (or on the first fill of its period), or never, until the person chooses for that routine.")
+    default_valid_hours: float = Field(default=12.0, gt=0, description="How long a fill made by a routine with no time of its own (one woken by an event) is current, in hours.")
+    keep: int = Field(default=60, ge=1, description="How many fills of one app are kept; the oldest go first.")
+    max_sections: int = Field(default=12, ge=1, description="The most sections one fill may have.")
+    text_chars: int = Field(default=400, ge=20, description="The longest text one piece of a section may have, in characters.")
+    list_items: int = Field(default=8, ge=1, description="The most items a section's list may have.")
+    line_chars: int = Field(default=140, ge=20, description="The longest line a fill gives for its notification and the narrow widget, in characters.")
+    periods: dict[str, str] = Field(
+        default_factory=lambda: {"night": "00:00", "morning": "05:00", "afternoon": "12:00", "evening": "20:00"},
+        description="The parts of the day a fill is about, each from the time it starts (HH:MM) until the next one starts. A fill's period is the part of the day its run's time falls in.",
+    )
+
+    @model_validator(mode="after")
+    def _periods(self) -> "Fill":
+        if not self.periods or any(not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", v) for v in self.periods.values()):
+            raise ValueError("each period starts at a time as HH:MM")
+        return self
 
 
 PANEL_VIEWS = ("sleep", "workouts", "code", "home", "correlations")
@@ -3857,6 +4006,8 @@ class Settings(Strict):
     backup: Backup = Field(default_factory=Backup, description="A copy of the data folder each night, kept as dated archives.")
     steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
     routines: Routines = Field(default_factory=Routines, description="What starts a routine, the checks it runs only if, and what it needs before it may run.")
+    fill: Fill = Field(default_factory=Fill, description="Apps a routine fills: what one run may cost, when a fill counts as old, and how often an app may be filled.")
+    home: Home = Field(default_factory=Home, description="The widgets Medra's home starts with, each one changed or removed like any other.")
     home_assistant: HomeAssistant = Field(default_factory=HomeAssistant, description="The person's Home Assistant as one of their own hosts, with its token kept once in the vault.")
     panel: Panel = Field(default_factory=Panel, description="The person's own figures as apps: sleep, workouts, code, home and correlations (apps/panel.py).")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
@@ -3977,6 +4128,7 @@ class Settings(Strict):
             "app_data.read": {"en": "look at {app}", "es": "mirar {app}"},
             "app_data.add": {"en": "log {what} in {app}", "es": "apuntar {what} en {app}"},
             "app_data.undo": {"en": "undo the last entry in {app}", "es": "deshacer lo último de {app}"},
+            "app_data.fill": {"en": "write {app}", "es": "escribir {app}"},
             "app_data.params": {"en": "change {app}", "es": "cambiar {app}"},
             "app_data.set": {"en": "change {app}", "es": "cambiar {app}"},
             "app_data.reminder": {"en": "set {app}'s reminder", "es": "poner el recordatorio de {app}"},
@@ -4024,6 +4176,8 @@ class Settings(Strict):
             "suggest_connector": {"en": "suggest connecting {connector}", "es": "proponerte conectar {connector}"},
             "agent_make": {"en": "add the agent {name}", "es": "añadir el agente {name}"},
             "instructions_edit": {"en": "change {agent}'s instructions", "es": "cambiar las instrucciones de {agent}"},
+            "app_routines": {"en": "look at what fills {app}", "es": "mirar qué llena {app}"},
+            "routine_edit": {"en": "change the routine {name}", "es": "cambiar la rutina {name}"},
             "skill_write": {"en": "write the skill {name}", "es": "escribir la skill {name}"},
             "phone_open_app": {"en": "open {app}", "es": "abrir {app}"},
             "phone_alarm": {"en": "set an alarm for {time}", "es": "poner una alarma a las {time}"},
@@ -4249,6 +4403,7 @@ class Settings(Strict):
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
+    app_max_widgets: int = Field(default=6, ge=0, description="The most widgets one app may have. 0 means no limit.")
     app_max_param_chars: int = Field(default=80, ge=1, description="A text the person names for an app (what to track, a unit) is cut to this.")
     app_max_list_chars: int = Field(default=600, ge=1, description="A list the person names for an app (the first items of a checklist) is cut to this.")
     app_max_entry_chars: int = Field(default=200, ge=1, description="A text in an entry (a checklist item) is cut to this.")
@@ -4385,6 +4540,7 @@ class Settings(Strict):
             "countdown": "the days until a date",
             "weather": "the weather of a place",
             "live": "a figure or a feed read from a source on a schedule: a price, the news",
+            "summary": "a summary a routine writes at its time: the day ahead, the evening, before training, the week",
             "guide": "a reference to browse: characters, styles, places, recipes, an encyclopedia of something",
             "learning": "learning or practising a topic: lessons, cards, a quiz",
             "media": "things to watch, read or listen to, as a feed or a shelf",

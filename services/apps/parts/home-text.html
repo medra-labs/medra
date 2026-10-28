@@ -1,0 +1,19 @@
+<!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
+A widget of the person's own words (apps/widget.json, source none): data.summary.text, large, over its surface or over
+the wallpaper when it has no background. The maker rewrites this part for anything else ("una frase", "una cifra").
+-->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: transparent; }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 10px 14px; display: flex; align-items: center; }
+  .w span { font-size: var(--t20); font-weight: 500; line-height: 1.25; color: var(--fg); overflow-wrap: anywhere; }
+</style>
+<div class="w"><span id="text"></span></div>
+<script>
+  function draw(c) {
+    var s = (c.data && c.data.summary) || {};
+    document.getElementById("text").textContent = s.text || (c.app && c.app.name) || "";
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

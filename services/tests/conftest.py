@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Home, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -34,6 +34,8 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     # The morning summary would turn today's day card into itself and depend on the hour a test runs at; its tests turn it on.
     monkeypatch.setattr(Morning.model_fields["on"], "default", False)
     monkeypatch.setattr(Morning.model_fields["dir"], "default", tmp_path / "morning")
+    # Moving the summary into Tu día would turn every summary test's into a routine; its tests turn it on.
+    monkeypatch.setattr(Morning.model_fields["move_to_day"], "default", False)
     monkeypatch.setattr(Settings.model_fields["proactive_dir"], "default", tmp_path / "proactive")
     # What the system changes of its own pieces, and the skills it writes, never land in the real data folder.
     monkeypatch.setattr(Adapting.model_fields["dir"], "default", tmp_path / "adapting")
@@ -69,4 +71,7 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     Offers.model_rebuild(force=True)
     Adapting.model_rebuild(force=True)
     Morning.model_rebuild(force=True)
+    # The home's default widgets would add apps and a routine to every server a test starts; their tests turn them on.
+    monkeypatch.setattr(Home.model_fields["defaults"], "default", False)
+    Home.model_rebuild(force=True)
     Settings.model_rebuild(force=True)

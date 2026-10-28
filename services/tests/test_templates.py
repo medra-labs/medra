@@ -32,6 +32,7 @@ TABLE: dict[str, tuple[dict, list, list]] = {
     "time": ({}, ["07:00", "23:59"], ["7:00", "24:00", "", 700]),
     "minutes": ({"min": 1, "max": 120}, [1, 30, 120], [0, 121, "30", True, 1.5]),
     "text": ({"max_chars": 10}, ["Hola", "{{read.x}}"], ["", "x" * 11, "${name}", 3]),
+    "filled_app": ({}, ["home:day", "new:Tu semana", "tu-dia"], ["", "new:", "new:" + "x" * 61, 3]),
 }
 
 

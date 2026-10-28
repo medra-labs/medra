@@ -191,7 +191,7 @@ async def run_job(
     renderer.pictures = pictures
     skills = skills_of(settings)
     skill = skills.get(settings.app_maker_skill)
-    catalogue = " ".join(t.for_model() for t in book.templates.values())
+    catalogue = " ".join(t.for_model() for t in book.templates.values() if t.listed)
     tools = maker_tools(ws, renderer, settings, ref.vision, skill, catalogue, pictures)
     tools["ask_planner"] = doubt_tool(settings, doubt)
     if settings.attachments.enabled:

@@ -38,7 +38,7 @@ def test_every_template_says_its_kind_to_the_person_except_a_blank_base(tmp_path
     for template in templates.values():
         for lang in ("es", "en"):
             said = kind_name(template, lang)
-            if template.id == "canvas":
+            if template.id in ("canvas", "widget"):
                 assert said == "", f"{template.id} is the builder's word and stays unsaid"
             else:
                 assert said == template.name_in(lang) and said, f"{template.id} says its kind in {lang}"
