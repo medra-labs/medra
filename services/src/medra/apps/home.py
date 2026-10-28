@@ -43,8 +43,43 @@ class HomeDefaults:
         made = found.get("made") if isinstance(found, dict) else None
         return {str(k): str(v) for k, v in made.items()} if isinstance(made, dict) else {}
 
+    def _kept(self) -> dict[str, Any]:
+        try:
+            found = json.loads(self.file.read_text())
+        except (OSError, ValueError):
+            return {}
+        return found if isinstance(found, dict) else {}
+
     def record(self, key: str, app_id: str) -> None:
-        write_atomic(self.file, json.dumps({"made": {**self.made(), key: app_id}}, indent=2, ensure_ascii=False) + "\n")
+        write_atomic(self.file, json.dumps({**self._kept(), "made": {**self.made(), key: app_id}}, indent=2, ensure_ascii=False) + "\n")
+
+    def settle_looks(self) -> list[str]:
+        """Once, gives each default made before its look changed in `home.widgets` the background it has there now (the
+        Ask field became words over the wallpaper, 2026-10-28), so a home made earlier looks like a new one. Recorded as
+        `looks_settled` beside what was made; gives back the keys it changed."""
+        kept = self._kept()
+        if kept.get("looks_settled"):
+            return []
+        changed = []
+        made = self.made()
+        for spec in self.settings.home.widgets:
+            app_id = made.get(spec.key)
+            if not app_id:
+                continue
+            try:
+                app = self.apps.instance(app_id)
+                if app.widget and app.look.background != spec.background:
+                    self.apps.change_widget(app_id, "main", {"background": spec.background})
+                    changed.append(spec.key)
+            except (AppError, ValueError, OSError):
+                log.exception("settling the look of the home's default widget %s failed", spec.key)
+        write_atomic(self.file, json.dumps({**self._kept(), "looks_settled": True}, indent=2, ensure_ascii=False) + "\n")
+        return changed
+
+    def removed(self) -> list[str]:
+        """The defaults that were made and that the person took away since: the phone lets their old blocks go."""
+        there = {row["key"] for row in self.home()}
+        return [key for key in self.made() if key not in there]
 
     def name(self, key: str, lang: str) -> str:
         return in_language(self.settings.home.names.get(key) or {}, lang) or key
@@ -66,6 +101,7 @@ class HomeDefaults:
                 log.exception("making the home's default widget %s failed", spec.key)
                 continue
             self.record(spec.key, app_id)
+        self.settle_looks()
         return self.made()
 
     def _day(self, language: str, look: dict[str, Any]) -> str:

@@ -2,6 +2,8 @@
 fixed" and "A widget does not need an app"): what a tap does for every kind, every source a widget reads, a widget with
 no app left out of the list, an app with several widgets, and the home's default widgets made once."""
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -139,6 +141,36 @@ def test_the_home_starts_with_its_default_widgets_made_once(tmp_path):
     assert len(home.apps.listing(standalone=True)) == 4
 
 
+def test_a_default_the_person_took_away_is_listed_as_removed_and_one_not_made_yet_is_not(tmp_path):
+    home = defaults(tmp_path)
+    made = home.ensure("es")
+    assert home.removed() == []
+    home.apps.delete(made["ask"])
+    assert home.removed() == ["ask"]
+    # A default that was never made (it failed, or the server is older) is not "removed": the phone keeps waiting for it.
+    home.file.write_text(json.dumps({"made": {k: v for k, v in made.items() if k != "agents"}}))
+    assert "agents" not in home.removed()
+
+
+def test_defaults_made_before_their_look_changed_take_the_new_look_once(tmp_path):
+    home = defaults(tmp_path)
+    made = home.ensure("es")
+    assert home.apps.instance(made["ask"]).look.background is False
+    # A home made by 1134: the Ask field on a surface of its own, and nothing settled yet.
+    home.apps.change_widget(made["ask"], "main", {"background": True})
+    kept = json.loads(home.file.read_text())
+    home.file.write_text(json.dumps({"made": kept["made"]}))
+    assert home.settle_looks() == ["ask"]
+    assert home.apps.instance(made["ask"]).look.background is False
+    # Once: what the person changes afterwards stays, and a second start changes nothing.
+    home.apps.change_widget(made["ask"], "main", {"background": True})
+    assert home.ensure("es") == made and home.settle_looks() == []
+    assert home.apps.instance(made["ask"]).look.background is True
+    # Recording another default keeps the mark.
+    home.record("extra", "x")
+    assert json.loads(home.file.read_text())["looks_settled"] is True
+
+
 def test_a_day_already_made_by_the_migration_is_not_made_twice(tmp_path):
     home = defaults(tmp_path)
     mine = home.apps.create("filled", {"what": "Tu día"}, widget=True, lang="es")["id"]
@@ -160,7 +192,7 @@ def test_the_phone_draws_the_home_from_one_list(tmp_path):
     settings = settings.model_copy(update={"home": settings.home.model_copy(update={"defaults": True})})
     with TestClient(create_app(settings)) as client:
         found = client.get("/widgets").json()
-        assert [row["key"] for row in found["home"]] == ["greeting", "ask", "day", "agents", "recent"]
+        assert [row["key"] for row in found["home"]] == ["greeting", "ask", "day", "agents", "recent"] and found["home_removed"] == []
         keys = {w["key"] for w in found["widgets"]}
         assert all(row["widget"] in keys for row in found["home"])
         agents = next(w for w in found["widgets"] if w["app_name"] in ("Your agents", "Tus agentes"))

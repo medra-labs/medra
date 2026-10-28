@@ -3570,7 +3570,7 @@ class HomeWidget(Strict):
 def _home_widgets() -> list[HomeWidget]:
     return [
         HomeWidget(key="greeting", source="greeting", columns=4, rows=1, background=False, tap="chat"),
-        HomeWidget(key="ask", source="ask", columns=4, rows=1, tap="chat"),
+        HomeWidget(key="ask", source="ask", columns=4, rows=1, background=False, tap="chat"),
         HomeWidget(key="day", source="day", columns=4, rows=2),
         HomeWidget(key="agents", source="agents", columns=4, rows=2, tap="nothing"),
         HomeWidget(key="recent", source="recent", columns=4, rows=2, tap="nothing"),
