@@ -52,10 +52,26 @@ h1 { font-size: 20px; font-weight: 600; margin: 0 auto 6px; max-width: 1180px; }
 .d .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .d .pill { font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); color: var(--text); }
 .d .pill.v { border-color: rgba(124,92,240,.6); color: var(--lavender); }
+
+/* E/F: weather first, in the spirit of One UI's weather widget */
+.wx .top { display: flex; justify-content: space-between; align-items: flex-start; }
+.wx .place { font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.wx .place svg { opacity: .9; }
+.wx .upd { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.wx .now { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.wx .now .t { font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: -2px; }
+.wx .now .icon { font-size: 44px; line-height: 1; }
+.wx .now .cond { font-size: 15px; } .wx .now .hl { font-size: 13px; color: var(--muted); }
+.wx .hours { display: flex; justify-content: space-between; margin-top: 22px; text-align: center; font-size: 13px; }
+.wx .hours div { display: flex; flex-direction: column; gap: 6px; } .wx .hours .h { color: var(--muted); font-size: 12px; } .wx .hours .i { font-size: 20px; }
+.wx .hours .p { color: #8fc3ff; font-size: 11px; }
+.wx .extra { margin-top: 18px; font-size: 14px; color: var(--muted); border-top: 1px solid rgba(255,255,255,.14); padding-top: 12px; }
+.wx .extra b { color: var(--text); font-weight: 500; }
 </style>
 </head>
 <body>
 <h1>Tu día, sin fondo</h1>
+<p class="lead"><b>Nuevas: E y F</b>, con el tiempo primero como el widget de tu S21.</p>
 <p class="lead">Cuatro formas de dibujarlo directamente sobre el fondo de pantalla, sin tarjeta. Todas cambian con la hora: por la noche hablan de mañana, nunca saludan con «buenos días». Las dos últimas van sobre una foto para ver cómo aguantan con un fondo con imagen.</p>
 
 <div class="grid">
@@ -101,6 +117,38 @@ h1 { font-size: 20px; font-weight: 600; margin: 0 auto 6px; max-width: 1180px; }
     <div class="screen d photo shadow">
       <div class="glance"><span class="ic">☾</span><div><div class="g1">12° despejado</div><div class="g2">Mañana chubascos · 14°</div></div></div>
       <div class="pills"><span class="pill">19:00 pierna</span><span class="pill">Agua 1,2/2 L</span><span class="pill v">Planner espera tu sí</span></div>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>E · El tiempo primero (4×2)</h2>
+    <p>Como el widget del tiempo de tu S21: sitio, temperatura grande, icono, máx/mín y las próximas horas. Debajo, una sola línea de Medra.</p>
+    <div class="screen wx shadow photo">
+      <div class="top">
+        <div><div class="place"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 21l8-4 8 4Z"/></svg>Vigo</div><div class="upd">Actualizado 23:30</div></div>
+      </div>
+      <div class="now"><span class="icon">☾</span><span class="t">12°</span><div><div class="cond">Despejado</div><div class="hl">↑16° ↓9°</div></div></div>
+      <div class="hours">
+        <div><span class="h">00</span><span class="i">☾</span><span>11°</span></div>
+        <div><span class="h">03</span><span class="i">☁︎</span><span>10°</span></div>
+        <div><span class="h">06</span><span class="i">☂</span><span>9°</span><span class="p">70%</span></div>
+        <div><span class="h">09</span><span class="i">☂</span><span>11°</span><span class="p">60%</span></div>
+        <div><span class="h">12</span><span class="i">⛅︎</span><span>14°</span></div>
+      </div>
+      <div class="extra">Mañana <b>19:00 pierna</b> · agua 1,2/2 L</div>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>F · El tiempo, compacto (4×1)</h2>
+    <p>La versión en una fila: icono, temperatura, sitio y máx/mín; a la derecha lo siguiente que tienes.</p>
+    <div class="screen wx">
+      <div class="now" style="margin-top:0;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:12px"><span class="icon" style="font-size:36px">☾</span><span class="t" style="font-size:48px">12°</span><div><div class="cond">Vigo</div><div class="hl">↑16° ↓9° · despejado</div></div></div>
+      </div>
+      <div class="extra" style="margin-top:14px">Siguiente: <b>19:00 pierna</b> mañana</div>
       <div class="ask">Pregunta a Medra</div>
     </div>
   </div>
