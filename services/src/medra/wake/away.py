@@ -34,7 +34,7 @@ from medra.tools.registry import language_code
 from medra.wake.routines import RoutineBook
 from medra.wake.waker import Waker
 
-# The wake log's routine id for the morning summary (morning.py), which is not a routine of RoutineBook.
+# The wake log's routine id of the morning summary, which was not a routine of RoutineBook: its old rows are left out.
 MORNING = "morning"
 # The wake log's routine id for learning's daily consolidation (learning/consolidate.py): its result is "Lo que sé de ti", not news.
 LEARNING = "learning"
@@ -170,12 +170,7 @@ def routine_entries(world: World) -> list[dict[str, Any]]:
         face = world.face(str(row.get("agent")))
         outcome = row.get("outcome")
         conversation = row.get("conversation") or ""
-        if row.get("routine") == LEARNING:
-            continue
-        if row.get("routine") == MORNING:
-            # The summary has its own block; only a failed one is news here.
-            if outcome in ("error", "interrupted"):
-                out.append(entry(Source.ROUTINE, Status.FAILED, str(row["id"]), row.get("name") or "", world.say("morning_failed"), row["at"], face, {"kind": "home", "id": None}))
+        if row.get("routine") in (LEARNING, MORNING):
             continue
         if row.get("silent"):
             # Its turn had nothing worth telling (wake/turn.py): the run is in the log and shows nowhere.

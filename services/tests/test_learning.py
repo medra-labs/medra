@@ -1,7 +1,7 @@
 """Learning from the person through permissions (medra/learning): every kind of signal under the one rule (on, off,
 retention, what may not be kept), the learners on synthetic data (a night across midnight, missing data, routines, app
 habits, the shape of the day), "Lo que sé de ti" (correct, forget, forget a kind, and forgetting means it is not learned
-again), the note the agents read, the morning summary's sleep line and proposed alarm, the adviser and the offers."""
+again), the note the agents read, the sleep line routines read and the proposed alarm, the adviser and the offers."""
 
 import asyncio
 from datetime import date, datetime, timedelta
@@ -348,7 +348,7 @@ def test_deleting_or_rewriting_the_line_in_memory_forgets_or_corrects_the_fact(t
     assert learner.memory.person_removed(name) == []  # taken in, not kept as lines an agent may not write
 
 
-# --- the morning summary -------------------------------------------------------------------------------------------
+# --- what routines read of the sleep, and the adviser's alarm ------------------------------------------------------
 
 def test_the_alarm_is_proposed_from_the_calendar_and_the_usual_sleep():
     tomorrow = date(2026, 10, 24)
@@ -363,7 +363,7 @@ def test_the_alarm_is_proposed_from_the_calendar_and_the_usual_sleep():
     assert propose_alarm([early], sleep, tomorrow, 75, "05:30") is None  # earlier than the earliest
 
 
-def test_the_morning_says_how_you_slept_only_when_the_person_allowed_it(tmp_path):
+def test_the_sleep_read_says_how_you_slept_only_when_the_person_allowed_it(tmp_path):
     learner = learner_for(tmp_path)
     learner.store.set_kind("screen", True)
     learner.store.take({"screen": week_of_screen(6)})
@@ -371,7 +371,7 @@ def test_the_morning_says_how_you_slept_only_when_the_person_allowed_it(tmp_path
     learner.store.set_learner("sleep", True)
     learner.consolidate()
     lines = learner.morning_lines(NOW.date())
-    assert len(lines) == 1 and "7 h 40" in lines[0]  # the summary proposes no alarm: the adviser's night review does
+    assert len(lines) == 1 and "7 h 40" in lines[0]  # it proposes no alarm: the adviser's night review does
     learner.store.set_kind("screen", False)
     assert learner.morning_lines(NOW.date()) == []
 
@@ -382,7 +382,7 @@ def test_the_endpoints_offers_and_the_adviser(tmp_path):
     s = settings_for(tmp_path)
     with TestClient(create_app(s)) as client:
         offered = {o["id"]: o for o in client.get("/offers", params={"lang": "es"}).json()["offers"]}
-        assert {"morning", "adviser", "learn.sleep", "learn.routines", "learn.apps", "learn.day", "signal.notifications", "signal.calendar"} <= set(offered)
+        assert {"adviser", "learn.sleep", "learn.routines", "learn.apps", "learn.day", "signal.notifications", "signal.calendar"} <= set(offered)
         assert offered["learn.sleep"]["needs"] == [{"permission": "usage_access", "label": "Acceso de uso"}] and offered["learn.sleep"]["signals"] == ["screen"]
         assert offered["adviser"]["title"] == "Consejero"
         # Points are offered on their own, right after the offer that turns on visits.
@@ -415,8 +415,8 @@ def test_the_endpoints_offers_and_the_adviser(tmp_path):
         assert [r["name"] for r in client.get("/agents/adviser/routines").json()] == ["Repaso del día", "Repaso de la semana"]
         assert client.get("/agents/adviser").json()["state"] == "active"
         # Dismissed, an offer is not offered again.
-        client.post("/offers/morning/dismiss")
-        assert "morning" not in {o["id"] for o in client.get("/offers").json()["offers"]}
+        client.post("/offers/learn.day/dismiss")
+        assert "learn.day" not in {o["id"] for o in client.get("/offers").json()["offers"]}
 
 
 def test_the_adviser_reads_the_facts_and_the_signals(tmp_path):

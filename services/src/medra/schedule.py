@@ -35,11 +35,9 @@ JOBS: tuple[Job, ...] = (
     Job("routines", "wake_catch_up_hours", "wake/waker.py"),
     # A routine with fixed steps (medra/steps.py): a short window, since an alarm two hours late is no use.
     Job("steps", "steps.catch_up_hours", "wake/waker.py"),
-    Job("morning", "morning.catch_up_hours", "morning.py"),
     Job("consolidation", "learning.consolidate_catch_up_hours", "learning/consolidate.py"),
     Job("wake_model", "gate.model.fit_catch_up_hours", "wake/gate.py"),
     Job("sycophancy", "sycophancy.catch_up_hours", "sycophancy.py"),
-    Job("day_card", "proactive_catch_up_hours", "proactive.py"),
     Job("alarm_clock", "alarm_clock.catch_up_hours", "alarm_clock.py"),
     # The Despertador's morning plan (the after_sleep rule): a short window, like a routine with steps.
     Job("alarm_clock_plan", "alarm_clock.after_sleep.catch_up_hours", "alarm_clock.py"),

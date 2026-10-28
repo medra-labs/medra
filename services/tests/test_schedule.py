@@ -21,8 +21,6 @@ from medra.learning.consolidate import Learner
 from medra.learning.facts import FactBook
 from medra.learning.store import SignalStore
 from medra.memory.book import MemoryBook
-from medra.morning import MorningBook, MorningSummary
-from medra.proactive import card_tick
 from medra.schedule import JOBS, close_cut, latest_slot, missed, window
 from medra.settings import Settings
 from medra.sycophancy import Answerer, SycophancyCheck
@@ -149,33 +147,6 @@ class Steps(Harness):
         return woke
 
 
-class Morning(Harness):
-    at = "07:30"
-
-    def make_settings(self):
-        s = server_settings(self.tmp, notify_dir=self.tmp / "notifications", proactive_dir=self.tmp / "proactive")
-        s.morning = s.morning.model_copy(update={"on": True, "at": self.at, "dir": self.tmp / "morning"})
-        return s
-
-    def setup(self):
-        self.cards: dict = {}  # on disk, for the job: a restart keeps them
-
-    def start(self):
-        async def facts():
-            return [], []
-
-        async def turn(instruction):
-            self.work.hit(self.now)
-            return SCREEN, []
-
-        self.summary = MorningSummary(
-            self.settings, MorningBook(self.settings), self.clock, facts, turn, self.cards.__setitem__, self.cards.get, lambda title, line: None, self.log.write
-        )
-
-    async def step(self):
-        return await self.summary.tick()
-
-
 class Consolidation(Harness):
     at = "03:30"
 
@@ -251,22 +222,6 @@ class Sycophancy(Harness):
 
     async def step(self):
         return await self.check.tick()
-
-
-class DayCard(Harness):
-    at = "07:00"
-
-    def make_settings(self):
-        return server_settings(self.tmp, proactive_dir=self.tmp / "proactive", proactive_time=self.at)
-
-    def start(self):
-        pass
-
-    async def step(self):
-        async def prepare(day):
-            self.work.hit(self.now)
-
-        return await card_tick(self.settings, prepare, self.now)
 
 
 class Despertador(Harness):
@@ -348,11 +303,9 @@ HARNESSES: dict[str, Callable[[Any], Harness]] = {
     "alarm_clock_plan": DespertadorPlan,
     "routines": Routines,
     "steps": Steps,
-    "morning": Morning,
     "consolidation": Consolidation,
     "wake_model": WakeModel,
     "sycophancy": Sycophancy,
-    "day_card": DayCard,
 }
 
 

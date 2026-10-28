@@ -32,16 +32,6 @@ def make_agent(client) -> str:
     return "agent:general"
 
 
-def make_morning(client) -> str:
-    client.post("/morning", json={"on": True})
-    return "morning"
-
-
-def morning_on(client, settings, source: str) -> bool:
-    """What the scheduler reads: the person's choice."""
-    return client.get("/morning").json()["on"]
-
-
 def app_on(client, settings, source: str) -> bool:
     """What the phone schedules from: the app's own page."""
     return client.get(f"/apps/{source.split(':')[1]}").json()["reminder"]["on"]
@@ -61,7 +51,6 @@ KINDS = {
     SourceKind.APP: (make_app, app_on, "app", "Cada 2 h, de 09:00 a 21:00"),
     SourceKind.ROUTINE: (make_routine, routine_on, "agent", "De lunes a viernes a las 08:00"),
     SourceKind.AGENT: (make_agent, agent_on, "agent", "Cuando tiene algo que contarte · como mucho 10 al día · nunca de 23:00 a 07:00"),
-    SourceKind.MORNING: (make_morning, morning_on, "agent", "Cada día a las 07:30"),
 }
 
 
@@ -112,7 +101,7 @@ def test_the_words_follow_the_language_and_fall_back_to_english(tmp_path):
         make_app(client)
         english = client.get("/notifications/sources", params={"lang": "fr"}).json()
         assert english[0]["when"] == "Every 2 h, from 09:00 to 21:00"
-        assert [e["kind"] for e in english] == ["app", "agent", "morning"]
+        assert [e["kind"] for e in english] == ["app", "agent"]
 
 
 def test_a_routine_turned_off_still_runs_but_its_notification_is_held_and_names_its_source(tmp_path):

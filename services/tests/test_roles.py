@@ -28,7 +28,6 @@ def roles_of(settings: Settings, hired=("planner",)) -> ModelRoles:
 DEFAULTS = [
     ("agent:general", "default"),
     ("agent:planner", "default"),
-    ("day_card", "default"),
     ("app_live", "default"),
     ("app_planner", "default"),
     ("app_builder", "default"),
@@ -79,11 +78,10 @@ def test_the_routines_use_each_agents_model_unless_the_person_chose_one_for_them
     assert roles.model_for("routines", general) == "strong"
 
 
-def test_the_day_card_and_live_apps_follow_the_agent_they_run_as(tmp_path):
+def test_live_apps_follow_the_agent_they_run_as(tmp_path):
     roles = roles_of(config(tmp_path))
     roles.choose("agent:planner", "strong")
     roles.choose("agent:general", "eyes")
-    assert roles.model_for("day_card") == "strong"  # proactive_agent is the planner
     assert roles.model_for("app_live") == "eyes"  # app_live_agent is the general agent
 
 

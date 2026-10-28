@@ -1,6 +1,6 @@
 """Ideas for apps a routine fills (services/routines: day_morning, day_evening, before_training, week): each makes a routine
 and fills the home's Tu día or a new app, through the one place a routine's app is resolved (RoutineBook.resolve_fills,
-apps/home.py `fills_for`); and the morning offer makes Tu día's routine instead of turning the summary on."""
+apps/home.py `fills_for`)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -57,15 +57,3 @@ def test_new_with_the_name_of_a_filled_app_takes_that_app(tmp_path):
     first = routines.create("general", RoutineChange(name="Semana", prompt="p", schedule=Schedule(kind="day", at="20:00"), fills="new:Tu semana"))
     second = routines.create("general", RoutineChange(name="Semana 2", prompt="p", schedule=Schedule(kind="day", at="21:00"), fills="new:Tu semana"))
     assert first.fills == second.fills and len(apps.filled_apps()) == 1
-
-
-def test_the_morning_offer_makes_tu_dia_s_routine(tmp_path):
-    with TestClient(create_app(server_settings(tmp_path, language="es"))) as client:
-        assert "morning" in [o["id"] for o in client.get("/offers").json()["offers"]]
-        taken = client.post("/offers/morning/accept")
-        assert taken.status_code == 200, taken.text
-        assert "morning" not in [o["id"] for o in taken.json()["offers"]]
-        filled = [a for a in client.get("/apps").json() if a["template"] == "filled"]
-        assert [a["name"] for a in filled] == ["Tu día"]
-        [routine] = [r for r in client.get("/agents/general/routines").json() if r["fills"] == filled[0]["id"]]
-        assert routine["schedule"]["at"] == "07:30" and not routine["paused"]

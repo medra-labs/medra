@@ -107,7 +107,7 @@ def test_the_admin_token_still_lets_in(tmp_path):
 def test_every_endpoint_but_pairing_and_health_needs_a_token(tmp_path):
     c = server(settings(tmp_path))
     assert c.get("/health").status_code == 200
-    for method, path in [("get", "/apps"), ("get", "/app/latest"), ("get", "/proactive/today"), ("get", "/devices"), ("post", "/approve")]:
+    for method, path in [("get", "/apps"), ("get", "/app/latest"), ("get", "/devices"), ("post", "/approve")]:
         assert getattr(c, method)(path).status_code == 401, path
 
 

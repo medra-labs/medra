@@ -3,7 +3,7 @@
 Three sources ship. The weather reads the forecast (no model call), and the app's screen is the template's own program
 filled with it. The panel views (sleep, workouts, code, home, correlations) read the person's own figures through one
 rule (apps/panel.py), also with no model call. A live screen runs the agent named in `app_live_agent`, with only the tools that read and that the
-agent allows without asking (the day card's machinery, `proactive.quiet_turn`), and keeps the screen and the widget it
+agent allows without asking (a quiet turn, harness/quiet.py), and keeps the screen and the widget it
 wrote once the reader has passed them. Each app keeps its last good result, with the time it was made, in
 `apps_dir/live/<id>.json`. A try that fails keeps that result and records when it failed, so the person sees the
 last screen and when it was made, never an empty page.
@@ -24,7 +24,7 @@ from medra.apps.panel import PANEL_VIEWS, PanelSources
 from medra.apps.template import AppError
 from medra.harness.loop import Check
 from medra.harness.manifest import AgentManifest
-from medra.proactive import ProactiveError, quiet_turn, read_only
+from medra.harness.quiet import QuietError, quiet_turn, read_only
 from medra.providers.base import ModelProvider
 from medra.settings import Settings
 from medra.tools.registry import ToolEntry
@@ -78,11 +78,11 @@ async def make_live_screen(
     """One run of the agent for a live screen: `{screen, widget, tools_used}`, or LiveError."""
     instruction = str(app.params.get("instruction") or "").strip() or app.name
     message = settings.prompts.live_app.format(name=app.name, instruction=instruction, date=now.date().isoformat(), time=now.strftime("%H:%M"), language=app.lang)
-    allowed = read_only(agent, settings, tools, settings.app_live_tools)
+    allowed = read_only(agent, tools, settings.app_live_tools)
     reader = screen_and_widget(check)
     try:
         text, used = await quiet_turn(settings, agent, provider, message, allowed, reader, settings.app_live_max_rounds, settings.app_live_timeout_seconds, "the screen took too long", "app_live")
-    except ProactiveError as error:
+    except QuietError as error:
         raise LiveError(str(error)) from error
     blocks = blocks_of(text)
     if not blocks:

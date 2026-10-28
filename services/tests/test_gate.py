@@ -83,11 +83,6 @@ def before_steps(f: Facts) -> tuple:
     return ("go",)
 
 
-def before_morning(f: Facts) -> tuple:
-    """morning.due once the summary is on, its time came and today's is not made: only a time too old holds it."""
-    return ("drop",) if f.missed else ("go",)
-
-
 def before_learning(f: Facts) -> tuple:
     """Learner.run once the consolidation is due: only a slot past its catch-up window holds it (medra/schedule.py, V3)."""
     return ("skip", "missed") if f.missed else ("go",)
@@ -135,7 +130,6 @@ BEFORE = {
     Kind.ROUTINE_EVENT: before_event,
     Kind.ROUTINE_MANUAL: before_manual,
     Kind.ROUTINE_STEPS: before_steps,
-    Kind.MORNING: before_morning,
     Kind.LEARNING: before_learning,
     Kind.NOTICE: before_notice,
     Kind.DIGEST: before_digest,
@@ -473,27 +467,18 @@ def test_a_held_notice_is_a_decision_too(tmp_path):
         assert held["outcome"]["label"] == "not_run"
 
 
-def test_the_morning_summary_and_learning_go_through_the_gate(tmp_path):
+def test_learning_goes_through_the_gate(tmp_path):
+    import asyncio
+
     from medra.learning.consolidate import Learner
     from medra.learning.facts import FactBook
     from medra.memory.book import MemoryBook
-    from medra.morning import MorningBook, MorningSummary
     from medra.wake.gate import Gate
 
     now = at(19, 9)
     settings = Settings(agents_dir=tmp_path / "agents", wake_dir=tmp_path / "wakes", notes_dir=tmp_path / "notes")
     gate = Gate(settings, lambda: now)
     rows: list[dict] = []
-    summary = MorningSummary(settings, MorningBook(settings), lambda: now, None, None, None, lambda day: None, None, rows.append, gate)
-    # Its time passed too long ago: the gate drops it, once a day, and nothing is made.
-    summary.book.choose({"on": True, "at": "07:00"})
-    settings.morning.catch_up_hours = 1
-    import asyncio
-
-    assert asyncio.run(summary.tick()) is None and asyncio.run(summary.tick()) is None
-    [dropped] = gate.log.since("2000-01-01")
-    assert (dropped["kind"], dropped["rule"], dropped["decision"], dropped["subject"]) == ("morning", "missed", "drop", "morning")
-
     learner = Learner(settings, SignalStore(settings, lambda: now), FactBook(settings, lambda: now), MemoryBook(settings.notes_dir), lambda: now, rows.append, gate)
     asyncio.run(learner.make("manual"))
     learned = gate.log.since("2000-01-01")[-1]

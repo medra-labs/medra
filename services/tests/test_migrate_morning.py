@@ -1,20 +1,19 @@
 """Moving the morning summary to a routine that fills "Tu día" (apps/migrate_morning.py), on a copy of data shaped as a
 real server's (tests/fixtures/morning_summary: the person's choice, the summary's state, three morning cards and one plain
 day card): nothing is lost, a second start does nothing, a start cut in the middle goes on, the home's defaults make no
-second "Tu día", and a phone that still asks for the day card gets Tu día's content."""
+second "Tu día", and the language the summary kept is still the phone's."""
 
 import hashlib
 import json
 import shutil
-from datetime import date
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from medra.apps.book import AppBook
 from medra.apps.home import HomeDefaults
-from medra.apps.migrate_morning import MorningMove, card_of_fill
-from medra.morning import MorningBook
+from medra.apps.migrate_morning import MorningMove, old_choice
+from medra.heard import HeardLanguage
 from medra.server import create_app
 from medra.settings import Settings
 from medra.wake.routines import RoutineBook
@@ -60,7 +59,7 @@ def test_the_morning_summary_moves_to_tu_dia_with_nothing_lost_and_only_once(tmp
             assert f["screen"] == card["screen"] and f["line"] == card["line"] and f["made_at"] == card["created_at"] and f["tools_used"] == card["tools_used"]
         assert fills[1]["sections"] == [{"key": "summary", "title": "", "kind": "line", "text": "Lluvia por la tarde; dormiste 7 h 10 min."}]
         # The summary is off, the home's day widget is this app, and there is no second Tu día.
-        assert MorningBook(settings).choice()["on"] is False
+        assert old_choice(settings)["on"] is False
         home = client.get("/widgets").json()["home"]
         assert next(r for r in home if r["key"] == "day")["app"] == app_id
     # Nothing the summary kept was deleted or changed.
@@ -78,7 +77,7 @@ def test_a_start_cut_after_the_app_was_made_goes_on_without_a_second_one(tmp_pat
     settings = settings_on(tmp_path, data)
     apps, routines = AppBook(settings), RoutineBook(settings)
     home = HomeDefaults(settings, apps, routines)
-    move = MorningMove(settings, apps, routines, home, MorningBook(settings))
+    move = MorningMove(settings, apps, routines, home)
     made = move._app("es")
     move._keep(app=made)
     done = move.run(apps.now())
@@ -91,7 +90,7 @@ def test_a_summary_that_did_not_notify_becomes_a_routine_that_never_does(tmp_pat
     (data / "morning" / "choice.json").write_text(json.dumps({"on": True, "at": "08:00", "notify": False, "language": "es"}))
     settings = settings_on(tmp_path, data)
     apps, routines = AppBook(settings), RoutineBook(settings)
-    move = MorningMove(settings, apps, routines, HomeDefaults(settings, apps, routines), MorningBook(settings))
+    move = MorningMove(settings, apps, routines, HomeDefaults(settings, apps, routines))
     done = move.run(apps.now())
     routine = routines.get(done["routine_agent"], done["routine"])
     assert routine.fill.notify == "never" and routine.schedule.at == "08:00"
@@ -107,20 +106,12 @@ def test_with_the_summary_off_nothing_moves_and_the_defaults_make_tu_dia(tmp_pat
     assert not (settings.apps_dir / "morning_migrated.json").exists()
 
 
-def test_a_phone_that_still_asks_for_the_day_card_gets_tu_dia(tmp_path):
+def test_the_language_the_summary_kept_is_the_phone_s_until_a_phone_says_another(tmp_path):
     data = copied(tmp_path)
+    (data / "morning" / "choice.json").write_text(json.dumps({"on": False, "at": "07:15", "language": "es"}))
     settings = settings_on(tmp_path, data)
-    with TestClient(create_app(settings)) as client:
-        assert client.get("/proactive/today").status_code == 404
-    apps = AppBook(settings)
-    app_id = apps.filled_apps()[0].id
-    today = date.today()
-    apps.fills.add(app_id, {"sections": [{"key": "plan", "title": "Hoy", "kind": "list", "items": ["Gimnasio"]}], "line": "Hoy gimnasio.", "for": f"{today.isoformat()} morning", "made_at": f"{today.isoformat()}T07:15:00+01:00", "agent": "general"})
-    with TestClient(create_app(settings)) as client:
-        card = client.get("/proactive/today").json()
-    assert card["kind"] == "morning" and card["line"] == "Hoy gimnasio." and 'Text("Hoy: Gimnasio")' in card["screen"]
-
-
-def test_a_card_from_a_fill_keeps_the_summary_s_own_screen():
-    fill = {"screen": "root = Reply([t])\nt = Text(\"x\")", "line": "l", "agent": "general", "made_at": "m"}
-    assert card_of_fill(fill, date(2026, 10, 27))["screen"] == fill["screen"]
+    heard = HeardLanguage(settings)
+    assert heard.last() == "es" and heard.of() == "es" and heard.of("en") == "en"
+    heard.heard("en-GB")
+    assert heard.last() == "en" and json.loads(settings.heard_language_file.read_text()) == {"language": "en"}
+    assert HeardLanguage(settings.model_copy(update={"language": "fr"})).of() == "fr"
