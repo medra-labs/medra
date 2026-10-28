@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tu día, sin fondo</title>
+<style>
+:root { --text: #eef0f3; --muted: #a3a7ae; --faint: #6f737b; --violet: #7c5cf0; --lavender: #c4b5fa; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #050506; color: var(--text); font: 400 15px/1.4 system-ui, -apple-system, "Roboto", sans-serif; padding: 28px 16px 60px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 auto 6px; max-width: 1180px; }
+.lead { color: var(--muted); margin: 0 auto 24px; max-width: 1180px; }
+.grid { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; }
+.opt { width: 360px; }
+.opt h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.opt p { color: var(--muted); font-size: 13px; margin: 0 0 10px; min-height: 36px; }
+.screen { height: 420px; border-radius: 28px; overflow: hidden; position: relative; padding: 28px 22px; background: radial-gradient(120% 80% at 80% 0%, #1d2433 0%, #0d0f14 55%, #08090c 100%); }
+.screen.photo { background: linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.55)), url("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=720&q=60") center/cover; }
+.ask { position: absolute; left: 22px; right: 22px; bottom: 24px; height: 52px; border-radius: 999px; background: rgba(28,30,34,.85); color: var(--muted); display: flex; align-items: center; padding: 0 20px; font-size: 15px; }
+.shadow { text-shadow: 0 1px 12px rgba(0,0,0,.45); }
+
+/* A: big type */
+.a .when { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.a .big { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
+.a .temp { font-size: 76px; font-weight: 200; line-height: 1; letter-spacing: -2px; }
+.a .sky { font-size: 18px; color: var(--muted); }
+.a .line { font-size: 19px; line-height: 1.35; margin-top: 14px; max-width: 290px; }
+.a .line b { font-weight: 600; }
+
+/* B: timeline */
+.b .head { display: flex; justify-content: space-between; align-items: baseline; }
+.b .day { font-size: 30px; font-weight: 300; letter-spacing: -.5px; }
+.b .w { font-size: 15px; color: var(--muted); }
+.b ul { list-style: none; margin: 22px 0 0; padding: 0 0 0 16px; border-left: 1px solid rgba(255,255,255,.18); }
+.b li { position: relative; margin: 0 0 16px; }
+.b li::before { content: ""; position: absolute; left: -21px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: #0d0f14; border: 1.5px solid var(--muted); }
+.b li.now::before { background: var(--text); border-color: var(--text); }
+.b .h { font-size: 12px; color: var(--faint); display: block; }
+.b .t { font-size: 16px; }
+
+/* C: one sentence */
+.c { display: flex; flex-direction: column; justify-content: center; }
+.c .sentence { font-size: 30px; line-height: 1.22; font-weight: 300; letter-spacing: -.4px; margin-top: -60px; }
+.c .sentence em { font-style: normal; color: var(--lavender); }
+.c .meta { margin-top: 16px; font-size: 13px; color: var(--muted); display: flex; gap: 14px; }
+
+/* D: glance row */
+.d .glance { display: flex; gap: 14px; align-items: center; }
+.d .ic { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); display: grid; place-items: center; font-size: 20px; }
+.d .g1 { font-size: 22px; font-weight: 500; }
+.d .g2 { font-size: 14px; color: var(--muted); }
+.d .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.d .pill { font-size: 13px; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); color: var(--text); }
+.d .pill.v { border-color: rgba(124,92,240,.6); color: var(--lavender); }
+</style>
+</head>
+<body>
+<h1>Tu día, sin fondo</h1>
+<p class="lead">Cuatro formas de dibujarlo directamente sobre el fondo de pantalla, sin tarjeta. Todas cambian con la hora: por la noche hablan de mañana, nunca saludan con «buenos días». Las dos últimas van sobre una foto para ver cómo aguantan con un fondo con imagen.</p>
+
+<div class="grid">
+  <div class="opt">
+    <h2>A · Tipografía grande</h2>
+    <p>La temperatura enorme y fina, y debajo una frase corta con lo importante.</p>
+    <div class="screen a">
+      <div class="when">Miércoles · noche</div>
+      <div class="big"><span class="temp">12°</span><span class="sky">despejado</span></div>
+      <div class="line">Mañana <b>chubascos</b> a primera hora. A las 19:00 toca <b>pierna</b>.</div>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>B · Línea del día</h2>
+    <p>Lo que queda de hoy o lo de mañana como una línea de tiempo con puntos.</p>
+    <div class="screen b">
+      <div class="head"><span class="day">Mañana</span><span class="w">☂ 14° · chubascos</span></div>
+      <ul>
+        <li class="now"><span class="h">ahora</span><span class="t">Nada pendiente hoy</span></li>
+        <li><span class="h">08:30</span><span class="t">Clase de Despliegue</span></li>
+        <li><span class="h">19:00</span><span class="t">Gimnasio · pierna</span></li>
+        <li><span class="h">22:00</span><span class="t">Agua: 1,2 de 2 L</span></li>
+      </ul>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>C · Una frase</h2>
+    <p>Solo una frase escrita por Medra, grande y ligera, con lo que importa resaltado.</p>
+    <div class="screen c photo shadow">
+      <div class="sentence">Noche tranquila. Mañana llueve temprano y a las 19:00 te toca <em>pierna</em>.</div>
+      <div class="meta"><span>☾ 12°</span><span>Medra · 22:30</span></div>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>D · De un vistazo</h2>
+    <p>El tiempo con su icono y debajo pastillas finas; la violeta es algo que espera un agente.</p>
+    <div class="screen d photo shadow">
+      <div class="glance"><span class="ic">☾</span><div><div class="g1">12° despejado</div><div class="g2">Mañana chubascos · 14°</div></div></div>
+      <div class="pills"><span class="pill">19:00 pierna</span><span class="pill">Agua 1,2/2 L</span><span class="pill v">Planner espera tu sí</span></div>
+      <div class="ask">Pregunta a Medra</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
