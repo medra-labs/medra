@@ -1,11 +1,11 @@
 {
-  "title": "Menos texto, controles de siempre",
+  "title": "Un inicio hecho de widgets",
   "items": [
-    {"icon": "settings", "text": "Ajustes en cinco grupos: Tú, Agentes, Conexiones, Avanzado y Acerca de. Cada fila es un icono y un nombre."},
-    {"icon": "list", "text": "Agentes, apps y rutinas enseñan unos pocos y «Ver todo» con búsqueda. Las ofertas van de una en una."},
-    {"icon": "toggle-right", "text": "Interruptores, botones segmentados, listas con ✓ y el reloj de Android para elegir la hora."},
-    {"icon": "user-plus", "text": "Contratar un agente es un botón con su icono."},
-    {"icon": "download", "text": "Actualizar ya no falla con «La descarga no coincide» cuando sale una versión nueva mientras tanto."}
+    {"icon": "panel-bottom", "text": "Abajo hay tres botones, y si mantienes pulsado el de inicio hablas con Medra encima de lo que tengas en pantalla."},
+    {"icon": "layers", "text": "Una app que deslizas en Apps abiertas se cierra de verdad, y «Cerrar todo» las cierra todas."},
+    {"icon": "text-select", "text": "Al seleccionar texto aparece «Explicar», que te dice en una frase qué significa."},
+    {"icon": "layout-grid", "text": "El inicio se edita como en One UI, y puedes arrastrar a él cualquier app del móvil desde el cajón."},
+    {"icon": "layout-dashboard", "text": "Todo lo que hay en el inicio es un widget, Tu día también, y las apps de Medra traen los suyos en varios tamaños."}
   ],
   "images": []
 }
