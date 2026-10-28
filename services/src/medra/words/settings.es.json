@@ -2011,6 +2011,10 @@
     "title": "Máximo de apps",
     "description": "El máximo de apps que la persona puede tener a la vez. 0 significa sin límite."
   },
+  "app_max_widgets": {
+    "title": "Widgets por app",
+    "description": "El máximo de widgets que puede tener una app. 0 es sin límite."
+  },
   "app_max_param_chars": {
     "title": "Máximo de un parámetro",
     "description": "Un texto que la persona nombra para una app (qué seguir, una unidad) se corta a esto."
@@ -4342,6 +4346,50 @@
   "fill.periods": {
     "title": "Franjas del día",
     "description": "Las partes del día de las que habla un llenado, cada una desde la hora en que empieza (HH:MM) hasta que empieza la siguiente. La franja de un llenado es la parte del día en que cae la hora de su ejecución."
+  },
+  "home": {
+    "title": "Pantalla de inicio",
+    "description": "Los widgets con los que empieza la pantalla de inicio de Medra; cada uno se cambia o se quita como cualquier otro."
+  },
+  "home.defaults": {
+    "title": "Crear los widgets de inicio",
+    "description": "Si el servidor crea los widgets de inicio al arrancar, cada uno una vez. Si está apagado, la pantalla de inicio empieza vacía."
+  },
+  "home.widgets": {
+    "title": "Widgets de inicio",
+    "description": "Los widgets con los que empieza una pantalla de inicio nueva, en orden: qué muestra cada uno, su tamaño y su aspecto."
+  },
+  "home.names": {
+    "title": "Nombres de los widgets",
+    "description": "El nombre de cada widget de inicio, por su clave y código de idioma; el inglés es el de reserva."
+  },
+  "home.recent_max": {
+    "title": "Conversaciones en el widget",
+    "description": "Cuántas conversaciones muestra el widget de conversaciones recientes."
+  },
+  "home.day_routine": {
+    "title": "Rutina de Tu día",
+    "description": "Si Tu día viene con una rutina de mañana que la llena. Si está apagado, espera a que la persona añada una."
+  },
+  "home.day_agent": {
+    "title": "Agente de Tu día",
+    "description": "El agente cuya rutina llena Tu día."
+  },
+  "home.day_at": {
+    "title": "Hora de Tu día",
+    "description": "Cuándo se ejecuta la rutina que llena Tu día, como HH:MM."
+  },
+  "home.day_until": {
+    "title": "Tu día vale hasta",
+    "description": "Hasta cuándo sigue vigente lo que escribe por la mañana, como HH:MM."
+  },
+  "home.day_reads": {
+    "title": "Lo que lee Tu día",
+    "description": "Lo que lee la rutina que llena Tu día antes de escribir."
+  },
+  "home.day_prompt": {
+    "title": "Indicaciones de Tu día",
+    "description": "Lo que se le pide a la rutina que llena Tu día."
   },
   "routines.facts": {
     "title": "Datos que comprueba",

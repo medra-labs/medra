@@ -31,8 +31,8 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         return {"app": book.row(app_id)}
 
     def catalogue() -> str:
-        notes = [t for t in book.templates.values() if t.kind == "note"]
-        live = [t for t in book.templates.values() if t.kind == "live"]
+        notes = [t for t in book.templates.values() if t.kind == "note" and t.listed]
+        live = [t for t in book.templates.values() if t.kind == "live" and t.listed]
         out = " ".join(t.for_model() for t in notes)
         if live:
             out += (

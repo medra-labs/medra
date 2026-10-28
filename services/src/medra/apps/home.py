@@ -1,0 +1,105 @@
+"""The widgets Medra's home starts with (docs/DECISIONS.md, "Nothing on the home is fixed: every piece is a widget").
+
+Medra ships its own pieces as default widgets, made the same way as any other (`home.widgets`): the greeting (words over
+the wallpaper), the Ask bar, "Tu día" (an app a morning routine fills, apps/fills.py), the person's agents and their
+recent conversations. `HomeDefaults.ensure` makes each one once and records it in `apps_dir/home_defaults.json`, so a
+default the person removed is never made again and a second start makes nothing. A migration that already made "Tu día"
+records it here first (apps/migrate.py), and no second one is made.
+
+`HomeDefaults.home` is what the phone draws a new home from: each default still there, in order, at its size.
+"""
+
+import json
+import logging
+from typing import Any
+
+from medra.apps.book import AppBook
+from medra.apps.template import AppError
+from medra.atomic import write_atomic
+from medra.settings import Settings
+from medra.tools.registry import in_language
+from medra.wake.routines import FillOptions, RoutineBook, RoutineChange, RoutineError, Schedule
+
+log = logging.getLogger("medra")
+
+
+class HomeDefaults:
+    def __init__(self, settings: Settings, apps: AppBook, routines: RoutineBook):
+        self.settings = settings
+        self.apps = apps
+        self.routines = routines
+        self.file = settings.apps_dir / "home_defaults.json"
+
+    def made(self) -> dict[str, str]:
+        """The defaults made so far, by key: the app each one is."""
+        try:
+            found = json.loads(self.file.read_text())
+        except (OSError, ValueError):
+            return {}
+        made = found.get("made") if isinstance(found, dict) else None
+        return {str(k): str(v) for k, v in made.items()} if isinstance(made, dict) else {}
+
+    def record(self, key: str, app_id: str) -> None:
+        write_atomic(self.file, json.dumps({"made": {**self.made(), key: app_id}}, indent=2, ensure_ascii=False) + "\n")
+
+    def name(self, key: str, lang: str) -> str:
+        return in_language(self.settings.home.names.get(key) or {}, lang) or key
+
+    def ensure(self, lang: str | None = None) -> dict[str, str]:
+        """Makes every default not made before, in [lang], and gives back what each default is. One that cannot be made
+        now is tried again at the next start."""
+        language = self.apps.language(lang)
+        for spec in self.settings.home.widgets:
+            if spec.key in self.made():
+                continue
+            look = {"columns": spec.columns, "rows": spec.rows, "background": spec.background, "tap": spec.tap}
+            try:
+                if spec.source == "day":
+                    app_id = self._day(language, look)
+                else:
+                    app_id = self.apps.make_widget(spec.source, self.name(spec.key, language), language, look)["id"]
+            except (AppError, RoutineError, OSError):
+                log.exception("making the home's default widget %s failed", spec.key)
+                continue
+            self.record(spec.key, app_id)
+        return self.made()
+
+    def _day(self, language: str, look: dict[str, Any]) -> str:
+        """"Tu día": a filled app with its widget at the home's size, and a morning routine that fills it."""
+        home = self.settings.home
+        made = self.apps.create("filled", {"what": self.name("day", language)}, widget=True, lang=language, strict=True)
+        self.apps.change_widget(made["id"], "main", look)
+        if home.day_routine:
+            try:
+                self.routines.create(
+                    home.day_agent,
+                    RoutineChange(
+                        name=self.name("day", language),
+                        prompt=home.day_prompt,
+                        schedule=Schedule(kind="day", at=home.day_at),
+                        fills=made["id"],
+                        reads=list(home.day_reads),
+                        fill=FillOptions(until=home.day_until),
+                    ),
+                )
+            except RoutineError:
+                # The app stays, waiting for a routine the person adds; it says so on itself.
+                log.exception("the routine that fills %s could not be made", made["id"])
+        return made["id"]
+
+    def home(self) -> list[dict[str, Any]]:
+        """The defaults still there, in order, as the phone places them on a new home: which widget and at what size."""
+        made = self.made()
+        out = []
+        for spec in self.settings.home.widgets:
+            app_id = made.get(spec.key)
+            if not app_id:
+                continue
+            try:
+                app = self.apps.instance(app_id)
+            except AppError:
+                continue
+            if not app.widget:
+                continue
+            out.append({"key": spec.key, "widget": f"{app_id}/main", "app": app_id, "columns": app.look.columns, "rows": app.look.rows})
+        return out

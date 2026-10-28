@@ -40,6 +40,9 @@ from medra.apps.weather import weather_summary
 from medra.apps.panel import summary as panel_summary
 from medra.settings import PANEL_VIEWS
 from medra.apps.words import app_words, short_date
+from medra.apps.widgets import MAIN, WIDGET_ID, ExtraWidget, WidgetLook
+from medra.apps.pieces import piece_summary
+from medra.apps.widgets import row as widget_row
 from medra.maker.widget_templates import fill as widget_fill
 from medra.proactive import write_json
 from medra.settings import Settings
@@ -73,6 +76,9 @@ class Instance(BaseModel):
     own_name: str = ""  # a name the person gave it; empty, its name comes from its template's title and its params
     color: str = ""  # its own hue, one of app_colors by name; empty, app_color_default
     grants: list[Grant] = Field(default_factory=list)  # the person's answers, per tool
+    standalone: bool = False  # a widget with no app of its own: no full screen, and the list of apps leaves it out (apps/widgets.py)
+    look: WidgetLook = Field(default_factory=WidgetLook)  # how its first widget sits on the home and what a tap does
+    widgets: list[ExtraWidget] = Field(default_factory=list)  # its widgets after the first
 
     @model_validator(mode="before")
     @classmethod
@@ -206,8 +212,9 @@ class AppBook:
             strict,
         )
 
-    def listing(self) -> list[dict[str, object]]:
-        return [self._row(a) for a in self._all()]
+    def listing(self, standalone: bool = False) -> list[dict[str, object]]:
+        """The person's apps as the list shows them. A widget with no app of its own is left out, unless [standalone]."""
+        return [self._row(a) for a in self._all() if standalone or not a.standalone]
 
     def row(self, app_id: str) -> dict[str, object]:
         """One app as the list shows it: what a card that opens it needs (its id, name, icon and template)."""
@@ -233,6 +240,7 @@ class AppBook:
             "note": app.note,
             "store": app.store,
             "created": app.created.isoformat(),
+            "standalone": app.standalone,
         }
 
     def find(self, template_id: str, params: dict[str, Any]) -> Instance | None:
@@ -322,11 +330,105 @@ class AppBook:
         return [{k: v.isoformat() if isinstance(v, date) else v for k, v in e.items()} for e in self._entries(app, template)] if app.store else []
 
     def get(self, app_id: str) -> dict[str, Any]:
+        """The app as every reader gets it (GET /apps/{id}, the tools, the widgets), with its widgets (`shown_widgets`)."""
+        shown = self._get(app_id)
+        app = self._instance(app_id)
+        return {**shown, "widgets": self.shown_widgets(app, shown)}
+
+    def shown_widgets(self, app: Instance, shown: dict[str, Any]) -> list[dict[str, Any]]:
+        """The one list of an app's widgets, as the phone draws them: its first (when it is on) and every other, each
+        program filled with the app's figures, words and parts as its screen is."""
+        template = self.templates.get(app.template)
+        out = []
+        if app.widget and shown.get("widget_program"):
+            out.append(widget_row(shown, MAIN, app.look, shown["widget_program"], bool(shown.get("widget_written")), app.standalone))
+        if app.widgets and template is not None:
+            words = shown.get("words") or template.words(app.lang)
+            part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
+            parts = {"params": app.params, "data": (shown.get("data") or {}).get("summary") or {}, "words": words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+            for extra in app.widgets:
+                out.append(widget_row(shown, extra.id, extra, fill(extra.program, **parts), True, app.standalone))
+        return out
+
+    def _widget_look(self, app: Instance, widget_id: str) -> WidgetLook:
+        if widget_id == MAIN:
+            return app.look
+        found = next((w for w in app.widgets if w.id == widget_id), None)
+        if found is None:
+            raise AppError(f"{app.name} has no widget {widget_id}", 404)
+        return found
+
+    def add_widget(self, app_id: str, program: str, look: dict[str, Any] | None = None, widget_id: str | None = None) -> dict[str, Any]:
+        """Gives an app one more widget, with its own program and look, and reads it back: refused, with nothing kept,
+        unless the app now shows it."""
+        app = self._instance(app_id)
+        taken = {MAIN, *(w.id for w in app.widgets)}
+        base = slug(widget_id or (look or {}).get("name") or "widget")[:30] or "widget"
+        new_id, n = base, 2
+        while new_id in taken:
+            new_id, n = f"{base}-{n}", n + 1
+        if not WIDGET_ID.match(new_id):
+            raise AppError("a widget's id is lowercase letters, digits and dashes")
+        if self.settings.app_max_widgets and len(app.widgets) + 1 >= self.settings.app_max_widgets:
+            raise AppError(f"an app has at most {self.settings.app_max_widgets} widgets", 409)
+        try:
+            extra = ExtraWidget(id=new_id, program=program, **(look or {}))
+        except ValueError as error:
+            raise AppError(f"that widget cannot be kept: {error}") from error
+        return self._keep_widgets(app, app.model_copy(update={"widgets": [*app.widgets, extra]}), new_id)
+
+    def change_widget(self, app_id: str, widget_id: str, look: dict[str, Any] | None = None, program: str | None = None) -> dict[str, Any]:
+        """Changes one widget's look (its name, size, background, what a tap does) and, for any but the first, its
+        program; the first one's program is the maker's (`set_widget`). Read back like every change."""
+        app = self._instance(app_id)
+        now = self._widget_look(app, widget_id)
+        try:
+            changed = now.model_validate({**now.model_dump(), **(look or {}), **({"program": program} if program and widget_id != MAIN else {})})
+        except ValueError as error:
+            raise AppError(f"that widget cannot be kept: {error}") from error
+        if widget_id == MAIN:
+            after = app.model_copy(update={"look": changed, "widget": True})
+        else:
+            after = app.model_copy(update={"widgets": [changed if w.id == widget_id else w for w in app.widgets]})
+        return self._keep_widgets(app, after, widget_id)
+
+    def remove_widget(self, app_id: str, widget_id: str) -> dict[str, Any]:
+        """Takes one widget away: the first is turned off (its program stays for when it comes back), any other goes."""
+        app = self._instance(app_id)
+        self._widget_look(app, widget_id)
+        after = app.model_copy(update={"widget": False}) if widget_id == MAIN else app.model_copy(update={"widgets": [w for w in app.widgets if w.id != widget_id]})
+        self._save(after)
+        shown = self.get(app_id)
+        if any(w["id"] == widget_id for w in shown["widgets"]):
+            self._save(app)
+            raise AppError("the widget was taken away but the app still shows it; nothing was changed", 500)
+        self._version(app_id, app, app_words(self.settings, app.lang).version_widget)
+        return shown
+
+    def _keep_widgets(self, before: Instance, after: Instance, widget_id: str) -> dict[str, Any]:
+        """Saves [after] and reads the app back: the widget must show as kept, or the app goes back to [before]."""
+        self._save(after)
+        try:
+            shown = self.get(after.id)
+        except AppError:
+            self._save(before)
+            raise
+        found = next((w for w in shown["widgets"] if w["id"] == widget_id), None)
+        look = self._widget_look(after, widget_id)
+        if found is None or (found["columns"], found["rows"], found["background"]) != (look.columns, look.rows, look.background):
+            self._save(before)
+            raise AppError("the widget was saved but the app does not show it; nothing was changed", 500)
+        self._version(after.id, before, app_words(self.settings, after.lang).version_widget)
+        return shown
+
+    def _get(self, app_id: str) -> dict[str, Any]:
         app = self._instance(app_id)
         template = self.template(app.template)
         ctx = self._context(app, template)
         if template.view == "filled":
             return self._get_filled(app, template, ctx)
+        if template.view == "widget":
+            return self._get_piece(app, template, ctx)
         if template.kind == "live":
             return self._get_live(app, template, ctx)
         app = self._stored(app, template)
@@ -981,6 +1083,62 @@ class AppBook:
             "valid_until": newest.get("valid_until") if newest else None,
             "routines": routines,
         }
+
+    def _get_piece(self, app: Instance, template: AppTemplate, ctx: Context) -> dict[str, Any]:
+        """A widget with no app of its own (apps/widget.json) as GET /apps/{id} sends it: its source read now (apps/pieces.py)
+        and drawn by its template's program for that source, or by the one the maker wrote for it."""
+        summary = piece_summary(str(app.params.get("source") or "none"), ctx.words, self.sources, self.settings, app.params)
+        part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+        programs = template.program(summary.get("variant"))
+        return {
+            **self._row(app),
+            "params": app.params,
+            "lang": app.lang,
+            "inputs": [],
+            "program": fill(self._shown(app, programs.screen), **parts),
+            "widget_program": fill(self._shown(app, programs.widget, widget=True), **parts) if app.widget else None,
+            # Its template's widgets are free parts, so Medra's home draws them live like one the maker wrote.
+            "widget_written": True,
+            "data": {"entries": [], "ignored_lines": 0, "summary": summary},
+            "words": ctx.words,
+            "tools": self.declared(app),
+            "grants": [g.model_dump() for g in app.grants],
+            "reads": self.reads_shown(app),
+            "writes": self.reads_shown(app, write=True),
+            **self._agent_facts(app),
+        }
+
+    def make_widget(self, source: str, name: str, lang: str | None = None, look: dict[str, Any] | None = None, program: str | None = None) -> dict[str, Any]:
+        """A widget with no app of its own: an app of the widget template with no full screen, left out of the list of
+        apps, its widget on, with [look] and, when given, a program of its own. Read back like any app."""
+        made = self.create("widget", {"what": name, "source": source}, widget=True, lang=lang, strict=True)
+        app = self._instance(made["id"])
+        try:
+            self._save(app.model_copy(update={"standalone": True, "look": WidgetLook(**{"name": name, **(look or {})})}))
+            if program:
+                self.set_widget(app.id, program)
+            shown = self.get(app.id)
+        except (AppError, ValueError) as error:
+            self.delete(app.id, keep_data=False)
+            raise AppError(f"that widget cannot be made: {error}") from error
+        if not shown["standalone"] or not shown["widgets"]:
+            self.delete(app.id, keep_data=False)
+            raise AppError("the widget was made but it does not show; nothing was made", 500)
+        return shown
+
+    def every_widget(self) -> list[dict[str, Any]]:
+        """Every widget of every app, the ones with no app of their own included, as the phone draws them. An app that
+        cannot be read is left out."""
+        out = []
+        for app in self._all():
+            if app.state != "active" or not (app.widget or app.widgets):
+                continue
+            try:
+                out += self.get(app.id)["widgets"]
+            except AppError:
+                continue
+        return out
 
     def _get_filled(self, app: Instance, template: AppTemplate, ctx: Context) -> dict[str, Any]:
         """A filled app as GET /apps/{id} sends it: the template's screen (or the maker's) drawing what its routines wrote.

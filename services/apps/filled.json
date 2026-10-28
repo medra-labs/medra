@@ -3,7 +3,7 @@
   "name": "Filled by a routine",
   "icon": "sun",
   "description": "An app a routine writes on its own time: a summary of the day, of the evening or of the week, in sections the screen draws. The routine fills it; the person reads it.",
-  "fits": ["*"],
+  "fits": ["summary"],
   "kind": "live",
   "view": "filled",
   "title": "{what}",

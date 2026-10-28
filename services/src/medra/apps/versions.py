@@ -30,7 +30,7 @@ from medra.apps.store import lock_for, write_atomic
 from medra.tools.registry import CALLING
 
 # What a version keeps of an app (apps/book.Instance): its look and manifest, never its data.
-LOOK = ("template", "lang", "name", "own_name", "icon", "params", "widget", "screen", "widget_screen", "tools", "fields", "color")
+LOOK = ("template", "lang", "name", "own_name", "icon", "params", "widget", "screen", "widget_screen", "tools", "fields", "color", "look", "widgets")
 # What a rollback puts back. The template stays: an app's records are typed by it.
 RESTORED = tuple(k for k in LOOK if k != "template")
 

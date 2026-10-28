@@ -1,0 +1,98 @@
+{
+  "id": "widget",
+  "name": "Widget",
+  "named": false,
+  "icon": "layout-dashboard",
+  "description": "A widget with no app of its own: a greeting, a field to ask, the person's agents, their latest conversations, or words of their own over the wallpaper. Its data comes from a source on the server; the maker can rewrite how it looks.",
+  "fits": [],
+  "listed": false,
+  "kind": "live",
+  "view": "widget",
+  "title": "{what}",
+  "params": [
+    {
+      "name": "what",
+      "label": "Name",
+      "kind": "text",
+      "default": "Widget",
+      "hint": "the widget's name in the person's language: Saludo, Tus agentes"
+    },
+    {
+      "name": "source",
+      "label": "Shows",
+      "kind": "choice",
+      "default": "none",
+      "options": ["none", "greeting", "ask", "agents", "recent"],
+      "option_labels": {"none": "its own words", "greeting": "a greeting by the time of day", "ask": "a field to ask Medra", "agents": "the person's agents", "recent": "the latest conversations"}
+    }
+  ],
+  "reads": ["What its source gives"],
+  "keeps": ["Stays here"],
+  "unlocks": ["A piece of the home of its own"],
+  "texts": {
+    "en": {
+      "part_title": "Widget",
+      "greet_night": "Good evening",
+      "greet_morning": "Good morning",
+      "greet_afternoon": "Good afternoon",
+      "greet_evening": "Good evening",
+      "ask_placeholder": "Ask Medra",
+      "agents_empty": "No agents yet",
+      "recent_empty": "No conversations yet"
+    },
+    "es": {
+      "part_title": "Widget",
+      "greet_night": "Buenas noches",
+      "greet_morning": "Buenos días",
+      "greet_afternoon": "Buenas tardes",
+      "greet_evening": "Buenas noches",
+      "ask_placeholder": "Pregunta a Medra",
+      "agents_empty": "Aún no hay agentes",
+      "recent_empty": "Aún no hay conversaciones"
+    }
+  },
+  "locales": {
+    "es": {
+      "name": "Widget",
+      "reads": ["Lo que da su fuente"],
+      "keeps": ["Se queda aquí"],
+      "unlocks": ["Una pieza propia de la pantalla de inicio"],
+      "params": {"what": "Nombre", "source": "Muestra"},
+      "options": {"source": {"none": "sus propias palabras", "greeting": "un saludo según la hora", "ask": "un campo para preguntar a Medra", "agents": "los agentes de la persona", "recent": "las últimas conversaciones"}},
+      "defaults": {"what": "Widget"}
+    }
+  },
+  "parts": {
+    "text": "home-text.html",
+    "greeting": "home-greeting.html",
+    "ask": "home-ask.html",
+    "agents": "home-agents.html",
+    "recent": "home-recent.html"
+  },
+  "screen": [
+    "root = Reply([name])",
+    "name = Text({{app.name}})"
+  ],
+  "widget": [
+    "root = Reply([widget])",
+    "widget = Sandbox({{part.text}}, {{app.name}}, null, \"full\")"
+  ],
+  "variants": {
+    "greeting": {
+      "screen": ["root = Reply([name])", "name = Text({{app.name}})"],
+      "widget": ["root = Reply([widget])", "widget = Sandbox({{part.greeting}}, {{app.name}}, null, \"full\")"]
+    },
+    "ask": {
+      "screen": ["root = Reply([name])", "name = Text({{app.name}})"],
+      "widget": ["root = Reply([widget])", "widget = Sandbox({{part.ask}}, {{app.name}}, null, \"full\")"]
+    },
+    "agents": {
+      "screen": ["root = Reply([name])", "name = Text({{app.name}})"],
+      "widget": ["root = Reply([widget])", "widget = Sandbox({{part.agents}}, {{app.name}}, null, \"full\")"]
+    },
+    "recent": {
+      "screen": ["root = Reply([name])", "name = Text({{app.name}})"],
+      "widget": ["root = Reply([widget])", "widget = Sandbox({{part.recent}}, {{app.name}}, null, \"full\")"]
+    }
+  }
+}

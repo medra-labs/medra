@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Home, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -69,4 +69,7 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     Offers.model_rebuild(force=True)
     Adapting.model_rebuild(force=True)
     Morning.model_rebuild(force=True)
+    # The home's default widgets would add apps and a routine to every server a test starts; their tests turn them on.
+    monkeypatch.setattr(Home.model_fields["defaults"], "default", False)
+    Home.model_rebuild(force=True)
     Settings.model_rebuild(force=True)

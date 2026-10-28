@@ -25,6 +25,7 @@ from medra.apps.book import AppBook
 from medra.apps.migrate import clean_old_notes, migrate_all
 from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.filling import Filling, FillingError
+from medra.apps.home import HomeDefaults
 from medra.wake.reads import ReadWorld
 from medra.apps.panel import PanelSources, add_panel_routes
 from medra.apps.template import AppError as AppsError
@@ -708,6 +709,15 @@ def create_app(
     async def sleep_last_night() -> list[str]:
         return learner.morning_lines(waker.now().date())
 
+    # What the home's default widgets read (apps/pieces.py): the person's agents and their latest conversations.
+    apps.sources["agents"] = lambda: [
+        {"id": r["id"], "name": r["name"], "icon": r["icon"], "state": r.get("state"), "state_text": r.get("role") or ""}
+        for r in book.listing(settings.language or morning_book.choice().get("language"))
+        if r.get("hired")
+    ]
+    apps.sources["recent"] = lambda: titles.listing(settings.home.recent_max)
+    home_defaults = HomeDefaults(settings, apps, routines)
+
     # What a routine's `reads` read (wake/reads.py): the morning summary's facts, now any routine's.
     waker.reads = lambda: ReadWorld({"weather_here": weather_here, "apps_today": apps_today, "away_block": away_block, "calendar_today": calendar_today, "sleep_last_night": sleep_last_night})
 
@@ -913,6 +923,12 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         tasks = []
+        # The home's default widgets, each made once (apps/home.py).
+        if settings.apps_enabled and settings.home.defaults:
+            try:
+                home_defaults.ensure(settings.language or morning_book.choice().get("language"))
+            except Exception:
+                log.exception("making the home's default widgets failed")
         # Incognito conversations a phone could not delete when it closed them are deleted now (medra/incognito.py).
         try:
             swept = sweep_incognito(runs)
@@ -1398,7 +1414,7 @@ def create_app(
     async def app_templates(language: str | None = None) -> list[dict[str, object]]:
         """The templates an app can be made from, with the params each one takes and what it reads, keeps and unlocks, in `language` where they have it."""
         require_apps()
-        return [t.listing(apps.language(language)) for t in apps.templates.values()]
+        return [t.listing(apps.language(language)) for t in apps.templates.values() if t.listed]
 
     @app.get("/apps", dependencies=[Depends(authorize)])
     async def list_apps() -> list[dict[str, object]]:
@@ -1445,6 +1461,71 @@ def create_app(
         try:
             filling.opened(app_id, wake=seen != "widget")
             return await live.get(app_id)
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    # --- widgets: every piece of the home, with an app behind it or not (apps/widgets.py, apps/home.py) -------------
+
+    LOOK_KEYS = ("name", "columns", "rows", "background", "tap", "said")
+
+    @app.get("/widgets", dependencies=[Depends(authorize)])
+    async def list_widgets() -> dict[str, Any]:
+        """Every widget the home can place, each as one row (`key` app/widget, its filled `program`, size, `background`,
+        `tap`), the ones with no app of their own included; and `home`, the default widgets still there, in order and at
+        their size, for a new home."""
+        require_apps()
+        return {"widgets": apps.every_widget(), "home": home_defaults.home()}
+
+    @app.get("/widgets/{app_id}/{widget_id}", dependencies=[Depends(authorize)])
+    async def get_widget(app_id: str, widget_id: str) -> dict[str, Any]:
+        """One widget as it is now. Drawing it counts as the person seeing its app (`fill.pause_unopened_days`)."""
+        require_apps()
+        try:
+            filling.opened(app_id, wake=False)
+            found = next((w for w in apps.get(app_id)["widgets"] if w["id"] == widget_id), None)
+        except AppsError as error:
+            raise app_failed(error) from error
+        if found is None:
+            raise HTTPException(404, "there is no such widget")
+        return found
+
+    @app.post("/widgets", dependencies=[Depends(authorize)])
+    async def make_widget(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """A widget with no app of its own: `name`, `source` (none, greeting, ask, agents, recent), optionally `program`
+        and its look (`columns`, `rows`, `background`, `tap`, `said`). Answers with it as an app, its widget in `widgets`."""
+        require_apps()
+        try:
+            return apps.make_widget(str(body.get("source") or "none"), str(body.get("name") or "Widget"), body.get("lang"), {k: body[k] for k in LOOK_KEYS if k in body and k != "name"}, body.get("program"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/widgets", dependencies=[Depends(authorize)])
+    async def add_widget(app_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """One more widget for an app: its `program` and look. Answers with the app as it is now."""
+        require_apps()
+        try:
+            return apps.add_widget(app_id, str(body.get("program") or ""), {k: body[k] for k in LOOK_KEYS if k in body}, body.get("id"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.post("/apps/{app_id}/widgets/{widget_id}", dependencies=[Depends(authorize)])
+    async def change_widget(app_id: str, widget_id: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+        """Changes one widget's look and, for any but the first (`main`), its program. Read back before it answers."""
+        require_apps()
+        try:
+            return apps.change_widget(app_id, widget_id, {k: body[k] for k in LOOK_KEYS if k in body}, body.get("program"))
+        except AppsError as error:
+            raise app_failed(error) from error
+
+    @app.delete("/apps/{app_id}/widgets/{widget_id}", dependencies=[Depends(authorize)])
+    async def remove_widget(app_id: str, widget_id: str) -> dict[str, Any]:
+        """Takes one widget away: `main` is turned off, any other goes. A widget with no app of its own goes whole."""
+        require_apps()
+        try:
+            if apps.instance(app_id).standalone and widget_id == "main":
+                apps.delete(app_id)
+                return {"ok": True}
+            return apps.remove_widget(app_id, widget_id)
         except AppsError as error:
             raise app_failed(error) from error
 

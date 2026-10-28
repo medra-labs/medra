@@ -199,6 +199,7 @@ class AppTemplate(Strict):
     tools: list[str] = Field(default_factory=list, description="The tools its free-form parts use beyond its own data, from the one registry, or network:<host> (network:<host>:<port> for one of the person's own hosts on another port). The person grants each.")
     numbers: dict[str, float] = Field(default_factory=dict, description="The view's tunable figures, by name (millilitres a kilo of weight asks for, the weight a new exercise starts at).")
     reminder: Reminder | None = Field(default=None, description="When the app may remind the person, from its params. The phone schedules it.")
+    listed: bool = Field(default=True, description="Whether an app is made from it by choosing it: the list of templates, the agents' catalogue and the maker's. Off for the widget with no app of its own, which is made as a widget (apps/widgets.py).")
     sections: dict[str, list[str]] = Field(default_factory=dict, description="For a filled app: the kinds of section its screen draws, each with the fields its body takes (a figure: value, unit, note). A routine's fill may use only these.")
 
     @field_validator("screen", "widget", mode="before")

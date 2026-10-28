@@ -160,7 +160,8 @@ def test_every_template_says_what_it_is_a_base_for_and_the_rule_is_one_function(
     templates = load_templates()
     kinds = set(Settings().app_kinds)
     for t in templates.values():
-        assert t.fits and set(t.fits) <= kinds | {"*"}, t.id
+        # A template no app is made from by choosing it (the widget with no app) is a base for nothing.
+        assert (bool(t.fits) is t.listed) and set(t.fits) <= kinds | {"*"}, t.id
     table = {
         ("checklist", "guide"): False,
         ("counter", "workout"): False,

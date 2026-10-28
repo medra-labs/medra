@@ -3497,6 +3497,60 @@ class Routines(Strict):
 
 
 
+class HomeWidget(Strict):
+    """One of the widgets a new home starts with (apps/home.py): which, where its data comes from, its size and look."""
+
+    key: str = Field(pattern=r"^[a-z][a-z0-9_]*$", description="Which default it is, so it is made once: greeting, ask, day, agents, recent.")
+    source: Literal["greeting", "ask", "agents", "recent", "none", "day"] = Field(description="What it shows: a source of apps/pieces.py, or day for the app Tu día that a routine fills.")
+    columns: int = Field(default=4, ge=1, le=8, description="How many cells across it takes on a new home.")
+    rows: int = Field(default=2, ge=1, le=8, description="How many cells down it takes on a new home.")
+    background: bool = Field(default=True, description="Whether it is drawn on a surface of its own, or as words over the wallpaper.")
+    tap: Literal["app", "nothing", "chat", "said"] | None = Field(default=None, description="What a tap does; unset, it opens its app when it has one and does nothing otherwise.")
+
+
+def _home_widgets() -> list[HomeWidget]:
+    return [
+        HomeWidget(key="greeting", source="greeting", columns=4, rows=1, background=False, tap="chat"),
+        HomeWidget(key="ask", source="ask", columns=4, rows=1, tap="chat"),
+        HomeWidget(key="day", source="day", columns=4, rows=2),
+        HomeWidget(key="agents", source="agents", columns=4, rows=2, tap="nothing"),
+        HomeWidget(key="recent", source="recent", columns=4, rows=2, tap="nothing"),
+    ]
+
+
+class Home(Strict):
+    """The widgets Medra's home starts with (apps/home.py, docs/DECISIONS.md "Nothing on the home is fixed"). Each is a
+    widget like any other: the person changes or removes it by talking, and a default the person removed is not made again."""
+
+    defaults: bool = Field(default=True, description="Whether the server makes the default widgets when it starts, each once. Off, a home starts empty.")
+    widgets: list[HomeWidget] = Field(default_factory=_home_widgets, description="The widgets a new home starts with, in order: what each shows, its size and look.")
+    names: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "greeting": {"en": "Greeting", "es": "Saludo"},
+            "ask": {"en": "Ask", "es": "Pregunta"},
+            "day": {"en": "Your day", "es": "Tu día"},
+            "agents": {"en": "Your agents", "es": "Tus agentes"},
+            "recent": {"en": "Recent conversations", "es": "Conversaciones recientes"},
+        },
+        description="The name of each default widget, by its key and language code; English is the fallback.",
+    )
+    recent_max: int = Field(default=4, ge=1, le=20, description="How many conversations the recent conversations widget lists.")
+    day_routine: bool = Field(default=True, description="Whether Tu día comes with a morning routine that fills it. Off, it waits until the person adds one.")
+    day_agent: str = Field(default="general", description="The agent whose routine fills Tu día.")
+    day_at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="When the routine that fills Tu día runs, as HH:MM.")
+    day_until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="Until when what it writes in the morning is current, as HH:MM.")
+    day_reads: list[str] = Field(default_factory=lambda: ["weather_here", "apps_today", "away_block", "calendar_today", "sleep_last_night"], description="What the routine that fills Tu día reads before it writes.")
+    day_prompt: str = Field(
+        default=(
+            "Write the person's morning: a short look at the day ahead they take in at a glance. Use what you were given "
+            "(the weather here, their apps' goals and reminders, what agents did or wait on, last night's sleep) and, when "
+            "a calendar is connected, read today's events with your tools. A few sections, each one thing; leave out what is "
+            "empty and do not mention what is not connected. A quiet day can be one line."
+        ),
+        description="What the routine that fills Tu día is asked to do.",
+    )
+
+
 class Fill(Strict):
     """Apps a routine fills (apps/fills.py, docs/plans/agent-filled-apps.md): what one run may cost, when a fill counts as
     old, and how often an app may be filled."""
@@ -3932,6 +3986,7 @@ class Settings(Strict):
     steps: Steps = Field(default_factory=Steps, description="Routines of fixed steps: what a routine does on the server with no model, checked, retried and with a fallback.")
     routines: Routines = Field(default_factory=Routines, description="What starts a routine, the checks it runs only if, and what it needs before it may run.")
     fill: Fill = Field(default_factory=Fill, description="Apps a routine fills: what one run may cost, when a fill counts as old, and how often an app may be filled.")
+    home: Home = Field(default_factory=Home, description="The widgets Medra's home starts with, each one changed or removed like any other.")
     home_assistant: HomeAssistant = Field(default_factory=HomeAssistant, description="The person's Home Assistant as one of their own hosts, with its token kept once in the vault.")
     panel: Panel = Field(default_factory=Panel, description="The person's own figures as apps: sleep, workouts, code, home and correlations (apps/panel.py).")
     forget: Forget = Field(default_factory=Forget, description="Deleting everything Medra knows about the person.")
@@ -4327,6 +4382,7 @@ class Settings(Strict):
     app_default_language: str = Field(default="en", description="The language of an app's fixed words when none is asked for and the template has it. Falls back to English.")
     app_words: dict[str, AppWords] = Field(default_factory=default_app_words, description="The words apps share, by language (figures, dates, the question card). English is the fallback.")
     max_apps: int = Field(default=50, ge=0, description="The most apps the person may have at once. 0 means no limit.")
+    app_max_widgets: int = Field(default=6, ge=0, description="The most widgets one app may have. 0 means no limit.")
     app_max_param_chars: int = Field(default=80, ge=1, description="A text the person names for an app (what to track, a unit) is cut to this.")
     app_max_list_chars: int = Field(default=600, ge=1, description="A list the person names for an app (the first items of a checklist) is cut to this.")
     app_max_entry_chars: int = Field(default=200, ge=1, description="A text in an entry (a checklist item) is cut to this.")
@@ -4463,6 +4519,7 @@ class Settings(Strict):
             "countdown": "the days until a date",
             "weather": "the weather of a place",
             "live": "a figure or a feed read from a source on a schedule: a price, the news",
+            "summary": "a summary a routine writes at its time: the day ahead, the evening, before training, the week",
             "guide": "a reference to browse: characters, styles, places, recipes, an encyclopedia of something",
             "learning": "learning or practising a topic: lessons, cards, a quiz",
             "media": "things to watch, read or listen to, as a feed or a shelf",
