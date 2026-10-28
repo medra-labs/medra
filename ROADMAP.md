@@ -71,6 +71,8 @@ Provisional. Each step should leave something that works on its own. Decisions a
 - A first run for someone else: install the server, pair the phone, choose the model.
 - Each app as its own APK, then a place to share apps, and agents shared as recipes without the person's data.
 - Models in apps (`medra.model`).
+- Medra packages: a bundle of agents, skills, apps, widgets and routines, installed from a git repo or a URL with its version, and the features Medra ships turned into default packages that can be removed. Later, with the landing, a site that lists packages from repos, where people add theirs by pull request (Jose, 2026-10-28, after looking at Pi).
+- Seeing exactly what a model was sent on each turn (prompt, profile, tools), so nothing is hidden.
 - The web demo and the landing brought up to date with what the app does now.
 - License, name and domain check before any public launch.
 
