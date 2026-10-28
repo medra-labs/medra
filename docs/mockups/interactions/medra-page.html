@@ -69,6 +69,24 @@ body { margin: 0; min-height: 100vh; background: #050506; color: var(--text); fo
 .me { position: sticky; bottom: 0; margin: auto -16px 0; padding: 14px 28px 16px; display: flex; align-items: center; gap: 12px; background: linear-gradient(to top, var(--bg) 75%, transparent); border-top: 1px solid var(--line); color: var(--muted); cursor: pointer; }
 .me .t { color: var(--text); display: block; font-size: 15px; } .me .s { display: block; }
 .me .av::after { border-color: var(--bg); }
+/* Horizontal, minimal version */
+.h .row-h { margin-bottom: 22px; }
+.h .head { margin: 0 4px 10px; }
+.h .head a { font-size: 13px; color: var(--muted); cursor: pointer; }
+.strip { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.strip::-webkit-scrollbar { display: none; }
+.chip { flex: none; background: var(--surface); border-radius: 18px; padding: 12px 14px; min-width: 120px; max-width: 170px; display: flex; flex-direction: column; gap: 6px; color: var(--text); text-decoration: none; cursor: pointer; }
+.chip .t { font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chip .time { font-size: 12px; color: var(--faint); }
+.chip.conv { min-height: 78px; justify-content: space-between; }
+.chip.off .t { color: var(--faint); }
+.new-chip { background: none; border: 1px dashed #3a3d44; justify-content: center; align-items: center; color: var(--muted); min-width: 90px; }
+.h .agent { flex: none; width: 64px; text-align: center; color: var(--muted); text-decoration: none; cursor: pointer; }
+.h .agent .av { display: block; width: 52px; height: 52px; margin: 0 auto 6px; }
+.h .agent b { font-weight: 500; font-size: 13px; color: var(--text); }
+.h .app { flex: none; width: 64px; text-align: center; font-size: 12px; color: var(--muted); }
+.phone.medra-on .dock { opacity: 0; pointer-events: none; }
+.dock { transition: opacity .25s; }
 /* Home page */
 .greet { font-size: 40px; font-weight: 400; margin: 70px 8px 28px; letter-spacing: -0.5px; }
 .ask { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border-radius: 999px; padding: 18px 22px; color: var(--muted); font-size: 17px; margin-bottom: 14px; }
@@ -89,10 +107,9 @@ body { margin: 0; min-height: 100vh; background: #050506; color: var(--text); fo
   <h1>La página de Medra</h1>
   <p>A la izquierda de la primera página del inicio, como Google Discover o Samsung Free en tu S21. Desliza hacia la derecha desde el inicio (o arrastra aquí con el ratón).</p>
   <ol>
-    <li>Arriba, el buscador (conversaciones, agentes, rutinas y apps) y «Nueva conversación».</li>
-    <li>Cuatro grupos como en el menú lateral de ChatGPT o Claude: Conversaciones, Agentes, Rutinas y Apps de Medra. Cada uno enseña los primeros y «Ver más».</li>
-    <li>El agente que trabaja respira en violeta.</li>
-    <li>Abajo del todo, siempre a la vista, tu fila: avatar, nombre y «Ajustes de Medra».</li>
+    <li>Más minimalista, en filas horizontales que se deslizan de lado, como en la demo: Conversaciones, Agentes, Rutinas y Apps de Medra, cada una con los primeros y «Ver más».</li>
+    <li>Arriba solo el buscador y la ruedita, que abre los ajustes de Medra.</li>
+    <li>En esta página no hay dock: se esconde al entrar y vuelve al ir al inicio.</li>
   </ol>
   <p>El primer punto de abajo es un círculo vacío: marca la página de Medra, como hace One UI.</p>
   <button onclick="go(0)">Página de Medra</button><button onclick="go(1)">Inicio</button>
@@ -101,51 +118,51 @@ body { margin: 0; min-height: 100vh; background: #050506; color: var(--text); fo
 <div class="phone" id="phone">
   <div class="status"><span>21:58</span><span>▾ ▮ 44</span></div>
   <div class="track" id="track">
-    <section class="page side" aria-label="Medra">
+    <section class="page side h" aria-label="Medra">
       <div class="top">
         <div class="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           Busca en Medra
         </div>
-        <button class="new" aria-label="Nueva conversación"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button class="new" aria-label="Ajustes de Medra"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
       </div>
 
-      <div class="group">
-        <div class="label">Conversaciones</div>
-        <a class="item"><span class="grow"><span class="t">Rutina de pierna para el jueves</span></span><span class="time">20:41</span></a>
-        <a class="item"><span class="grow"><span class="t">Dolor de cabeza, no entrenar</span></span><span class="time">12:47</span></a>
-        <a class="item"><span class="grow"><span class="t">Dato curioso del día</span></span><span class="time">01:10</span></a>
-        <a class="item"><span class="grow"><span class="t">Comer en Vigo tras entrenar</span></span><span class="time">23 oct</span></a>
-        <a class="more">Ver más</a>
+      <div class="row-h">
+        <div class="head"><h2>Conversaciones</h2><a>Ver más</a></div>
+        <div class="strip">
+          <a class="chip conv"><span class="t">Dato curioso del día</span><span class="time">22:37</span></a>
+          <a class="chip conv"><span class="t">Frase que cambia en widget</span><span class="time">21:45</span></a>
+          <a class="chip conv"><span class="t">Mi día de hoy</span><span class="time">21:21</span></a>
+          <a class="chip conv new-chip"><span class="t">+ Nueva</span></a>
+        </div>
       </div>
 
-      <div class="group">
-        <div class="label">Agentes</div>
-        <a class="item"><span class="av sm working"></span><span class="grow"><span class="t">Medra</span></span><span class="state">trabajando</span></a>
-        <a class="item"><span class="av sm"></span><span class="grow"><span class="t">Entreno</span></span></a>
-        <a class="item"><span class="av sm"></span><span class="grow"><span class="t">Estudio</span></span></a>
-        <a class="more">Ver más</a>
+      <div class="row-h">
+        <div class="head"><h2>Agentes</h2><a>Ver más</a></div>
+        <div class="strip">
+          <a class="agent"><span class="av working"></span><b>Medra</b></a>
+          <a class="agent"><span class="av"></span><b>Planner</b></a>
+          <a class="agent"><span class="av"></span><b>Study</b></a>
+          <a class="agent"><span class="av quiet"></span><b>Casa</b></a>
+        </div>
       </div>
 
-      <div class="group">
-        <div class="label">Rutinas</div>
-        <a class="item"><span class="ic">◷</span><span class="grow"><span class="t">Tu día</span></span><span class="time">mañana 07:30</span></a>
-        <a class="item"><span class="ic">◷</span><span class="grow"><span class="t">Antes de entrenar</span></span><span class="time">jue 18:30</span></a>
-        <a class="item off"><span class="ic">◷</span><span class="grow"><span class="t">Resumen de la semana</span></span><span class="time">en pausa</span></a>
-        <a class="more">Ver más</a>
+      <div class="row-h">
+        <div class="head"><h2>Rutinas</h2><a>Ver más</a></div>
+        <div class="strip">
+          <a class="chip"><span class="t">Tu día</span><span class="time">07:30</span></a>
+          <a class="chip"><span class="t">Interés</span><span class="time">22:37</span></a>
+          <a class="chip off"><span class="t">Semana</span><span class="time">en pausa</span></a>
+        </div>
       </div>
 
-      <div class="group">
-        <div class="label">Apps de Medra</div>
-        <a class="item"><span class="ic">☀︎</span><span class="grow"><span class="t">Tu día</span></span></a>
-        <a class="item"><span class="ic">◔</span><span class="grow"><span class="t">Rondas</span></span></a>
-        <a class="item"><span class="ic">✎</span><span class="grow"><span class="t">Apuntes</span></span></a>
-        <a class="more">Ver más</a>
-      </div>
-
-      <div class="me">
-        <span class="av"></span><span class="grow"><span class="t">Jose</span><span class="s">Ajustes de Medra</span></span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      <div class="row-h">
+        <div class="head"><h2>Apps de Medra</h2><a>Ver más</a></div>
+        <div class="strip">
+          <a class="app"><i>☀︎</i>Tu día</a>
+          <a class="app"><i>◔</i>Rondas</a>
+          <a class="app"><i>✎</i>Apuntes</a>
+        </div>
       </div>
     </section>
 
@@ -170,6 +187,7 @@ function go(p) {
   document.getElementById('d0').classList.toggle('active', p === 0);
   document.getElementById('d1').classList.toggle('active', p === 1);
   document.getElementById('hint').style.opacity = p === 1 ? 1 : 0;
+  document.getElementById('phone').classList.toggle('medra-on', p === 0);
 }
 go(1);
 let startX = null, base = 0;
