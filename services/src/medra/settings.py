@@ -1382,6 +1382,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "agent_instructions": "{name}'s instructions",
             "new_skill": "New skill: {name}",
             "skill_edit": "The skill {name}",
+            "routine_edit": "The routine {name}",
             "proposed": "Proposes: {what}",
             "applied": "Changed: {what}",
             "undo": "Undo of {what}",
@@ -1394,6 +1395,7 @@ def _adapting_words() -> dict[str, dict[str, str]]:
             "agent_instructions": "Instrucciones de {name}",
             "new_skill": "Skill nueva: {name}",
             "skill_edit": "La skill {name}",
+            "routine_edit": "La rutina {name}",
             "proposed": "Propone: {what}",
             "applied": "Cambió: {what}",
             "undo": "Deshecho: {what}",
@@ -1414,6 +1416,7 @@ class Adapting(Strict):
     agent_instructions: Who = Field(default="propose", description="Who may change an agent's instructions.")
     new_skill: Who = Field(default="propose", description="Who may add a new skill.")
     skill_edit: Who = Field(default="propose", description="Who may change a skill that exists.")
+    routine_edit: Who = Field(default="propose", description="Who may change what a routine does when it runs: its prompt, what it reads and how it fills its app.")
     dir: Path = Field(default=ROOT / "data" / "adapting", description="Where the person's choices, every proposal and change, each agent's and skill's history and the agents made this way are kept.")
     skills_dir: Path = Field(default=ROOT / "data" / "skills", description="The person's own skills, made or changed this way. One here with the name of a shipped skill is used instead of it.")
     instructions_chars: int = Field(default=6000, ge=200, description="The longest instructions an agent may be given this way.")
@@ -4097,6 +4100,8 @@ class Settings(Strict):
             "suggest_connector": {"en": "suggest connecting {connector}", "es": "proponerte conectar {connector}"},
             "agent_make": {"en": "add the agent {name}", "es": "añadir el agente {name}"},
             "instructions_edit": {"en": "change {agent}'s instructions", "es": "cambiar las instrucciones de {agent}"},
+            "app_routines": {"en": "look at what fills {app}", "es": "mirar qué llena {app}"},
+            "routine_edit": {"en": "change the routine {name}", "es": "cambiar la rutina {name}"},
             "skill_write": {"en": "write the skill {name}", "es": "escribir la skill {name}"},
             "phone_open_app": {"en": "open {app}", "es": "abrir {app}"},
             "phone_alarm": {"en": "set an alarm for {time}", "es": "poner una alarma a las {time}"},

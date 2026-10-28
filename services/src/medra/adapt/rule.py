@@ -15,6 +15,7 @@ class Kind(StrEnum):
     AGENT_INSTRUCTIONS = "agent_instructions"
     NEW_SKILL = "new_skill"
     SKILL_EDIT = "skill_edit"
+    ROUTINE_EDIT = "routine_edit"  # a routine's prompt, what it reads and how it fills its app (wake/routines.py)
 
 
 class Who(StrEnum):

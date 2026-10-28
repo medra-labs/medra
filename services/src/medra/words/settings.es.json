@@ -107,6 +107,10 @@
     "title": "Edición de skills",
     "description": "Quién puede cambiar una skill que ya existe."
   },
+  "adapting.routine_edit": {
+    "title": "Edición de rutinas",
+    "description": "Quién puede cambiar lo que hace una rutina al ejecutarse: sus indicaciones, lo que lee y cómo llena su app."
+  },
   "adapting.dir": {
     "title": "Carpeta de cambios",
     "description": "Dónde se guardan las elecciones de la persona, cada propuesta y cambio, el historial de cada agente y skill, y los agentes creados así."

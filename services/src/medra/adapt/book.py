@@ -75,6 +75,10 @@ class ChangeBook:
         self.folder = settings.adapting.dir
         self.file = self.folder / "changes.json"
         self.choices_file = self.folder / "choices.json"
+        # The routines a routine edit changes (wake/routines.py); the server sets it. Unset, no routine can be edited.
+        self.routines: Any = None
+        # The person's apps, to find the routines that fill one by its name (apps/book.py); the server sets it.
+        self.apps: Any = None
 
     # --- the person's choice per kind ------------------------------------------------------------------------------------
 
@@ -148,6 +152,8 @@ class ChangeBook:
             return CallerKind.OTHER
         if kind is Kind.AGENT_INSTRUCTIONS and subject == agent_id:
             return CallerKind.HIRE_OWN
+        if kind is Kind.ROUTINE_EDIT and subject.split("/", 1)[0] == agent_id:
+            return CallerKind.HIRE_OWN
         if kind is Kind.NEW_SKILL and (given_to or [agent_id]) == [agent_id]:
             return CallerKind.HIRE_OWN
         if kind is Kind.SKILL_EDIT and subject in self.agents.get(agent_id).skills and not [a for a in self.agents.mine() if a != agent_id and subject in (self.agents.get(a).skills if self.agents.get(a) else [])]:
@@ -203,6 +209,8 @@ class ChangeBook:
             if instructions == agent.instructions.strip():
                 raise ChangeError("those are its instructions already", 422)
             return {"kind": kind.value, "subject": agent_id, "name": agent.name, "content": {"instructions": instructions}, "why": why, "diff": diff_of(agent.instructions, instructions, limits.diff_lines), "by": by}
+        if kind is Kind.ROUTINE_EDIT:
+            return self._prepare_routine(args, why, by)
         # A skill: new when no skill has the name, an edit when one does.
         name = str(args.get("name") or "").strip()
         if not NAME.match(name):
@@ -225,6 +233,61 @@ class ChangeBook:
         if text.strip() == before.strip():
             raise ChangeError("that is the skill as it is already", 422)
         return {"kind": kind.value, "subject": name, "name": name, "content": {"text": text}, "why": why, "diff": diff_of(before, text, limits.diff_lines), "by": by}
+
+    # --- a routine's prompt, what it reads and how it fills its app ----------------------------------------------------
+
+    ROUTINE_FIELDS = ("prompt", "reads", "fill")
+
+    def _routine(self, subject: str) -> Any:
+        if self.routines is None:
+            raise ChangeError("routines cannot be changed on this server", 422)
+        agent, _, routine_id = subject.partition("/")
+        try:
+            return self.routines.get(agent, routine_id)
+        except Exception as error:
+            raise ChangeError(f"there is no routine {subject}", 422) from error
+
+    @staticmethod
+    def routine_text(values: dict[str, Any]) -> str:
+        """A routine's editable part as lines a person reads in a diff: its prompt, then what it reads and how it fills."""
+        lines = [str(values.get("prompt") or "")]
+        if values.get("reads"):
+            lines.append("reads: " + ", ".join(values["reads"]))
+        fill = {k: v for k, v in (values.get("fill") or {}).items() if v not in (None, [], False)}
+        if fill:
+            lines.append("fill: " + json.dumps(fill, ensure_ascii=False, sort_keys=True))
+        return "\n".join(lines)
+
+    def _routine_values(self, routine: Any) -> dict[str, Any]:
+        dumped = json.loads(routine.model_dump_json())
+        return {k: dumped[k] for k in self.ROUTINE_FIELDS}
+
+    def _prepare_routine(self, args: dict[str, Any], why: str, by: str) -> dict[str, Any]:
+        """A change to a routine's prompt, reads or fill options, checked as the routine book will check it."""
+        from medra.wake.routines import RoutineChange, RoutineError
+
+        subject = str(args.get("routine") or "")
+        routine = self._routine(subject)
+        before = self._routine_values(routine)
+        after = {**before, **{k: args[k] for k in self.ROUTINE_FIELDS if args.get(k) is not None}}
+        if after == before:
+            raise ChangeError("that is the routine as it is already", 422)
+        try:
+            RoutineChange.model_validate({k: after[k] for k in self.ROUTINE_FIELDS})
+            self.routines.check(routine.model_copy(update={"prompt": after["prompt"], "reads": after["reads"], "fill": routine.fill.model_validate(after["fill"])}))
+        except (ValueError, RoutineError) as error:
+            raise ChangeError(str(error), 422) from error
+        diff = diff_of(self.routine_text(before), self.routine_text(after), self.settings.adapting.diff_lines)
+        return {"kind": Kind.ROUTINE_EDIT.value, "subject": f"{routine.agent}/{routine.id}", "name": routine.name, "content": {"after": after, "before": before}, "why": why, "diff": diff, "by": by}
+
+    def _set_routine(self, subject: str, values: dict[str, Any]) -> None:
+        from medra.wake.routines import RoutineChange, RoutineError
+
+        routine = self._routine(subject)
+        try:
+            self.routines.update(routine.agent, routine.id, RoutineChange.model_validate(values))
+        except RoutineError as error:
+            raise ChangeError(str(error), error.status) from error
 
     def kind_of_skill(self, name: str) -> Kind:
         """A skill that exists (shipped, the person's, or archived) is edited; any other is new."""
@@ -372,6 +435,10 @@ class ChangeBook:
         elif kind is Kind.AGENT_INSTRUCTIONS:
             now = self._agent_now(subject)
             version = self._push_agent(subject, {**now, "instructions": content["instructions"]}, by, why, change["id"], "applied")
+        elif kind is Kind.ROUTINE_EDIT:
+            # A routine keeps no history of its own: the change keeps what it was before, and undo puts that back.
+            self._set_routine(subject, content["after"])
+            version = {"version": None}
         elif kind is Kind.NEW_SKILL:
             if (self._skill_folder(subject) / "SKILL.md").exists() or subject in skills_of(self.settings):
                 raise ChangeError(f"there is already a skill called {subject}")
@@ -394,6 +461,8 @@ class ChangeBook:
         elif kind is Kind.AGENT_INSTRUCTIONS:
             agent = self.agents.get(subject)
             ok = agent is not None and agent.instructions == change["content"]["instructions"]
+        elif kind is Kind.ROUTINE_EDIT:
+            ok = self._routine_values(self._routine(subject)) == change["content"]["after"]
         else:
             skill = skills_of(self.settings).get(subject)
             ok = skill is not None and skill.text() == change["content"]["text"]
@@ -426,6 +495,8 @@ class ChangeBook:
                 archived = self.agents.made_dir / "archived"
                 archived.mkdir(parents=True, exist_ok=True)
                 made.replace(archived / made.name)
+        elif kind is Kind.ROUTINE_EDIT:
+            self._set_routine(subject, change["content"]["before"])
         elif kind is Kind.AGENT_INSTRUCTIONS:
             before = self.versions.version(f"agent:{subject}", max(int(change["version"]) - 1, 0))["content"]
             self._push_agent(subject, {**self._agent_now(subject), "instructions": before["instructions"]}, "person", why, change_id, "undo")

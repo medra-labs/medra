@@ -369,6 +369,9 @@ def create_app(
     )
 
     routines = RoutineBook(settings)
+    # A routine edit (what a routine that fills an app writes) is a change like any other (adapt/).
+    changes.routines = routines
+    changes.apps = apps
 
     def step_permission(agent_id: str, entry: ToolEntry, args: dict[str, Any]) -> Permission:
         """What a routine's step may do for [agent_id] now, by the one rule for every call (decide_entry)."""

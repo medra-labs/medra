@@ -336,6 +336,10 @@ class RoutineBook:
                 raise RoutineError("it cannot be activated yet: " + "; ".join(dict.fromkeys(said)), 409)
         return routine
 
+    def check(self, routine: Routine) -> Routine:
+        """[routine] checked as saving it would check it, without saving it (a change proposed before it is made)."""
+        return self._checked(routine)
+
     def problems(self, routine: Routine) -> list[Problem]:
         """What keeps [routine] from being activated now (wake/admit.py), for the card."""
         return admit(routine, self.access or (lambda need: True), self.settings.routines.turn.min_interval_minutes)
