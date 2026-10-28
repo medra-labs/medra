@@ -16,10 +16,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
+import dev.medra.app.ui.components.FadingLines
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +44,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -155,8 +168,8 @@ val LocalMedraPage = compositionLocalOf<MedraPageState?> { null }
 
 /**
  * The home with the Medra page at its left, as Google Discover or Samsung Free sit on Android. A swipe right on the first
- * page, which the home's pages cannot take, pulls the page in with the finger; a swipe left on the page, Back or Home puts it
- * away. While [enabled] is false (the page is off, the home is zoomed out or icons are being chosen) nothing pulls it, so it
+ * page, which the home's pages cannot take, pulls the page in with the finger; a swipe left on the page (or one its rows
+ * cannot take), Back or Home puts it away. While [enabled] is false (the page is off, the home is zoomed out or icons are being chosen) nothing pulls it, so it
  * is never one of the home's pages: it cannot be given items or removed.
  */
 @Composable
@@ -194,6 +207,29 @@ fun MedraPageHost(
       }
     }
   }
+  // The page's rows slide sideways themselves: a swipe left that a row cannot take (it is at its end, or too short to move)
+  // puts the page away, and while the page is part way, it takes the swipe both ways before the row does.
+  val back = remember(state) {
+    object : NestedScrollConnection {
+      override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || state.shown >= 1f || available.x == 0f) return Offset.Zero
+        state.dragBy(available.x)
+        return Offset(available.x, 0f)
+      }
+
+      override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source != NestedScrollSource.UserInput || available.x >= 0f) return Offset.Zero
+        state.dragBy(available.x)
+        return Offset(available.x, 0f)
+      }
+
+      override suspend fun onPreFling(available: Velocity): Velocity {
+        if (state.shown >= 1f) return Velocity.Zero
+        state.release(available.x)
+        return Velocity(available.x, 0f)
+      }
+    }
+  }
   BoxWithConstraints(modifier.fillMaxSize().onSizeChanged { state.widthPx = it.width.toFloat() }) {
     val width = constraints.maxWidth.toFloat()
     Box(Modifier.fillMaxSize().graphicsLayer { translationX = state.shown * width }.nestedScroll(pull)) { home() }
@@ -201,6 +237,7 @@ fun MedraPageHost(
       Box(
         Modifier.fillMaxSize().testTag("medra-page")
           .graphicsLayer { translationX = -(1f - state.shown) * width }
+          .nestedScroll(back)
           .draggable(rememberDraggableState { state.dragBy(it) }, Orientation.Horizontal, onDragStopped = { state.release(it) }),
       ) { page() }
     }
@@ -217,10 +254,10 @@ class MedraPageActions(
 )
 
 /**
- * The Medra page, a place to manage Medra laid out as the side menu of a chat app (docs/mockups/interactions/medra-page.html):
- * a search over everything on it and "Nueva conversación" at the top, then four groups of plain rows (conversations, agents,
- * routines, Medra's apps), each with its first few and "Ver más" when there are more, and at the bottom, always in sight, the
- * person's row, which opens Medra's settings.
+ * The Medra page, minimal and horizontal (docs/mockups/interactions/medra-page.html): at the top only a search over everything
+ * on it and a gear that opens Medra's settings; then a row per kind that slides sideways, flat with thin lines between its
+ * items and no cards: Conversaciones (ending in "Nueva"), Agentes, Rutinas and Apps de Medra, each with its first few and
+ * "Ver más" in its header.
  */
 @Composable
 fun MedraPage(data: MedraPageData, settings: MedraPageSettings, actions: MedraPageActions, modifier: Modifier = Modifier) {
@@ -228,45 +265,136 @@ fun MedraPage(data: MedraPageData, settings: MedraPageSettings, actions: MedraPa
   var query by rememberSaveable { mutableStateOf("") }
   val words = LocalChatSettings.current.titleWords
   val sections = remember(data, query, settings, words) { medraPageSections(data, query, settings, words) }
+  val searching = query.isNotBlank()
   val title = stringResource(R.string.medra_page)
   val scroll = rememberScrollState()
   Column(
     modifier.fillMaxSize().background(colors.surface).semantics { paneTitle = title }
       .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
   ) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       SearchMorph(query, { query = it }, Modifier.weight(1f).testTag("medra-page-search"), label = stringResource(R.string.medra_page_search), tray = true)
-      val newLabel = stringResource(R.string.new_conversation)
-      Box(Modifier.size(48.dp).clip(CircleShape).background(colors.surfaceContainerHigh).pressTone(CircleShape, onClick = actions.onNew).semantics { contentDescription = newLabel }.testTag("medra-page-new"), contentAlignment = Alignment.Center) {
-        lucide("square-pen")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
+      val gearLabel = stringResource(R.string.medra_page_settings)
+      Box(Modifier.size(48.dp).clip(CircleShape).background(colors.surfaceContainerHigh).pressTone(CircleShape, onClick = actions.onSettings).semantics { contentDescription = gearLabel }.testTag("medra-page-settings"), contentAlignment = Alignment.Center) {
+        lucide("settings")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurface) }
       }
     }
-    Column(Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-      for (section in sections) PageGroup(section, actions)
-      if (query.isNotBlank() && sections.isEmpty()) {
-        Text(stringResource(R.string.medra_page_none, query.trim()), Modifier.padding(start = 12.dp, top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+    Column(Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+      for (section in sections) PageStrip(section, searching, settings, actions)
+      if (searching && sections.isEmpty()) {
+        Text(stringResource(R.string.medra_page_none, query.trim()), Modifier.padding(start = 20.dp, top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
       }
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(16.dp))
     }
-    MeRow(data.me, actions.onSettings)
   }
 }
 
-/** A group: its name, its first rows, and "Ver más" when it holds more than it shows. */
+/** A row of one kind: its name with "Ver más" in the header, and its first items side by side, sliding sideways. */
 @Composable
-private fun PageGroup(section: PageSection, actions: MedraPageActions) {
+private fun PageStrip(section: PageSection, searching: Boolean, settings: MedraPageSettings, actions: MedraPageActions) {
   val colors = MaterialTheme.colorScheme
-  Column(Modifier.fillMaxWidth().testTag("medra-section-${section.kind.key}")) {
-    Text(stringResource(kindName(section.kind)), Modifier.padding(start = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-    for (item in section.items) PageRow(item) { actions.onOpen(targetOf(item)) }
-    if (section.total > section.items.size) {
-      Text(
-        stringResource(R.string.medra_page_see_all),
-        Modifier.clip(RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp)) { actions.onSeeAll(section.kind) }.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 10.dp).testTag("medra-see-all-${section.kind.key}"),
-        style = MaterialTheme.typography.labelLarge,
-        color = colors.onSurfaceVariant,
-      )
+  val kind = section.kind
+  // Conversations and routines are words with a thin line between them; agents and apps are faces side by side.
+  val lined = kind == PageKind.Conversations || kind == PageKind.Routines
+  Column(Modifier.fillMaxWidth().testTag("medra-section-${kind.key}")) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(stringResource(kindName(kind)), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+      if (seesMore(section, searching)) {
+        Text(
+          stringResource(R.string.medra_page_see_all),
+          Modifier.clip(RoundedCornerShape(14.dp)).pressTone(RoundedCornerShape(14.dp)) { actions.onSeeAll(kind) }.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 10.dp).testTag("medra-see-all-${kind.key}"),
+          style = MaterialTheme.typography.labelLarge,
+          color = colors.onSurfaceVariant,
+        )
+      } else Spacer(Modifier.height(40.dp))
     }
+    LazyRow(
+      Modifier.fillMaxWidth().testTag("medra-strip-${kind.key}"),
+      contentPadding = PaddingValues(horizontal = 12.dp),
+      horizontalArrangement = Arrangement.spacedBy(if (lined) 0.dp else 6.dp),
+      verticalAlignment = Alignment.Top,
+    ) {
+      itemsIndexed(section.items, key = { _, item -> item.id }) { i, item ->
+        Row(Modifier.height(IntrinsicSize.Min)) {
+          if (lined && i > 0) VerticalDivider(Modifier.padding(vertical = 6.dp), thickness = 1.dp, color = colors.outlineVariant.copy(alpha = 0.35f))
+          PageTile(item, settings) { actions.onOpen(targetOf(item)) }
+        }
+      }
+      if (endsInNew(kind, searching)) item(key = "new") {
+        Row(Modifier.height(IntrinsicSize.Min).padding(start = if (section.items.isEmpty()) 0.dp else 8.dp)) { NewTile(settings, actions.onNew) }
+      }
+    }
+  }
+}
+
+/**
+ * One item in its row: a conversation is its title on up to two lines and when; a routine its name and when it wakes next or
+ * "en pausa", dimmed while paused; an agent its face, which is its state (the working one breathes violet), with its name
+ * under it; an app its icon and name.
+ */
+@Composable
+private fun PageTile(item: PageItem, settings: MedraPageSettings, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val words = LocalChatSettings.current.titleWords
+  val shape = RoundedCornerShape(14.dp)
+  val tap = Modifier.clip(shape).pressTone(shape, onClick = onClick).testTag("medra-row-${item.id}")
+  when (item) {
+    is PageItem.Talk, is PageItem.Wake -> {
+      val dim = item is PageItem.Wake && item.routine.paused
+      val name = if (item is PageItem.Talk) item.conversation.shownTitle(words) else (item as PageItem.Wake).routine.name
+      val time = when (item) {
+        is PageItem.Talk -> timeLabel(item.conversation.updated)
+        is PageItem.Wake -> when {
+          item.routine.paused -> stringResource(R.string.medra_page_agent_paused)
+          item.routine.next != null -> whenText(item.routine.next)
+          else -> item.routine.schedule?.let { scheduleText(it) }.orEmpty()
+        }
+        else -> ""
+      }
+      Column(
+        tap.widthIn(min = settings.tileMinDp.dp, max = settings.tileMaxDp.dp).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+      ) {
+        val lines = if (item is PageItem.Talk) settings.titleLines else 1
+        FadingLines(name, lines, style = MaterialTheme.typography.bodyMedium, color = if (dim) colors.onSurfaceVariant else colors.onSurface)
+        Meta(time, Modifier.padding(top = 6.dp), color = if (dim) colors.outline else colors.onSurfaceVariant)
+      }
+    }
+    is PageItem.Helper, is PageItem.Made -> {
+      val face = settings.faceDp.dp
+      Column(tap.width(face + 20.dp).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        when (item) {
+          is PageItem.Helper -> AgentAvatar(item.agent, face)
+          is PageItem.Made -> MiniAppIcon(item.app.icon, face, paused = item.app.paused, hue = item.app.hue)
+          else -> Unit
+        }
+        val name = if (item is PageItem.Helper) item.agent.name else (item as PageItem.Made).app.name
+        FadingText(name, Modifier.padding(top = 6.dp), MaterialTheme.typography.labelMedium, color = if (item is PageItem.Helper) colors.onSurface else colors.onSurfaceVariant, textAlign = TextAlign.Center)
+      }
+    }
+  }
+}
+
+/** The end of the Conversations row: "Nueva" in a quiet dashed outline, which starts a conversation. */
+@Composable
+private fun NewTile(settings: MedraPageSettings, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(14.dp)
+  val label = stringResource(R.string.new_conversation)
+  val line = colors.outlineVariant
+  Row(
+    Modifier.padding(vertical = 2.dp).fillMaxHeight().heightIn(min = 60.dp).widthIn(min = (settings.tileMinDp * 3 / 4).dp)
+      .drawBehind {
+        val r = 14.dp.toPx()
+        drawRoundRect(line, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
+      }
+      .clip(shape).pressTone(shape, onClick = onClick).semantics { contentDescription = label }
+      .padding(horizontal = 16.dp).testTag("medra-page-new"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+  ) {
+    lucide("plus")?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
+    Text(stringResource(R.string.medra_page_new), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
   }
 }
 
@@ -278,7 +406,7 @@ internal fun kindName(kind: PageKind): Int = when (kind) {
 }
 
 /**
- * One plain row of any kind, the side menu's way: a conversation is its title and when; an agent its small face (which is
+ * One plain row of any kind, as the drawer's search lists what it found besides apps: a conversation is its title and when; an agent its small face (which is
  * its state, so the working one breathes violet) and its name, with its state in a word unless it is at rest; a routine and
  * an app a small icon and the name, the routine with when it wakes next or "en pausa", dimmed while paused.
  */
@@ -341,30 +469,6 @@ internal fun stateWord(status: AgentStatus): Int = when (status) {
   AgentStatus.Failed -> R.string.medra_page_agent_failed
   AgentStatus.Paused -> R.string.medra_page_agent_paused
   AgentStatus.Idle -> R.string.medra_page_agent_idle
-}
-
-/** The person's row at the foot of the page, always in sight: a face, their name and "Ajustes de Medra", which it opens. */
-@Composable
-private fun MeRow(name: String?, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val settingsWords = stringResource(R.string.medra_page_settings)
-  Column(Modifier.fillMaxWidth()) {
-    HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant.copy(alpha = 0.35f))
-    Row(
-      Modifier.fillMaxWidth().heightIn(min = 64.dp).pressTone(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp).testTag("medra-page-me"),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Box(Modifier.size(36.dp).clip(CircleShape).background(colors.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-        lucide("user")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
-      }
-      Column(Modifier.weight(1f)) {
-        if (!name.isNullOrBlank()) FadingText(name, Modifier.fillMaxWidth(), MaterialTheme.typography.bodyLarge)
-        FadingText(settingsWords, Modifier.fillMaxWidth(), if (name.isNullOrBlank()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium, color = if (name.isNullOrBlank()) colors.onSurface else colors.onSurfaceVariant)
-      }
-      lucide("chevron-right")?.let { Icon(it, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant) }
-    }
-  }
 }
 
 
