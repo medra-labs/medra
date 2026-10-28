@@ -172,6 +172,8 @@ data class HomeLook(
   val appIcons: AppIconLook = AppIconLook.Neutral,
   /** Whether the dock shows under the pages ("Mostrar dock" in the home's settings); hidden, the pages take its room. */
   val dock: Boolean = true,
+  /** Whether the Medra page sits left of the first page ("Página de Medra"); null until the person chooses, which leaves it to `MedraPageSettings.on`. */
+  val medraPage: Boolean? = null,
 )
 
 /**

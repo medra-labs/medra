@@ -67,11 +67,13 @@ fun SearchMorph(
   onSubmit: (() -> Boolean)? = null,
   /** A new value opens the search with the focus in it and the keyboard up, as if it had been pressed (0 asks nothing). */
   openRequest: Int = 0,
+  /** Open at rest as a tray with its label, as the Medra page's search: it takes the focus only when tapped, and never folds. */
+  tray: Boolean = false,
 ) {
   val settings = LocalFieldSettings.current
   val motion = LocalMotion.current
   val colors = MaterialTheme.colorScheme
-  var open by remember { mutableStateOf(query.isNotEmpty()) }
+  var open by remember { mutableStateOf(tray || query.isNotEmpty()) }
   var hadFocus by remember { mutableStateOf(false) }
   val focus = remember { FocusRequester() }
   val focusManager = LocalFocusManager.current
@@ -83,7 +85,7 @@ fun SearchMorph(
   val blur = with(LocalDensity.current) { 2.dp.toPx() }
   val closed = settings.searchClosedWidth
   // Opened by a press, it takes the focus once the field is there to take it.
-  LaunchedEffect(open) { if (open && query.isEmpty()) focus.requestFocus() }
+  LaunchedEffect(open) { if (open && query.isEmpty() && !tray) focus.requestFocus() }
   // Asked from outside (the drawer opened by its button): open, or take the focus again if it is open already.
   LaunchedEffect(openRequest) { if (openRequest > 0) { if (open) focus.requestFocus() else open = true } }
   Box(
@@ -115,7 +117,7 @@ fun SearchMorph(
               // The field reports "not focused" when it first appears, before the focus it asked for arrives: only a field that
               // had the focus and lost it folds, or it would close the moment it opened.
               if (it.isFocused) hadFocus = true
-              else if (hadFocus) { hadFocus = false; if (searchFoldsOnBlur(query)) open = false }
+              else if (hadFocus) { hadFocus = false; if (searchFoldsOnBlur(query) && !tray) open = false }
             }
             .onPreviewKeyEvent {
               if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) {

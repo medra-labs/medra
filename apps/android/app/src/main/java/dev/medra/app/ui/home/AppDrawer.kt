@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -46,11 +47,14 @@ import dev.medra.app.data.AppEntry
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.ui.components.FadingText
 import dev.medra.app.ui.fields.SearchMorph
+import androidx.compose.ui.platform.testTag
 
 /** What the drawer can do with an app: open it, or hold its menu open at its icon (whose box on screen is given). */
 class DrawerActions(
   val onOpen: (AppEntry) -> Unit,
   val onMenu: (AppEntry, Rect) -> Unit,
+  /** A conversation or an agent the search found under the apps, tapped. */
+  val onFound: (PageItem) -> Unit = {},
 )
 
 /**
@@ -66,9 +70,12 @@ fun AppDrawer(
   actions: DrawerActions,
   sheet: DrawerSheetState,
   modifier: Modifier = Modifier,
+  /** What the search finds besides apps (conversations and agents by name, [drawerFinds]); nothing while not searching. */
+  finds: (String) -> List<PageSection> = { emptyList() },
 ) {
   var query by rememberSaveable { mutableStateOf("") }
   val shown = remember(apps, query) { filterApps(apps, query) }
+  val found = finds(query)
   val pull = remember(sheet) {
     object : NestedScrollConnection {
       // While the sheet is pulled down, moving the finger back up raises the sheet before the list scrolls again.
@@ -115,7 +122,7 @@ fun AppDrawer(
         submitted(shown, query)?.let { actions.onOpen(it); true } ?: false
       })
     }
-    if (shown.isEmpty()) {
+    if (shown.isEmpty() && found.isEmpty()) {
       Text(stringResource(R.string.no_apps_match), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
     LazyVerticalGrid(
@@ -124,6 +131,10 @@ fun AppDrawer(
       modifier = Modifier.fillMaxSize().nestedScroll(pull),
     ) {
       items(shown, key = { it.packageName }) { DrawerIcon(it, settings, actions) }
+      // Under the apps, a section for each other kind the search found, as a launcher's search lists contacts after apps.
+      for (section in found) {
+        item(key = "found-" + section.kind.key, span = { GridItemSpan(maxLineSpan) }) { DrawerFound(section, actions) }
+      }
     }
   }
 }
@@ -142,5 +153,16 @@ private fun DrawerIcon(app: AppEntry, settings: HomeSettings, actions: DrawerAct
   ) {
     AppIconImage(app, Modifier, settings.iconSizeDp.dp)
     FadingText(app.label, Modifier.padding(top = 6.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+  }
+}
+
+/** One kind the drawer's search found besides apps: its name, then one row per conversation or agent. */
+@Composable
+private fun DrawerFound(section: PageSection, actions: DrawerActions) {
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("drawer-found-${section.kind.key}")) {
+    Text(stringResource(kindName(section.kind)), Modifier.padding(start = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+    // The same rows as the Medra page.
+    for (item in section.items) PageRow(item) { actions.onFound(item) }
   }
 }

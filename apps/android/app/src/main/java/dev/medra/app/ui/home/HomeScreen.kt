@@ -212,8 +212,8 @@ fun HomeScreen(
   otherWidgets: () -> List<WidgetGroup> = { emptyList() },
   /** The drawer, which a swipe up on the pages pulls up with the finger. */
   drawer: DrawerSheetState? = null,
-  /** Fires when the home's settings should open (asked from Medra's settings). */
-  customizeRequests: Flow<Unit> = emptyFlow(),
+  /** Fires with the home's panel to open (asked from the home's group of Medra's settings). */
+  customizeRequests: Flow<HomePanel> = emptyFlow(),
   /** Fires with a folder to open (one in the dock is tapped there). */
   folderRequests: Flow<String> = emptyFlow(),
   /** The icons chosen with Select, or null when nothing is being chosen. */
@@ -403,7 +403,7 @@ fun HomeScreen(
   }
 
   LaunchedEffect(layout) { drag?.let { if (it.dropped) drag = null } }
-  LaunchedEffect(Unit) { customizeRequests.collect { openPanel(HomePanel.Settings) } }
+  LaunchedEffect(Unit) { customizeRequests.collect { openPanel(it) } }
   LaunchedEffect(Unit) { folderRequests.collect { openFolder = it } }
   LaunchedEffect(Unit) {
     revealPage.collect {
@@ -598,7 +598,7 @@ fun HomeScreen(
         // Over a photo the dots sit on a small glass, or the quiet ones would be lost in it.
         val glass = settings.photoGlass(look)
         val dotsGlass = if (glass.shows) Modifier.photoGlass(glass, corner = 12.dp).padding(horizontal = 10.dp, vertical = 5.dp) else Modifier
-        if (settings.pageDots && pageCount > 1) PageDots(pagerState, Modifier.wiped(wipe).then(dotsGlass))
+        if (settings.pageDots && (pageCount > 1 || LocalMedraPage.current != null)) PageDots(pagerState, Modifier.wiped(wipe).then(dotsGlass))
       }
     }
     // Zoomed out: Wallpapers, Widgets and Settings under the pages, as on One UI.
@@ -607,7 +607,8 @@ fun HomeScreen(
         shown = progress,
         onWallpapers = { openPanel(HomePanel.Wallpapers) },
         onWidgets = { picking = true; actions.onAddingOn(pagerState.currentPage.coerceAtMost(layout.pages.size)) },
-        onSettings = { openPanel(HomePanel.Settings) },
+        // Medra's settings, with the home's group first: the one way into them (docs/DECISIONS.md, Open).
+        onSettings = { actions.onSettings() },
         // Over the page dots, which stay in sight under them.
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
       )
@@ -1342,6 +1343,8 @@ private fun PageDots(state: PagerState, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val label = stringResource(R.string.page_of, state.currentPage + 1, state.pageCount)
   Row(modifier.clearAndSetSemantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The Medra page, left of the first, is a hollow dot, as One UI marks its own page there.
+    if (LocalMedraPage.current != null) Box(Modifier.size(7.dp).graphicsLayer { alpha = 0.5f }.border(1.5.dp, colors.onSurfaceVariant, CircleShape).testTag("medra-page-dot"))
     repeat(state.pageCount) { i ->
       val on by animateFloatAsState(if (i == state.currentPage) 1f else 0f, tweenSoft(), label = "dot")
       Box(Modifier.size(6.dp).graphicsLayer { alpha = 0.28f + 0.62f * on; scaleX = 1f + 0.35f * on; scaleY = 1f + 0.35f * on }.background(colors.onSurfaceVariant, CircleShape))

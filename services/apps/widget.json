@@ -38,7 +38,8 @@
       "greet_evening": "Good evening",
       "ask_placeholder": "Ask Medra",
       "agents_empty": "No agents yet",
-      "recent_empty": "No conversations yet"
+      "recent_empty": "No conversations yet",
+      "see_all": "See all"
     },
     "es": {
       "part_title": "Widget",
@@ -48,7 +49,8 @@
       "greet_evening": "Buenas noches",
       "ask_placeholder": "Pregunta a Medra",
       "agents_empty": "Aún no hay agentes",
-      "recent_empty": "Aún no hay conversaciones"
+      "recent_empty": "Aún no hay conversaciones",
+      "see_all": "Ver todo"
     }
   },
   "locales": {

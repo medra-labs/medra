@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="medra_page">Medra</string>
+    <string name="medra_page_search">Busca en Medra</string>
+    <string name="medra_page_see_all">Ver más</string>
+    <string name="medra_page_settings">Ajustes de Medra</string>
+    <string name="medra_page_apps">Apps de Medra</string>
+    <string name="medra_page_none">Nada en Medra coincide con «%1$s»</string>
+    <string name="medra_page_agent_working">trabajando</string>
+    <string name="medra_page_agent_waiting">esperando</string>
+    <string name="medra_page_agent_failed">falló</string>
+    <string name="medra_page_agent_paused">en pausa</string>
+    <string name="medra_page_agent_idle">libre</string>
+    <string name="medra_page_switch">Página de Medra</string>
+    <string name="settings_group_home">Inicio</string>
+    <string name="settings_wallpaper">Fondo de pantalla</string>
+    <string name="settings_wallpaper_summary">El fondo del inicio</string>
+    <string name="settings_wallpaper_words">fondo pantalla foto oscurecer wallpaper</string>
+    <string name="settings_icons">Iconos y tema</string>
+    <string name="settings_icons_summary">Estilo de iconos, nombres, claro y oscuro</string>
+    <string name="settings_icons_words">iconos estilo tinte grandes nombres tema oscuro claro apariencia</string>
+</resources>

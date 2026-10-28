@@ -1,0 +1,132 @@
+package dev.medra.app.ui.home
+
+import androidx.navigation3.runtime.NavKey
+import dev.medra.app.Agents
+import dev.medra.app.Chat
+import dev.medra.app.Conversations
+import dev.medra.app.Routines
+import dev.medra.app.data.Agent
+import dev.medra.app.data.Conversation
+import dev.medra.app.data.MedraApp
+import dev.medra.app.data.Routine
+import dev.medra.app.data.shownTitle
+import dev.medra.app.settings.MedraPageSettings
+import dev.medra.app.ui.settings.matchesQuery
+
+/** The kinds of thing the Medra page lists, each a section of its own. */
+enum class PageKind(val key: String) {
+  Conversations("conversations"),
+  Agents("agents"),
+  Routines("routines"),
+  Apps("apps");
+
+  companion object {
+    fun of(key: String?): PageKind? = entries.firstOrNull { it.key == key }
+  }
+}
+
+/** What the page knows, as read: null is not read yet. */
+data class MedraPageData(
+  val conversations: List<Conversation>? = null,
+  val agents: List<Agent>? = null,
+  val routines: List<Routine>? = null,
+  val apps: List<MedraApp> = emptyList(),
+  /** The person's name, for their row at the foot of the page; null when they gave none. */
+  val me: String? = null,
+)
+
+/** One thing on the page: a conversation, an agent, a routine or one of Medra's apps. */
+sealed interface PageItem {
+  val id: String
+
+  data class Talk(val conversation: Conversation) : PageItem { override val id get() = conversation.id }
+
+  data class Helper(val agent: Agent) : PageItem { override val id get() = agent.id }
+
+  data class Wake(val routine: Routine, val agentName: String = "") : PageItem { override val id get() = routine.agent + "/" + routine.id }
+
+  data class Made(val app: MedraApp) : PageItem { override val id get() = app.id }
+}
+
+/** A section of the page: what it shows of [kind], and how many of it there are in all (or match the search). */
+data class PageSection(val kind: PageKind, val items: List<PageItem>, val total: Int)
+
+/** Every item of [kind] the page knows, in the order it lists them; null while that kind has not been read. */
+internal fun itemsOf(kind: PageKind, data: MedraPageData): List<PageItem>? = when (kind) {
+  // Newest first.
+  PageKind.Conversations -> data.conversations?.sortedByDescending { it.updated }?.map { PageItem.Talk(it) }
+  // The person's own agents, as the server orders them; the ones they could hire are in Agents & apps.
+  PageKind.Agents -> data.agents?.filter { it.hired }?.map { PageItem.Helper(it) }
+  // The one that wakes soonest first; a paused one, with no next time, after the others.
+  PageKind.Routines -> data.routines?.let { all ->
+    val names = data.agents.orEmpty().associate { it.id to it.name }
+    all.sortedWith(compareBy<Routine> { it.next == null }.thenBy { it.next.orEmpty() }).map { PageItem.Wake(it, names[it.agent].orEmpty()) }
+  }
+  PageKind.Apps -> data.apps.map { PageItem.Made(it) }
+}
+
+/** Whether [item] answers [query]: every word of it is somewhere in its name or what it is about, ignoring case and accents. */
+internal fun itemMatches(item: PageItem, query: String, titleWords: Int): Boolean = when (item) {
+  is PageItem.Talk -> matchesQuery(query, item.conversation.shownTitle(titleWords)) || dev.medra.app.ui.chat.matches(item.conversation, query)
+  is PageItem.Helper -> matchesQuery(query, item.agent.name, item.agent.role)
+  is PageItem.Wake -> matchesQuery(query, item.routine.name, item.agentName)
+  is PageItem.Made -> matchesQuery(query, item.app.name, item.app.templateName)
+}
+
+/**
+ * The page's sections, in [MedraPageSettings.order]. With no [query] each shows its first few ([MedraPageSettings.rows]);
+ * with one, what matches it, up to [MedraPageSettings.searchRows] each. A kind with nothing to show (not read yet, none,
+ * or nothing matching) has no section.
+ */
+fun medraPageSections(data: MedraPageData, query: String, settings: MedraPageSettings, titleWords: Int = 6, kinds: List<PageKind> = settings.order): List<PageSection> {
+  val searching = query.isNotBlank()
+  return kinds.mapNotNull { kind ->
+    val all = itemsOf(kind, data) ?: return@mapNotNull null
+    val found = if (searching) all.filter { itemMatches(it, query, titleWords) } else all
+    val cap = if (searching) settings.searchRows else settings.rows[kind] ?: settings.searchRows
+    found.takeIf { it.isNotEmpty() }?.let { PageSection(kind, it.take(cap.coerceAtLeast(0)), it.size) }
+  }
+}
+
+/** What the drawer's search adds under the apps it found: conversations and agents by name, a few of each, only while searching. */
+fun drawerFinds(data: MedraPageData, query: String, settings: MedraPageSettings, titleWords: Int = 6): List<PageSection> =
+  if (query.isBlank()) emptyList()
+  else medraPageSections(data, query, settings.copy(searchRows = settings.drawerRows), titleWords, settings.drawerKinds)
+
+/** Where something on the page goes when it is tapped: one of Medra's screens, or an app in its own task. */
+sealed interface PageTarget {
+  data class Go(val key: NavKey) : PageTarget
+
+  data class App(val id: String) : PageTarget
+}
+
+/**
+ * The one rule for a tap on an item, for every kind: a conversation opens, an agent starts a new conversation with it (as its
+ * widget does), a routine opens its agent's routines on it, an app opens.
+ */
+fun targetOf(item: PageItem): PageTarget = when (item) {
+  is PageItem.Talk -> PageTarget.Go(Chat(item.conversation.id, agent = item.conversation.agentId))
+  is PageItem.Helper -> PageTarget.Go(Chat(agent = item.agent.id))
+  is PageItem.Wake -> PageTarget.Go(Routines(item.routine.agent, focus = item.routine.id))
+  is PageItem.Made -> PageTarget.App(item.app.id)
+}
+
+/**
+ * "Ver más" of a group: the full screen of its kind. Medra's apps are listed in Agents & apps. Routines live by agent: when
+ * every routine is one agent's, its routines; otherwise Agents & apps, where each agent's card opens its own.
+ */
+fun seeAllOf(kind: PageKind, routines: List<Routine>? = null): NavKey = when (kind) {
+  PageKind.Conversations -> Conversations
+  PageKind.Agents, PageKind.Apps -> Agents
+  PageKind.Routines -> routines?.map { it.agent }?.distinct()?.singleOrNull()?.let { Routines(it) } ?: Agents
+}
+
+/** Whether the page is there: the person's own choice when they made one, the setting's default otherwise. */
+fun medraPageOn(look: HomeLook, settings: MedraPageSettings): Boolean = look.medraPage ?: settings.on
+
+/**
+ * Where "Ver todo" of a widget (`medra.open({kind: "medra", section})`) goes: the page, when it is there (null), or else the
+ * full screen of the widget's [section], so the way in never leads nowhere.
+ */
+fun medraPageOpen(section: PageKind?, pageOn: Boolean, routines: List<Routine>? = null): NavKey? =
+  if (pageOn) null else seeAllOf(section ?: PageKind.Conversations, routines)

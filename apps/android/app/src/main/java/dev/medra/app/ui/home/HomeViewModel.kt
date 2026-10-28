@@ -390,14 +390,14 @@ class HomeViewModel(
     reveals.trySend(0)
   }
 
-  private val customizeAsks = Channel<Unit>(Channel.CONFLATED)
+  private val customizeAsks = Channel<HomePanel>(Channel.CONFLATED)
 
-  /** Fires when Customize should open over the home (asked from Medra's settings). */
-  val customizeRequests: Flow<Unit> = customizeAsks.receiveAsFlow()
+  /** Fires with the panel that should open over the home (asked from the home's group of Medra's settings). */
+  val customizeRequests: Flow<HomePanel> = customizeAsks.receiveAsFlow()
 
-  fun openCustomize() {
+  fun openCustomize(panel: HomePanel = HomePanel.Settings) {
     setEditing(true)
-    customizeAsks.trySend(Unit)
+    customizeAsks.trySend(panel)
   }
 
   private fun reveal(id: String) {

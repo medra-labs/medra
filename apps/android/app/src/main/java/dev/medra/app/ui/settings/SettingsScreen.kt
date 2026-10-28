@@ -71,11 +71,14 @@ class SettingsSearchModel(private val api: ServerSettingsApi = ServerSettingsApi
  * every setting of the server, which opens in Avanzado.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsPlace) -> Unit, onSetting: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsPlace) -> Unit, onSetting: (String) -> Unit, modifier: Modifier = Modifier, home: List<HomeSwitch> = emptyList()) {
   val search: SettingsSearchModel = viewModel { SettingsSearchModel() }
   val server by search.settings.collectAsStateWithLifecycle()
-  SettingsContent(onBack, onOpen, onSetting, server, search::need, modifier)
+  SettingsContent(onBack, onOpen, onSetting, server, search::need, modifier, home = home)
 }
+
+/** A switch of the home's group (Mostrar dock, Página de Medra), applied at once; found by the search by its name too. */
+class HomeSwitch(val title: String, val checked: Boolean, val icon: String, val tag: String, val onChecked: (Boolean) -> Unit)
 
 @Composable
 fun SettingsContent(
@@ -86,6 +89,7 @@ fun SettingsContent(
   onSearching: () -> Unit,
   modifier: Modifier = Modifier,
   version: @Composable () -> Unit = { VersionRow() },
+  home: List<HomeSwitch> = emptyList(),
 ) {
   val colors = MaterialTheme.colorScheme
   val context = LocalContext.current
@@ -102,13 +106,18 @@ fun SettingsContent(
       if (query.isBlank()) {
         for (section in SettingsSection.entries) {
           SettingsGroup(stringResource(section.heading)) {
+            if (section == SettingsSection.Home) for (s in home) SwitchSetting(s.title, s.checked, s.onChecked, icon = s.icon, switchTag = s.tag)
             for (entry in SETTINGS_ENTRIES.filter { it.section == section }) EntryRow(entry) { onOpen(entry.place) }
             if (section == SettingsSection.About) version()
           }
         }
       } else {
         val rows = SETTINGS_ENTRIES.filter { matchesQuery(query, context.getString(it.title), context.getString(it.summary), context.getString(it.keywords)) }
-        if (rows.isNotEmpty()) SettingsGroup(null) { for (entry in rows) EntryRow(entry) { onOpen(entry.place) } }
+        val switches = home.filter { matchesQuery(query, it.title) }
+        if (rows.isNotEmpty() || switches.isNotEmpty()) SettingsGroup(null) {
+          for (s in switches) SwitchSetting(s.title, s.checked, s.onChecked, icon = s.icon, switchTag = s.tag)
+          for (entry in rows) EntryRow(entry) { onOpen(entry.place) }
+        }
         // What matches by its name comes before what matches only by its description.
         val found = server.orEmpty().filter { matchesSetting(it, query) }.sortedBy { if (matchesQuery(query, it.name, it.title, settingWords(it.name))) 0 else 1 }
         if (found.isNotEmpty()) {

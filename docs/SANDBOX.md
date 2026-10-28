@@ -35,7 +35,8 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
     the part and a native chip can change the part.
   - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()` and `medra.keepAwake(on)`.
   - `medra.open({kind, id?, text?})` opens one of Medra's places: `chat` (the chat over the screen; with `text`, said at
-    once), `conversation`, `agent` (a new conversation with it) or `app`. A chat opened from an app's part or widget has
+    once), `conversation`, `agent` (a new conversation with it), `app` or `medra` (the Medra page left of the home, with an
+    optional `section`; when the person turned the page off, the full screen of that section). A chat opened from an app's part or widget has
     that app in context. The phone decides it in one function (`openRequestOf`); a host with nowhere to open it refuses.
   - `medra.image(find, ratio)` gives the picture of a thing named by what it shows, and `data-find="..."` on an element
     fills it by itself (an `<img>`'s source, anything else's background, elements added later too). The backend finds

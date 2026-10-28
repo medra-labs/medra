@@ -1,16 +1,20 @@
 <!--
 Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
 The person's agents on Medra's home (apps/widget.json, source agents): one line each, with its state, from
-data.summary.agents (the server's list of the agents the person has). A tap on one opens it (medra.open, kind agent).
+data.summary.agents (the server's list of the agents the person has). A tap on one opens it (medra.open, kind agent);
+"Ver todo" (data.summary.see_all) at its end opens the Medra page (medra.open, kind medra), or Agents when the page is off.
+The rows give way first, so "Ver todo" stays in sight at any size.
 -->
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
   .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; color: var(--fg); }
-  .title { font-size: var(--t14); font-weight: 600; color: var(--fg2); }
+  .title { font-size: var(--t14); font-weight: 600; color: var(--fg2); flex: none; }
+  .list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
   button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 0; border: none; background: none;
-           color: var(--fg); font: inherit; font-size: var(--t16); text-align: left; }
+           color: var(--fg); font: inherit; font-size: var(--t16); text-align: left; flex: none; }
   .state { font-size: var(--t12); color: var(--fg2); white-space: nowrap; }
   .empty { font-size: var(--t14); color: var(--fg2); }
+  button.all { display: block; padding: 2px 0; font-size: var(--t14); color: var(--fg2); text-align: right; }
 </style>
 <div class="w" id="w"></div>
 <script>
@@ -22,10 +26,12 @@ data.summary.agents (the server's list of the agents the person has). A tap on o
     title.className = "title";
     title.textContent = (c.app && c.app.name) || "";
     w.appendChild(title);
+    var list = document.createElement("div");
+    list.className = "list";
+    w.appendChild(list);
     var agents = s.agents || [];
     if (!agents.length) {
-      var e = document.createElement("div"); e.className = "empty"; e.textContent = s.empty || ""; w.appendChild(e);
-      return;
+      var e = document.createElement("div"); e.className = "empty"; e.textContent = s.empty || ""; list.appendChild(e);
     }
     agents.forEach(function (a) {
       var b = document.createElement("button");
@@ -33,8 +39,15 @@ data.summary.agents (the server's list of the agents the person has). A tap on o
       var state = document.createElement("span"); state.className = "state"; state.textContent = a.state_text || "";
       b.appendChild(name); b.appendChild(state);
       b.onclick = function () { if (window.medra && medra.open) medra.open({ kind: "agent", id: a.id }); };
-      w.appendChild(b);
+      list.appendChild(b);
     });
+    if (s.see_all) {
+      var all = document.createElement("button");
+      all.className = "all";
+      all.textContent = s.see_all;
+      all.onclick = function () { if (window.medra && medra.open) medra.open({ kind: "medra", section: "agents" }); };
+      w.appendChild(all);
+    }
   }
   medra.ready.then(draw);
   medra.on("change", draw);
