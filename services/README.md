@@ -1276,6 +1276,68 @@ show.
 | `widget_char_share`, `widget_figure_px`, `widget_line_px`, `widget_padding_dp` | `0.56`, `20`, `12`, `32` (half of the padding is the phone's `WidgetSettings.livePaddingDp`) |
 | `widget_label_texts` | `1` (a widget with no picture and this many texts or fewer shows nothing beyond a label) |
 
+## Building apps from a coding agent (MCP)
+
+A person can build and change their apps at the computer with the coding agent they already use (Claude Code, Cursor,
+Codex) instead of the phone's app maker. The server answers MCP over Streamable HTTP at `mcp_server.path` (`/mcp`) on the
+address it already has, wherever that is. It is off until `mcp_server.on` is set, in `medra.toml` or in Ajustes >
+Avanzado, and the switch takes effect without a restart.
+
+An agent is paired the way a phone is, with its own token and its own grants:
+
+```bash
+uv run python -m medra.pair --agent "Claude Code" --url https://medra.example.org
+```
+
+This prints the token once, the endpoint and the command that connects the agent. `--grants apps` or `--grants widgets`
+limits what it may touch; by default it gets `mcp_server.grants` (both). A phone already paired can do the same with
+`POST /devices/agents {"name", "grants"}`. The agent shows up in `GET /devices` (with `"kind": "agent"` and its grants)
+and in `python -m medra.pair --list`, and `DELETE /devices/{id}` or `--revoke <id>` takes it back. Its token is only let
+in at the MCP endpoint; the rest of the API refuses it, and a phone's token is refused at the endpoint.
+
+To connect Claude Code:
+
+```bash
+claude mcp add --transport http medra https://medra.example.org/mcp --header "Authorization: Bearer <token>"
+```
+
+Any other MCP client takes the same URL and header, usually in a JSON config:
+
+```json
+{"mcpServers": {"medra": {"type": "http", "url": "https://medra.example.org/mcp", "headers": {"Authorization": "Bearer <token>"}}}}
+```
+
+The tools are the app maker's own (`medra/maker/tools.py`), wrapped by `medra/mcp_server.py`:
+
+| Tool | What it does |
+|---|---|
+| `skill_read` | Reads the app-maker guide and its references, the same ones the maker loads. |
+| `medra_list` | Lists the apps (and, once they exist, the standalone widgets) the agent's grants cover. |
+| `copy_open`, `copy_close` | Opens a working copy of an app, or an empty one for a new app, and closes it. |
+| `app_new`, `app_read`, `app_write`, `app_patch`, `app_params`, `app_icon`, `app_tools` | Start from a template; read and write the screen, each part, the widget and the params, on the copy. |
+| `app_check` | The maker's checks. |
+| `app_look` | Renders the screen and the widget at every size, light and dark, and answers with the measurements and each render as an MCP image. |
+| `app_try` | Logs sample data and runs the parts, on the copy's data. |
+| `app_deliver` | Publishes the copy as one version of the person's app, refused unless the current version passed the checks and was looked at. |
+| `app_versions`, `app_rollback` | The published app's history, and going back to a version. |
+
+Every tool but the first four takes the copy's id. A copy is a maker workspace in `mcp_server.copies_dir`, so nothing
+reaches the person's app before `app_deliver`. After a delivery the copy carries on with the published app, so a second
+delivery changes it instead of making another. An agent may keep `mcp_server.copies_max` copies open; opening one more
+closes its oldest. Copies live in the server's memory and a restart closes them.
+
+Every request is let in by `admit` (the token must belong to a paired agent) and every call is decided by `allowed`: a
+call that touches an app needs the `apps` grant, one that touches a standalone widget needs `widgets`, and listing or
+reading the guide needs either. `tests/test_mcp_server.py` runs every tool against every set of grants.
+
+| Setting | Default |
+|---|---|
+| `mcp_server.on` | `false` |
+| `mcp_server.path` | `/mcp` |
+| `mcp_server.grants` | `["apps", "widgets"]` |
+| `mcp_server.copies_dir`, `mcp_server.copies_max` | `data/mcp-copies`, `8` |
+| `mcp_server.texts` | the instructions, the descriptions of the tools only MCP has, and its refusals |
+
 ## Live apps
 
 A live app has no note and no entries: its data comes from a source that is read again when it gets old. A template says so with `"kind": "live"`. These ship:

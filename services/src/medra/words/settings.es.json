@@ -3483,6 +3483,34 @@
     "title": "Carpeta del índice",
     "description": "Dónde se guardan los vectores de las líneas. Sin poner, una carpeta `search` dentro de memory_dir. Borrarla solo hace que se vuelvan a calcular."
   },
+  "mcp_server": {
+    "title": "Servidor MCP de Medra",
+    "description": "El servidor MCP propio de Medra, donde un agente de programación emparejado crea y cambia las apps y los widgets de la persona."
+  },
+  "mcp_server.on": {
+    "title": "Servir MCP",
+    "description": "Si este servidor responde MCP en `path`, para que un agente de programación emparejado pueda crear y cambiar apps y widgets. Apagado de serie."
+  },
+  "mcp_server.path": {
+    "title": "Dirección de MCP",
+    "description": "La dirección de este servidor donde se responde MCP, detrás de la dirección del propio servidor."
+  },
+  "mcp_server.grants": {
+    "title": "Permisos de un agente nuevo",
+    "description": "En qué puede trabajar un agente de programación recién emparejado cuando no se nombran permisos: `apps`, `widgets` o ambos."
+  },
+  "mcp_server.copies_dir": {
+    "title": "Carpeta de las copias de trabajo",
+    "description": "Dónde se guarda cada copia de trabajo abierta de un agente de programación: la copia de prueba de la app y las imágenes que miró."
+  },
+  "mcp_server.copies_max": {
+    "title": "Copias abiertas por agente",
+    "description": "Cuántas copias de trabajo puede tener abiertas a la vez un agente de programación. Al abrir una más se cierra la más antigua."
+  },
+  "mcp_server.texts": {
+    "title": "Textos para el agente",
+    "description": "Lo que un agente de programación lee de este servidor, en inglés: sus instrucciones, la descripción de las herramientas que solo tiene él y las respuestas que rechazan. Se rellenan los marcadores entre llaves."
+  },
   "capabilities": {
     "title": "Capacidades del móvil",
     "description": "Modelos pequeños del móvil que se pueden dar a apps y agentes: leer texto en fotos, escuchar, hablar y traducir."

@@ -1,6 +1,6 @@
 import pytest
 
-from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Home, Learning, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
+from medra.settings import Adapting, AlarmClock, Backup, Form, Gate, Home, Learning, McpServing, Morning, Offers, PhoneActions, PlaceSettings, Settings, Sycophancy
 
 
 @pytest.fixture(autouse=True)
@@ -15,6 +15,8 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["notify_dir"], "default", tmp_path / "notifications")
     monkeypatch.setattr(Settings.model_fields["conversations_dir"], "default", tmp_path / "conversations")
     monkeypatch.setattr(Settings.model_fields["pairing_file"], "default", tmp_path / "pairing.json")
+    # The working copies of a coding agent through MCP (medra/mcp_server.py).
+    monkeypatch.setattr(McpServing.model_fields["copies_dir"], "default", tmp_path / "mcp-copies")
     monkeypatch.setattr(Settings.model_fields["model_choices_file"], "default", tmp_path / "models.json")
     monkeypatch.setattr(Settings.model_fields["profile_file"], "default", tmp_path / "profile.json")
     monkeypatch.setattr(Settings.model_fields["settings_overrides_file"], "default", tmp_path / "settings.json")

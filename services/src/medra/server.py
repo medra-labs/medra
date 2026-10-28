@@ -4,14 +4,15 @@ import hmac
 import json
 import logging
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import date, timedelta
 from collections.abc import Callable
 from typing import Any, Literal
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from starlette.routing import Route
 
 from medra.adapt.api import add_change_routes
 from medra.adapt.book import ChangeBook, ChangeError
@@ -75,7 +76,8 @@ from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito,
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.schedule import close_cut
 from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
-from medra.devices import PairingRefused
+from medra.devices import PHONE, PairingRefused
+from medra.mcp_server import McpServer
 from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
 from medra.providers.base import Message, ModelProvider
@@ -171,6 +173,11 @@ class ChatRequest(BaseModel):
 class PairRequest(BaseModel):
     code: str
     device_name: str = "Phone"
+
+
+class AgentClientRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    grants: list[Literal["apps", "widgets"]] | None = None
 
 
 class HireRequest(BaseModel):
@@ -354,6 +361,8 @@ def create_app(
     token = auth_token(settings)
     devices = devices_of(settings)
     open_server = not settings.auth_required and token is None
+    # Medra's own MCP server, where a paired coding agent builds apps with the app maker's tools (medra/mcp_server.py).
+    outside = McpServer(settings, apps, devices, library_reader(settings), set(tools)) if settings.apps_enabled else None
     running = 0
     proactive_lock = asyncio.Lock()
     last_refresh: float | None = None
@@ -1018,7 +1027,8 @@ def create_app(
         if settings.connector_registry_url:
             tasks.append(asyncio.create_task(connectors.directory.run()))
         try:
-            yield
+            async with outside.running() if outside is not None else nullcontext():
+                yield
         finally:
             # The server is stopping (a deploy): a run cut now was not stopped by the person, so its log is left open for the
             # next start to go on with it or close it and say why.
@@ -1033,6 +1043,9 @@ def create_app(
     app.state.notices = notices
     app.state.pusher = pusher
     app.state.connectors = connectors
+    if outside is not None:
+        app.state.mcp = outside
+        app.router.routes.append(Route(settings.mcp_server.path, endpoint=outside, methods=["GET", "POST", "DELETE"]))
 
     async def authorize(request: Request) -> None:
         """A paired device's token, or the admin token, lets a request in. Only a development server is open."""
@@ -1044,7 +1057,8 @@ def create_app(
             return
         if value:
             device = devices.find(value)
-            if device is not None:
+            # An outside agent's token is let in only at the MCP endpoint (medra/mcp_server.py), never here.
+            if device is not None and device.kind == PHONE:
                 request.state.device = device
                 return
         if open_server:
@@ -1178,6 +1192,13 @@ def create_app(
         """The device forgets this server: its token stops working."""
         device = request.state.device
         return {"ok": device is not None and devices.revoke(device.id)}
+
+    @app.post("/devices/agents", dependencies=[Depends(authorize)])
+    async def add_agent_client(body: AgentClientRequest) -> dict[str, object]:
+        """Pairs an outside coding agent for the MCP endpoint: its own token, shown once, and its grants (by default
+        mcp_server.grants). It is listed and removed with the phones."""
+        agent, agent_token = devices.add_agent(body.name, list(body.grants if body.grants is not None else settings.mcp_server.grants))
+        return {"token": agent_token, "device": agent.public(), "path": settings.mcp_server.path, "on": settings.mcp_server.on}
 
     @app.delete("/devices/{device_id}", dependencies=[Depends(authorize)])
     async def revoke_device(device_id: str) -> dict[str, bool]:

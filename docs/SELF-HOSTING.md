@@ -49,6 +49,25 @@ The server keeps a SHA-256 of each phone's token, never the token. `python -m me
 and `--revoke <id>` lets one go; "Disconnect" on the phone does the same for itself. `MEDRA_AUTH_TOKEN` in `.env` is an
 admin token that is also let in, for scripts.
 
+### A coding agent (optional)
+
+To build apps at the computer with Claude Code, Cursor or Codex, turn on Medra's MCP server (`[mcp_server] on = true` in
+`medra.toml`, or Ajustes > Avanzado on the phone) and pair the agent:
+
+```bash
+docker exec -it medra python -m medra.pair --agent "Claude Code" --url https://medra.example.org
+```
+
+It prints the agent's token, shown only this once, and the command that connects it:
+
+```bash
+claude mcp add --transport http medra https://medra.example.org/mcp --header "Authorization: Bearer <token>"
+```
+
+Other clients take the same address and `Authorization` header in their MCP config. The agent's token only opens
+`/mcp`, and only for apps and widgets (`--grants apps` narrows it). `--list` shows it next to the phones and `--revoke <id>`
+takes it back. More in `services/README.md`, "Building apps from a coding agent (MCP)".
+
 ## 4. Updates of the app
 
 The server also hands out the Android app. Put a build and its version file in `deploy/data/app/`:
