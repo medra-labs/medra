@@ -125,8 +125,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import dev.medra.app.ui.home.DayCardSection
-import dev.medra.app.ui.home.DayCardViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -172,7 +170,6 @@ import dev.medra.app.ui.home.Wallpaper
 import dev.medra.app.ui.home.keepWallpaper
 import dev.medra.app.ui.home.photoGlass
 import dev.medra.app.widgets.AskWidgetReceiver
-import dev.medra.app.widgets.DayWidgetReceiver
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -239,13 +236,14 @@ import dev.medra.app.ui.motion.rememberDockFold
 import dev.medra.app.ui.motion.tweenOrSnap
 import kotlin.math.roundToInt
 
-/** The widgets the home's Add menu offers: the Ask bar, today's card, one for each of the person's apps, then the other apps' widgets. */
-/** Medra's own widgets in the widget picker: the Ask bar, today's card, then one for each of the person's apps. */
-private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, place: (WidgetAsk) -> Unit): List<WidgetOffer> =
-  buildList {
-    add(WidgetOffer("ask", context.getString(R.string.add_widget_of, context.getString(R.string.widget_ask_label)), "message-circle", settings.askSpan.columns, settings.askSpan.rows) { place(WidgetAsk(MedraWidgets.ask(context), settings.askSpan)) })
-    add(WidgetOffer("day", context.getString(R.string.add_widget_of, context.getString(R.string.widget_day_label)), "sun", settings.daySpan.columns, settings.daySpan.rows) { place(WidgetAsk(MedraWidgets.day(context), settings.daySpan)) })
-    minis.forEach { app -> add(WidgetOffer("app:" + app.id, context.getString(R.string.add_widget_of, app.name), app.icon, settings.appSpan.columns, settings.appSpan.rows) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }) }
+/**
+ * The widgets of the person's apps that are still the system's snapshot in the widget picker: an app's template widget,
+ * which no agent wrote for it. Every widget that was written ([widgets], `written`) is offered as one of Medra's own and
+ * drawn live (medraWidgetGroups), so it is not offered twice.
+ */
+private fun widgetOffers(context: android.content.Context, settings: WidgetSettings, minis: List<MedraApp>, widgets: dev.medra.app.data.WidgetsList?, place: (WidgetAsk) -> Unit): List<WidgetOffer> =
+  minis.filter { app -> widgets?.of("${app.id}/main")?.written != true }.map { app ->
+    WidgetOffer("app:" + app.id, context.getString(R.string.add_widget_of, app.name), app.icon, settings.appSpan.columns, settings.appSpan.rows) { place(WidgetAsk(MedraWidgets.app(context), settings.appSpan, app.id)) }
   }
 
 /** Marks the entries that hand the ask bar to each other, so only the home and a conversation travel together. */
@@ -327,6 +325,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       awaySeen = { ids, conversation -> awayClient.seen(ids, conversation) },
       // One thing Medra can add, gently, at the end of that block (docs/DECISIONS.md, "Learning through permissions, on the phone").
       offer = if (dev.medra.app.learning.Collectors.settings.offerOnHome) ({ learningClient.offers()?.firstOrNull() }) else null,
+      // Every piece of the home is one of Medra's widgets (docs/DECISIONS.md, "Nothing on the home is fixed").
+      pieces = dev.medra.app.data.WidgetsClient(),
+      systemPiece = { w, list -> dev.medra.app.ui.home.systemWidgetPiece(w, list, MedraWidgets.app(app).flattenToString(), MedraWidgets.ask(app).flattenToString(), android.content.ComponentName(app, "dev.medra.app.widgets.DayWidgetReceiver").flattenToString()) },
     )
   }
   val state by homeModel.uiState.collectAsStateWithLifecycle()
@@ -336,17 +337,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val feed by homeModel.feed.collectAsStateWithLifecycle()
   val homeSettings = homeModel.settings
   val barSettings = homeSettings.bar
-  // The day card loads on its own, apart from the apps and the dock: nothing on the home waits for it.
-  val dayCardSettings = homeSettings.dayCard
-  val dayCardModel: DayCardViewModel = viewModel { DayCardViewModel.create(context.applicationContext, dayCardSettings) }
-  val dayCard by dayCardModel.state.collectAsStateWithLifecycle()
-  val morning by dayCardModel.morning.collectAsStateWithLifecycle()
-  // Saying something from the day card opens the conversation with it already said.
-  LaunchedEffect(dayCardModel) {
-    dayCardModel.asks.collect { ask -> if (backStack.lastOrNull() is Home) { askOrigin.armed = true; backStack.add(Chat(say = ask.message, about = ask.about)) } }
-  }
+  // Medra's widgets, which every piece of the home is: read with the home, and kept while the server cannot be reached.
+  val widgetList by homeModel.widgetList.collectAsStateWithLifecycle()
   val lifecycle = LocalLifecycleOwner.current.lifecycle
-  LaunchedEffect(dayCardModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { dayCardModel.onShown() } }
   // What is installed is read again whenever Medra comes to the front, besides when the system says an app came or went.
   LaunchedEffect(homeModel) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { homeModel.refresh() } }
   // While Medra is in front the blocks are read again now and then, so what a routine did while the home was open shows.
@@ -372,6 +365,19 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   var openAppsShown by rememberSaveable { mutableStateOf(false) }
   var talk by remember { mutableStateOf<TalkRequest?>(null) }
   val talkChats = remember { TalkChat() }
+  // Where a widget on the home goes when it is tapped or asks medra.open (ui/home/PieceTap.kt): the chat over the screen
+  // (with the widget's app in context), a conversation, a new one with an agent, or an app in its own task.
+  val openFromHome: (dev.medra.app.ui.home.OpenRequest) -> Unit = { request ->
+    when (request) {
+      is dev.medra.app.ui.home.OpenRequest.Chat -> {
+        val name = request.app?.let { app -> homeModel.widgetList.value?.widgets?.firstOrNull { it.app == app }?.appName }
+        talk = TalkRequest(say = request.text.ifBlank { null }, app = request.app, appName = name)
+      }
+      is dev.medra.app.ui.home.OpenRequest.Conversation -> { talk = null; backStack.add(Chat(request.id)) }
+      is dev.medra.app.ui.home.OpenRequest.Agent -> { talk = null; backStack.add(Chat(agent = request.id)) }
+      is dev.medra.app.ui.home.OpenRequest.App -> AppLaunch.open(context, request.id)
+    }
+  }
   var glance by remember { mutableStateOf<GlanceRequest?>(null) }
   val selectionSettings = remember { SelectionSettings() }
   /**
@@ -432,12 +438,17 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     onFailed = { toasts.show(context.getString(R.string.widget_not_placed)) },
   )
   /** An app's widget always goes on Medra's own home, where it can be moved and resized like anything else. */
-  val addAppWidget: (MedraApp) -> Unit = { app -> widgetPage = 0; widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id)) }
+  val addAppWidget: (MedraApp) -> Unit = { app ->
+    widgetPage = 0
+    // A widget written for the app is drawn live by Medra itself; a template's widget is still the system's snapshot.
+    val written = homeModel.widgetList.value?.of("${app.id}/main")?.takeIf { it.written }
+    if (written != null) { homeModel.addPiece(written); while (backStack.pop()) Unit; toasts.show(context.getString(R.string.widget_placed)) }
+    else widgetPlacer.place(WidgetAsk(MedraWidgets.app(context), widgetSettings.appSpan, app.id))
+  }
   /** The second way, from a widget's menu: ask the phone's launcher to pin one of Medra's widgets there too. */
   val pinToLauncher: (HomeItem.Widget) -> Unit = { w ->
     val cls = when (w.provider.substringAfter('/').substringAfterLast('.')) {
       AskWidgetReceiver::class.java.simpleName -> AskWidgetReceiver::class.java
-      DayWidgetReceiver::class.java.simpleName -> DayWidgetReceiver::class.java
       else -> MedraAppWidgetReceiver::class.java
     }
     if (WidgetPin.request(context, cls, w.app)) toasts.show(context.getString(R.string.widget_pin_asked))
@@ -526,8 +537,16 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
    */
   val showMenu: (AppEntry?, HomeItem, Rect, HoldPlace) -> Unit = { app, item, anchor, place ->
     val id = item.id
-    val hold = holdOf(dev.medra.app.ui.home.holdKindOf(item), HoldFacts(place = place, onHome = homeModel.isOnHome(id), removable = app?.removable ?: false))
-    val shortcuts = if (hold.shortcuts && app != null && app.mini == null) {
+    // A Medra app's widgets that are not on the home lead its popup, as an app's shortcuts do: a tap puts one there.
+    val miniApp = (item as? HomeItem.MiniApp)?.app
+    val placedKeys = homeModel.piecesOf(miniApp.orEmpty()).mapTo(HashSet()) { it.key }
+    val appWidgets = miniApp?.let { m -> widgetList?.widgets?.filter { it.app == m && it.written && it.key !in placedKeys } }.orEmpty()
+    val hold = holdOf(dev.medra.app.ui.home.holdKindOf(item), HoldFacts(place = place, onHome = homeModel.isOnHome(id), removable = app?.removable ?: false, widgets = appWidgets.isNotEmpty()))
+    val shortcuts = if (appWidgets.isNotEmpty()) {
+      appWidgets.take(homeSettings.popupShortcuts).map { w ->
+        MenuItem(context.getString(R.string.hold_add_widget, w.name.ifBlank { w.appName }), "layout-template") { drawer.close(); homeModel.addPiece(w); while (backStack.pop()) Unit }
+      }
+    } else if (hold.shortcuts && app != null && app.mini == null) {
       AppShortcuts.of(context, app.packageName, homeSettings.popupShortcuts, homeSettings.shortcutIconPx).map { s ->
         MenuItem(
           s.label, "link", image = s.image,
@@ -575,6 +594,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onRotate = homeModel::setRotate,
       onRenameFolder = homeModel::renameFolder,
       onAddBlock = homeModel::addBlock,
+      onAddPiece = homeModel::addPiece,
       onAddingOn = { widgetPage = it },
       onLook = homeModel::setLook,
       onLookPreview = { homeModel.setLook(it, save = false) },
@@ -804,10 +824,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           entryProvider =
             entryProvider {
               entry<Home>(metadata = mapOf(TravelMetadata to TravelHome)) {
-                HomeScreen(
+                androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.home.LocalOpener provides openFromHome) { HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage,
                   modifier = Modifier.windowInsetsPadding(behindInsets), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
-                  widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), place = widgetPlacer::place),
+                  widgets = widgetList,
+                  widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), widgetList, place = widgetPlacer::place),
                   otherWidgets = {
                     if (!widgetSettings.offerOtherApps) emptyList()
                     else otherWidgetGroups(context, widgetSettings, homeSettings.appColumns, homeSettings.pageRows) { info, span -> widgetPlacer.place(WidgetAsk(info.provider, span)) }
@@ -816,11 +837,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   folderRequests = homeModel.folderRequests,
                   choosing = choosing,
                   drags = homeDrags,
-                  dayCard = { each, glass ->
-                    val ask = stringResource(R.string.day_card_ask_message)
-                    DayCardSection(dayCard, dayCardSettings, onRefresh = dayCardModel::refresh, onAsk = { dayCardModel.say(ask) }, onSay = { dayCardModel.say(it) }, onPress = dayCardModel::press, onArrived = dayCardModel::arrived, modifier = each, glass = glass, morning = morning, onMorning = dayCardModel::changeMorning)
-                  },
-                )
+                ) }
               }
               entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, onSkill = { backStack.add(SkillPage(it)) }, onConnection = { agent, name -> backStack.add(Connections(agent, open = name)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }

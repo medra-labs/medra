@@ -48,7 +48,6 @@ enum class PhonePiece(val feature: String, val where: PhoneWhere) {
   AwayProposals("memory.proposals", PhoneWhere.Home),
   /** The count of places that wait for a name, in "Mientras no estabas". */
   AwayPlaces("learning.places.ask", PhoneWhere.Home),
-  DayCard("day_card", PhoneWhere.Home),
   /** The learned form's sliders in "Lo que sé de ti". */
   KnownDimensions("form", PhoneWhere.Known),
   KnownNoteProposals("memory.proposals", PhoneWhere.Known),

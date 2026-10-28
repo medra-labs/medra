@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hold_change_by_talking">Cambiar hablando</string>
+    <string name="hold_add_widget">Añadir %1$s</string>
+
+    <string name="filled_next_at">a las %1$s</string>
+    <string name="filled_next_tomorrow">mañana a las %1$s</string>
+    <string name="filled_outside_title">Ya pasó su hora. ¿Lo escribo ahora?</string>
+    <string name="filled_outside_next">El siguiente se escribe %1$s</string>
+    <string name="filled_write_now">Escribir ahora</string>
+    <string name="filled_wait">Esperar</string>
+    <string name="filled_writing">Escribiendo…</string>
+    <string name="filled_retry">Reintentar</string>
+
+    <string name="card_fills">Escribe en</string>
+    <string name="card_reads">Lee</string>
+    <string name="card_fill_notify">Avisa</string>
+    <string name="fill_notify_always">Siempre</string>
+    <string name="fill_notify_changed">Si hay algo nuevo</string>
+    <string name="fill_notify_never">Nunca</string>
+    <string name="read_weather_here">el tiempo</string>
+    <string name="read_apps_today">tus apps de hoy</string>
+    <string name="read_away_block">lo que hicieron tus agentes</string>
+    <string name="read_calendar_today">tu calendario</string>
+    <string name="read_sleep_last_night">cómo dormiste</string>
+
+    <string name="slot_home_day">Tu día</string>
+    <string name="slot_new_filled">Nueva: %1$s</string>
+
+    <string name="change_routine_edit">La rutina %1$s</string>
+    <string name="autonomy_routine_edit">Cambios en las rutinas</string>
+</resources>

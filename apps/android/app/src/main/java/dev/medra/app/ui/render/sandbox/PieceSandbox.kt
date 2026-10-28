@@ -178,6 +178,7 @@ fun PieceSandbox(
   val liveNow = rememberUpdatedState(live)
   val allowedNow = rememberUpdatedState(granted)
   val finder = LocalPictureFinder.current
+  val openerNow = rememberUpdatedState(dev.medra.app.ui.home.LocalOpener.current)
   val (shell, builtInCss, bridge) = remember { SandboxAssets.get(context) }
   val css = currentStylesheet(builtInCss)
   // The app's own colour is the part's `--data`; a new one makes the page again.
@@ -189,7 +190,7 @@ fun PieceSandbox(
   val webView = remember(p.html, dark) {
     sandboxWebView(sandboxContext(context, dark), allowed = { allowedNow.value }) { raw, view ->
       val call = BridgeProtocol.read(raw, look.maxMessageChars) ?: return@sandboxWebView
-      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes, drafts) }
+      scope.launch { answer(call, view, current.value, hostNow.value, liveNow.value, questions, finder, look.maxPictureBytes, drafts, openerNow.value) }
     }
   }
   // A part that goes away takes its voice with it (medra.speak).
@@ -375,8 +376,17 @@ internal fun closedSomething(result: String?): Boolean = result?.trim() == "true
 /** False where the system's back must not reach a part first, such as under a sheet that is open over the app. */
 val LocalSandboxBack = compositionLocalOf { true }
 
-private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>, finder: PictureFinder?, maxPictureBytes: Int, drafts: SandboxDrafts) {
+private suspend fun answer(call: BridgeCall, view: WebView, ctx: JsonObject, host: SandboxHost, live: dev.medra.app.data.LiveHandle?, questions: MutableList<Question>, finder: PictureFinder?, maxPictureBytes: Int, drafts: SandboxDrafts, opener: ((dev.medra.app.ui.home.OpenRequest) -> Unit)? = null) {
   when (call.op) {
+    // medra.open: one of Medra's places, through the one reading of what was asked (openRequestOf).
+    "open" -> {
+      val request = dev.medra.app.ui.home.openRequestOf(call.args as? JsonObject, host.app)
+      when {
+        opener == null -> send(view, BridgeProtocol.refused(call.id, "nothing can be opened from here"))
+        request == null -> send(view, BridgeProtocol.refused(call.id, "open needs a kind (chat, conversation, agent, app) and its id"))
+        else -> { opener(request); send(view, BridgeProtocol.ok(call.id)) }
+      }
+    }
     "hello" -> {
       send(view, BridgeProtocol.ok(call.id, context = ctx))
       // What the person typed and did not save, the last time this app's part was open.

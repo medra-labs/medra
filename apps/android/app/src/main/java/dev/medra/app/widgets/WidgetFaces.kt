@@ -76,17 +76,6 @@ data class Week(
 fun showsBottomLine(face: AppFace, now: Long, settings: WidgetSettings = WidgetSettings()): Boolean =
   face.liveLine != null || showsUpdatedAt(face.updatedAt, face.stale, now, settings)
 
-/** What the day card widget shows: the card's icon, its title and one line. */
-@Serializable
-data class DayFace(
-  val date: String,
-  val icon: String = "sun",
-  val title: String,
-  val text: String? = null,
-  val updatedAt: Long = 0,
-  val stale: Boolean = false,
-)
-
 /** Every leaf of a screen, in reading order: groups, cards and details are opened. */
 fun leaves(piece: Piece?): List<Piece> =
   when (piece) {
@@ -143,24 +132,6 @@ fun appFace(
   return AppFace(app, name, icon, paused, figure, extra, line, button, program, updatedAt = now, template = template, text = text, week = week, items = items, heroIcon = hero)
 }
 
-/** The day card as one small line: a Hero gives its icon, title and text; otherwise the first heading and text there are. */
-fun dayFace(date: String, piece: Piece?, now: Long = 0): DayFace? {
-  val all = leaves(piece)
-  all.firstNotNullOfOrNull { it as? Piece.Hero }?.let { return DayFace(date, it.icon, it.title, it.text?.let(::firstSentence), now) }
-  val title = all.firstNotNullOfOrNull { (it as? Piece.Heading)?.text ?: (it as? Piece.Callout)?.title }
-  val text = all.firstNotNullOfOrNull { (it as? Piece.Text)?.text ?: (it as? Piece.Callout)?.text }
-  // With no heading, the first sentence of the text is the title and nothing goes under it.
-  val shown = title ?: text?.let(::firstSentence) ?: return null
-  return DayFace(date, "sun", shown, if (title != null) text?.let(::firstSentence) else null, now)
-}
-
-/** The first sentence of a text, so a long card still reads as one line on a widget. */
-fun firstSentence(text: String): String {
-  val t = text.trim()
-  val end = Regex("[.!?](\\s|$)").find(t)?.range?.first ?: return t
-  return t.substring(0, end + 1)
-}
-
 /**
  * Whether a widget shows the quiet "Updated at" line: once the last try failed, or once the snapshot is older than
  * [WidgetSettings.staleAfterIntervals] refreshes. A snapshot never read ([updatedAt] 0) has nothing to date.
@@ -184,9 +155,9 @@ sealed interface RefreshPlan {
   data class Periodic(val minutes: Int) : RefreshPlan
 }
 
-/** The Ask widget has nothing to read, so only day card and app widgets keep a refresh going. */
-fun refreshPlan(dayWidgets: Int, appWidgets: Int, settings: WidgetSettings = WidgetSettings()): RefreshPlan =
-  if (dayWidgets + appWidgets <= 0) RefreshPlan.None else RefreshPlan.Periodic(refreshIntervalMinutes(settings))
+/** The Ask widget has nothing to read, so only app widgets keep a refresh going. */
+fun refreshPlan(appWidgets: Int, settings: WidgetSettings = WidgetSettings()): RefreshPlan =
+  if (appWidgets <= 0) RefreshPlan.None else RefreshPlan.Periodic(refreshIntervalMinutes(settings))
 
 /** Which apps the widgets show, from the widget-to-app map and the widgets that still exist. An app shown twice is read once. */
 fun appsToRead(mapping: Map<Int, String>, alive: Set<Int>): Set<String> = mapping.filterKeys { it in alive }.values.toSortedSet()

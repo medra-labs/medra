@@ -84,13 +84,17 @@ object AppChanges {
 enum class AppSurface { Page, Widget }
 
 /**
- * The program [surface] draws of an app: the page its screen; the widget its widget program when one was written for
- * the app (by the app maker). A template's own widget program has none here: its sector's snapshot template draws it.
+ * The program [surface] draws of an app: the page its screen; the widget its widget [widget]'s program (an app may have
+ * several) when one was written for the app (by the app maker). A template's own widget program has none here: its
+ * sector's snapshot template draws it.
  */
-fun programOf(detail: MedraAppDetail, surface: AppSurface): String? = when (surface) {
+fun programOf(detail: MedraAppDetail, surface: AppSurface, widget: String = "main"): String? = when (surface) {
   AppSurface.Page -> detail.program
-  AppSurface.Widget -> detail.widgetProgram?.takeIf { detail.widgetWritten }
+  AppSurface.Widget -> detail.widgetProgramOf(widget)
 }
+
+/** The question a refresh outside every routine's window asks: write it about now, or wait until [next] (as the server sent it). */
+data class OutsideAsk(val next: String?)
 
 /** A line under the screen saying what came of the last thing done, kept until the next. */
 data class AppNotice(val text: String, val error: Boolean = false)
@@ -120,6 +124,8 @@ data class AppPageState(
   val copiesData: Boolean = false,
   /** A copy is being made. */
   val copying: Boolean = false,
+  /** A refresh by hand of an app routines fill came outside its routines' windows: the person is asked whether to write it now. */
+  val outside: OutsideAsk? = null,
 ) {
   val phase: LivePhase? get() = livePhase(detail?.live, making)
 }
@@ -181,6 +187,8 @@ class AppViewModel(
   private val removals: Removals = Removals.shared,
   /** Which of the app's programs this draws: its page's screen, or its widget on Medra's home. */
   val surface: AppSurface = AppSurface.Page,
+  /** On the widget surface, which of the app's widgets this draws. */
+  val widget: String = "main",
 ) : ViewModel() {
   private val _state = MutableStateFlow(AppPageState())
   val state: StateFlow<AppPageState> = _state
@@ -206,7 +214,8 @@ class AppViewModel(
           _state.update { it.copy(making = isDue(kept.live, Instant.now())) }
         }
       }
-      when (val read = source.read(id)) {
+      // A widget drawn on the home only counts as the app being seen; opening the page may wake a routine that fills it.
+      when (val read = if (surface == AppSurface.Widget) source.readWidget(id) else source.read(id)) {
         AppRead.Unreachable -> _state.update { it.copy(loading = false, making = false, unreachable = it.detail == null) }
         // Deleted, here or elsewhere: nothing of it stays on screen or on the phone.
         AppRead.Gone -> {
@@ -240,10 +249,10 @@ class AppViewModel(
    * Makes a live app's screen again now, and says what came of it for the button that asked. While it works the screen
    * shows dimmed; on a refusal (too soon) or a miss it is left as it was.
    */
-  fun refresh(): Deferred<RefreshOutcome> =
+  fun refresh(outside: Boolean = false): Deferred<RefreshOutcome> =
     viewModelScope.async {
-      _state.update { it.copy(making = true) }
-      val (outcome, raw) = source.refresh(id)
+      _state.update { it.copy(making = true, outside = null) }
+      val (outcome, raw) = source.refresh(id, outside)
       if (outcome is RefreshOutcome.Made) {
         if (raw != null) keep(outcome.detail, raw)
         show(outcome.detail, fresh = false)
@@ -258,23 +267,28 @@ class AppViewModel(
    * Refreshes from the header's menu: while the screen is made the line above it says so, and the line under the screen
    * then says what happened ("Actualizado", how long to wait, no connection).
    */
-  fun refreshAndSay() {
+  fun refreshAndSay(outside: Boolean = false) {
     viewModelScope.launch {
-      val notice = when (val outcome = refresh().await()) {
+      val notice = when (val outcome = refresh(outside).await()) {
         is RefreshOutcome.Made -> AppNotice(env.text(R.string.app_refreshed))
         is RefreshOutcome.TooSoon -> AppNotice(env.text(R.string.app_refresh_wait).format(outcome.seconds))
+        // Writing it now would be about another time: the page asks the person first (refreshAndSay(outside = true)).
+        is RefreshOutcome.OutsideWindow -> { _state.update { it.copy(outside = OutsideAsk(outcome.next)) }; null }
         RefreshOutcome.Unreachable -> AppNotice(env.text(R.string.app_refresh_unreachable), error = true)
         RefreshOutcome.Failed -> AppNotice(env.text(R.string.app_refresh_failed), error = true)
       }
-      _state.update { it.copy(notice = notice) }
+      if (notice != null) _state.update { it.copy(notice = notice) }
     }
   }
+
+  /** The person said not to write it now: the question goes. */
+  fun keepAsIs() = _state.update { it.copy(outside = null) }
 
   /** The screen is read again from the program. After an entry its values start over, so the field is empty for the next. */
   private suspend fun show(detail: MedraAppDetail, fresh: Boolean) {
     val lib = env.library()
     val next = OpenUiSessions.open(lib, session, fresh = fresh, app = ::log) { /* An app's screen never talks to the model. */ }
-    next.push(programOf(detail, surface).orEmpty())
+    next.push(programOf(detail, surface, widget).orEmpty())
     next.end()
     session = next
     _state.update { it.copy(detail = detail, screen = OpenUiMapper.screen(next)) }
@@ -477,7 +491,7 @@ class AppViewModel(
       AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext, task))
 
     /** The widget of the app [id] on Medra's home: the same app, read and pressed as its page does, drawing its widget program. */
-    fun widget(context: Context, id: String, settings: AppsSettings): AppViewModel =
-      AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext), surface = AppSurface.Widget)
+    fun widget(context: Context, id: String, settings: AppsSettings, widget: String = "main"): AppViewModel =
+      AppViewModel(id, settings, MedraAppsClient(options = settings), PhoneAppPageEnv(context.applicationContext), surface = AppSurface.Widget, widget = widget)
   }
 }

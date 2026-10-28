@@ -118,8 +118,9 @@ internal fun blockIcon(kind: BlockKind): String = when (kind) {
 
 
 /**
- * One of Medra's blocks, drawn to fill its cells. [editing] makes it inert (taps choose it instead), and the Ask bar does not
- * travel into a conversation from a page being edited.
+ * One of the blocks Medra still draws itself ([drawnByHome]: its apps, and what agents did while the person was away),
+ * drawn to fill its cells. [editing] makes it inert (taps choose it instead). The others became widgets
+ * ([movedToWidgets]) and draw nothing here.
  */
 @Composable
 internal fun BlockContent(
@@ -129,25 +130,12 @@ internal fun BlockContent(
   minis: List<AppEntry>,
   look: HomeLook,
   iconSize: androidx.compose.ui.unit.Dp,
-  recentWords: Int,
   actions: BlockActions,
-  dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)?,
-  glass: PhotoGlass = PhotoGlass(),
 ) {
   when (kind) {
-    BlockKind.Greeting -> Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) { Greeting() }
-    BlockKind.Ask -> Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-      // The conversation grows out of this box and folds back into it.
-      AskTray(Modifier.sharedAskBar().askBarOrigin(26.dp), onClick = if (editing) null else actions.onAsk, glass = glass)
-    }
-    // The card fills its block: it scrolls in the room it has, with its actions beside it, so no part of the block is left empty.
-    BlockKind.DayCard -> Box(Modifier.fillMaxSize().padding(horizontal = 4.dp).clip(RoundedCornerShape(20.dp))) {
-      dayCard?.invoke(Modifier.fillMaxSize(), glass)
-    }
-    BlockKind.Agents -> AgentsBlock(feed.agents, editing, actions)
-    BlockKind.Recent -> RecentBlock(feed.recent, editing, recentWords, actions)
     BlockKind.MedraApps -> MedraAppsBlock(minis, editing, look, iconSize, actions)
     BlockKind.Away -> AwayBlock(feed.away, editing, actions, feed.offer)
+    BlockKind.Greeting, BlockKind.Ask, BlockKind.DayCard, BlockKind.Agents, BlockKind.Recent -> Unit
   }
 }
 
@@ -163,75 +151,6 @@ private fun BlockHeader(icon: String, title: String, enabled: Boolean, onClick: 
     lucide(icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant) }
     Text(title, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
     lucide("chevron-right")?.let { Icon(it, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant) }
-  }
-}
-
-/**
- * The person's agents as avatars that show what each one is doing. A tap opens a conversation with it; holding one says in a
- * line what it is doing.
- */
-@Composable
-private fun AgentsBlock(agents: List<Agent>?, editing: Boolean, actions: BlockActions) {
-  val colors = MaterialTheme.colorScheme
-  val avatars = LocalAvatarSettings.current
-  BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-    val avatar = minOf(avatars.homeMaxDp.dp, maxHeight - 54.dp).coerceAtLeast(avatars.homeMinDp.dp)
-    val slot = avatar + 22.dp
-    val fit = (maxWidth / slot).toInt().coerceAtLeast(1)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      BlockHeader("users", stringResource(R.string.block_agents), !editing, actions.onAgents)
-      val hired = agents.orEmpty().filter { it.hired }
-      if (hired.isEmpty()) {
-        Text(
-          stringResource(if (agents == null) R.string.block_agents_unknown else R.string.block_agents_none),
-          Modifier.padding(horizontal = 8.dp),
-          style = MaterialTheme.typography.bodyMedium,
-          color = colors.onSurfaceVariant,
-        )
-      } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          hired.take(fit).forEach { agent ->
-            val label = stringResource(R.string.talk_to_agent, agent.name)
-            Column(
-              Modifier.width(slot).pressTone(RoundedCornerShape(16.dp), enabled = !editing, role = Role.Button) { actions.onAgent(agent.id) }
-                .semantics(mergeDescendants = true) { contentDescription = label }.padding(vertical = 2.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              if (editing) AgentAvatar(agent, avatar)
-              else Hint(avatarLineText(agent), Modifier.claimHold(LocalHoldClaim.current)) { AgentAvatar(agent, avatar) }
-              FadingText(agent.name, Modifier.padding(top = 2.dp), MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-/** The latest conversations: the agent's avatar and the title of each (its first words until it has one). A tap opens it. */
-@Composable
-private fun RecentBlock(recent: List<Conversation>, editing: Boolean, words: Int, actions: BlockActions) {
-  val colors = MaterialTheme.colorScheme
-  BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-  // As many lines as the block has room for under its header, never half a line.
-  val fit = ((maxHeight - 34.dp) / 30.dp).toInt().coerceAtLeast(1)
-  Column(Modifier.fillMaxSize()) {
-    BlockHeader("messages-square", stringResource(R.string.block_recent), !editing, actions.onConversations)
-    if (recent.isEmpty()) {
-      Text(stringResource(R.string.block_recent_none), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-    }
-    recent.take(fit).forEach { c ->
-      Row(
-        Modifier.fillMaxWidth().heightIn(min = 26.dp).clip(RoundedCornerShape(13.dp)).pressTone(RoundedCornerShape(13.dp), enabled = !editing, role = Role.Button) { actions.onConversation(c.id, c.agentId) }
-          .padding(horizontal = 8.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        AgentAvatar(c.agentId, c.icon, AvatarState.Idle, LocalAvatarSettings.current.lineDp.dp)
-        SoftText(c.shownTitle(words), MaterialTheme.typography.bodyMedium, Modifier.weight(1f))
-      }
-    }
-  }
   }
 }
 

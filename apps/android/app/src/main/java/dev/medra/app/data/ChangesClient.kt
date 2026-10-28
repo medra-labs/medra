@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The kinds of change the system may make to its own pieces (services/src/medra/adapt), in the order Ajustes lists them. */
-val CHANGE_KINDS = listOf("new_agent", "agent_instructions", "new_skill", "skill_edit")
+val CHANGE_KINDS = listOf("new_agent", "agent_instructions", "new_skill", "skill_edit", "routine_edit")
 
 /** Who may change a kind of piece: only the person, the system proposing, or the system changing it and saying so. */
 val WHO_CHOICES = listOf("fixed", "propose", "adapt")

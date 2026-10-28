@@ -13,7 +13,7 @@ import androidx.work.WorkerParameters
 import dev.medra.app.settings.WidgetSettings
 import java.util.concurrent.TimeUnit
 
-/** Reads again what the day card and app widgets show. It never fails: a miss keeps the snapshot. */
+/** Reads again what the app widgets show. It never fails: a miss keeps the snapshot. */
 class WidgetRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   override suspend fun doWork(): Result {
     runCatching { WidgetSync.refreshAll(applicationContext) }
@@ -28,7 +28,7 @@ object WidgetRefresh {
 
   fun reconsider(context: Context, settings: WidgetSettings = WidgetSettings(), now: Boolean = false) {
     val work = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
-    val plan = refreshPlan(widgetCount(context, DayWidgetReceiver::class.java), widgetCount(context, MedraAppWidgetReceiver::class.java), settings)
+    val plan = refreshPlan(widgetCount(context, MedraAppWidgetReceiver::class.java), settings)
     val constraints = Constraints.Builder().setRequiredNetworkType(if (settings.refreshNeedsNetwork) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED).build()
     when (plan) {
       RefreshPlan.None -> work.cancelUniqueWork(PERIODIC)

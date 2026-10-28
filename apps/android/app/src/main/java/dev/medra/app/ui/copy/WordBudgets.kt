@@ -13,8 +13,8 @@ object WordBudgets {
   /** Ajustes at rest: its groups and their rows. */
   const val SETTINGS = 60
 
-  /** Autonomía: a row per kind with who may change it. */
-  const val AUTONOMY = 24
+  /** Autonomía: a row per kind with who may change it (five kinds since changes to routines, about six words each). */
+  const val AUTONOMY = 32
 
   /** "Lo que sé de ti" with every section folded: their names and counts. */
   const val KNOWN = 45

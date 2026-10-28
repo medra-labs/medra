@@ -32,7 +32,37 @@ data class CardView(
   val buttons: List<CardButton>,
   /** A newer version of its template, offered and never applied by itself. */
   val newer: Int?,
+  /** What it fills, for a routine that fills an app; null otherwise. */
+  val fill: FillView? = null,
 )
+
+/** When a routine that fills an app sends its notification (services wake/routines.py, `FillOptions.notify`). */
+enum class FillNotify(val key: String) {
+  Always("always"),
+  Changed("changed"),
+  Never("never");
+
+  companion object {
+    /** The mode a routine has. With none of its own it takes the server's `fill.notify_default`, which is `changed`. */
+    fun of(key: String?): FillNotify = entries.firstOrNull { it.key == key } ?: Changed
+  }
+}
+
+/** The lines a routine that fills an app shows: the app it writes in, what it reads first, and when it notifies. */
+data class FillView(val app: String, val reads: List<String>, val notify: FillNotify, val onOpen: Boolean, val until: String?)
+
+/** The body that changes how a routine fills its app; the rest of [fill] is kept as it was. */
+fun fillBody(fill: dev.medra.app.data.RoutineFill): String =
+  kotlinx.serialization.json.JsonObject(
+    mapOf(
+      "fill" to kotlinx.serialization.json.JsonObject(buildMap {
+        put("on_open", kotlinx.serialization.json.JsonPrimitive(fill.onOpen))
+        fill.notify?.let { put("notify", kotlinx.serialization.json.JsonPrimitive(it)) }
+        put("important", kotlinx.serialization.json.JsonArray(fill.important.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        fill.until?.let { put("until", kotlinx.serialization.json.JsonPrimitive(it)) }
+      }),
+    ),
+  ).toString()
 
 enum class CardButton { Activate, TryNow, TryLast, TakeTemplate }
 
@@ -59,6 +89,9 @@ fun cardOf(routine: Routine): CardView {
     notes = routine.notes.takeIf { it.isNotBlank() },
     buttons = buttons,
     newer = routine.templateNewer,
+    fill = routine.fills?.takeIf { it.isNotBlank() }?.let { app ->
+      FillView(app, routine.reads, FillNotify.of(routine.fill?.notify), routine.fill?.onOpen == true, routine.fill?.until)
+    },
   )
 }
 

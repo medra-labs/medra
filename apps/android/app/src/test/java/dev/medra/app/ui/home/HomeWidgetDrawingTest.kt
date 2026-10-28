@@ -32,7 +32,6 @@ class HomeWidgetDrawingTest {
     Triple("an app's widget with a blank app", Triple(appProvider, "  ", null as String?), on) to WidgetDrawing.Hosted,
     Triple("an app's widget with live drawing off", Triple(appProvider, "naruto", null as String?), off) to WidgetDrawing.Hosted,
     Triple("the Ask widget", Triple("dev.medra.app/dev.medra.app.widgets.AskWidgetReceiver", null as String?, null as String?), on) to WidgetDrawing.Hosted,
-    Triple("the day card widget", Triple("dev.medra.app/dev.medra.app.widgets.DayWidgetReceiver", null as String?, null as String?), on) to WidgetDrawing.Hosted,
     Triple("another app's widget", Triple("com.example.clock/.ClockWidget", "naruto", null as String?), on) to WidgetDrawing.Hosted,
   )
 

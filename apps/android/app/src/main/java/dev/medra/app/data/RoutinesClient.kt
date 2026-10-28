@@ -129,6 +129,25 @@ data class Routine(
   val data: List<DataField> = emptyList(),
   /** Why Medra proposed it by itself, when it saw a repeat. */
   val origin: Origin? = null,
+  /** The app it fills (docs/plans/agent-filled-apps.md), by id; null for a routine that fills none. */
+  val fills: String? = null,
+  /** What it reads before it runs, by source (services wake/reads.py: `weather_here`, `calendar_today`...). */
+  val reads: List<String> = emptyList(),
+  /** How it fills its app: whether opening the app wakes it, when it notifies, until when a fill is current. */
+  val fill: RoutineFill? = null,
+)
+
+/**
+ * How a routine fills its app (services wake/routines.py, `FillOptions`): [onOpen] wakes it when the app is opened and its
+ * newest fill is old, [notify] is `always`, `changed` or `never` (null: the server's `fill.notify_default`), [important]
+ * are the sections whose change notifies, and [until] (HH:MM) is when a fill stops being current.
+ */
+@Serializable
+data class RoutineFill(
+  @SerialName("on_open") val onOpen: Boolean = false,
+  val notify: String? = null,
+  val important: List<String> = emptyList(),
+  val until: String? = null,
 )
 
 /** "Solo si" in words: [all] or any of [lines] must hold, and [said] says which. */

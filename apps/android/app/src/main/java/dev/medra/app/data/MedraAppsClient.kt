@@ -63,7 +63,15 @@ data class LiveInfo(
   val failedAt: String? = null,
   val error: String? = null,
   val toolsUsed: List<String> = emptyList(),
-)
+  /**
+   * For an app routines fill ([source] `routine`): `current`, `stale` (past its time, drawn dimmed), `hidden` (stale long
+   * enough to give way to the waiting line) or `waiting` (nothing written yet). Null for any other live app.
+   */
+  val state: String? = null,
+) {
+  /** Whether routines fill this app (docs/plans/agent-filled-apps.md): what it shows is theirs, written at their times. */
+  val filled: Boolean get() = source == "routine"
+}
 
 /** One app as `GET /apps/{id}` sends it: the row, the screen to draw (OpenUI Lang) and the figures worked out from the note. */
 /** An app's own colour in light and in dark, as ARGB (`color` in the server's row, services/src/medra/apps/book.py). */
@@ -101,6 +109,19 @@ data class MedraAppDetail(
 
   /** The reminder the phone schedules, when the app has one. */
   val reminder: Reminder? get() = Reminder.of(raw["reminder"] as? JsonObject, app.id)
+
+  /**
+   * The program of the app's widget [widget] (`main` is its first), as `widgets` in `GET /apps/{id}` has it, when it was
+   * written for the app (so Medra's home draws it live). Null for one that is not there or keeps its template's snapshot.
+   */
+  fun widgetProgramOf(widget: String): String? {
+    val row = (raw["widgets"] as? JsonArray)?.firstOrNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull == widget } as? JsonObject
+    if (row != null) {
+      val written = (row["written"] as? JsonPrimitive)?.booleanOrNull == true
+      return (row["program"] as? JsonPrimitive)?.contentOrNull?.takeIf { written && it.isNotBlank() }
+    }
+    return if (widget == "main") widgetProgram?.takeIf { widgetWritten } else null
+  }
 
   /** What a free-form part of the app's screen reads as its context (docs/SANDBOX.md). */
   fun sandboxContext(): JsonObject = JsonObject(buildMap {
@@ -148,8 +169,14 @@ sealed interface AppRead {
 /** What an app's page reads and changes on the server. [MedraAppsClient] is the one the phone uses. */
 interface AppPageSource {
   suspend fun read(id: String): AppRead
+
+  /** The read for drawing the app's widget, which only counts as seen (`?seen=widget`): it never wakes a routine. */
+  suspend fun readWidget(id: String): AppRead = read(id)
   suspend fun get(id: String): MedraAppDetail?
   suspend fun refresh(id: String): Pair<RefreshOutcome, String?>
+
+  /** [outside]: the person said to write an app routines fill now, outside every routine's window. */
+  suspend fun refresh(id: String, outside: Boolean): Pair<RefreshOutcome, String?> = refresh(id)
   suspend fun entry(call: AppEntryCall): EntryOutcome
   suspend fun tool(id: String, name: String, args: JsonObject): Pair<dev.medra.app.ui.render.sandbox.ToolAnswer, MedraAppDetail?>
   suspend fun grant(id: String, tool: String, permission: String?): MedraAppDetail?
@@ -197,6 +224,12 @@ sealed interface RefreshOutcome {
   data class Made(val detail: MedraAppDetail) : RefreshOutcome
   /** Refreshed a moment ago (429): the backend says how many seconds to wait. */
   data class TooSoon(val seconds: Int) : RefreshOutcome
+  /**
+   * An app routines fill, asked outside every routine's window (409, `outside_window`): writing it now would be about
+   * another time (the morning's at night), so the person is asked first; [next] is when it is written next, in its words
+   * or as the server gave it.
+   */
+  data class OutsideWindow(val next: String?) : RefreshOutcome
   /** The backend answered with something else, or what it sent could not be read. */
   data object Failed : RefreshOutcome
   data object Unreachable : RefreshOutcome
@@ -250,8 +283,15 @@ class MedraAppsClient(
     call("GET", "/apps/$id", readTimeout = options.liveReadTimeoutMillis)?.takeIf { it.first == 200 }?.let { r -> runCatching { detail(r.second) to r.second }.getOrNull() }
 
   /** A live app's screen made again now, with the body as it came when it was made. */
-  override suspend fun refresh(id: String): Pair<RefreshOutcome, String?> {
-    val reply = request("POST", "/apps/$id/refresh", "{}", options.liveReadTimeoutMillis) ?: return RefreshOutcome.Unreachable to null
+  /** Its widget drawn on the home: a read that only counts as the app being seen, and never wakes a routine. */
+  override suspend fun readWidget(id: String): AppRead =
+    request("GET", "/apps/$id?seen=widget", null, options.liveReadTimeoutMillis)?.let(::readOf) ?: AppRead.Unreachable
+
+  override suspend fun refresh(id: String): Pair<RefreshOutcome, String?> = refresh(id, outside = false)
+
+  override suspend fun refresh(id: String, outside: Boolean): Pair<RefreshOutcome, String?> {
+    val path = if (outside) "/apps/$id/refresh?outside=true" else "/apps/$id/refresh"
+    val reply = request("POST", path, "{}", options.liveReadTimeoutMillis) ?: return RefreshOutcome.Unreachable to null
     val outcome = refreshOutcome(reply, options.refreshWaitSeconds)
     return outcome to reply.body.takeIf { outcome is RefreshOutcome.Made }
   }
@@ -373,6 +413,7 @@ class MedraAppsClient(
         failedAt = o.text("failed_at"),
         error = o.text("error"),
         toolsUsed = o.texts("tools_used"),
+        state = o.text("state"),
       )
     }
 
@@ -390,8 +431,17 @@ class MedraAppsClient(
     fun refreshOutcome(reply: Reply, fallbackWait: Int = 30): RefreshOutcome = when {
       reply.code in 200..299 -> runCatching { RefreshOutcome.Made(detail(reply.body)) }.getOrElse { RefreshOutcome.Failed }
       reply.code == 429 -> RefreshOutcome.TooSoon((reply.retryAfter ?: fallbackWait).coerceAtLeast(1))
+      reply.code == 409 -> outsideWindow(reply.body) ?: RefreshOutcome.Failed
       else -> RefreshOutcome.Failed
     }
+
+    /** A 409 that says the refresh is outside every routine's window, with when it is written next. */
+    private fun outsideWindow(body: String): RefreshOutcome.OutsideWindow? = runCatching {
+      val detail = Json.parseToJsonElement(body).jsonObject["detail"] as? JsonObject ?: return null
+      if (detail.text("reason") != "outside_window") return null
+      val next = detail["next"]
+      RefreshOutcome.OutsideWindow((next as? JsonObject)?.let { it.text("said") ?: it.text("at") } ?: (next as? JsonPrimitive)?.contentOrNull)
+    }.getOrNull()
 
     fun detail(text: String): MedraAppDetail {
       val o = Json.parseToJsonElement(text).jsonObject

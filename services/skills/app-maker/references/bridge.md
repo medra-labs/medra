@@ -50,6 +50,8 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
   them). Declare `routine:<agent>/<id>`; one answer from the person covers both calls. See "Running a routine" below.
 - `medra.get(name)`, `medra.set(name, value)`: the screen's `$variables`.
 - `medra.haptic("tick" | "success" | "heavy")`, `medra.bell()`, `medra.keepAwake(on)`.
+- `medra.open({kind, id?, text?})`: `chat` (the chat over the screen, `text` said at once), `conversation`, `agent` or
+  `app`, by id. A chat opened from the app's part or widget has the app in context.
 - `medra.image(find, ratio)`: the picture of a thing, found by what it shows ("Kakashi Hatake anime"), as an address an
   `<img>` can show, or null when nothing was found. `ratio` is "wide", "square" or "cover". No host has to be allowed.
 - `data-find="..."` (and `data-ratio`) on an element: an `<img>` gets the picture as its source, anything else as its

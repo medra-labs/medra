@@ -29,8 +29,6 @@ data class HomeSettings(
   val placeNewMedraApps: Boolean = true,
   /** Fold the dock away while the person is in a conversation. A handle at the bottom brings it back. */
   val hideDockInConversation: Boolean = true,
-  /** The card the assistant prepares for the day. */
-  val dayCard: DayCardSettings = DayCardSettings(),
   /** Show the dots that say which page the person is on. */
   val pageDots: Boolean = true,
   /** The size of an app's icon, in dp. */
@@ -42,14 +40,16 @@ data class HomeSettings(
   /**
    * What the first page holds the first time (and after the first version's layout is brought over), cell by cell. The Ask
    * bar is not among them: Medra's field opens by holding Home (docs/DECISIONS.md, "The bottom of the home is a dock and
-   * three buttons"), and the block stays in Add for whoever wants it.
+   * three buttons"), and its widget stays in the widget picker for whoever wants it. The greeting, Tu día, the agents and the
+   * recent conversations become the server's widgets for them in these same cells (movedToWidgets); Tu día takes two rows,
+   * where its figure and its line both fit.
    */
   val firstPage: List<BlockPlacement> = listOf(
     BlockPlacement(BlockKind.Greeting, 0, 0, 4, 1),
-    BlockPlacement(BlockKind.DayCard, 1, 0, 4, 1),
-    BlockPlacement(BlockKind.Agents, 2, 0, 4, 1),
-    BlockPlacement(BlockKind.Away, 3, 0, 4, 1),
-    BlockPlacement(BlockKind.Recent, 4, 0, 4, 1),
+    BlockPlacement(BlockKind.DayCard, 1, 0, 4, 2),
+    BlockPlacement(BlockKind.Agents, 3, 0, 4, 1),
+    BlockPlacement(BlockKind.Away, 4, 0, 4, 1),
+    BlockPlacement(BlockKind.Recent, 5, 0, 4, 1),
   ),
   /**
    * The size a block takes when it is added from the Add sheet. The day card takes one row: a day's card is usually a few
@@ -134,13 +134,13 @@ data class HomeSettings(
   /** The sizes [item] may take, for the resize handles. Icons and folders keep one cell. */
   fun sizes(item: HomeItem): ItemSize = when (item) {
     is HomeItem.Block -> blockRange[item.kind] ?: ItemSize()
-    is HomeItem.Widget, is HomeItem.Stack -> widgetRange
+    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece -> widgetRange
     else -> ItemSize(1, 1, 1, 1)
   }
 
   /** The size [item] takes when the person asks for [w] by [h]: a widget or a stack goes through [widgetSpanFor]. */
   fun fitSize(item: HomeItem, w: Int, h: Int): Pair<Int, Int> = when (item) {
-    is HomeItem.Widget, is HomeItem.Stack -> widgetSpanFor(w, h, widgets, appColumns).let { it.columns to it.rows }
+    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece -> widgetSpanFor(w, h, widgets, appColumns).let { it.columns to it.rows }
     else -> w to h
   }
 }

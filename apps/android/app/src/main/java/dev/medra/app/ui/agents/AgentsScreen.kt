@@ -334,6 +334,7 @@ fun sourceRes(key: String): Int? =
     "routines" -> R.string.source_routines
     "apps" -> R.string.source_apps
     "phone" -> R.string.source_phone
+    "screen" -> R.string.source_screen
     else -> null
   }
 

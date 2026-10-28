@@ -38,7 +38,7 @@ fun decodeLayout(text: String, settings: HomeSettings): HomeLayout? = runCatchin
 
 private fun isLegacy(root: JsonObject): Boolean {
   val version = root["version"]?.jsonPrimitive?.intOrNull ?: 1
-  return version < LAYOUT_VERSION || (root["pages"] as? JsonArray)?.firstOrNull() is JsonArray
+  return version < BLOCKS_VERSION || (root["pages"] as? JsonArray)?.firstOrNull() is JsonArray
 }
 
 private fun isLegacy(text: String): Boolean = runCatching { (homeJson.parseToJsonElement(text) as? JsonObject)?.let(::isLegacy) == true }.getOrDefault(false)
@@ -56,8 +56,10 @@ class JsonHomeStore(private val file: File, private val settings: HomeSettings =
     if (!file.exists()) return null
     val text = file.readText()
     val layout = decodeLayout(text, settings) ?: return null
-    // The first version's file is kept beside the new one, once, in case the person wants it back.
+    // The first version's file is kept beside the new one, once, in case the person wants it back; so is a home whose
+    // blocks are about to become widgets (movedToWidgets), as it was before.
     if (isLegacy(text)) runCatching { File(file.parentFile, "layout.v1.json").takeIf { !it.exists() }?.writeText(text) }
+    else if (layout.version == BLOCKS_VERSION && layout.blocks().any { !it.drawnByHome }) runCatching { File(file.parentFile, "layout.v2.json").takeIf { !it.exists() }?.writeText(text) }
     return layout
   }
 

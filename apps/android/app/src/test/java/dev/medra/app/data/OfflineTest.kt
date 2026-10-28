@@ -40,8 +40,7 @@ class OfflineTest {
 
   /** Every screen that reads the server and the calls it reads with (docs/plans/v1-and-phase-6.md, V4). */
   private val screens = listOf(
-    Read("home: day card", "GET", "/proactive/today", KeptKind.Home),
-    Read("home: morning", "GET", "/morning?lang=es", KeptKind.Home),
+    Read("home: widgets", "GET", "/widgets", KeptKind.Home),
     Read("home: while away", "GET", "/away?lang=es", KeptKind.Home),
     Read("home: apps", "GET", "/apps", KeptKind.Apps),
     Read("chat: conversations", "GET", "/conversations", KeptKind.Conversations),
@@ -80,7 +79,6 @@ class OfflineTest {
       Triple("POST", "/notifications/push", Offline.Background),
       Triple("DELETE", "/notifications/push", Offline.Background),
       Triple("POST", "/away/seen", Offline.Background),
-      Triple("POST", "/proactive/refresh", Offline.Background),
       Triple("DELETE", "/conversations/c1/memory", Offline.Background),
       Triple("POST", "/conversations/c1/events", Offline.Background),
       Triple("POST", "/routines/fired", Offline.Queue),
@@ -101,7 +99,7 @@ class OfflineTest {
       Triple("DELETE", "/apps/a1", Offline.Refuse),
       Triple("POST", "/conversations/c1/title", Offline.Refuse),
       Triple("POST", "/approve", Offline.Refuse),
-      Triple("POST", "/morning", Offline.Refuse),
+      Triple("POST", "/apps/a1/refresh", Offline.Refuse),
     )
     for ((method, path, rule) in table) assertEquals("$method $path", rule, offlineRule(method, path))
   }
@@ -165,8 +163,7 @@ class OfflineTest {
   fun every_screen_client_shows_what_it_last_had() = runTest {
     val server = FakeServer(
       mapOf(
-        "/proactive/today" to """{"date":"2026-10-24","screen":"root = Reply([a])"}""",
-        "/morning" to """{"on":true,"at":"07:00"}""",
+        "/widgets" to """{"widgets":[{"id":"main","key":"tu-dia/main","app":"tu-dia","written":true}],"home":[{"key":"day","widget":"tu-dia/main","app":"tu-dia"}]}""",
         "/away" to """{"entries":[]}""",
         "/apps" to """[{"id":"a1","name":"Notas"}]""",
         "/conversations" to """{"conversations":[{"id":"c1","title":"Hola","by":"model","updated":5}]}""",
@@ -186,8 +183,7 @@ class OfflineTest {
     val learning = LearningClient(c) { "es" }
     val routines = RoutinesClient(c)
     val clients: List<Pair<String, suspend () -> Any?>> = listOf(
-      "home: day card" to { DayCardClient(c).today() },
-      "home: morning" to { MorningClient(c) { "es" }.get() },
+      "home: widgets" to { WidgetsClient(c).list() },
       "home: while away" to { AwayClient(c).block("es") },
       "home and apps: apps" to { MedraAppsClient(c).list() },
       "chat: conversations" to { AssistantClient(c).conversations() },
@@ -203,7 +199,7 @@ class OfflineTest {
       "features" to { FeaturesClient(c).list() },
     )
     val online = clients.map { (name, read) -> name to read() }
-    online.forEach { (name, value) -> assertTrue("$name read nothing online", value != null && value != DayCardResult.Unavailable && value != DayCardResult.Missing) }
+    online.forEach { (name, value) -> assertTrue("$name read nothing online", value != null) }
     server.online = false
     for ((i, pair) in clients.withIndex()) assertEquals("${pair.first} offline", online[i].second, pair.second())
   }

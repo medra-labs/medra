@@ -61,6 +61,9 @@ fun widgetStandIn(hasPicture: Boolean, settings: WidgetSettings): WidgetStandIn 
     WidgetLoading.Snapshot -> WidgetStandIn.Snapshot
   }
 
+/** The tap an app's widget has when nobody says otherwise: it opens its app, as the snapshot widget does. */
+val DefaultTap: () -> Unit = {}
+
 /**
  * An app's widget on Medra's home, drawn live from its widget program by the same engine as the app's page: the same
  * view model reads and presses it, the same pieces and free-form parts draw it, so a widget can hold pictures, type and
@@ -68,13 +71,15 @@ fun widgetStandIn(hasPicture: Boolean, settings: WidgetSettings): WidgetStandIn 
  * nothing that reacts opens the app, as the snapshot widget does. While it is read, a quiet stand-in in its own shape
  * holds its place ([widgetStandIn]): its last picture, kept from the window once it had settled, or a soft skeleton the
  * first time; the live drawing comes into focus over it. [fallback] is the system's snapshot: for an app with no widget
- * program, one that is gone, a first read that failed with nothing kept, and when the settings ask for it.
+ * program, one that is gone, a first read that failed with nothing kept, and when the settings ask for it. [widget] is
+ * which of the app's widgets it draws, [background] false draws it straight over the wallpaper, and [tap] is what a tap on
+ * nothing that reacts does ([DefaultTap] opens the app; null does nothing).
  */
 @Composable
-fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, fallback: @Composable () -> Unit) {
+fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: String = "main", background: Boolean = true, tap: (() -> Unit)? = DefaultTap, fallback: @Composable () -> Unit) {
   val context = LocalContext.current
   val look = LocalAppsSettings.current
-  val viewModel: AppViewModel = viewModel(key = "home-widget-$key-$app") { AppViewModel.widget(context.applicationContext, app, look) }
+  val viewModel: AppViewModel = viewModel(key = "home-widget-$key-$app-$widget") { AppViewModel.widget(context.applicationContext, app, look, widget) }
   val state by viewModel.state.collectAsStateWithLifecycle()
   // Read again whenever the home comes to the front, and when the app changes anywhere on the phone.
   LifecycleStartEffect(viewModel) {
@@ -114,8 +119,8 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, fallback: 
     val rect = android.graphics.Rect(area.left.roundToInt(), area.top.roundToInt(), area.right.roundToInt(), area.bottom.roundToInt())
     ScreenPictures.copy(activity, pictureKey, rect, 1f, 85)
   }
-  Box(Modifier.fillMaxSize().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer).onGloballyPositioned { bounds = it.boundsInWindow() }) {
-    if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape)
+  Box(Modifier.fillMaxSize().clip(shape).then(if (background) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier).onGloballyPositioned { bounds = it.boundsInWindow() }) {
+    if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape, tap)
     val shown by animateFloatAsState(if (revealed) 0f else 1f, if (motion.reduced) snap() else tween(motion.openMillis, easing = MedraEase), label = "stand-in")
     if (shown > 0f) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.testTag("widget-stand-in")) {
@@ -128,15 +133,15 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, fallback: 
 }
 
 @Composable
-private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.app.data.MedraAppDetail, piece: dev.medra.app.contract.Piece, live: dev.medra.app.data.LiveHandle?, settings: WidgetSettings, shape: RoundedCornerShape) {
+private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.app.data.MedraAppDetail, piece: dev.medra.app.contract.Piece, live: dev.medra.app.data.LiveHandle?, settings: WidgetSettings, shape: RoundedCornerShape, tap: (() -> Unit)?) {
   val context = LocalContext.current
   val host = remember(detail) { appSandboxHost(detail, viewModel) }
   val motion = LocalMotion.current
   val stagger = remember { Stagger(motion.staggerMillis) }
-  val open = { AppLaunch.open(context, app, reduced = motion.reduced) }
+  val open: (() -> Unit)? = if (tap === DefaultTap) ({ AppLaunch.open(context, app, reduced = motion.reduced) }) else tap
   val whole = wholeScreenPart(piece)
   val backdrop = backgroundOf(piece)
-  Box(Modifier.fillMaxSize().pressTone(shape, onClick = open)) {
+  Box(Modifier.fillMaxSize().then(if (open != null) Modifier.pressTone(shape, onClick = open) else Modifier)) {
     ProvideAppScreen(live, host, back = false, tap = viewModel::tap, hoisted = backdrop != null) {
       if (backdrop != null) SandboxBackdrop(backdrop)
       if (whole != null) {

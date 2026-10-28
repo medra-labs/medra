@@ -100,8 +100,8 @@ class OverviewUiTest {
     rule.onNodeWithTag("widget-picker").assertIsDisplayed()
     rule.onNodeWithText("Medra").performClick()
     rule.mainClock.advanceTimeBy(1_000)
-    // Its blocks first, then its own widgets further along the row.
-    rule.onNodeWithTag("widget:block:Greeting").assertIsDisplayed()
+    // The blocks it still draws first, then its own widgets further along the row.
+    rule.onNodeWithTag("widget:block:MedraApps").assertIsDisplayed()
     rule.onNodeWithTag("widget:ask").assertExists()
   }
 

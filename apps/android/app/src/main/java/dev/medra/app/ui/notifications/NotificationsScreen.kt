@@ -63,7 +63,6 @@ import dev.medra.app.ui.render.Meta
 import dev.medra.app.ui.render.lucide
 import dev.medra.app.ui.render.rich.EmptyState
 import dev.medra.app.ui.render.toneColor
-import dev.medra.app.ui.home.MorningTray
 
 /**
  * Notifications, in Medra settings: everything that can send the person a notification, in groups by kind (app reminders,
@@ -90,10 +89,6 @@ fun NotificationsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, api: 
       Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceVariant).padding(vertical = 6.dp).testTag("sources-$kind")) {
         group.forEach { source ->
           SourceRow(source) { viewModel.switch(source.id, it) }
-          // The morning summary's time and notification are changed here too, under its switch.
-          source.morning?.takeIf { source.kind == "morning" && source.on }?.let { m ->
-            MorningTray(m, viewModel::changeMorning, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), withSwitch = false)
-          }
         }
       }
     }
@@ -153,7 +148,6 @@ fun groupTitle(kind: String): Int =
     "app" -> R.string.sources_group_app
     "routine" -> R.string.sources_group_routine
     "agent" -> R.string.sources_group_agent
-    "morning" -> R.string.sources_group_morning
     else -> R.string.sources_group_phone
   }
 

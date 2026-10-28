@@ -57,7 +57,7 @@ class AutonomySettingsTest {
     val fake = Fake()
     val model = AutonomyModel(fake)
     advanceUntilIdle()
-    assertEquals(4, model.state.value.kinds?.size)
+    assertEquals(dev.medra.app.data.CHANGE_KINDS.size, model.state.value.kinds?.size)
     assertTrue(model.choose("new_agent", "adapt"))
     assertEquals("adapt", model.state.value.kinds?.first { it.kind == "new_agent" }?.who)
     fake.kept = false

@@ -241,6 +241,8 @@ fun MedraAppPage(viewModel: AppViewModel, onHome: Boolean, home: AppHomeActions,
       // A screen that is one full part is the app itself: it takes all the room under the bar, edge to edge.
       Box(Modifier.weight(1f).fillMaxWidth()) {
         ProvideAppScreen(state.screen?.live, sandboxHost, back = panel == null) { PieceSandbox(whole, fill = true) }
+        // An app routines fill: its part draws what it contains and its state; the phone adds the refresh's line.
+        if (panel == null) FilledAppLine(state, onRefresh = viewModel::refreshAndSay, onWait = viewModel::keepAsIs, modifier = Modifier.align(Alignment.BottomCenter), onNoticeGone = viewModel::clearNotice)
       }
     } else Column(
       Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 12.dp),

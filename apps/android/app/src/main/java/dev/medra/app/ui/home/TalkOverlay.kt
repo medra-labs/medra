@@ -55,7 +55,15 @@ import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.MedraEase
 
 /** What the field opened by holding Home, or by Ask Medra on a selection, says before the person writes: a quote, or nothing. */
-data class TalkRequest(val quote: String? = null, val nonce: Long = System.nanoTime())
+data class TalkRequest(
+  val quote: String? = null,
+  /** Said at once as the conversation opens (what was typed in the Ask widget, the person's own words for a widget's tap). */
+  val say: String? = null,
+  /** The app the chat is opened from (a widget's), which the conversation has in context, and its name. */
+  val app: String? = null,
+  val appName: String? = null,
+  val nonce: Long = System.nanoTime(),
+)
 
 /**
  * The conversation that holding Home (or Ask Medra on a selection) opens over the current screen. It lives apart from
@@ -73,7 +81,7 @@ class TalkChat {
 
   /** The panel opens with [request] at [now]: a quote, or a gap longer than [keepMinutes], starts a new conversation. */
   fun opening(request: TalkRequest, keepMinutes: Int, now: Long = System.currentTimeMillis()) {
-    if (startsNew(request.quote, closedAt, now, keepMinutes)) fresh()
+    if (startsNew(request.quote, closedAt, now, keepMinutes) || request.app != null || !request.say.isNullOrBlank()) fresh()
   }
 
   fun closed(now: Long = System.currentTimeMillis()) { closedAt = now }
@@ -119,7 +127,7 @@ fun TalkOverlay(request: TalkRequest?, chats: TalkChat, settings: BarSettings, o
     ) {
       val now = shown ?: return@AnimatedVisibility
       key(chats.generation) {
-        val chat: ChatViewModel = viewModel(viewModelStoreOwner = chats.store, key = "talk-${chats.generation}") { ChatViewModel(context.applicationContext) }
+        val chat: ChatViewModel = viewModel(viewModelStoreOwner = chats.store, key = "talk-${chats.generation}") { ChatViewModel(context.applicationContext, opening = now.say?.takeIf { it.isNotBlank() }, app = now.app, appName = now.appName) }
         val face by chat.agent.collectAsStateWithLifecycle()
         // While the panel shows, a question the conversation asks needs no notification: the person is looking at it.
         DisposableEffect(chat, request != null) {
