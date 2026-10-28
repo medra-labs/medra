@@ -15,9 +15,6 @@ interface HomeStore {
   fun load(): HomeLayout?
 
   fun save(layout: HomeLayout)
-
-  /** The home as it was before it was moved to a newer shape (the copy [load] kept), or null when there is none. */
-  fun backup(): HomeLayout? = null
 }
 
 /** Nothing is kept. */
@@ -65,12 +62,6 @@ class JsonHomeStore(private val file: File, private val settings: HomeSettings =
     else if (layout.version == BLOCKS_VERSION && layout.blocks().any { !it.drawnByHome }) runCatching { File(file.parentFile, "layout.v2.json").takeIf { !it.exists() }?.writeText(text) }
     return layout
   }
-
-  /** The copy kept before blocks became widgets (`layout.v2.json`), or else before the first version was brought over. */
-  override fun backup(): HomeLayout? =
-    listOf("layout.v2.json", "layout.v1.json").firstNotNullOfOrNull { name ->
-      runCatching { File(file.parentFile, name).takeIf { it.exists() }?.readText()?.let { decodeLayout(it, settings) } }.getOrNull()
-    }
 
   override fun save(layout: HomeLayout) {
     file.parentFile?.mkdirs()
