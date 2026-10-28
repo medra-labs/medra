@@ -1,29 +1,55 @@
 <!--
 Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
-Base widget of an app a routine fills (apps/filled.json): the app's name, the fill's one line and its first figure, in
-the four states of data.summary.state (current, stale dimmed with when it is from, hidden or waiting with the line that
-says when it is written next). It adapts to every size the home offers with media queries, like the maker's bases.
+Base widget of an app a routine fills (apps/filled.json), with the face the home's day card had: a round icon, the app's
+name with a chevron that says it opens, and its short line under it. Bigger, the first figure and the line follow. It
+keeps the four states of data.summary.state at every size: current as written; stale dimmed, with when it is from in
+words ("De esta mañana") always in sight, so words written in the morning never read as now; hidden or waiting with the
+line that says when it is written next. It adapts to every size the home offers with media queries, like the maker's bases.
 -->
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
-  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; color: var(--fg); }
-  .w.old .body { opacity: 0.55; }
-  .name { font-size: var(--t14); font-weight: 600; color: var(--fg2); }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; color: var(--fg); }
+  .face { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .icon { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+  .icon svg, .chev svg { display: block; }
+  .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .name { font-size: var(--t16); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chev { flex: none; color: var(--fg2); }
+  .short { font-size: var(--t14); line-height: 1.35; color: var(--fg2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
   .figure b { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .figure span { font-size: var(--t14); color: var(--fg2); margin-left: 4px; }
-  .line { font-size: var(--t16); line-height: 1.35; overflow-wrap: anywhere; }
+  .line { font-size: var(--t16); line-height: 1.35; overflow-wrap: anywhere; overflow: hidden; }
   .status { font-size: var(--t12); color: var(--muted); }
+  .old .short .text, .old .body { opacity: 0.55; }
+  .when { color: var(--fg2); }
+  /* One row: the face alone, its short line saying when an old one is from. */
+  @media (max-height: {widget_short}px) {
+    .w { justify-content: center; padding: 8px 14px; }
+    .body, .status { display: none; }
+  }
+  /* Taller: the face's short line gives way to the figure and the full line below it. */
+  @media not all and (max-height: {widget_short}px) {
+    .short { display: none; }
+    .short.only { display: -webkit-box; }
+  }
   /* Narrow: the figure stays, the line goes. */
   @media (max-width: {widget_narrow}px) { .line { display: none; } }
-  /* One row: the line alone, beside the name. */
-  @media (max-height: {widget_short}px) {
-    .w { flex-direction: row; align-items: center; padding: 10px 14px; }
-    .figure, .status { display: none; }
-    .line { display: block; font-size: var(--t14); }
-  }
 </style>
 <div class="w" id="w">
-  <div class="name" id="name"></div>
+  <div class="face">
+    <div class="icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+    </div>
+    <div class="words">
+      <div class="title">
+        <span class="name" id="name"></span>
+        <span class="chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+      </div>
+      <div class="short" id="short"></div>
+    </div>
+  </div>
   <div class="body">
     <div class="figure" id="figure"></div>
     <div class="line" id="line"></div>
@@ -31,11 +57,18 @@ says when it is written next). It adapts to every size the home offers with medi
   <div class="status" id="status"></div>
 </div>
 <script>
+  function span(cls, text) { var e = document.createElement("span"); e.className = cls; e.textContent = text; return e; }
   function draw(c) {
     var s = (c.data && c.data.summary) || {};
     var shown = s.state === "current" || s.state === "stale";
-    document.getElementById("w").className = "w" + (s.state === "stale" ? " old" : "");
+    var old = s.state === "stale";
+    document.getElementById("w").className = "w" + (old ? " old" : "");
     document.getElementById("name").textContent = (c.app && c.app.name) || "";
+    // The short line of the face: what was written, after when it is from when it is old; else when it is written next.
+    var short = document.getElementById("short");
+    short.innerHTML = "";
+    if (shown && old && s.status_text) { short.appendChild(span("when", s.status_text + " · ")); }
+    short.appendChild(span("text", shown ? s.line || "" : s.status_text || ""));
     var fig = document.getElementById("figure");
     fig.innerHTML = "";
     var first = shown ? (s.sections || []).find(function (x) { return x.kind === "figure"; }) : null;
@@ -43,8 +76,10 @@ says when it is written next). It adapts to every size the home offers with medi
       var b = document.createElement("b"); b.textContent = first.value || ""; fig.appendChild(b);
       if (first.unit) { var u = document.createElement("span"); u.textContent = first.unit; fig.appendChild(u); }
     }
-    document.getElementById("line").textContent = shown ? s.line || "" : s.status_text || "";
-    document.getElementById("status").textContent = shown ? s.status_text || "" : "";
+    document.getElementById("line").textContent = shown ? s.line || "" : "";
+    document.getElementById("status").textContent = s.status_text || "";
+    // With nothing to show below, the face keeps its short line at every size.
+    short.className = "short" + (!shown || (!first && !s.line) ? " only" : "");
   }
   medra.ready.then(draw);
   medra.on("change", draw);

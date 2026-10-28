@@ -1418,9 +1418,10 @@ def create_app(
     async def list_widgets() -> dict[str, Any]:
         """Every widget the home can place, each as one row (`key` app/widget, its filled `program`, size, `background`,
         `tap`), the ones with no app of their own included; and `home`, the default widgets still there, in order and at
-        their size, for a new home."""
+        their size, for a new home; and `home_removed`, the defaults the person took away, so a phone lets their old blocks
+        go while it keeps waiting for one not made yet."""
         require_apps()
-        return {"widgets": apps.every_widget(), "home": home_defaults.home()}
+        return {"widgets": apps.every_widget(), "home": home_defaults.home(), "home_removed": home_defaults.removed()}
 
     @app.get("/widgets/{app_id}/{widget_id}", dependencies=[Depends(authorize)])
     async def get_widget(app_id: str, widget_id: str) -> dict[str, Any]:

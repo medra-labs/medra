@@ -33,6 +33,12 @@ data class WidgetSettings(
   /** How long the live widget has drawn before its picture is kept for the next time it loads, and before the placeholder over it goes, so a part's first paint never flashes. */
   val pictureSettleMillis: Int = 1500,
   val revealAfterMillis: Int = 350,
+  /**
+   * A live widget whose read failed (the server not answering yet, as right after an update) is read again after this
+   * long, doubling up to [retryMaxMillis], and shows its stand-in meanwhile instead of nothing.
+   */
+  val retryMillis: Int = 3000,
+  val retryMaxMillis: Int = 60_000,
   /** The width of one place of the home, in dp, to work out how many another app's widget needs from its minimum size. */
   val cellDp: Int = 80,
   /** Offer other apps' widgets in the home's Add menu, besides Medra's own. */
