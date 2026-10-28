@@ -18,6 +18,42 @@ class DockStateTest {
     assertEquals(DockMode.Gone, dockModeFor(Place.Elsewhere, hideInConversation = true))
   }
 
+  /** Each step: keyboard up, drawer shown, then whether the keyboard reshapes the home behind and whether the bar keeps its room. */
+  private data class Step(val keyboard: Boolean, val drawer: Boolean, val shapes: Boolean, val bar: Boolean)
+
+  private fun walk(vararg steps: Step) {
+    val room = KeyboardRoom()
+    steps.forEachIndexed { i, s ->
+      val shapes = room.shapesScreens(s.keyboard, s.drawer)
+      assertEquals("step $i: $s", s.shapes, shapes)
+      assertEquals("step $i bar: $s", s.bar, barTakesRoom(barOn = true, keyboardShapes = shapes, hideWithKeyboard = true))
+    }
+  }
+
+  @Test
+  fun theDrawersKeyboardLeavesTheHomeBehindStill() {
+    // All apps from the dock: the drawer shows, its search raises the keyboard, the drawer closes, the keyboard goes down after.
+    walk(
+      Step(keyboard = false, drawer = false, shapes = false, bar = true),
+      Step(keyboard = false, drawer = true, shapes = false, bar = true),
+      Step(keyboard = true, drawer = true, shapes = false, bar = true),
+      Step(keyboard = true, drawer = false, shapes = false, bar = true),
+      Step(keyboard = false, drawer = false, shapes = false, bar = true),
+    )
+  }
+
+  @Test
+  fun anyOtherKeyboardStillTakesItsRoom() {
+    // A conversation's keyboard, then the drawer over it, then the drawer gone with the conversation's keyboard down.
+    walk(
+      Step(keyboard = true, drawer = false, shapes = true, bar = false),
+      Step(keyboard = false, drawer = false, shapes = false, bar = true),
+      Step(keyboard = true, drawer = false, shapes = true, bar = false),
+    )
+    assertTrue(barTakesRoom(barOn = true, keyboardShapes = true, hideWithKeyboard = false))
+    assertFalse(barTakesRoom(barOn = false, keyboardShapes = false, hideWithKeyboard = true))
+  }
+
   @Test
   fun handleBringsTheAppsBackOnlyWhenFolded() {
     assertFalse(DockMode.Folded.isOpen(peeking = false))
