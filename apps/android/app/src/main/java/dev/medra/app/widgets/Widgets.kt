@@ -122,14 +122,6 @@ internal fun Glyph(name: String, size: Int, tint: ColorProvider = Tones.ink) {
   Image(ImageProvider(bitmap), contentDescription = null, modifier = GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
 }
 
-@Composable
-private fun UpdatedAt(updatedAt: Long, stale: Boolean) {
-  val context = LocalContext.current
-  if (!showsUpdatedAt(updatedAt, stale, System.currentTimeMillis(), settings)) return
-  // A try to read it again failed: the snapshot stays, and the line says why it is old.
-  Text(context.getString(if (stale) R.string.widget_offline_updated_at else R.string.widget_updated_at, DateFormat.getTimeFormat(context).format(updatedAt)), style = TextStyle(color = Tones.inkSecondary, fontSize = 12.sp), maxLines = 1)
-}
-
 /** The Ask bar: the same tray as the home's, a tap opens a new conversation. */
 class AskWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
@@ -151,28 +143,6 @@ class AskWidget : GlanceAppWidget() {
   }
 }
 
-/** Today's card, small: its icon, its title and one line. A tap opens the home's Today page. */
-class DayWidget : GlanceAppWidget() {
-  override val sizeMode: SizeMode = SizeMode.Exact
-
-  override suspend fun provideGlance(context: Context, id: GlanceId) {
-    provideContent {
-      val version by WidgetData.version.collectAsState()
-      val face = version.let { WidgetData.day(context) }
-      Frame(WidgetLinks.today(context)) {
-        Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-          Box(GlanceModifier.size(40.dp).background(Tones.trayDay, Tones.trayNight).cornerRadius(20.dp), contentAlignment = Alignment.Center) { Glyph(face?.icon ?: "sun", 20) }
-          Spacer(GlanceModifier.width(12.dp))
-          Column(GlanceModifier.defaultWeight()) {
-            Text(face?.title ?: context.getString(R.string.widget_day_empty), style = TextStyle(color = Tones.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
-            face?.text?.let { Text(it, style = TextStyle(color = Tones.inkSecondary, fontSize = 14.sp), maxLines = if (LocalSize.current.height > 100.dp) 3 else 1) }
-            if (face != null) UpdatedAt(face.updatedAt, face.stale)
-          }
-        }
-      }
-    }
-  }
-}
 
 /** One of the person's Medra apps: its icon and name, its main figure, and its button when it has one. */
 class MedraAppWidget : GlanceAppWidget() {
@@ -228,20 +198,6 @@ class LogFromWidget : ActionCallback {
 
 class AskWidgetReceiver : GlanceAppWidgetReceiver() {
   override val glanceAppWidget: GlanceAppWidget = AskWidget()
-}
-
-class DayWidgetReceiver : GlanceAppWidgetReceiver() {
-  override val glanceAppWidget: GlanceAppWidget = DayWidget()
-
-  override fun onEnabled(context: Context) {
-    super.onEnabled(context)
-    WidgetRefresh.reconsider(context, now = true)
-  }
-
-  override fun onDisabled(context: Context) {
-    super.onDisabled(context)
-    WidgetRefresh.reconsider(context)
-  }
 }
 
 class MedraAppWidgetReceiver : GlanceAppWidgetReceiver() {

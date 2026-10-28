@@ -7,9 +7,6 @@ import androidx.glance.appwidget.updateAll
 import dev.medra.app.contract.Piece
 import dev.medra.app.data.AppEntryCall
 import dev.medra.app.data.AppRead
-import dev.medra.app.data.DayCard
-import dev.medra.app.data.DayCardClient
-import dev.medra.app.data.DayCardResult
 import dev.medra.app.data.MedraAppDetail
 import dev.medra.app.data.MedraAppsClient
 import dev.medra.app.data.OpenUiMapper
@@ -31,7 +28,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
- * The snapshots the widgets draw, kept on the phone: one face per app shown on a widget, the day card's face, and which
+ * The snapshots the widgets draw, kept on the phone: one face per app shown on a widget, and which
  * app each app widget shows. A widget never asks the network itself; it draws what is here, so with no network it still
  * shows the last snapshot. [version] moves on every write, so a widget that is on screen draws again.
  */
@@ -80,17 +77,9 @@ object WidgetData {
     _version.value++
   }
 
-  fun day(context: Context): DayFace? = prefs(context).getString("day", null)?.let { runCatching { json.decodeFromString(DayFace.serializer(), it) }.getOrNull() }
-
-  fun putDay(context: Context, face: DayFace) {
-    prefs(context).edit().putString("day", json.encodeToString(DayFace.serializer(), face)).apply()
-    _version.value++
-  }
-
   /** The try to read them again failed: the snapshots stay, marked as old. */
-  fun markStale(context: Context, app: String? = null, day: Boolean = false) {
+  fun markStale(context: Context, app: String? = null) {
     if (app != null) face(context, app)?.takeIf { !it.stale }?.let { putFace(context, it.copy(stale = true)) }
-    if (day) day(context)?.takeIf { !it.stale }?.let { putDay(context, it.copy(stale = true)) }
   }
 }
 
@@ -145,13 +134,6 @@ object WidgetSync {
     updateApps(context)
   }
 
-  /** A new day card arrived in Medra. */
-  suspend fun pushDay(context: Context, card: DayCard, piece: Piece?) {
-    val face = dayFace(card.date, piece, System.currentTimeMillis()) ?: return
-    WidgetData.putDay(context, face)
-    runCatching { DayWidget().updateAll(context) }
-  }
-
   suspend fun updateApps(context: Context) {
     runCatching { MedraAppWidget().updateAll(context) }
   }
@@ -159,17 +141,6 @@ object WidgetSync {
   /** Reads everything the widgets show from the backend. A miss keeps the snapshot and marks it old; it never fails. */
   suspend fun refreshAll(context: Context) {
     val manager = GlanceAppWidgetManager(context)
-    val days = runCatching { manager.getGlanceIds(DayWidget::class.java) }.getOrDefault(emptyList())
-    if (days.isNotEmpty()) {
-      when (val result = DayCardClient().today()) {
-        is DayCardResult.Card -> {
-          val piece = runCatching { WidgetPrograms.read(context, result.card.screen) }.getOrNull()
-          dayFace(result.card.date, piece, System.currentTimeMillis())?.let { WidgetData.putDay(context, it) }
-        }
-        else -> WidgetData.markStale(context, day = true)
-      }
-      runCatching { DayWidget().updateAll(context) }
-    }
     val alive = runCatching { manager.getGlanceIds(MedraAppWidget::class.java).map { manager.getAppWidgetId(it) }.toSet() }.getOrDefault(emptySet())
     val client = MedraAppsClient()
     for (app in appsToRead(WidgetData.mapping(context), alive)) {

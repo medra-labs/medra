@@ -1,7 +1,7 @@
 """What Medra offers the person to add, as one list the phone shows (docs/DECISIONS.md, "The morning summary is something
-the person adds"). Nothing on it is on by itself: the morning summary, the adviser agent, each learner and the signals
-that feed the summary and the agents without a learner (notifications, the calendar), and a short summary of each
-finished conversation (memory/digest.py).
+the person adds"). Nothing on it is on by itself: the adviser agent, each learner and the signals that feed the routines
+and the agents without a learner (notifications, the calendar), and a short summary of each finished conversation
+(memory/digest.py). The morning summary it offered is now a routine idea, "Tu día por la mañana" (services/routines/).
 
 `offers` is the one function that decides what is offered, for every kind of offer, and `accept` the one that does it.
 Each offer says what it does and what it needs: the phone permissions to ask for before accepting (Android's, by name) and
@@ -36,8 +36,6 @@ class World:
 
     settings: Settings
     learner: Learner
-    morning_on: Callable[[], bool]
-    turn_morning_on: Callable[[], None]
     adviser_hired: Callable[[], bool]
     adviser_exists: Callable[[], bool]
     hire_adviser: Callable[[], None]
@@ -68,8 +66,6 @@ def every_offer(world: World) -> list[dict[str, Any]]:
     s = world.settings
     store = world.learner.store
     out: list[dict[str, Any]] = []
-    if s.morning.enabled:
-        out.append({"id": "morning", "kind": "morning", "signals": [], "permissions": [], "taken": world.morning_on()})
     if world.adviser_exists():
         out.append({"id": "adviser", "kind": "agent", "agent": s.learning.adviser, "signals": [], "permissions": [], "taken": world.adviser_hired()})
     if world.digest_on is not None and world.turn_digest_on is not None:
@@ -115,9 +111,7 @@ def accept(world: World, offer_id: str) -> dict[str, Any]:
     """Does what the offer says, and answers with the offer as read back (taken). The phone asks for the permissions the
     offer needs before it accepts: the server cannot see them."""
     offer = find(world, offer_id)
-    if offer["kind"] == "morning":
-        world.turn_morning_on()
-    elif offer["kind"] == "agent":
+    if offer["kind"] == "agent":
         if not world.adviser_hired():
             world.hire_adviser()
     elif offer["kind"] == "digest":

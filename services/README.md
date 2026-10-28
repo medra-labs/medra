@@ -253,37 +253,6 @@ The query is cleaned and cut to `image_find_max_query_chars`; under 2 characters
 | `image_find_cache_max_entries` | `2000` |
 | `image_find_cache_dir` | `data/images` |
 
-## The day card
-
-An agent can prepare something without being asked. The first case is a card for the start of the day: what the notes
-say about today and, when the plan depends on it, the weather. `src/medra/proactive.py` runs one turn of the agent in
-`proactive_agent` (`planner`) with a standing instruction, `prompts.proactive_day`, and keeps the result in
-`data/proactive/<date>.json` as `{date, agent, screen, created_at, tools_used}`. The file is written to a temporary name
-and renamed, so nobody reads half a card. If the card for a date exists, it is returned and the model is not called.
-
-A proactive run has nobody to answer a question, so it never writes and never asks. It gets only the tools named in
-`proactive_tools` that the agent has, that do not write, and that the agent allows without asking. A call to anything else
-does not run, and the model is told. The run stops after `proactive_max_rounds` tool rounds or `proactive_timeout_seconds`,
-and a run that fails leaves the previous card as it was.
-
-- `GET /proactive/today` returns today's card and prepares it the first time it is asked for.
-- `POST /proactive/refresh` prepares a new one, at most once every `proactive_refresh_seconds`; sooner is a 429 with `Retry-After`.
-- With `proactive_enabled` off, both answer 404. Both need the token when one is set, as `/chat` does.
-- With `proactive_schedule` on, the server also prepares the card every day at `proactive_time` (local time, `HH:MM`).
-  It is off by default because each card is a model call.
-
-| Setting | Default |
-| --- | --- |
-| `proactive_enabled` | `true` |
-| `proactive_agent` | `planner` |
-| `proactive_tools` | `notes_list`, `notes_read`, `notes_search`, `weather_forecast` |
-| `proactive_max_rounds` | `3` |
-| `proactive_timeout_seconds` | `90` |
-| `proactive_dir` | `data/proactive` |
-| `proactive_refresh_seconds` | `60` |
-| `proactive_schedule` | `false` |
-| `proactive_time` | `07:00` |
-
 ## Routines
 
 A routine wakes an agent with nobody talking to it (docs/DECISIONS.md, "An agent can be woken in several ways"). It
@@ -344,8 +313,6 @@ a `schedule`, `events` or both. The code is in `src/medra/wake`.
 | `GET /router/agents/{id}` | The examples and keywords corrections left for an agent (keywords with their weight now) and the ones in `router.agents` (`set`). |
 | `DELETE /router/agents/{id}/examples/{eid}`, `.../keywords/{word}` | Deletes one; answers the agent's list as it is after. |
 
-The day card stays a mechanism of its own (see docs/DECISIONS.md for why); the morning summary, below, makes it on a schedule.
-
 ## The gate
 
 Every decision on whether an agent wakes, or a notice goes out, is made in one place: `Gate.decide` in
@@ -354,23 +321,23 @@ moment, and what came of it is added later, so a model can learn from it. This s
 the rules that were already there, and decides exactly what was decided before.
 
 - **Kinds.** `routine_time` (a routine's slot), `routine_event` (an event on the server reached a routine that listens),
-  `routine_manual` (woken by hand), `morning` (the morning summary), `learning` (the nightly consolidation), `digest`
+  `routine_manual` (woken by hand), `learning` (the nightly consolidation), `digest`
   (one conversation summed up at night: off and the night's cap hold it), `proposal` (changes to the notes proposed from
   one summary: off and the night's cap hold it) and `notice`
-  (any notification: the `notify` tool, the morning summary's, and the one for a phone action that waits). `RULES` has
+  (any notification: the `notify` tool, a routine's fill, and the one for a phone action that waits). `RULES` has
   each kind's rules in their old order, each with what happens when it holds: `go`, `skip` (the wake or notice log says
   why), `hold` (a slot in quiet hours stays due) or `drop` (only the decision log says it: an event inside its cooldown or
-  while waking is off, a morning slot too old). `test_gate.py` checks every kind against a copy of the code from before
+  while waking is off). `test_gate.py` checks every kind against a copy of the code from before
   the gate, over every combination of the facts the rules read.
-- **Not decided.** Something nobody turned on is not a candidate and is not logged: a routine with no slot due, the morning
-  summary while it is off or before its time, learning while no learner runs.
+- **Not decided.** Something nobody turned on is not a candidate and is not logged: a routine with no slot due, learning
+  while no learner runs.
 - **The log.** `gate.dir/decisions-<day>.jsonl` (`data/gate`), append-only, one file per day, kept `gate.keep_days` (400).
   `gate.log` off stops writing it and changes nothing else. A slot held by quiet hours, or a burst of events in a
   cooldown, is one line, not one per look. Each row:
 
   ```json
   {"id": "g20261023-1a2b3c4d5e", "v": 1, "at": "2026-10-23T08:00:20+02:00", "kind": "routine_time",
-   "agent": "general", "subject": "<routine id | morning | learning | notice>",
+   "agent": "general", "subject": "<routine id | learning | notice>",
    "because": "schedule | event | signal | hand | agent | question", "layer": "rules",
    "rule": "allowed | by_hand | off | no_agent | not_granted | muted | quiet | cooldown | missed | agent_paused | cap | still_running",
    "decision": "go | skip | hold | drop",
@@ -395,8 +362,8 @@ the rules that were already there, and decides exactly what was decided before.
 
 - **Outcomes.** Filled in from what the server sees, as lines with the decision's id in its day's file:
   `produced` (what the run did: `changed` for a write tool or an app made or changed, `note` for a note its run wrote,
-  `proposal` for a question or offer it put to the person, `notice` for a notification sent, `card` for the morning
-  summary) and `person` (what the person did: `accepted` or `dismissed` a question in that run, `replied` in its
+  `proposal` for a question or offer it put to the person, `notice` for a notification sent, `card` for a
+  morning summary's run in older rows) and `person` (what the person did: `accepted` or `dismissed` a question in that run, `replied` in its
   conversation, `opened` the conversation or the notice, `seen` it in "Mientras no estabas", `dismissed` or `muted` the
   notice, `shown` when a phone showed the notice). After `gate.outcome_hours` (24) an `outcome` line settles it with one
   `label`: `acted`, `opened`, `seen`, `dismissed`, `muted`, `produced` (it did something nobody looked at), `nothing`, or
@@ -470,57 +437,30 @@ question gets an `answered` with `expired: "restart"`, and the run ends with an 
 | `away.line_chars` | `140` |
 | `away.words` | English and Spanish |
 
-## The morning summary
+## The morning summary, moved to Tu día
 
-A short card of the day, made at the time the person chose (`src/medra/morning.py`). While it is on, today's day card is
-the summary: `GET /proactive/today` answers 404 before its time (the home shows when it comes), and after it gives the
-summary, made at once if the scheduler has not made it yet. Turned off, the day card works as before.
+The morning summary and the day card are gone: a routine that fills the app "Tu día" took their place
+(docs/plans/agent-filled-apps.md). A server where the summary was on moves it once, at start
+(`src/medra/apps/migrate_morning.py`): it makes Tu día, a routine on `morning.agent` at the person's time with the same
+notification, prompt and reads, keeps every past morning card from `proactive_dir` as a dated fill, records Tu día as the
+home's day widget and turns the summary off in its choice (`morning.dir/choice.json`). Each step is recorded in
+`apps_dir/morning_migrated.json`, so a cut start goes on and a second one does nothing. Nothing is deleted.
 
-- **When.** The scheduler looks every `wake_tick_seconds`. The summary is made once a day at the person's time, or when
-  `wake_quiet_hours` end if the time falls inside them, and still within `morning.catch_up_hours` after a server that was
-  down. Today is marked made before the run starts, so a restart never makes it twice. A new time is a new start.
-- **What it is made from.** Facts the server has, put in `prompts.morning` as data: the weather where the person is
-  (`morning.place`, else their weather app's place), each app's goal and reminder for today, and what agents did or wait
-  on (the block above). Then one quiet turn of `morning.agent` (`general`), with the day card's model, that may use the
-  tools in `morning.tools` and, with `morning.connectors`, the connectors given to that agent, only those that do not
-  write and run without asking. The guidance names the connected services it may read; with none, it says nothing of
-  them. The answer is a screen and one plain line.
-- **Sleep.** Only when the person turned on learning their sleep (which needs the screen signal; see "Learning from the
-  person"), the facts also carry last night's sleep from the screen ("7 h 40, from 23:30 to 07:10", with
-  `morning.sleep_line`). The summary proposes no alarm: the adviser's night review does.
-- **The notification.** With `notify` on, one notification (`Tu mañana` and the line, opening the home), decided as any
-  agent's: the agent's grant for `notify`, the person's mute, the quiet hours and the daily cap. Its source is `morning`,
-  so "Silenciar esto" turns the summary off.
-- **The log.** Each run is a line in the wake log with `routine: "morning"` and `opens: "home"`.
-- **Choosing.** The person's on, time and notification live in `morning.dir/choice.json`, starting from `morning.on`,
-  `morning.at` and `morning.notify`. The phone's language is kept from the last `GET /morning?lang=` or `GET /away?lang=`; the summary and the
-  routines' questions are written in it.
+The language the summary kept from the phone is now kept in `heard_language_file` (`src/medra/heard.py`), from the last
+`GET /away?lang=` or turn, and read from the old choice once while nothing was heard yet.
 
-| Endpoint | What it does |
-| --- | --- |
-| `GET /morning?lang=es` | `{on, at, notify, enabled, name, next, moved, made_today, quiet_hours}`. |
-| `POST /morning` | `{"on", "at", "notify"}`, any of them; a time that is not `HH:MM` is a 400. Answers as read back. |
-| `POST /debug/morning` | Makes today's summary now. Only with `morning.debug_trigger` on (off by default). |
-
-It is also a source in `GET /notifications/sources` (`id: "morning"`), whose switch turns the summary on or off.
-
-| Setting | Default |
-| --- | --- |
-| `morning.enabled` | `true` |
-| `morning.on` | `false` (offered in `GET /offers`) |
-| `morning.at` | `07:30` |
-| `morning.notify` | `true` |
-| `morning.agent` | `general` |
-| `morning.tools` | `notes_list`, `notes_read`, `notes_search`, `weather_forecast`, `apps_list`, `app_data` |
-| `morning.connectors` | `true` |
-| `morning.place` | unset |
-| `morning.max_rounds` | `4` |
-| `morning.timeout_seconds` | `150` |
-| `morning.catch_up_hours` | `4` |
-| `morning.line_chars` | `140` |
-| `morning.dir` | `data/morning` |
-| `morning.debug_trigger` | `false` |
-| `morning.sleep_line` | `true` |
+| Setting | Default | Read by |
+| --- | --- | --- |
+| `morning.on`, `morning.at`, `morning.notify` | `false`, `07:30`, `true` | the move, under the person's choice |
+| `morning.until` | `14:00` | the move: the routine's fills stay current until then |
+| `morning.dir` | `data/morning` | the move |
+| `morning.move_to_day` | `true` | the move |
+| `prompts.morning` | the summary's guidance | the move: when the person changed it, their words go with the routine's prompt |
+| `proactive_dir` | `data/proactive` | the move: the past cards |
+| `morning.agent`, `morning.tools`, `morning.connectors` | `general`, the notes, weather and apps tools, `true` | the `calendar_today` read |
+| `morning.place` | unset | the `weather_here` read |
+| `morning.sleep_line` | `true` | the `sleep_last_night` read |
+| `heard_language_file` | `data/language.json` | the phone's language |
 
 ## Learning from the person
 
@@ -751,7 +691,7 @@ last), never a question waiting for the person. The posteriors are kept in `form
 
 Every optional piece of Medra is a row of one table (`src/medra/features.py`): an id, the settings that turn it on, the
 values that turn it off, the features it needs and what it sends outside the server while on. `is_on` is the one rule
-for every row: its own switches (and the person's own switch, for signals, learners and the morning summary) and every
+for every row: its own switches (and the person's own switch, for signals and learners) and every
 feature it needs. `tests/test_features.py` turns each one off alone, with every other one on, and checks that a chat
 turn, a routine, `GET /offers` and the consolidation still work and that nothing of it is written, sent or prompted.
 
@@ -762,7 +702,7 @@ turn, a routine, `GET /offers` and the consolidation still work and that nothing
 ## Offers
 
 One list of what Medra offers the person to add, for the phone to show in one place (`src/medra/learning/offers.py`):
-the morning summary, the adviser, the conversation digests, each learner, and the location points, notification and
+the adviser, the conversation digests, each learner, and the location points, notification and
 calendar signals. Location
 points come right after the offer that turns on visits (`NEXT_TO`), so the two are seen together. `offers` decides what is
 offered for every kind of offer, and `accept` does it. Each offer says what it does and what it needs: the phone
@@ -771,8 +711,8 @@ dismissed is not offered.
 
 | Endpoint | What it does |
 | --- | --- |
-| `GET /offers?lang=es` | `{"offers": [{"id", "kind": "morning" \| "agent" \| "digest" \| "learner" \| "signal", "title", "what", "needs": [{"permission", "label"}], "signals", "permissions", "learner"?, "agent"?}]}`. |
-| `POST /offers/{id}/accept` | Does it (turns the summary on, hires the adviser with its routines, turns `memory_digest.on` on as the person's setting, or turns on the signals and the learner) and answers `{"id", "taken": true, "offers"}` once it reads back as taken. |
+| `GET /offers?lang=es` | `{"offers": [{"id", "kind": "agent" \| "digest" \| "learner" \| "signal", "title", "what", "needs": [{"permission", "label"}], "signals", "permissions", "learner"?, "agent"?}]}`. |
+| `POST /offers/{id}/accept` | Does it (hires the adviser with its routines, turns `memory_digest.on` on as the person's setting, or turns on the signals and the learner) and answers `{"id", "taken": true, "offers"}` once it reads back as taken. |
 | `POST /offers/{id}/dismiss` | Not offered again (`offers.dir/dismissed.json`); accepting later clears it. |
 
 | Setting | Default |
@@ -1346,7 +1286,7 @@ A live app has no note and no entries: its data comes from a source that is read
 - `live` (params `what`, a short name; `instruction`, what to show in the person's words, required from the model; `every`, minutes between two screens, 15 to 1440, 60 by default). The backend runs the agent in `app_live_agent` (`general`) with the standing prompt `prompts.live_app`. It answers with two OpenUI blocks, the screen and then the widget (one Stat with the figure that matters, at most one more). Both are read by the library's reader, and the faults go back to the model as in chat (`repair_attempts`). A screen that still has faults is not kept; a widget that has them, or has no Stat, is replaced by the template's own.
 - The panel views, `sleep`, `workouts`, `code`, `home` and `correlations` (Sueño, Entrenos, Código, Casa, Correlaciones). They read the person's own figures with no model call, each through one rule in `apps/panel.py`: the nights Medra learned or imported, the visits that are workouts, commits from the GitHub connector for the repositories named in `repos`, the Home Assistant sensors chosen in `temperature`, `humidity` and `power`, and two comparisons over those. A source that cannot answer yet (no nights, no connector, no sensor chosen) gives the template's `waiting` screen with why. They are read again after `panel.refresh_minutes`, and `GET /panel/{view}` gives the same figures, with the app's params as the query.
 
-A live run has nobody to answer a question, so it uses the day card's machinery (`proactive.quiet_turn`): only the tools in `app_live_tools` that the agent has, that do not write, and that the agent allows without asking. With the general agent as it ships, that is the notes, the weather and `web_search`. If the person's version of the agent asks before a search, the search is left out. The run stops after `app_live_max_rounds` tool rounds or `app_live_timeout_seconds`.
+A live run has nobody to answer a question, so it runs as a quiet turn (`harness/quiet.py`): only the tools in `app_live_tools` that the agent has, that do not write, and that the agent allows without asking. With the general agent as it ships, that is the notes, the weather and `web_search`. If the person's version of the agent asks before a search, the search is left out. The run stops after `app_live_max_rounds` tool rounds or `app_live_timeout_seconds`.
 
 Each app keeps its last good result in `apps_dir/live/<id>.json` with `made_at`. A try that fails keeps that result and adds `failed_at` and `error`, so the person sees the last screen and when it was made. Opening the app does not try again until `app_live_retry_seconds` have passed since the failure. One run per app at a time: a second request waits and gets the same result. Changing the params (another place, another instruction) drops the kept result.
 

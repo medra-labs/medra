@@ -79,24 +79,6 @@ class WidgetFacesTest {
   }
 
   @Test
-  fun `the day card gives its hero's icon, title and first sentence`() {
-    val card = "root = Reply([hoy])\nhoy = Hero(\"sun\", \"Domingo, 18 de octubre\", \"Hoy no hay gimnasio. Mañana toca pierna.\")"
-    val face = dayFace("2026-10-18", read(card), now = 5)!!
-    assertEquals("sun", face.icon)
-    assertEquals("Domingo, 18 de octubre", face.title)
-    assertEquals("Hoy no hay gimnasio.", face.text)
-    assertEquals(5, face.updatedAt)
-  }
-
-  @Test
-  fun `a card with only text uses its first sentence as the title, and an empty one gives nothing`() {
-    val face = dayFace("d", Piece.Text(text = "Nada pendiente hoy. Descansa."))!!
-    assertEquals("Nada pendiente hoy.", face.title)
-    assertNull(face.text)
-    assertNull(dayFace("d", Piece.Group(children = emptyList())))
-  }
-
-  @Test
   fun `the updated line shows after a failed try or once the snapshot is old, never for a fresh one`() {
     val s = WidgetSettings(refreshMinutes = 30, staleAfterIntervals = 2)
     val now = 10 * 60 * 60_000L
@@ -107,12 +89,12 @@ class WidgetFacesTest {
   }
 
   @Test
-  fun `the refresh runs only while a day or app widget exists, and never more often than WorkManager allows`() {
-    assertEquals(RefreshPlan.None, refreshPlan(0, 0))
-    assertEquals(RefreshPlan.Periodic(30), refreshPlan(1, 0))
-    assertEquals(RefreshPlan.Periodic(30), refreshPlan(0, 2))
-    assertEquals(RefreshPlan.Periodic(MIN_PERIODIC_MINUTES), refreshPlan(0, 1, WidgetSettings(refreshMinutes = 5)))
-    assertEquals(RefreshPlan.Periodic(60), refreshPlan(0, 1, WidgetSettings(refreshMinutes = 60)))
+  fun `the refresh runs only while an app widget exists, and never more often than WorkManager allows`() {
+    assertEquals(RefreshPlan.None, refreshPlan(0))
+    assertEquals(RefreshPlan.Periodic(30), refreshPlan(1))
+    assertEquals(RefreshPlan.Periodic(30), refreshPlan(2))
+    assertEquals(RefreshPlan.Periodic(MIN_PERIODIC_MINUTES), refreshPlan(1, WidgetSettings(refreshMinutes = 5)))
+    assertEquals(RefreshPlan.Periodic(60), refreshPlan(1, WidgetSettings(refreshMinutes = 60)))
   }
 
   @Test

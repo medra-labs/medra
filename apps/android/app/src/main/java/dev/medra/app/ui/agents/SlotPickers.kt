@@ -64,6 +64,8 @@ data class SlotChoices(
   val calendars: List<String>? = null,
   val bluetooth: List<String>? = null,
   val wifi: List<String>? = null,
+  /** The person's filled apps, by id and name. */
+  val filledApps: List<Pair<String, String>>? = null,
 )
 
 /**
@@ -96,6 +98,13 @@ internal fun SlotField(slot: IdeaSlot, value: JsonElement?, problem: SlotProblem
       SlotKind.Time -> dev.medra.app.ui.settings.TimeSetting(label, text.ifBlank { SLOT_TIME_START }, "slot-time-${slot.name}") { onChange(JsonPrimitive(it)) }
       SlotKind.Minutes -> MinutesPicker(label, slot, (value as? JsonPrimitive)?.intOrNull ?: slot.min ?: 0) { onChange(JsonPrimitive(it)) }
       SlotKind.Text -> DataTextField(label, text, data, "slot-text-${slot.name}") { onChange(JsonPrimitive(it)) }
+      // Where the routine writes: Tu día, another of the person's filled apps, or a new one by the name typed.
+      SlotKind.FilledApp -> {
+        val homeDay = stringResource(R.string.slot_home_day)
+        val newApp = stringResource(R.string.slot_new_filled)
+        val items = filledAppItems(choices.filledApps.orEmpty(), text, homeDay) { newApp.format(it) }
+        NamePicker(label, items, text, typed = true) { onChange(JsonPrimitive(filledAppValue(it, items))) }
+      }
       null -> Meta(label)
     }
     // With no places there is nothing to choose: the line above says why, and "Elige uno" would only repeat it.

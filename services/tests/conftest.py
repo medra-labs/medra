@@ -33,12 +33,12 @@ def agents_in_a_temporary_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(Settings.model_fields["auth_required"], "default", False)
     # The titler would ask the tests' scripted providers for a title and take their answers; the title tests turn it on.
     monkeypatch.setattr(Settings.model_fields["title_enabled"], "default", False)
-    # The morning summary would turn today's day card into itself and depend on the hour a test runs at; its tests turn it on.
+    # The old morning summary is only read by its move to Tu día (apps/migrate_morning.py); its tests turn the move on.
     monkeypatch.setattr(Morning.model_fields["on"], "default", False)
     monkeypatch.setattr(Morning.model_fields["dir"], "default", tmp_path / "morning")
-    # Moving the summary into Tu día would turn every summary test's into a routine; its tests turn it on.
     monkeypatch.setattr(Morning.model_fields["move_to_day"], "default", False)
     monkeypatch.setattr(Settings.model_fields["proactive_dir"], "default", tmp_path / "proactive")
+    monkeypatch.setattr(Settings.model_fields["heard_language_file"], "default", tmp_path / "language.json")
     # What the system changes of its own pieces, and the skills it writes, never land in the real data folder.
     monkeypatch.setattr(Adapting.model_fields["dir"], "default", tmp_path / "adapting")
     monkeypatch.setattr(Adapting.model_fields["skills_dir"], "default", tmp_path / "own-skills")

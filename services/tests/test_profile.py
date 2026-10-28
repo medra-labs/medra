@@ -16,7 +16,6 @@ from medra.harness.titles import Titles
 from medra.harness.runs import Runs
 from medra.maker.agent import run_job
 from medra.maker.planner import load_planner, run_planner
-from medra.proactive import prepare_day_card
 from medra.profile import Profile, ProfileError, profile_prompt
 from medra.roles import KINDS
 from medra.server import create_app, load_agents
@@ -44,7 +43,6 @@ def config(tmp_path, **kw) -> Settings:
         conversations_dir=tmp_path / "conversations",
         app_maker_dir=tmp_path / "maker",
         wake_dir=tmp_path / "wakes",
-        proactive_dir=tmp_path / "cards",
         check_enabled=False,
         run_ping_seconds=0.2,
         wake_quiet_hours=None,
@@ -252,12 +250,6 @@ def titler(s: Settings, model: Recorder) -> None:
     asyncio.run(titles.generate("quiero beber más agua"))
 
 
-def day_card(s: Settings, model: Recorder) -> None:
-    import asyncio
-
-    asyncio.run(prepare_day_card(s, load_agents()["planner"], model, date(2026, 10, 20)))
-
-
 def live_app(s: Settings, model: Recorder) -> None:
     import asyncio
 
@@ -366,7 +358,6 @@ def explainer(s: Settings, model: Recorder) -> None:
 PATHS = {
     "agent": [("agent:general", chat_as("general")), ("agent:planner", chat_as("planner")), ("agent:general", in_app)],
     "routines": [("routines", routine)],
-    "day_card": [("day_card", day_card)],
     "app_live": [("app_live", live_app)],
     "app_planner": [("app_planner", planner)],
     "app_builder": [("app_builder", builder)],

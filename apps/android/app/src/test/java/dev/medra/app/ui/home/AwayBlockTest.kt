@@ -129,13 +129,12 @@ class AwayBlockUiTest {
       MaterialTheme {
         Box(Modifier.size(360.dp, height)) {
           BlockContent(
-            BlockKind.Away, editing = false, feed = HomeFeed(away = away), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, recentWords = 6,
+            BlockKind.Away, editing = false, feed = HomeFeed(away = away), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp,
             actions = BlockActions(
               onAway = { opened += it.id },
               onAnswer = { e, allow -> answered += e.id to allow; true },
               onWakeLog = { logs++ },
             ),
-            dayCard = null,
           )
         }
       }
@@ -198,7 +197,7 @@ class AwayBlockUiTest {
     rule.setContent {
       MaterialTheme {
         Box(Modifier.size(360.dp, 88.dp)) {
-          BlockContent(BlockKind.Away, editing = false, feed = HomeFeed(away = away.value), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, recentWords = 6, actions = BlockActions(), dayCard = null)
+          BlockContent(BlockKind.Away, editing = false, feed = HomeFeed(away = away.value), minis = emptyList<AppEntry>(), look = HomeLook(), iconSize = 52.dp, actions = BlockActions())
         }
       }
     }

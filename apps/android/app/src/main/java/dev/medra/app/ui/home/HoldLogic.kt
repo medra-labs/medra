@@ -8,7 +8,7 @@ import dev.medra.app.R
  * system's actions under them. A widget, a stack or a block also shows its resize handles, and every item can be dragged
  * from the hold, which closes the popup.
  */
-enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Background }
+enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Piece, Background }
 
 /** Where the thing was held. */
 enum class HoldPlace { Page, Dock, Drawer }
@@ -28,6 +28,7 @@ enum class HoldAction(val label: Int, val icon: String) {
   RotateOff(R.string.rotate_off, "clock"),
   TakeOutOfStack(R.string.take_out_of_stack, "layers"),
   Remove(R.string.hold_remove, "circle-minus"),
+  ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
 }
 
 /** The zoomed-out pages, or a popup by the thing. */
@@ -61,6 +62,8 @@ data class HoldFacts(
   val resizable: Boolean = true,
   /** For a stack: whether it rotates by the hour now. */
   val rotating: Boolean = false,
+  /** For a Medra app: whether it has widgets that are not on the home, which its popup offers first (as an app's shortcuts). */
+  val widgets: Boolean = false,
 )
 
 /** The kind of a home item, for [holdOf]; null is the empty background. */
@@ -73,13 +76,15 @@ fun holdKindOf(item: HomeItem?): HoldKind = when (item) {
   is HomeItem.Widget -> HoldKind.Widget
   is HomeItem.Stack -> HoldKind.Stack
   is HomeItem.Block -> HoldKind.Block
+  is HomeItem.Piece -> HoldKind.Piece
 }
 
 /**
  * The one rule for what holding does, for every kind of thing and every place it can be held. An installed app leads with
  * its shortcuts and offers Select (on a page), Remove from home (Take out of the dock in the dock, Add to home in the drawer
  * when it is not there), App info and Uninstall when the system lets it go. A Medra app has no shortcuts, system page or
- * uninstall. Widgets, stacks and blocks show their handles when they can take another size.
+ * uninstall; it leads with its widgets that are not on the home, when it has some. Widgets (the system's and Medra's),
+ * stacks and blocks show their handles when they can take another size.
  */
 fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
   HoldKind.Background -> Hold(HoldOpens.Overview)
@@ -96,7 +101,7 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
         if (facts.removable) add(HoldAction.Uninstall)
       }
     }
-    Hold(HoldOpens.Popup, shortcuts = pkg, buttons = buttons, drags = true)
+    Hold(HoldOpens.Popup, shortcuts = pkg || (kind == HoldKind.MedraApp && facts.widgets), buttons = buttons, drags = true)
   }
   HoldKind.Shortcut -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), drags = true)
   HoldKind.Folder -> Hold(
@@ -119,6 +124,9 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
     drags = true,
   )
   HoldKind.Block -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
+  // One of Medra's widgets: Remove takes it off the home (it stays in the widget picker), and the person changes it by
+  // talking, in the chat over the screen with its app in context.
+  HoldKind.Piece -> Hold(HoldOpens.Popup, rows = listOf(HoldAction.ChangeByTalking), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
 }
 
 /**

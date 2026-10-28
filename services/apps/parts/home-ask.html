@@ -24,6 +24,8 @@ empty, opens the chat over the screen with it (medra.open, kind chat).
     e.preventDefault();
     open(this.value);
     this.value = "";
+    // What was sent is not a draft: the field starts empty next time too.
+    this.dispatchEvent(new Event("input", { bubbles: true }));
   });
   medra.ready.then(draw);
   medra.on("change", draw);

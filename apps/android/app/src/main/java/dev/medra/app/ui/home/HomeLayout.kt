@@ -70,17 +70,53 @@ sealed interface HomeItem {
     override val id: String get() = SHORTCUT_PREFIX + packageName + "/" + shortcutId
   }
 
-  /** One of Medra's own pieces, drawn by the home itself. There is at most one of each kind. */
+  /**
+   * One of Medra's own pieces, drawn by the home itself. There is at most one of each kind. Only [BlockKind.MedraApps] and
+   * [BlockKind.Away] are still drawn this way; the others are kept to read an older file and become a [Piece] as soon as
+   * the server says which widget each one is ([movedToWidgets]).
+   */
   @Serializable
   @SerialName("block")
   data class Block(val kind: BlockKind) : HomeItem {
     override val id: String get() = BLOCK_PREFIX + kind.name
   }
+
+  /**
+   * A widget of Medra's, drawn live from its own program (docs/DECISIONS.md, "Nothing on the home is fixed: every piece is a
+   * widget"): [widget] of the app [app] on the server, which may be an app with no screen of its own (a standalone widget,
+   * the greeting). The system's widget host has no part in it, so an app can have as many as it likes on the home.
+   */
+  @Serializable
+  @SerialName("piece")
+  data class Piece(val app: String, val widget: String = MAIN_WIDGET) : HomeItem {
+    override val id: String get() = PIECE_PREFIX + app + "/" + widget
+
+    /** The widget's key on the server, `app/widget`, as `GET /widgets` names it. */
+    val key: String get() = "$app/$widget"
+  }
 }
+
+/** The first widget of an app, the one it always had. */
+const val MAIN_WIDGET = "main"
 
 /** Medra's own pieces that can sit on the home like a widget. */
 @Serializable
 enum class BlockKind { Greeting, Ask, DayCard, Agents, Recent, MedraApps, Away }
+
+/**
+ * The key of the server's default widget (`GET /widgets`, `home[].key`) each of Medra's old blocks became. MedraApps and
+ * Away have none yet and stay blocks.
+ */
+val BLOCK_WIDGET_KEYS: Map<BlockKind, String> = mapOf(
+  BlockKind.Greeting to "greeting",
+  BlockKind.Ask to "ask",
+  BlockKind.DayCard to "day",
+  BlockKind.Agents to "agents",
+  BlockKind.Recent to "recent",
+)
+
+/** Whether a block is still drawn by the home itself; the others wait to become their widget. */
+val BlockKind.drawnByHome: Boolean get() = this !in BLOCK_WIDGET_KEYS
 
 /** An item at its place on a page: its top left cell ([row], [col]) and how many cells it takes across and down. */
 @Serializable
@@ -165,7 +201,14 @@ data class HomeLayout(
   val dockHeld: List<HomeItem> = emptyList(),
 )
 
-const val LAYOUT_VERSION = 2
+/**
+ * 3: Medra's blocks are widgets ([movedToWidgets]). A file of version 2 is read as it is and moved once the server's
+ * widgets are known; 1 is the first version's shape ([LegacyHomeLayout]).
+ */
+const val LAYOUT_VERSION = 3
+
+/** The version whose blocks wait to become widgets. */
+const val BLOCKS_VERSION = 2
 
 private const val MINI_PREFIX = "medra:"
 private const val WIDGET_PREFIX = "widget:"
@@ -173,6 +216,7 @@ private const val FOLDER_PREFIX = "folder:"
 private const val STACK_PREFIX = "stack:"
 private const val BLOCK_PREFIX = "block:"
 private const val SHORTCUT_PREFIX = "shortcut:"
+private const val PIECE_PREFIX = "piece:"
 
 /** The id a Medra app has on the home, apart from any package name (which never has a colon). */
 fun miniHomeId(app: String): String = MINI_PREFIX + app
@@ -191,8 +235,8 @@ val HomeItem.isIcon: Boolean get() = this is HomeItem.App || this is HomeItem.Mi
 /** Whether the item can sit in the dock: an app (installed or Medra's) or a folder of them. */
 val HomeItem.dockable: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder
 
-/** Whether the item can be made bigger or smaller: widgets, stacks and blocks. */
-val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block
+/** Whether the item can be made bigger or smaller: widgets (the system's and Medra's), stacks and blocks. */
+val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block || this is HomeItem.Piece
 
 /** Every item on the home, the dock's too, folders and stacks opened up, so the ones inside count too. */
 fun HomeLayout.allItems(): List<HomeItem> = pages.flatMap { p -> p.items.flatMap { it.item.flatten() } } + dockItems().flatMap { it.flatten() }
@@ -211,6 +255,8 @@ fun HomeLayout.miniApps(): List<HomeItem.MiniApp> = allItems().filterIsInstance<
 fun HomeLayout.widgets(): List<HomeItem.Widget> = allItems().filterIsInstance<HomeItem.Widget>()
 
 fun HomeLayout.blocks(): Set<BlockKind> = allItems().filterIsInstance<HomeItem.Block>().mapTo(HashSet()) { it.kind }
+
+fun HomeLayout.pieces(): List<HomeItem.Piece> = allItems().filterIsInstance<HomeItem.Piece>()
 
 fun HomeLayout.placed(): Set<String> = allItems().mapTo(HashSet()) { it.id } + dock
 
@@ -482,7 +528,9 @@ fun HomeLayout.fitGrid(columns: Int, rows: Int): HomeLayout {
 fun firstRun(installed: List<AppEntry>, settings: HomeSettings): HomeLayout {
   val sorted = installed.distinctBy { it.packageName }
   val known = sorted.mapTo(LinkedHashSet()) { it.packageName }
-  var l = HomeLayout(known = known, columns = settings.appColumns.coerceAtLeast(1), rows = settings.pageRows.coerceAtLeast(1), look = settings.look)
+  // The first page holds the settings' blocks in their cells, so the apps flow after them; each becomes its widget once the
+  // server says which one it is (movedToWidgets), the same way an older home's blocks do.
+  var l = HomeLayout(version = BLOCKS_VERSION, known = known, columns = settings.appColumns.coerceAtLeast(1), rows = settings.pageRows.coerceAtLeast(1), look = settings.look)
   l = l.withFirstPage(settings)
   if (!settings.fillOnFirstRun) return l
   val dock = sorted.filter { it.packageName !in settings.dockLeavesOut }.take(settings.dockSize.coerceAtLeast(0)).map { it.packageName }
@@ -519,7 +567,7 @@ data class LegacyHomeLayout(
 fun migrate(old: LegacyHomeLayout, settings: HomeSettings): HomeLayout {
   val cols = settings.appColumns.coerceAtLeast(1)
   val rws = settings.pageRows.coerceAtLeast(1)
-  var l = HomeLayout(dock = old.dock, known = old.known, columns = cols, rows = rws, look = settings.look).withFirstPage(settings)
+  var l = HomeLayout(version = BLOCKS_VERSION, dock = old.dock, known = old.known, columns = cols, rows = rws, look = settings.look).withFirstPage(settings)
   for (items in old.pages) {
     val start = l.pages.size
     l = l.copy(pages = l.pages + HomePage())
@@ -532,14 +580,66 @@ fun migrate(old: LegacyHomeLayout, settings: HomeSettings): HomeLayout {
 }
 
 /**
+ * Which of Medra's widgets a system-hosted widget on Medra's home is now, for [movedToWidgets]: the old Ask and day widgets
+ * (by their providers) become the home's default `ask` and `day` widgets, and an app's widget becomes that app's first
+ * widget when it was written for the app (only those are drawn live; a template's snapshot widget stays the system's).
+ * Anything else, or one whose app is not known, is null and stays as it is.
+ */
+fun systemWidgetPiece(w: HomeItem.Widget, list: dev.medra.app.data.WidgetsList, appProvider: String, askProvider: String, dayProvider: String): HomeItem.Piece? {
+  val key = when (w.provider) {
+    askProvider -> "ask"
+    dayProvider -> "day"
+    else -> null
+  }
+  if (key != null) return list.home.firstOrNull { it.key == key }?.let { HomeItem.Piece(it.app, it.widget) }
+  if (w.provider != appProvider) return null
+  val app = w.app?.takeIf { it.isNotBlank() } ?: return null
+  return list.of("$app/$MAIN_WIDGET")?.takeIf { it.written }?.let { HomeItem.Piece(app, MAIN_WIDGET) }
+}
+
+/** One of the home's default widgets as the server lists them (`GET /widgets`, `home[]`): its [key] and which widget it is. */
+data class HomeDefault(val key: String, val app: String, val widget: String = MAIN_WIDGET, val columns: Int = 4, val rows: Int = 1)
+
+/**
+ * The one move from Medra's blocks to widgets, for a home kept from before and for a new one alike (docs/DECISIONS.md,
+ * "Nothing on the home is fixed: every piece is a widget"). Each block that became a widget ([BLOCK_WIDGET_KEYS]) turns into
+ * the server's widget for its key ([defaults]) in the same cell and at the same size; one whose widget the server does not
+ * have (the person took it away there) goes. [system] says which of Medra's widgets a system-hosted one on the home is, when
+ * it is one Medra now draws itself (an app's written widget, the old Ask and day widgets): it becomes that widget in its
+ * place, and its system id is given back by the home. MedraApps and Away stay blocks, and a system widget inside a stack
+ * stays as it is. Done once: a layout of [LAYOUT_VERSION] is returned as it is.
+ */
+fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, system: (HomeItem.Widget) -> HomeItem.Piece? = { null }): HomeLayout {
+  if (version >= LAYOUT_VERSION) return this
+  val byKey = defaults.associateBy { it.key }
+  val seen = HashSet<String>()
+  fun moved(item: HomeItem): HomeItem? {
+    val next = when (item) {
+      is HomeItem.Block -> {
+        val key = BLOCK_WIDGET_KEYS[item.kind] ?: return item
+        val found = byKey[key] ?: return null
+        HomeItem.Piece(found.app, found.widget)
+      }
+      is HomeItem.Widget -> system(item) ?: return item
+      else -> return item
+    }
+    // Two old pieces that are the same widget now (an app's widget placed twice): the first keeps it, the other stays as it was.
+    return if (seen.add(next.id)) next else item.takeIf { it is HomeItem.Widget }
+  }
+  val pages = pages.map { page -> HomePage(page.items.mapNotNull { p -> moved(p.item)?.let { p.copy(item = it) } }) }
+  return copy(version = LAYOUT_VERSION, pages = pages).dropEmptyPages()
+}
+
+/**
  * Brings a saved layout up to date with what is installed: what was removed leaves (from folders too), and what is new (never
  * seen before) goes at the first free place. An app the person took off the home stays off. [minis] are the Medra apps the
  * backend has: one that was deleted leaves, and the others take its latest name and icon. Null (the backend was not reached)
  * keeps every Medra app as it is. A Medra app the home has not seen before is new: with [placeNewMinis] on it goes at the
  * end of the home ([placeAtEnd]); one the person took off stays off, as it stays among the seen. [widgets] are the ids the
- * system still has; null keeps every widget.
+ * system still has; null keeps every widget. [pieces] are the keys of Medra's widgets the server has (`GET /widgets`): one it
+ * no longer has leaves; null keeps every one.
  */
-fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null, placeNewMinis: Boolean = true): HomeLayout {
+fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null, placeNewMinis: Boolean = true, pieces: Set<String>? = null): HomeLayout {
   val present = installed.mapTo(LinkedHashSet()) { it.packageName }
   val byId = minis?.associateBy { it.id }
   fun keepWidget(w: HomeItem.Widget): Boolean = (widgets == null || w.widgetId in widgets) && (w.app == null || byId == null || w.app in byId)
@@ -552,6 +652,7 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
       is HomeItem.Stack -> item.widgets.filter(::keepWidget).let { rest -> when (rest.size) { 0 -> null; 1 -> rest.single(); else -> item.copy(widgets = rest, current = item.current.coerceIn(0, rest.lastIndex)) } }
       is HomeItem.Shortcut -> item.takeIf { it.packageName in present }
       is HomeItem.Block -> item
+      is HomeItem.Piece -> item.takeIf { pieces == null || it.key in pieces }
     }
   val docked = layout.dockItems().mapNotNull(::keep).filter { it.dockable }
   var out = layout.copy(

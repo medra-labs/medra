@@ -136,6 +136,12 @@
     haptic: function (kind) { return send("haptic", kind || "tick"); },
     /** The bell at the end of a session, as the ringer allows. */
     bell: function () { return send("bell"); },
+    /**
+     * Opens one of Medra's places from the part: { kind: "chat", text? } the chat over the screen (with text, said at once),
+     * { kind: "conversation", id }, { kind: "agent", id } a new conversation with that agent, or { kind: "app", id }. A chat
+     * opened from an app's part or widget has its app in context. Refused where the host has nowhere to open it.
+     */
+    open: function (what) { return send("open", what || {}); },
     /** Keeps the screen on while a session runs. */
     keepAwake: function (on) { return send("awake", !!on); },
     /**

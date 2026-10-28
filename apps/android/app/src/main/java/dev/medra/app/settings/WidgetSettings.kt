@@ -18,8 +18,6 @@ data class WidgetSettings(
    */
   val staleAfterIntervals: Int = 2,
   /** The places a Medra widget takes on Medra's own home. */
-  val askSpan: WidgetSpan = WidgetSpan(4, 1),
-  val daySpan: WidgetSpan = WidgetSpan(4, 1),
   val appSpan: WidgetSpan = WidgetSpan(2, 2),
   /**
    * The sizes, in cells, a widget is offered on Medra's home (its menu lists them), and the ones its base templates and

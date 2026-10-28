@@ -148,84 +148,52 @@
     "description": "Cómo se llama un cambio en el bloque y en su tarjeta, por código de idioma; el inglés es el idioma de reserva."
   },
   "morning": {
-    "title": "Resumen matutino",
+    "title": "Lo que queda del resumen matutino",
     "description": ""
-  },
-  "morning.enabled": {
-    "title": "Permitir el resumen",
-    "description": "Si el servidor puede crear un resumen matutino. Si está desactivado, la persona tampoco puede activarlo y la tarjeta del día funciona como antes."
   },
   "morning.on": {
     "title": "Cada mañana",
-    "description": "Si el resumen se crea todas las mañanas. Empieza apagado: es algo que la persona añade si lo quiere, no una parte fija de Medra."
+    "description": "Si el resumen se creaba cada mañana, cuando la elección de la persona en su carpeta no lo dice. Solo lo lee el paso a Tu día, una vez."
   },
   "morning.at": {
     "title": "Hora",
-    "description": "La hora del día a la que se crea, como HH:MM, hasta que la persona la cambie. Dentro de las horas de silencio, espera a que terminen."
+    "description": "La hora a la que se creaba el resumen, como HH:MM, cuando la elección de la persona no lo dice: la hora de la rutina a la que pasa."
   },
   "morning.notify": {
     "title": "Notificación",
-    "description": "Si además envía una notificación, retenida como cualquier otra por el permiso de notificar del agente, el silencio de la persona, las horas de silencio y el límite diario."
+    "description": "Si el resumen enviaba una notificación, cuando la elección de la persona no lo dice: la rutina a la que pasa avisa siempre, o nunca."
   },
   "morning.agent": {
     "title": "Agente",
-    "description": "El agente que lo escribe: su ruta de modelo, sus notas y los servidores MCP que se le dan."
+    "description": "El agente en el que corre la rutina del resumen, y cuyos servidores MCP nombra la lectura del calendario."
   },
   "morning.tools": {
     "title": "Herramientas",
-    "description": "Las herramientas que puede usar además de las de los servidores MCP, y solo aquellas que tiene el agente, que no escriben y que el agente puede usar sin preguntar."
+    "description": "Las herramientas que cuenta la lectura del calendario además de las de los servidores MCP, y solo aquellas que tiene el agente, que no escriben y que el agente puede usar sin preguntar."
   },
   "morning.connectors": {
     "title": "Servidores MCP",
-    "description": "Si puede leer los servidores MCP dados a su agente (un calendario, por ejemplo), con los mismos permisos que cualquier turno: una herramienta que preguntaría no se ejecuta."
+    "description": "Si la lectura del calendario nombra los servidores MCP dados al agente (un calendario, por ejemplo), con los mismos permisos que cualquier turno; la rutina a la que pasa el resumen lee el calendario si está activado."
   },
   "morning.place": {
     "title": "Lugar",
-    "description": "Dónde se consulta el tiempo. Sin definir, el lugar de la app del tiempo de la persona, si tiene una; si no, el modelo lo busca en las notas o deja el tiempo fuera."
-  },
-  "morning.max_rounds": {
-    "title": "Rondas máximas",
-    "description": "Cuántas veces puede pedir herramientas su ejecución antes de tener que responder."
-  },
-  "morning.timeout_seconds": {
-    "title": "Duración máxima",
-    "description": "Cuánto puede tardar su ejecución en total."
-  },
-  "morning.catch_up_hours": {
-    "title": "Resumen atrasado",
-    "description": "Un resumen perdido mientras el servidor estaba caído se crea igualmente cuando vuelve, si su hora tiene como mucho esta antigüedad."
-  },
-  "morning.line_chars": {
-    "title": "Longitud de la línea",
-    "description": "La línea más larga que lleva su notificación."
+    "description": "Dónde busca el tiempo la lectura del tiempo. Sin definir, el lugar de la app del tiempo de la persona, si tiene una; si no, no da nada."
   },
   "morning.dir": {
     "title": "Carpeta de estado",
-    "description": "Dónde se guardan la elección de la persona (activado, hora, notificación) y el último día en que se creó."
-  },
-  "morning.names": {
-    "title": "Nombres",
-    "description": "Cómo se llama en el teléfono y en el registro de despertares, por código de idioma."
-  },
-  "morning.titles": {
-    "title": "Títulos",
-    "description": "El título de su notificación, por código de idioma."
-  },
-  "morning.debug_trigger": {
-    "title": "Prueba manual",
-    "description": "Si POST /debug/morning crea el resumen ahora, para probarlo. Desactivado en un servidor real."
+    "description": "Dónde guardaba el resumen la elección de la persona (activado, hora, notificación, el idioma del teléfono) y su estado. Lo lee el paso a Tu día, que apaga ahí el resumen."
   },
   "morning.sleep_line": {
     "title": "Cómo dormiste",
-    "description": "Si el resumen dice cuánto durmió la persona anoche. Solo cuando permitió la señal de pantalla y activó aprender su sueño (learning/)."
+    "description": "Si la lectura del sueño dice cuánto durmió la persona anoche, y la rutina del resumen la lee. Solo cuando permitió la señal de pantalla y activó aprender su sueño (learning/)."
   },
   "morning.until": {
     "title": "Fin de la mañana del resumen",
-    "description": "El final de la mañana del resumen, como HH:MM: después, la petición de la pantalla de inicio no lo escribe, así que nunca se escribe de noche. Una rutina que sustituye al resumen mantiene vigente lo que escribe hasta entonces."
+    "description": "El final de la mañana del resumen, como HH:MM: la rutina a la que pasa mantiene vigente lo que escribe hasta entonces."
   },
   "morning.move_to_day": {
     "title": "Pasar el resumen a Tu día",
-    "description": "Si el servidor, al arrancar, pasa un resumen que está encendido a una rutina que llena la app Tu día, una sola vez, conservando su hora, su aviso, sus indicaciones y las tarjetas pasadas (apps/migrate_morning.py). Si está apagado, el resumen sigue como está."
+    "description": "Si el servidor, al arrancar, pasa un resumen que está encendido a una rutina que llena la app Tu día, una sola vez, conservando su hora, su aviso, sus indicaciones y las tarjetas pasadas (apps/migrate_morning.py). Si está apagado, no lo pasa."
   },
   "learning": {
     "title": "Aprender de ti",
@@ -947,17 +915,9 @@
     "title": "Marcador de pantalla",
     "description": ""
   },
-  "prompts.proactive_day": {
-    "title": "Día proactivo",
-    "description": ""
-  },
   "prompts.morning": {
     "title": "Resumen de la mañana",
-    "description": "La guía libre para el resumen de la mañana (morning.py). {facts} es lo que el servidor ya sabe (el tiempo, los objetivos y recordatorios de las apps, lo que hicieron o esperan los agentes); {services} dice qué servicios conectados puede leer, o está vacío."
-  },
-  "prompts.morning_services": {
-    "title": "Servicios del resumen",
-    "description": "La línea de la guía del resumen de la mañana que nombra los servicios conectados que puede leer. Se omite cuando no hay ninguno conectado."
+    "description": "La guía que tenía el resumen de la mañana. Se lee una vez, al pasar el resumen a la rutina que llena Tu día (apps/migrate_morning.py): si la persona la cambió, sus palabras van con las indicaciones de esa rutina."
   },
   "prompts.live_app": {
     "title": "App en vivo",
@@ -1763,45 +1723,13 @@
     "title": "Preguntas pendientes",
     "description": "Cuántas preguntas a la persona pueden esperar respuesta a la vez."
   },
-  "proactive_enabled": {
-    "title": "Activar la tarjeta del día",
-    "description": "Si un agente puede preparar la tarjeta del día cuando se le pide (GET /proactive/today)."
-  },
-  "proactive_agent": {
-    "title": "Agente de la tarjeta del día",
-    "description": "El agente que prepara la tarjeta del día. Tiene que ser una plantilla incluida."
-  },
-  "proactive_tools": {
-    "title": "Herramientas de la tarjeta del día",
-    "description": "Las únicas herramientas que puede usar una ejecución proactiva, y solo si el agente las tiene, no escriben y el agente las permite sin preguntar."
-  },
-  "proactive_max_rounds": {
-    "title": "Rondas máximas",
-    "description": "Cuántas veces puede pedir herramientas una ejecución proactiva antes de tener que responder."
-  },
-  "proactive_timeout_seconds": {
-    "title": "Duración máxima",
-    "description": "Cuánto puede tardar en total una ejecución proactiva."
-  },
   "proactive_dir": {
     "title": "Carpeta de tarjetas",
-    "description": "Dónde se guardan las tarjetas, un archivo por fecha."
+    "description": "Dónde se guardaban las tarjetas del día y los resúmenes de la mañana, un archivo por fecha. Lo lee una vez el paso del resumen a Tu día, que los guarda como lo que Tu día escribió antes."
   },
-  "proactive_refresh_seconds": {
-    "title": "Espera entre actualizaciones",
-    "description": "El tiempo mínimo entre dos actualizaciones forzadas (POST /proactive/refresh). 0 significa sin límite."
-  },
-  "proactive_schedule": {
-    "title": "Preparación automática de la tarjeta",
-    "description": "Si el servidor prepara la tarjeta solo cada día. Desactivado por defecto porque gasta llamadas al modelo."
-  },
-  "proactive_catch_up_hours": {
-    "title": "Tarjeta atrasada",
-    "description": "Una tarjeta perdida mientras el servidor estaba caído se prepara igualmente cuando vuelve, si su hora tiene como mucho esta antigüedad."
-  },
-  "proactive_time": {
-    "title": "Hora de preparación",
-    "description": "La hora local del día a la que el programador prepara la tarjeta, en formato HH:MM."
+  "heard_language_file": {
+    "title": "Idioma del teléfono",
+    "description": "El idioma que dijo hablar el teléfono de la persona la última vez (medra/heard.py), para lo que escribe el servidor cuando `language` no está definido."
   },
   "wake_enabled": {
     "title": "Despertares activados",

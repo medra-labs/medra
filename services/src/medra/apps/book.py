@@ -44,7 +44,6 @@ from medra.apps.widgets import MAIN, WIDGET_ID, ExtraWidget, WidgetLook
 from medra.apps.pieces import piece_summary
 from medra.apps.widgets import row as widget_row
 from medra.maker.widget_templates import fill as widget_fill
-from medra.proactive import write_json
 from medra.settings import Settings
 from medra.tools.notes import NAME
 
@@ -1190,7 +1189,7 @@ class AppBook:
         return found if isinstance(found, dict) else None
 
     def save_snapshot(self, app_id: str, snap: dict[str, Any]) -> None:
-        write_json(self._live_file(app_id), snap)
+        write_atomic(self._live_file(app_id), json.dumps(snap, ensure_ascii=False, indent=2))
 
     def every(self, app: Instance) -> float:
         """How old a live app's screen may be, in minutes, before it is made again."""

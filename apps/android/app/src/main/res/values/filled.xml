@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Every piece of the home is a widget (ui/home/PieceTap.kt, HoldLogic.kt). -->
+    <string name="hold_change_by_talking">Change by talking</string>
+    <string name="hold_add_widget">Add %1$s</string>
+
+    <!-- An app routines fill (ui/apps/FilledLine.kt). -->
+    <string name="filled_next_at">at %1$s</string>
+    <string name="filled_next_tomorrow">tomorrow at %1$s</string>
+    <string name="filled_outside_title">Its time has passed. Write it now?</string>
+    <string name="filled_outside_next">The next one is written %1$s</string>
+    <string name="filled_write_now">Write now</string>
+    <string name="filled_wait">Wait</string>
+    <string name="filled_writing">Writing…</string>
+    <string name="filled_retry">Try again</string>
+
+    <!-- A routine that fills an app, on its card (ui/agents/RoutineParts.kt). -->
+    <string name="card_fills">Writes in</string>
+    <string name="card_reads">Reads</string>
+    <string name="card_fill_notify">Notifies</string>
+    <string name="fill_notify_always">Always</string>
+    <string name="fill_notify_changed">On change</string>
+    <string name="fill_notify_never">Never</string>
+    <string name="read_weather_here">the weather</string>
+    <string name="read_apps_today">your apps today</string>
+    <string name="read_away_block">what your agents did</string>
+    <string name="read_calendar_today">your calendar</string>
+    <string name="read_sleep_last_night">how you slept</string>
+
+    <!-- The slot of a routine idea that says where it writes (ui/agents/SlotPickers.kt). -->
+    <string name="slot_home_day">Your day</string>
+    <string name="slot_new_filled">New: %1$s</string>
+
+    <!-- A change to what a routine fills or reads, proposed or made by talking (ui/chat/ActionCards.kt, Ajustes). -->
+    <string name="change_routine_edit">The routine %1$s</string>
+    <string name="autonomy_routine_edit">Changes to routines</string>
+</resources>

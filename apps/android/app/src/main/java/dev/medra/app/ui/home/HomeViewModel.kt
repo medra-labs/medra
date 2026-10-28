@@ -9,6 +9,9 @@ import dev.medra.app.data.Conversation
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MiniFace
 import dev.medra.app.data.AwayBlock
+import dev.medra.app.data.MedraWidget
+import dev.medra.app.data.WidgetsList
+import dev.medra.app.data.WidgetsSource
 import dev.medra.app.data.AwayEntry
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.data.byLabel
@@ -70,6 +73,10 @@ class HomeViewModel(
   private val awaySeen: suspend (List<String>, String?) -> Unit = { _, _ -> },
   /** The first thing Medra offers to add, or null (none, or the backend cannot be reached). */
   private val offer: (suspend () -> dev.medra.app.data.AddOffer?)? = null,
+  /** Medra's widgets (`GET /widgets`): every piece of the home is one of them. Null leaves the home as it is. */
+  private val pieces: WidgetsSource? = null,
+  /** Which of Medra's widgets a system-hosted widget on the home now is, when Medra draws it itself (see [movedToWidgets]). */
+  private val systemPiece: (HomeItem.Widget, WidgetsList) -> HomeItem.Piece? = { _, _ -> null },
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -131,7 +138,7 @@ class HomeViewModel(
   init {
     refresh()
     scope.launch { apps.changes().collect { refresh() } }
-    scope.launch { recovered.collect { refreshMinis(); refreshFeed() } }
+    scope.launch { recovered.collect { refreshMinis(); refreshFeed(); refreshPieces() } }
     scope.launch { appChanges.collect(::follow) }
   }
 
@@ -142,8 +149,9 @@ class HomeViewModel(
    * no longer has it ([seeMinis]), so a list read a moment too early does not put it back.
    */
   fun follow(what: AppChange) {
-    if (what.deleted) change { remove(miniHomeId(what.id)) }
+    if (what.deleted) change { remove(miniHomeId(what.id)).let { l -> l.pieces().filter { it.app == what.id }.fold(l) { acc, p -> acc.remove(p.id) } } }
     refreshMinis()
+    refreshPieces()
   }
 
   /** Reads what is installed again and puts the layout in line with it. */
@@ -153,11 +161,14 @@ class HomeViewModel(
         val now = withContext(io) { apps.launchable() }
         val saved = layout ?: withContext(io) { store.load() }
         val alive = withContext(io) { widgets.alive() }
-        val next = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
+        val read = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
+        // Widgets already read (an earlier read that came before the home was laid out) are applied now, not left waiting.
+        val next = widgetListState.value?.let { read.withPieces(it) } ?: read
         update(next, save = next != saved)
         offerAway()
         refreshMinis()
+        refreshPieces()
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
       } catch (e: Throwable) {
@@ -417,6 +428,38 @@ class HomeViewModel(
   }
 
   fun isMiniOnHome(app: String): Boolean = isOnHome(miniHomeId(app))
+
+  private val widgetListState = MutableStateFlow<WidgetsList?>(null)
+  /** Medra's widgets as the server last listed them (`GET /widgets`), kept while it cannot be reached; null until read. */
+  val widgetList: StateFlow<WidgetsList?> = widgetListState.asStateFlow()
+
+  /**
+   * Reads Medra's widgets again. The first time a home with blocks hears which widget each block became, they are moved in
+   * place ([movedToWidgets]; the file before it is kept as `layout.v2.json`), and from then on a widget the server no
+   * longer has leaves the home.
+   */
+  fun refreshPieces() {
+    val source = pieces ?: return
+    scope.launch {
+      val list = withContext(io) { runCatching { source.list() }.getOrNull() } ?: return@launch
+      widgetListState.value = list
+      change { withPieces(list) }
+    }
+  }
+
+  /** [this] with the blocks moved to [list]'s widgets (once) and the widgets the server no longer has taken off. */
+  private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout =
+    reconcile(movedToWidgets(list.home) { w -> systemPiece(w, list) }, installed, null, null, settings.placeNewMedraApps, list.keys)
+
+  /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
+  fun addPiece(widget: MedraWidget, page: Int = 0) {
+    val piece = HomeItem.Piece(widget.app, widget.id)
+    change { addItem(piece, page, size = widget.columns to widget.rows).layout }
+    reveal(piece.id)
+  }
+
+  /** The widgets of Medra's [app] that are on the home now, by their keys. */
+  fun piecesOf(app: String): List<HomeItem.Piece> = layout?.pieces()?.filter { it.app == app }.orEmpty()
 }
 
 /** The widgets the home hosts, as the system knows them. */

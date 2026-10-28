@@ -156,6 +156,11 @@ fun RoutinesScreen(
     if (seeAll) {
       dev.medra.app.ui.components.FullListHeader(stringResource(R.string.routines_all), query, { query = it }, all.size >= lists.searchFrom, onBack = { seeAll = false; query = "" })
     }
+    // A routine that fills an app says which one by its name, read once with the screen.
+    val appNames by androidx.compose.runtime.produceState(emptyMap<String, String>(), listed.any { it.fills != null }) {
+      if (listed.any { it.fills != null }) value = dev.medra.app.data.MedraAppsClient().list()?.associate { it.id to it.name }.orEmpty()
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalAppNames provides appNames, LocalFillChange provides { id, fill -> viewModel.setFill(id, fill) }) {
     AnimatedList(listed, key = { it.id }, spacing = 8.dp) { routine ->
       Box(if (routine.id == focus) Modifier.bringIntoViewRequester(focused) else Modifier) {
       RoutineCard(
@@ -198,6 +203,7 @@ fun RoutinesScreen(
         },
       )
       }
+    }
     }
     if (!seeAll && all.size > listed.size) dev.medra.app.ui.components.SeeAllRow(all.size, { seeAll = true }, tag = "see-all-routines")
     if (routines != null) {

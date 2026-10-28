@@ -180,6 +180,14 @@ private fun ConnectorOfferCard(card: ChatCard.ConnectorOffer, modifier: Modifier
   }
 }
 
+/** The icon of a change card, by its kind: an agent, a skill, a routine (what it fills or reads), or instructions. */
+fun changeIcon(kind: String): String = when {
+  kind == "new_agent" -> "user-plus"
+  kind == "routine_edit" -> "alarm-clock"
+  kind.endsWith("skill") || kind == "skill_edit" -> "book-open"
+  else -> "file-pen-line"
+}
+
 /** What a change is called, in the person's words, by its kind. */
 @Composable
 fun changeTitle(kind: String, name: String): String =
@@ -187,6 +195,7 @@ fun changeTitle(kind: String, name: String): String =
     "new_agent" -> stringResource(R.string.change_new_agent, name)
     "agent_instructions" -> stringResource(R.string.change_agent_instructions, name)
     "new_skill" -> stringResource(R.string.change_new_skill, name)
+    "routine_edit" -> stringResource(R.string.change_routine_edit, name)
     else -> stringResource(R.string.change_skill_edit, name)
   }
 
@@ -217,7 +226,7 @@ private fun ChangeCard(card: ChatCard.Change, modifier: Modifier, source: Change
   }
   Column(modifier.fillMaxWidth().clip(cardShape).background(colors.surfaceVariant, cardShape).padding(16.dp).testTag("change:${card.id}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      IconTile(if (card.kind == "new_agent") "user-plus" else if (card.kind.endsWith("skill") || card.kind == "skill_edit") "book-open" else "file-pen-line")
+      IconTile(changeIcon(card.kind))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(said ?: changeTitle(card.kind, card.name), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
         Text(

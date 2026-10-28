@@ -90,7 +90,6 @@ object MedraWidgetHost : HostedWidgets {
 object MedraWidgets {
   fun ask(context: Context) = ComponentName(context, AskWidgetReceiver::class.java)
 
-  fun day(context: Context) = ComponentName(context, DayWidgetReceiver::class.java)
 
   fun app(context: Context) = ComponentName(context, MedraAppWidgetReceiver::class.java)
 }

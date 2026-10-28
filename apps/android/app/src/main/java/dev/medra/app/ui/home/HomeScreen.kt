@@ -160,6 +160,8 @@ class HomeActions(
   val onRotate: (stack: String, on: Boolean) -> Unit,
   val onRenameFolder: (folder: String, name: String) -> Unit,
   val onAddBlock: (BlockKind, page: Int) -> Unit,
+  /** One of Medra's widgets picked in the widget picker, for [page] first. */
+  val onAddPiece: (dev.medra.app.data.MedraWidget, page: Int) -> Unit = { _, _ -> },
   /** The widget picker opened on [page]: a widget picked there goes to that page first. */
   val onAddingOn: (page: Int) -> Unit,
   val onLook: (HomeLook) -> Unit,
@@ -200,7 +202,8 @@ fun HomeScreen(
   revealPage: Flow<Int>,
   modifier: Modifier = Modifier,
   feed: HomeFeed = HomeFeed(),
-  dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)? = null,
+  /** Medra's widgets as the server lists them (`GET /widgets`), for drawing each one and for the widget picker; null until read. */
+  widgets: dev.medra.app.data.WidgetsList? = null,
   /** The Medra apps the person has, for the apps block. */
   minis: List<MedraApp> = emptyList(),
   /** Medra's own widgets, first in the widget picker. */
@@ -337,6 +340,7 @@ fun HomeScreen(
   val holdWords = HoldAction.entries.associateWith { stringResource(it.label) }
   val itemMenuLabel = stringResource(R.string.item_menu)
   val packageName = LocalContext.current.packageName
+  val opener = LocalOpener.current
 
   /** What holding a widget, a stack, a block, a folder or a shortcut shows (an app's popup belongs to the navigation). */
   fun itemPopup(p: Placed, rect: Rect) {
@@ -366,6 +370,7 @@ fun HomeScreen(
           HoldAction.RotateOn -> a.onRotate(p.id, true)
           HoldAction.RotateOff -> a.onRotate(p.id, false)
           HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
+          HoldAction.ChangeByTalking -> (item as? HomeItem.Piece)?.let { piece -> opener?.invoke(OpenRequest.Chat(app = piece.app)) }
           else -> Unit
         }
       }),
@@ -552,7 +557,7 @@ fun HomeScreen(
                   page = shown.pages.getOrNull(page) ?: HomePage(),
                   columns = cols,
                   rows = rows,
-                  env = PageEnv(settings, actions, model.entries, dev.medra.app.features.feedShown(feed, features), minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, dayCard = dayCard.takeIf { dev.medra.app.features.pieceOn(dev.medra.app.features.PhonePiece.DayCard, features) }),
+                  env = PageEnv(settings, actions, model.entries, dev.medra.app.features.feedShown(feed, features), minis = minis, look = look, iconSize = iconSize, labels = labels, hour = hour, widgets = widgets),
                   host = host,
                   wipe = wipe,
                   zoomed = editing,
@@ -624,8 +629,8 @@ fun HomeScreen(
     val medraName = stringResource(R.string.app_name)
     WidgetPicker(
       visible = picking,
-      groups = remember(picking, widgetOffers, layout) {
-        if (!picking) emptyList() else listOf(medraWidgetGroup(layout, widgetOffers, settings, medraName, blockNames) { kind -> actions.onAddBlock(kind, pagerState.currentPage) }) + otherWidgets()
+      groups = remember(picking, widgetOffers, layout, widgets, minis) {
+        if (!picking) emptyList() else medraWidgetGroups(layout, widgetOffers, widgets, minis.associate { it.id to it.icon }, settings, medraName, blockNames, onBlock = { kind -> actions.onAddBlock(kind, pagerState.currentPage) }, onPiece = { w -> actions.onAddPiece(w, pagerState.currentPage) }) + otherWidgets()
       }.map { g -> WidgetGroup(g.key, g.name, g.widgets.map { w -> PickerWidget(w.key, w.label, w.columns, w.rows, w.icon, w.preview) { picking = false; actions.onEditing(false); w.onPick() } }, g.packageName, g.icon) },
       onDismiss = { picking = false },
     )
@@ -665,16 +670,42 @@ fun HomeScreen(
   }
 }
 
-/** Medra's group of the widget picker: its blocks that are not on the home, then its own widgets. */
-internal fun medraWidgetGroup(layout: HomeLayout, offers: List<WidgetOffer>, settings: HomeSettings, name: String, blockNames: Map<BlockKind, String>, onBlock: (BlockKind) -> Unit): WidgetGroup =
-  WidgetGroup(
-    "medra", name,
-    BlockKind.entries.filter { it !in layout.blocks() }.map { kind ->
-      val span = settings.blockSize[kind]
-      PickerWidget("block:" + kind.name, blockNames[kind] ?: kind.name, span?.columns ?: layout.columns, span?.rows ?: 1, icon = blockIcon(kind)) { onBlock(kind) }
-    } + offers.map { o -> PickerWidget(o.key, o.label, o.columns, o.rows, icon = o.icon, onPick = o.onPick) },
-    icon = "sparkles",
-  )
+/**
+ * Medra's groups of the widget picker. The first, Medra's own: the blocks it still draws itself that are not on the home,
+ * the widgets with no app of their own ([dev.medra.app.data.MedraWidget.standalone]: the greeting, the Ask field, the
+ * person's own), then [offers] (an app's template widget, still the system's snapshot). Then one group per app with
+ * widgets, each widget it has that is not on the home, so an app with two shows both. Only a widget written for its app is
+ * listed here, since only those are drawn live; [icons] are the apps' icons by id.
+ */
+internal fun medraWidgetGroups(
+  layout: HomeLayout,
+  offers: List<WidgetOffer>,
+  widgets: dev.medra.app.data.WidgetsList?,
+  icons: Map<String, String>,
+  settings: HomeSettings,
+  name: String,
+  blockNames: Map<BlockKind, String>,
+  onBlock: (BlockKind) -> Unit,
+  onPiece: (dev.medra.app.data.MedraWidget) -> Unit,
+): List<WidgetGroup> {
+  val placed = layout.pieces().mapTo(HashSet()) { it.key }
+  val free = widgets?.widgets.orEmpty().filter { it.written && it.key !in placed }
+  fun pick(w: dev.medra.app.data.MedraWidget) = PickerWidget("piece:" + w.key, w.name.ifBlank { w.appName }, w.columns, w.rows, icon = icons[w.app] ?: "layout-template") { onPiece(w) }
+  val own = BlockKind.entries.filter { it.drawnByHome && it !in layout.blocks() }.map { kind ->
+    val span = settings.blockSize[kind]
+    PickerWidget("block:" + kind.name, blockNames[kind] ?: kind.name, span?.columns ?: layout.columns, span?.rows ?: 1, icon = blockIcon(kind)) { onBlock(kind) }
+  } + free.filter { it.standalone }.map(::pick) + offers.map { o -> PickerWidget(o.key, o.label, o.columns, o.rows, icon = o.icon, onPick = o.onPick) }
+  val apps = free.filter { !it.standalone }.groupBy { it.app }.map { (app, ws) ->
+    WidgetGroup("medra-app:$app", ws.first().appName.ifBlank { app }, ws.map(::pick), icon = icons[app] ?: "layout-grid")
+  }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.name })
+  return listOf(WidgetGroup("medra", name, own, icon = "sparkles")) + apps
+}
+
+/** How long until the next hour starts, a moment after it so the hour has changed. */
+internal fun millisToNextHour(now: LocalDateTime): Long {
+  val next = now.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusHours(1)
+  return java.time.Duration.between(now, next).toMillis() + 500
+}
 
 /** The hour now, which moves on while the home is open: stacks that rotate follow it. */
 @Composable
@@ -804,7 +835,7 @@ private class PageEnv(
   val iconSize: Dp,
   val labels: Boolean,
   val hour: Int,
-  val dayCard: (@Composable (Modifier, PhotoGlass) -> Unit)?,
+  val widgets: dev.medra.app.data.WidgetsList?,
 )
 
 internal fun Modifier.wiped(wipe: ScreenWipe): Modifier = graphicsLayer { alpha = homeAlpha(wipe.fraction.value) }
@@ -1017,7 +1048,7 @@ private fun ItemFrame(
   val grow by animateFloatAsState(if (mergeTarget) 1.08f else 1f, motion.tweenOrSnap(motion.pressMillis * 2, easing = MedraEase), label = "merge")
   val box = remember { RectBox() }
   DisposableEffect(p.id) { onDispose { host.items.remove(p.id); host.scrollers.remove(p.id) } }
-  val name = itemName(p.item, env.entries)
+  val name = itemName(p.item, env.entries, env.widgets)
   val a11y = itemActions(p, settings, actions, name)
   val tone = colors.onSurface
   val choosing = chosen != null
@@ -1026,7 +1057,7 @@ private fun ItemFrame(
       .onGloballyPositioned {
         box.rect = it.boundsInRoot()
         host.items[p.id] = pageIndex to box.rect
-        if (p.item is HomeItem.Stack || (p.item as? HomeItem.Block)?.kind == BlockKind.DayCard) host.scrollers[p.id] = box.rect else host.scrollers.remove(p.id)
+        if (p.item is HomeItem.Stack) host.scrollers[p.id] = box.rect else host.scrollers.remove(p.id)
       }
       .graphicsLayer {
         alpha = if (hidden) 0f else 1f
@@ -1057,18 +1088,20 @@ private fun ItemFrame(
         is HomeItem.Folder -> FolderTile(item, env, onClick = { if (choosing) actions.choosing.onToggle(p.id) else onOpenFolder(item.id) }, onLongClick = { onHeld(p, box.rect) })
         is HomeItem.Widget -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { HostedWidgetView(item, w - 8.dp, h - 8.dp, settings.widgets) }
         is HomeItem.Stack -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
+        // One of Medra's widgets: the one path every piece of the home is drawn by.
+        is HomeItem.Piece -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { PieceView(item, env.widgets?.of(item.key), settings.widgets) }
         is HomeItem.Block -> {
-          // Text over a photo sits on glass: the blocks without a tray of their own get one while a photo is behind them.
-          // The day card's own pieces bring their trays; only its small actions take glass (DayCardSection).
+          // Text over a photo sits on glass while a photo is behind it.
           val glass = settings.photoGlass(env.look)
-          val trayless = item.kind != BlockKind.Ask && item.kind != BlockKind.DayCard
           val claim = remember(p.id) { HoldClaim() }
           Box(
             Modifier.fillMaxSize()
-              .then(if (trayless) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
+              .then(if (item.kind.drawnByHome) Modifier.photoGlass(glass, corner = 22.dp) else Modifier)
               .holdWatch(true, claim) { onHeld(p, box.rect) },
           ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, false, env.feed, env.minis.map { it.entry() }, env.look, env.iconSize, settings.recentWords, actions.blocks, env.dayCard, glass) }
+            // A block that became a widget waits here, quietly, for the server to say which widget it is.
+            if (item.kind.drawnByHome) androidx.compose.runtime.CompositionLocalProvider(LocalHoldClaim provides claim) { BlockContent(item.kind, false, env.feed, env.minis.map { it.entry() }, env.look, env.iconSize, actions.blocks) }
+            else dev.medra.app.ui.feedback.Skeleton(Modifier.fillMaxSize(), shape = androidx.compose.foundation.shape.RoundedCornerShape(settings.widgets.cornerDp.dp))
           }
         }
       }
@@ -1209,13 +1242,14 @@ private fun DragGhost(d: Drag, entries: Map<String, AppEntry>, look: HomeLook, i
 
 /** The name of an item, for its popup, TalkBack and the item being moved. */
 @Composable
-private fun itemName(item: HomeItem, entries: Map<String, AppEntry>): String = when (item) {
+private fun itemName(item: HomeItem, entries: Map<String, AppEntry>, widgets: dev.medra.app.data.WidgetsList? = null): String = when (item) {
   is HomeItem.App, is HomeItem.MiniApp -> entries[item.id]?.label ?: ""
   is HomeItem.Shortcut -> item.label
   is HomeItem.Folder -> item.name.ifBlank { stringResource(R.string.folder) }
   is HomeItem.Widget -> stringResource(R.string.widget_label)
   is HomeItem.Stack -> stringResource(R.string.widget_stack)
   is HomeItem.Block -> stringResource(blockName(item.kind))
+  is HomeItem.Piece -> widgets?.of(item.key)?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_label)
 }
 
 /** TalkBack's actions on an item: move it a cell each way, make it bigger or smaller, take it off. */

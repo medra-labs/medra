@@ -6,8 +6,8 @@ their signals, the facts are brought up to date, old days of signals are deleted
 Each run is a line in the wake log, like a routine's. With `memory_digest.on`, the same run then sums up each finished
 conversation (memory/digest.py), and it is due even when no learner runs.
 
-`morning_lines` gives the morning summary last night's sleep, only when the sleep learner runs; and `summary` sums up
-the facts and the signals for the adviser (the learning_read tool), with the day cut into segments (segments.py) and
+`morning_lines` gives a routine's sleep read (wake/reads.py) last night's sleep, only when the sleep learner runs; and
+`summary` sums up the facts and the signals for the adviser (the learning_read tool), with the day cut into segments (segments.py) and
 tomorrow's proposed alarm for its night review, and how the sleep rule and its shadow model (sleep_hmm.py) agree.
 `visits_ended`, run when points arrive, says each visit that just ended as a `visit_ended` event (visit_events.py),
 which wakes only the routines set to listen to it.
@@ -368,8 +368,9 @@ class Learner:
         return sorted((e for e in events.values() if since <= at(e["start"]).date() <= until), key=lambda e: e["start"])
 
     def morning_lines(self, today: date) -> list[str]:
-        """Last night's sleep, as a fact for the morning summary. Nothing unless the sleep learner runs (the person allowed
-        the screen and turned it on). The summary proposes no alarm: the adviser's night review does (alarm_line)."""
+        """Last night's sleep, as a fact for a routine's sleep read (`sleep_last_night`). Nothing unless the sleep learner
+        runs (the person allowed the screen and turned it on). It proposes no alarm: the adviser's night review does
+        (alarm_line)."""
         if not self.runs("sleep"):
             return []
         lines: list[str] = []

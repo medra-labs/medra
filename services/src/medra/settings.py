@@ -566,6 +566,15 @@ class MakerLimits(Strict):
 class PromptTexts(Strict):
     """The words the harness adds to a prompt, so they can be changed without touching code."""
 
+    @model_validator(mode="before")
+    @classmethod
+    def _older(cls, data: Any) -> Any:
+        """Prompts written when the day card and the morning summary were made here: the routine that fills Tu día took
+        their place, so those are dropped."""
+        if isinstance(data, dict):
+            data = {k: v for k, v in data.items() if k not in ("proactive_day", "morning_services")}
+        return data
+
     follow_language: str = (
         "Write in the language of the person's message, whatever it is. A short or misspelled message, such as a greeting, "
         "does not change it: keep the language of the earlier messages."
@@ -793,11 +802,6 @@ class PromptTexts(Strict):
         description="What the model is told when it corrects only the statements with faults (repair_patch). {faults} is the list.",
     )
     screen_marker: str = "[a screen was shown here]"
-    proactive_day: str = (
-        "Nobody has asked you anything: this is the card the person sees when their day starts, for {date}. Look at their notes, "
-        "and at the weather when it changes something, and tell them in a few lines what matters today. When nothing does, a short "
-        "line saying so is a good card. Keep to what you found: you can only read here, and the card is all they will see."
-    )
     morning: str = Field(
         default=(
             "Nobody has asked you anything: this is the short summary the person finds on their home when their morning starts, "
@@ -810,11 +814,7 @@ class PromptTexts(Strict):
             "Answer with the screen, and after it one plain sentence of at most {line_chars} characters that sums up the morning "
             "for a notification."
         ),
-        description="The free guidance for the morning summary (morning.py). {facts} is what the server already knows (the weather, the apps' goals and reminders, what agents did or wait on); {services} says which connected services it may read, or is empty.",
-    )
-    morning_services: str = Field(
-        default="You can read {services} with your tools; look there for what is on today (a calendar's events, for example).\n\n",
-        description="The line of the morning summary's guidance that names the connected services it may read. Left out when none is connected.",
+        description="The guidance the morning summary had. Read once, when the summary moves to the routine that fills Tu día (apps/migrate_morning.py): when the person changed it, their words go with that routine's prompt.",
     )
     live_app: str = (
         "Nobody is waiting on this turn. You keep a small app on the person's phone up to date, and this is one refresh of it. "
@@ -1208,9 +1208,6 @@ def _source_words() -> dict[str, dict[str, Any]]:
             "app_why": "The reminder of your app {app}",
             "routine_why": "A routine of {agent}: {prompt}",
             "agent_muted": "{agent} is silenced, so this does not notify either",
-            "morning_why": "A short summary of your day on the home: the weather, what is on today and what your agents wait on",
-            "morning_quiet": "after the quiet hours",
-            "morning_no_notice": "on the home only, without a notification",
             "join": " · ",
         },
         "es": {
@@ -1241,9 +1238,6 @@ def _source_words() -> dict[str, dict[str, Any]]:
             "app_why": "El recordatorio de tu app {app}",
             "routine_why": "Una rutina de {agent}: {prompt}",
             "agent_muted": "{agent} está en silencio, así que esto tampoco avisa",
-            "morning_why": "Un resumen corto de tu día en el inicio: el tiempo, lo que tienes hoy y lo que esperan tus agentes",
-            "morning_quiet": "al acabar las horas de silencio",
-            "morning_no_notice": "solo en el inicio, sin notificación",
             "join": " · ",
         },
     }
@@ -1275,7 +1269,6 @@ def _away_words() -> dict[str, dict[str, str]]:
             "app_changed": "Changed the app {app}",
             "note_made": "Started the note {note}",
             "note_kept": "Kept in {note}: {line}",
-            "morning_failed": "Your morning summary could not be made",
             "steps_failed": "Failed: {step}",
             "steps_done": "Done, every step checked",
             "routine_proposed": "Proposes the routine “{name}”. It runs only if you turn it on",
@@ -1303,7 +1296,6 @@ def _away_words() -> dict[str, dict[str, str]]:
             "app_changed": "Cambió la app {app}",
             "note_made": "Empezó la nota {note}",
             "note_kept": "Guardó en {note}: {line}",
-            "morning_failed": "No se pudo hacer tu resumen de la mañana",
             "steps_failed": "Falló: {step}",
             "steps_done": "Hecho, cada paso comprobado",
             "routine_proposed": "Te propone la rutina «{name}». Solo se pone en marcha si la activas",
@@ -1336,41 +1328,39 @@ class Away(Strict):
     )
 
 
+# The settings of making the morning summary here, gone with it: the routine that fills Tu día has its own.
+GONE_MORNING = ("enabled", "max_rounds", "timeout_seconds", "catch_up_hours", "line_chars", "names", "titles", "debug_trigger")
+
+
 class Morning(Strict):
-    """The morning summary (morning.py): a short card of the day, made at the time the person chose, on the home and in one
-    notification. The person's own on/off, time and notification are kept apart (`dir`) and start from these defaults."""
+    """What is left of the morning summary, now the routine that fills Tu día (docs/plans/agent-filled-apps.md). `on`,
+    `at`, `notify`, `until`, `dir` and `move_to_day` are read once, by the move of a summary that was on into that routine
+    (apps/migrate_morning.py), with the person's own choice kept in `dir` over them. `agent`, `tools`, `connectors`, `place`
+    and `sleep_line` say what a routine's reads give (wake/reads.py: the weather here, the calendar, last night's sleep)."""
 
     @model_validator(mode="before")
     @classmethod
     def _older(cls, data: Any) -> Any:
         """Settings written when the summary proposed tomorrow's alarm: the adviser's night review does now
-        (`learning.alarm`), so those are dropped."""
+        (`learning.alarm`), so those are dropped; and those of making the summary itself (`GONE_MORNING`), now a routine's."""
         if isinstance(data, dict):
-            data = {k: v for k, v in data.items() if k not in ("alarm", "alarm_lead_minutes", "alarm_earliest")}
+            data = {k: v for k, v in data.items() if k not in ("alarm", "alarm_lead_minutes", "alarm_earliest", *GONE_MORNING)}
         return data
 
-    enabled: bool = Field(default=True, description="Whether the server may make a morning summary at all. Off, the person cannot turn it on either, and the day card works as before.")
-    on: bool = Field(default=False, description="Whether the summary is made every morning until the person says otherwise. Off until the person turns it on: it is something they add if they want it, not a fixed part of Medra.")
-    at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day it is made, as HH:MM, until the person moves it. Inside the quiet hours it waits for them to end.")
-    notify: bool = Field(default=True, description="Whether it also sends one notification, held as any other by the agent's notify grant, the person's mute, the quiet hours and the daily cap.")
-    agent: str = Field(default="general", description="The agent that writes it: its model route, its notes and the connectors given to it.")
+    on: bool = Field(default=False, description="Whether the summary was made every morning, when the person's choice in `dir` does not say. Read once by the move to Tu día.")
+    at: str = Field(default="07:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The time of day the summary was made, as HH:MM, when the person's choice does not say: the time of the routine it moves to.")
+    notify: bool = Field(default=True, description="Whether the summary sent a notification, when the person's choice does not say: the routine it moves to notifies always, or never.")
+    agent: str = Field(default="general", description="The agent the summary's routine runs on, and whose connectors the calendar read names.")
     tools: list[str] = Field(
         default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast", "apps_list", "app_data"],
-        description="The tools it may use besides the connectors', and only those of them the agent has, that do not write and that the agent may use without asking.",
+        description="The tools the calendar read counts besides the connectors', and only those of them the agent has, that do not write and that the agent may use without asking.",
     )
-    connectors: bool = Field(default=True, description="Whether it may read the connectors given to its agent (a calendar, for one), under the same grants as any turn: a tool that would ask does not run.")
-    place: str | None = Field(default=None, description="Where the weather is looked up. Unset, the place of the person's weather app, if they have one; otherwise the model finds it in the notes or leaves the weather out.")
-    max_rounds: int = Field(default=4, ge=0, description="How many times its run may ask for tools before it has to answer.")
-    timeout_seconds: float = Field(default=150.0, gt=0, description="How long its run may take in all.")
-    catch_up_hours: float = Field(default=4.0, ge=0, description="A summary missed while the server was down is still made when it is back, if its time is at most this old.")
-    line_chars: int = Field(default=140, ge=20, description="The longest line its notification carries.")
-    dir: Path = Field(default=ROOT / "data" / "morning", description="Where the person's choice (on, time, notification) and the last day it was made are kept.")
-    names: dict[str, str] = Field(default_factory=lambda: {"en": "Morning summary", "es": "Resumen de la mañana"}, description="What it is called on the phone and in the wake log, by language code.")
-    titles: dict[str, str] = Field(default_factory=lambda: {"en": "Your morning", "es": "Tu mañana"}, description="The title of its notification, by language code.")
-    debug_trigger: bool = Field(default=False, description="Whether POST /debug/morning makes the summary now, for trying it out. Off on a real server.")
-    sleep_line: bool = Field(default=True, description="Whether the summary says how long the person slept last night. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
-    until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The end of the summary's morning, as HH:MM: after it the home's request does not make it, so it is never written at night. A routine that takes over the summary keeps its fills current until then.")
-    move_to_day: bool = Field(default=True, description="Whether the server moves a summary that is on into a routine that fills the app Tu día when it starts, once, keeping its time, notification, prompt and past cards (apps/migrate_morning.py). Off, the summary stays as it is.")
+    connectors: bool = Field(default=True, description="Whether the calendar read names the connectors given to `agent` (a calendar, for one), under the same grants as any turn; the routine the summary moves to reads the calendar when on.")
+    place: str | None = Field(default=None, description="Where the weather read looks the weather up. Unset, the place of the person's weather app, if they have one; otherwise it gives nothing.")
+    dir: Path = Field(default=ROOT / "data" / "morning", description="Where the summary kept the person's choice (on, time, notification, the phone's language) and its state. Read by the move to Tu día, which turns `on` off there.")
+    sleep_line: bool = Field(default=True, description="Whether the sleep read says how long the person slept last night, and the summary's routine reads it. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
+    until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The end of the summary's morning, as HH:MM: the routine it moves to keeps its fills current until then.")
+    move_to_day: bool = Field(default=True, description="Whether the server moves a summary that is on into a routine that fills the app Tu día when it starts, once, keeping its time, notification, prompt and past cards (apps/migrate_morning.py). Off, it is not moved.")
 
 
 Who = Literal["fixed", "propose", "adapt"]
@@ -1837,14 +1827,12 @@ class Learning(Strict):
 def _offer_words() -> dict[str, dict[str, str]]:
     return {
         "en": {
-            "morning.title": "Morning summary",
-            "morning.what": "A short card of your day at the time you choose: the weather, what is on and what your agents wait on.",
             "adviser.title": "Adviser",
             "adviser.what": "An agent that looks over your day each night and your week on Sunday, and proposes or reminds. Hired like any other.",
             "memory.digest.title": "Sum up each conversation",
             "memory.digest.what": "Each night, a few lines on every conversation that ended, so Medra remembers what you talked about. Incognito ones never.",
             "learn.sleep.title": "Learn when you sleep",
-            "learn.sleep.what": "From when the screen goes off and on. The morning summary can then tell you how you slept, and the adviser can propose an alarm.",
+            "learn.sleep.what": "From when the screen goes off and on. Tu día can then tell you how you slept, and the adviser can propose an alarm.",
             "learn.routines.title": "Learn your routines",
             "learn.routines.what": "From the places you go and when, such as the gym on Tuesdays and Thursdays.",
             "learn.apps.title": "Learn your app habits",
@@ -1854,7 +1842,7 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "signal.notifications.title": "Notifications from other apps",
             "signal.notifications.what": "Which app notified you and of what kind, never what it says. Your agents can tell you what waits for you.",
             "signal.calendar.title": "Your calendar",
-            "signal.calendar.what": "Your events, so the summary and your agents know what is on.",
+            "signal.calendar.what": "Your events, so Tu día and your agents know what is on.",
             "signal.points.title": "Your location every few minutes",
             "signal.points.what": "Where you are and when, every few minutes, so Medra can find the places you stop at, the one-off ones too. Apart from your visits, and you can turn it off at any time.",
             "needs.usage_access": "Usage access",
@@ -1863,14 +1851,12 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "needs.background_location": "Location, also in the background",
         },
         "es": {
-            "morning.title": "Resumen de la mañana",
-            "morning.what": "Una tarjeta corta de tu día a la hora que elijas: el tiempo, lo que tienes y lo que esperan tus agentes.",
             "adviser.title": "Consejero",
             "adviser.what": "Un agente que repasa tu día cada noche y tu semana el domingo, y propone o recuerda. Se contrata como cualquier otro.",
             "memory.digest.title": "Resumir cada conversación",
             "memory.digest.what": "Cada noche, unas líneas de cada conversación que terminó, para que Medra recuerde de qué hablasteis. Las de incógnito, nunca.",
             "learn.sleep.title": "Aprender cuándo duermes",
-            "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. El resumen de la mañana podrá decirte cómo dormiste, y el consejero, proponerte una alarma.",
+            "learn.sleep.what": "Por cuándo se apaga y se enciende la pantalla. Tu día podrá decirte cómo dormiste, y el consejero, proponerte una alarma.",
             "learn.routines.title": "Aprender tus rutinas",
             "learn.routines.what": "Por los sitios a los que vas y cuándo, como el gimnasio los martes y jueves.",
             "learn.apps.title": "Aprender cómo usas las apps",
@@ -1880,7 +1866,7 @@ def _offer_words() -> dict[str, dict[str, str]]:
             "signal.notifications.title": "Notificaciones de otras apps",
             "signal.notifications.what": "Qué app te avisó y de qué tipo, nunca lo que dice. Tus agentes podrán decirte qué te espera.",
             "signal.calendar.title": "Tu calendario",
-            "signal.calendar.what": "Tus eventos, para que el resumen y tus agentes sepan lo que tienes.",
+            "signal.calendar.what": "Tus eventos, para que Tu día y tus agentes sepan lo que tienes.",
             "signal.points.title": "Tu ubicación cada pocos minutos",
             "signal.points.what": "Dónde estás y cuándo, cada pocos minutos, para que Medra encuentre los sitios donde paras, también los de una sola vez. Va aparte de tus visitas y puedes apagarlo cuando quieras.",
             "needs.usage_access": "Acceso de uso",
@@ -1892,8 +1878,8 @@ def _offer_words() -> dict[str, dict[str, str]]:
 
 
 class Offers(Strict):
-    """What Medra offers the person to add, in one list the phone shows (learning/offers.py): the morning summary, the
-    adviser, and each thing it could learn. Nothing in it is on by itself."""
+    """What Medra offers the person to add, in one list the phone shows (learning/offers.py): the adviser, the
+    conversation summaries, and each thing it could learn. Nothing in it is on by itself."""
 
     enabled: bool = Field(default=True, description="Whether the server offers anything. Off, the list is empty.")
     dir: Path = Field(default=ROOT / "data" / "offers", description="Where the offers the person said no to are kept, so they are not offered again.")
@@ -2615,7 +2601,7 @@ class TalkNotes(Strict):
     on: bool = Field(default=False, description="Whether the night's proposals may also be about how to talk to the person, and the accepted ones reach the prompt. Off, nothing is proposed for the note and no prompt says it.")
     note: str = Field(default="How to talk to me", max_length=100, description="The note, in the person's notes, the lines about how to talk to them live in.")
     roles: list[str] = Field(
-        default_factory=lambda: ["agent", "routines", "day_card", "app_live", "page"],
+        default_factory=lambda: ["agent", "routines", "app_live", "page"],
         description="Which roles' prompts take the notes, by kind or role id: those that answer the person.",
     )
     sources: list[Literal["person", "proposal"]] = Field(
@@ -3961,7 +3947,7 @@ class Form(Strict):
         description="What the person did about a notice (the gate's outcomes) and the form's signal it is.",
     )
     roles: list[str] = Field(
-        default_factory=lambda: ["agent", "routines", "day_card", "app_live", "page"],
+        default_factory=lambda: ["agent", "routines", "app_live", "page"],
         description="Which roles' prompts take the block, by kind or role id: those that answer the person. The app planner and builder, the titler, the summaries and the router do not.",
     )
     header: str = Field(default="How to answer this person now{where}:", description="The block's first line. {where} is the context in words, as ` (phone, weekday morning)`, or nothing.")
@@ -3983,14 +3969,29 @@ class Form(Strict):
     compare: FormCompare = Field(default_factory=FormCompare, description="Whether some days use a fixed style instead, to see whether the learned form helps.")
 
 
+# The day card's settings, gone with it: the routine that fills Tu día took its place (docs/plans/agent-filled-apps.md).
+DAY_CARD_SETTINGS = (
+    "proactive_enabled",
+    "proactive_agent",
+    "proactive_tools",
+    "proactive_max_rounds",
+    "proactive_timeout_seconds",
+    "proactive_refresh_seconds",
+    "proactive_schedule",
+    "proactive_time",
+    "proactive_catch_up_hours",
+)
+
+
 class Settings(Strict):
     @model_validator(mode="before")
     @classmethod
     def _older(cls, data: Any) -> Any:
         """Settings written before access to apps had levels: "all" reads as change, and the per-app answer for changes
-        (app_data_changes) is gone, since the level each agent has in each app says it now."""
+        (app_data_changes) is gone, since the level each agent has in each app says it now. The day card's settings are
+        gone with it (`DAY_CARD_SETTINGS`)."""
         if isinstance(data, dict):
-            data = {k: v for k, v in data.items() if k not in ("app_data_changes", "connector_question")}
+            data = {k: v for k, v in data.items() if k not in ("app_data_changes", "connector_question", *DAY_CARD_SETTINGS)}
             for key in ("core_agent_apps", "hired_agent_apps"):
                 if data.get(key) == "all":
                     data[key] = "change"
@@ -4286,7 +4287,7 @@ class Settings(Strict):
         description="The settings the person changed from the phone's Advanced section, applied over medra.toml when the server starts and at once when changed (medra/overrides.py).",
     )
     settings_server_only: list[str] = Field(
-        default_factory=lambda: ["core_agent", "proactive_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_old_notes_delete", "app_keep_deleted_data", "prompts.", "notify_sources."],
+        default_factory=lambda: ["core_agent", "app_live_agent", "memory_default_group", "app_migrate_notes", "app_migrated_notes", "app_old_notes_delete", "app_keep_deleted_data", "prompts.", "notify_sources."],
         description="Settings the phone shows but does not change, besides the ones the rules already keep on the server (secrets, security, network, paths, lists and long texts). A name ending in a dot is a whole group (`prompts.`).",
     )
     settings_short_text_chars: int = Field(default=80, ge=1, description="The longest text setting the phone may change; a longer one, such as a prompt, is changed on the server.")
@@ -4337,19 +4338,8 @@ class Settings(Strict):
     max_note_bytes: int = Field(default=200_000, ge=1, description="The most a note may hold, to write and to read.")
     max_tool_result_chars: int = Field(default=20_000, ge=1, description="A tool result longer than this is cut before the model sees it.")
     max_pending_approvals: int = Field(default=16, ge=1, description="How many questions to the person may wait for an answer at once.")
-    proactive_enabled: bool = Field(default=True, description="Whether an agent may prepare the day card when it is asked for (GET /proactive/today).")
-    proactive_agent: str = Field(default="planner", description="The agent that prepares the day card. It must be a shipped template.")
-    proactive_tools: list[str] = Field(
-        default_factory=lambda: ["notes_list", "notes_read", "notes_search", "weather_forecast"],
-        description="The only tools a proactive run may use, and only if the agent has them, they do not write and the agent allows them without asking.",
-    )
-    proactive_max_rounds: int = Field(default=3, ge=0, description="How many times a proactive run may ask for tools before it has to answer.")
-    proactive_timeout_seconds: float = Field(default=90.0, gt=0, description="How long a proactive run may take in all.")
-    proactive_dir: Path = Field(default=ROOT / "data" / "proactive", description="Where the cards are kept, one file per date.")
-    proactive_refresh_seconds: float = Field(default=60.0, ge=0, description="The least time between two forced refreshes (POST /proactive/refresh). 0 means no limit.")
-    proactive_schedule: bool = Field(default=False, description="Whether the server prepares the card by itself every day. Off by default because it spends model calls.")
-    proactive_time: str = Field(default="07:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The local time of day the scheduler prepares the card, as HH:MM.")
-    proactive_catch_up_hours: float = Field(default=4.0, ge=0, description="A card missed while the server was down is still made when it is back, if its time is at most this old.")
+    proactive_dir: Path = Field(default=ROOT / "data" / "proactive", description="Where the old day cards and morning summaries were kept, one file per date. Read once by the move of the morning summary to Tu día (apps/migrate_morning.py), which keeps them as Tu día's past fills.")
+    heard_language_file: Path = Field(default=ROOT / "data" / "language.json", description="The language the person's phone last said it speaks (medra/heard.py), for what the server writes when `language` is not set.")
     wake_enabled: bool = Field(default=True, description="Whether routines wake agents: on their schedule and on events on the server. Off, nothing wakes by itself; a routine can still be woken by hand.")
     wake_dir: Path = Field(default=ROOT / "data" / "wakes", description="Where the scheduler keeps the last slot each routine ran for, and the log of every wake.")
     wake_advanced_schedules: list[Literal["day", "weekdays", "hours", "cron"]] = Field(default_factory=lambda: ["cron"], description="The kinds of a routine's schedule the phone shows only under Avanzado: a cron expression needs a programmer's word. A routine that already uses one shows it as it is.")

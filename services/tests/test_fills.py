@@ -462,13 +462,3 @@ def test_a_routine_fills_its_app_through_the_server(tmp_path):
         assert app["live"]["routines"][0]["id"] == routine.json()["id"]
         # Too soon for another refresh by hand.
         assert client.post("/apps/tu-dia/refresh").status_code == 429
-
-
-# --- the greeting at night: the morning summary kept until the phone stops asking for it -------------------------------
-
-@pytest.mark.parametrize("hour", range(24))
-def test_the_home_never_asks_for_a_morning_summary_after_its_morning(hour):
-    from medra.morning import MorningSummary
-
-    summary = SimpleNamespace(now=lambda: at(28, hour, 30), settings=S)
-    assert MorningSummary.past_its_morning(summary) is (hour >= 14)

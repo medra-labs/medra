@@ -151,6 +151,20 @@ internal fun HostedWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, se
   }
 }
 
+/**
+ * One of Medra's widgets on the home ([HomeItem.Piece]), drawn live from its own program by the same engine as an app's
+ * widget: with no background when [row] says so (the greeting is words over the wallpaper), and a tap that does what its
+ * `tap` says ([pieceTap]). [row] is null until the server's list is read, and the widget draws as an app's widget does
+ * meanwhile. One the server cannot draw (gone, nothing written) holds its place empty.
+ */
+@Composable
+internal fun PieceView(piece: HomeItem.Piece, row: dev.medra.app.data.MedraWidget?, settings: WidgetSettings) {
+  val opener = LocalOpener.current
+  val request = pieceTap(row?.tap, piece.app, row?.standalone ?: false)
+  val tap: (() -> Unit)? = if (request != null && opener != null) ({ opener(request) }) else null
+  AppWidgetLive(piece.app, piece.id, settings, piece.widget, background = row?.background ?: true, tap = tap) { Box(Modifier.fillMaxSize()) }
+}
+
 /** A widget drawn by the system's host view, told the room it has ([width] by [height]) so it lays itself out for it. */
 @Composable
 private fun SystemWidgetView(widget: HomeItem.Widget, width: Dp, height: Dp, modifier: Modifier = Modifier) {

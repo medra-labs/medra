@@ -48,6 +48,7 @@ class SlotLogicTest {
     "bluetooth" to Triple(slot("bluetooth"), listOf("Coche"), listOf("x".repeat(81))),
     "time" to Triple(slot("time"), listOf("07:00", "23:59"), listOf("7:00", "24:00", 700)),
     "minutes" to Triple(slot("minutes", min = 1, max = 120), listOf(1, 30, 120), listOf(0, 121, "30", true, 1.5)),
+    "filled_app" to Triple(slot("filled_app"), listOf("home:day", "new:Tu semana", "tu-dia"), listOf("", "a\nb", 3)),
     "text" to Triple(slot("text", maxChars = 10), listOf("Hola", "{{read.x}}"), listOf("x".repeat(11), "\${name}", 3)),
   )
 

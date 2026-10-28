@@ -94,6 +94,7 @@ fun autonomyTitle(kind: String): Int =
     "new_agent" -> R.string.autonomy_new_agent
     "agent_instructions" -> R.string.autonomy_agent_instructions
     "new_skill" -> R.string.autonomy_new_skill
+    "routine_edit" -> R.string.autonomy_routine_edit
     else -> R.string.autonomy_skill_edit
   }
 
@@ -103,6 +104,7 @@ fun autonomyIcon(kind: String): String =
     "new_agent" -> "user-plus"
     "agent_instructions" -> "file-pen-line"
     "new_skill" -> "book-plus"
+    "routine_edit" -> "alarm-clock"
     else -> "book-open"
   }
 

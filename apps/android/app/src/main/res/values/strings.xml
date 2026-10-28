@@ -98,6 +98,7 @@
     <string name="source_routines">your routines</string>
     <string name="source_apps">your apps</string>
     <string name="source_phone">your phone</string>
+    <string name="source_screen">the apps on your phone</string>
     <string name="all_apps">All apps</string>
     <string name="no_apps_match">No app matches</string>
     <string name="add_to_home">Add to home</string>

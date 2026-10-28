@@ -291,6 +291,10 @@ class RoutinesViewModel(
   fun setNotes(id: String, notes: String): Deferred<Boolean> =
     viewModelScope.async { readBack(id, notesBody(notes)) { it?.notes?.trim() == notes.trim() } }
 
+  /** Changes how a routine fills its app (when it notifies), read back before it counts as done. */
+  fun setFill(id: String, fill: dev.medra.app.data.RoutineFill): Deferred<Boolean> =
+    viewModelScope.async { readBack(id, fillBody(fill)) { it?.fill?.notify == fill.notify } }
+
   /** Takes the newer version of its template, only when the person asks; done once no newer one is offered. */
   fun takeTemplate(id: String): Deferred<Boolean> =
     viewModelScope.async {

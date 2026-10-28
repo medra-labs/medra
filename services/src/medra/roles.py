@@ -1,6 +1,6 @@
 """Which model each role uses, and the person's choices of it.
 
-A role is a job a model does: each agent the person talks to (`agent:<id>`), the routines, the day card, live apps, the app
+A role is a job a model does: each agent the person talks to (`agent:<id>`), the routines, live apps, the app
 planner and builder, the titler, the writer of a page opened by a tap, the one that sums up each conversation at night (`memory`), the one that decides the router's grey zone (`router`) and the one that checks a step on the phone screen that commits (`checker`), and the one that explains a word selected in Medra (`explainer`). Each has a default from the settings or the agent's manifest, and the person may choose
 another model for it on the phone (`GET /models`, `POST /models/roles/{role}`), kept in `model_choices_file`. `model_for`
 is the one function that answers which model a role uses, for every kind of role; the order is always the person's choice,
@@ -21,7 +21,7 @@ from medra.settings import Settings
 
 log = logging.getLogger("medra")
 
-Kind = Literal["agent", "routines", "day_card", "app_live", "app_planner", "app_builder", "titler", "page", "memory", "router", "checker", "explainer"]
+Kind = Literal["agent", "routines", "app_live", "app_planner", "app_builder", "titler", "page", "memory", "router", "checker", "explainer"]
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,6 @@ class RoleKind:
 # Every kind of role, in the order the phone lists them. A new role is one line here.
 KINDS: dict[str, RoleKind] = {
     "routines": RoleKind("routines", each_agent=True),
-    "day_card": RoleKind("day_card", runs_as="proactive_agent"),
     "app_live": RoleKind("app_live", runs_as="app_live_agent"),
     "app_planner": RoleKind("app_planner", setting="app_planner_model"),
     "app_builder": RoleKind("app_builder", setting="app_maker_model"),

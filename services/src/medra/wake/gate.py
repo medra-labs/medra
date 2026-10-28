@@ -1,7 +1,6 @@
 """The gate: the one place that decides whether an agent wakes or a notice goes out (docs/DECISIONS.md, "The gate").
 
-Every kind of decision goes through `Gate.decide`: a routine's slot, an event on the server, a routine's fixed steps, a routine woken by hand, the
-morning summary, learning's consolidation, each conversation digest, the note proposals made from it, the sycophancy check and every notice. Today the gate has one layer, the rules that were spread over
+Every kind of decision goes through `Gate.decide`: a routine's slot, an event on the server, a routine's fixed steps, a routine woken by hand, learning's consolidation, each conversation digest, the note proposals made from it, the sycophancy check and every notice. Today the gate has one layer, the rules that were spread over
 the waker and the notice book (`RULES`, in the order they always ran), so what it decides is what was decided before.
 
 Each decision is written to a log, one JSON line per decision in one file per day, with the features known at that moment
@@ -38,7 +37,6 @@ class Kind(StrEnum):
     ROUTINE_EVENT = "routine_event"  # an event on the server reached a routine that listens to it
     ROUTINE_MANUAL = "routine_manual"  # the person woke a routine by hand
     ROUTINE_STEPS = "routine_steps"  # a slot or an event of a routine with fixed steps (medra/steps.py): no daily cap
-    MORNING = "morning"  # the morning summary, an offer the person took
     LEARNING = "learning"  # learning's nightly consolidation, an offer the person took
     NOTICE = "notice"  # a notification to the person's phone
     DIGEST = "digest"  # a conversation summed up at night (memory/digest.py), an offer the person took
@@ -90,7 +88,7 @@ class Then(StrEnum):
     GO = "go"  # it wakes, or the notice is sent
     SKIP = "skip"  # it does not, and the wake log or the notice log says why
     HOLD = "hold"  # a slot left due: it is decided again when it can run (quiet hours)
-    DROP = "drop"  # it does not, and only the decision log says so (an event in a cooldown, an old morning slot)
+    DROP = "drop"  # it does not, and only the decision log says so (an event in a cooldown)
 
 
 @dataclass(frozen=True)
@@ -169,9 +167,6 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
         (Rule.AGENT_PAUSED, lambda f: not f.active, Then.SKIP),
         (Rule.STILL_RUNNING, lambda f: f.running, Then.SKIP),
     ],
-    Kind.MORNING: [
-        (Rule.MISSED, lambda f: f.missed, Then.DROP),
-    ],
     Kind.LEARNING: [
         (Rule.MISSED, lambda f: f.missed, Then.SKIP),
     ],
@@ -202,7 +197,7 @@ RULES: dict[Kind, list[tuple[Rule, Check, Then]]] = {
 
 def rules(kind: Kind, facts: Facts, by_hand: bool = False) -> Verdict:
     """The first layer: today's rules for [kind], in their order. [by_hand] is the person asking (a routine woken by hand,
-    the morning summary or learning made from the phone): what lets it through is then `by_hand`."""
+    or learning made from the phone): what lets it through is then `by_hand`."""
     for rule, check, then in RULES[kind]:
         if check(facts):
             return Verdict(False, rule, then)
@@ -355,7 +350,7 @@ class Gate:
         context: dict[str, Any] | None = None,
     ) -> Verdict:
         """Decides [kind] for [agent] by the rules and writes the decision to the log. [subject] is what it is about (a
-        routine's id, `morning`, `learning`, `notice`). A decision that holds or drops for the same [occasion] (a slot in
+        routine's id, `learning`, `notice`). A decision that holds or drops for the same [occasion] (a slot in
         quiet hours, an event inside a cooldown) as the last one of its subject is logged once, not every time it is looked
         at again."""
         verdict = rules(kind, facts, by_hand)
@@ -511,7 +506,7 @@ class Gate:
                 person = add(person, "shown")
         elif went and wake is not None:
             ran = wake.get("outcome") != "skipped"
-            if wake.get("routine") == "morning":
+            if wake.get("routine") == "morning":  # a morning summary's run, from before it was a routine's (old rows)
                 produced = add(produced, "card") if wake.get("outcome") == "done" else produced
                 produced = add(produced, "notice") if wake.get("notice") == "sent" else produced
             elif wake.get("routine") == "learning":

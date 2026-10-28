@@ -41,6 +41,9 @@ interface IdeasApi {
 
   fun wifi(): List<String> = emptyList()
 
+  /** The person's apps routines fill (the `filled` template), by id and name, for a filled-app slot. */
+  suspend fun filledApps(): List<Pair<String, String>> = emptyList()
+
   companion object {
     fun of(context: Context, client: RoutinesClient = RoutinesClient(), home: EntitySource = HomeEntitiesClient()): IdeasApi {
       val app = context.applicationContext
@@ -53,6 +56,11 @@ interface IdeasApi {
         override suspend fun calendars() = PhoneChoices.calendars(app)
         override fun bluetooth() = PhoneChoices.bluetooth(app)
         override fun wifi() = PhoneChoices.wifi(app)
+        // The home's Tu día goes by HOME_DAY, as the server's ideas name it, so it is listed once.
+        override suspend fun filledApps(): List<Pair<String, String>> {
+          val day = dev.medra.app.data.WidgetsClient().list()?.home?.firstOrNull { it.key == "day" }?.app
+          return dev.medra.app.data.MedraAppsClient().list()?.filter { it.template == "filled" }?.map { (if (it.id == day) HOME_DAY else it.id) to it.name }.orEmpty()
+        }
       }
     }
   }
@@ -128,6 +136,7 @@ class RoutineIdeasViewModel(private val api: IdeasApi) : ViewModel() {
       if (SlotKind.Calendar in kinds && c.calendars == null) api.calendars().let { a -> _state.update { it.copy(choices = it.choices.copy(calendars = a)) } }
       if (SlotKind.Bluetooth in kinds && c.bluetooth == null) api.bluetooth().let { a -> _state.update { it.copy(choices = it.choices.copy(bluetooth = a)) } }
       if (SlotKind.Wifi in kinds && c.wifi == null) api.wifi().let { a -> _state.update { it.copy(choices = it.choices.copy(wifi = a)) } }
+      if (SlotKind.FilledApp in kinds && c.filledApps == null) api.filledApps().let { a -> _state.update { it.copy(choices = it.choices.copy(filledApps = a)) } }
     }
   }
 }

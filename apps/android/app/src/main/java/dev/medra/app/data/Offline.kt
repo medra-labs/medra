@@ -43,8 +43,7 @@ sealed interface Offline {
 
 /** The reads that are kept, by path without its query; `*` is one segment (an id). The first that matches wins. */
 private val KEPT: List<Pair<String, KeptKind>> = listOf(
-  "/proactive/today" to KeptKind.Home,
-  "/morning" to KeptKind.Home,
+  "/widgets" to KeptKind.Home,
   "/away" to KeptKind.Home,
   "/conversations" to KeptKind.Conversations,
   "/offers" to KeptKind.Known,
@@ -78,7 +77,6 @@ private val WRITES: List<Triple<String, String, Offline>> = listOf(
   Triple("POST", "/notifications/push", Offline.Background),
   Triple("DELETE", "/notifications/push", Offline.Background),
   Triple("POST", "/away/seen", Offline.Background),
-  Triple("POST", "/proactive/refresh", Offline.Background),
   // What memory made of a conversation deleted here is owed and asked again (ConversationStore.memoryOwed).
   Triple("DELETE", "/conversations/*/memory", Offline.Background),
   // A choice in a turn's screen is already on the phone; its line in the log is a record.

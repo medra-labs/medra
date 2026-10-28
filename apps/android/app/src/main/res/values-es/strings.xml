@@ -63,6 +63,7 @@
     <string name="source_routines">tus rutinas</string>
     <string name="source_apps">tus apps</string>
     <string name="source_phone">tu móvil</string>
+    <string name="source_screen">las apps de tu móvil</string>
     <string name="all_apps">Todas las apps</string>
     <string name="no_apps_match">Ninguna app coincide</string>
     <string name="add_to_home">Añadir al inicio</string>

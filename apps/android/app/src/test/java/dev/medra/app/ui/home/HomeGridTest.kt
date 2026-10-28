@@ -203,7 +203,8 @@ class HomeGridTest {
     val settings = HomeSettings()
     val old = """{"pages":[[{"type":"app","packageName":"a"},{"type":"widget","widgetId":4,"provider":"p/q","columns":4,"rows":1},{"type":"app","packageName":"b"},{"type":"medra-app","app":"agua","name":"Agua","icon":"droplet"}],[{"type":"app","packageName":"c"}]],"dock":["d"],"known":["a","b","c","d"],"columns":4}"""
     val l = decodeLayout(old, settings)!!
-    assertEquals(LAYOUT_VERSION, l.version)
+    // Brought over with its blocks, which become widgets once the server says which (movedToWidgets).
+    assertEquals(BLOCKS_VERSION, l.version)
     assertEquals(listOf("d"), l.dock)
     assertEquals(setOf("a", "b", "c", "d"), l.known)
     // Today's pieces become the first page of blocks.

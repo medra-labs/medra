@@ -41,13 +41,6 @@ class HomeViewModelTest {
     assertEquals(emptyList<AppEntry>(), state.apps)
   }
 
-  @Test
-  fun greetsByTheHour() {
-    assertEquals(R.string.good_morning, greetingFor(9))
-    assertEquals(R.string.good_afternoon, greetingFor(15))
-    assertEquals(R.string.good_evening, greetingFor(22))
-    assertEquals(R.string.good_evening, greetingFor(3))
-  }
 
   private class Fake(var list: List<AppEntry>) : AppsRepository {
     override suspend fun launchable() = list

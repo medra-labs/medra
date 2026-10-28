@@ -1,7 +1,7 @@
 """Every optional piece of Medra in one table (docs/plans/v1-and-phase-6.md, batch V1).
 
 A feature is something the server does only when a setting, or the person's own switch, turns it on: a kind of signal,
-a learner, the morning summary, the note summaries, the learned form, the router... Each row says the settings that turn
+a learner, the note summaries, the learned form, the router... Each row says the settings that turn
 it on, the values that turn it off, the features it needs, and what it sends outside the server while it is on. `is_on`
 is the one rule for every row: its own switches, and every feature it depends on. `listing` is what GET /features
 answers, for the phone to show later.
@@ -27,11 +27,10 @@ from medra.settings import Settings, secret
 @dataclass(frozen=True)
 class Now:
     """What decides whether a feature is on: the live settings and the person's own switches (signals and learners kept
-    by the learning store, and the morning summary's choice)."""
+    by the learning store)."""
 
     settings: Settings
     switches: dict[str, Any] = field(default_factory=dict)
-    morning_on: bool | None = None
 
     def kind(self, kind: str) -> bool:
         return kind_is_on(self.settings, self.switches.get("kinds") or {}, kind)
@@ -39,9 +38,6 @@ class Now:
     def learner(self, name: str) -> bool:
         kept = (self.switches.get("learners") or {}).get(name)
         return kept if isinstance(kept, bool) else bool(getattr(self.settings.learning, name).on)
-
-    def morning(self) -> bool:
-        return bool(self.settings.morning.on if self.morning_on is None else self.morning_on)
 
 
 To = Literal["model", "places", "embeddings", "connector", "home"]
@@ -65,7 +61,7 @@ class Feature:
     switched: Callable[[Now], bool]
     depends: tuple[str, ...] = ()
     sends: tuple[Send, ...] = ()
-    # The person's own switch, besides the settings: ("kinds", kind), ("learners", name) or ("morning", "on").
+    # The person's own switch, besides the settings: ("kinds", kind) or ("learners", name).
     person: tuple[str, str] | None = None
 
 
@@ -107,14 +103,11 @@ FEATURES: tuple[Feature, ...] = (
     Feature("learning.places.ask", ("learning.places.ask",), {"learning.places.ask": "never"}, lambda n: n.settings.learning.places.ask != "never", ("learning.visits",)),
     Feature("learning.segments", ("learning.segments.on",), {"learning.segments.on": False}, lambda n: n.settings.learning.segments.on, ("learning.inferred",)),
     Feature("learning.segments.refine", ("learning.segments.refine.on",), {"learning.segments.refine.on": False}, lambda n: n.settings.learning.segments.refine.on, ("learning.segments",), (Send("model", "memory"),)),
-    Feature("morning", ("morning.enabled", "morning.on"), {"morning.enabled": False}, lambda n: n.settings.morning.enabled and n.morning(), sends=(Send("model", "agent"),), person=("morning", "on")),
     Feature("offers", ("offers.enabled",), {"offers.enabled": False}, lambda n: n.settings.offers.enabled),
     Feature("routines", ("wake_enabled",), {"wake_enabled": False}, lambda n: n.settings.wake_enabled, sends=(Send("model", "routines"),)),
     # A routine's fixed steps reach the person's own hosts (net_rule.HostBook) with no model.
     Feature("steps", ("steps.on",), {"steps.on": False}, lambda n: n.settings.steps.on, ("routines",), (Send("home"),)),
     Feature("notify", ("notify_enabled",), {"notify_enabled": False}, lambda n: n.settings.notify_enabled),
-    Feature("day_card", ("proactive_enabled",), {"proactive_enabled": False}, lambda n: n.settings.proactive_enabled, sends=(Send("model", "day_card"),)),
-    Feature("day_card.schedule", ("proactive_schedule",), {"proactive_schedule": False}, lambda n: n.settings.proactive_schedule, ("day_card",), (Send("model", "day_card"),)),
     Feature("connectors", ("connectors",), {"connectors": []}, lambda n: any(c.enabled for c in n.settings.connectors), sends=(Send("connector"),)),
     Feature("memory.provenance", ("memory_provenance",), {"memory_provenance": False}, lambda n: n.settings.memory_provenance),
     Feature("memory.invalidate", ("memory_invalidate",), {"memory_invalidate": False}, lambda n: n.settings.memory_invalidate),

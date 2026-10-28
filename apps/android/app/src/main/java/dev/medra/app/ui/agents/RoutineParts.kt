@@ -90,9 +90,58 @@ internal fun RoutineNotices(routine: Routine, view: CardView, onFix: (FixPlace) 
       },
     )
   }
+  view.fill?.let { FillLines(routine, it) }
   view.status.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("card-status")) }
   view.blockers.forEach { NeedLine(it, blocking = true, onFix = onFix) }
   view.warnings.forEach { NeedLine(it, blocking = false, onFix = onFix) }
+}
+
+/** The names of the person's apps by id, for "Escribe en" on a routine that fills one; empty until read. */
+val LocalAppNames = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
+
+/** Where a change to how a routine fills its app goes (its notification), by the routine's id; null shows it read-only. */
+val LocalFillChange = androidx.compose.runtime.compositionLocalOf<((String, dev.medra.app.data.RoutineFill) -> Unit)?> { null }
+
+/** What each source a routine reads is called (services wake/reads.py, `READS`); one the phone does not know shows its key. */
+@androidx.annotation.StringRes
+fun readWords(key: String): Int? = when (key) {
+  "weather_here" -> R.string.read_weather_here
+  "apps_today" -> R.string.read_apps_today
+  "away_block" -> R.string.read_away_block
+  "calendar_today" -> R.string.read_calendar_today
+  "sleep_last_night" -> R.string.read_sleep_last_night
+  else -> null
+}
+
+@androidx.annotation.StringRes
+fun notifyWords(mode: FillNotify): Int = when (mode) {
+  FillNotify.Always -> R.string.fill_notify_always
+  FillNotify.Changed -> R.string.fill_notify_changed
+  FillNotify.Never -> R.string.fill_notify_never
+}
+
+/**
+ * A routine that fills an app: the app it writes in, what it reads first, and when it notifies, which the person changes
+ * here in one tap (the rest of how it fills is changed by talking, or in the server's config).
+ */
+@Composable
+private fun FillLines(routine: Routine, fill: FillView) {
+  val names = LocalAppNames.current
+  val change = LocalFillChange.current
+  PartRow(stringResource(R.string.card_fills), Modifier.testTag("card-fills")) { Text(names[fill.app] ?: fill.app, style = MaterialTheme.typography.bodyMedium) }
+  if (fill.reads.isNotEmpty()) {
+    val words = fill.reads.map { key -> readWords(key)?.let { stringResource(it) } ?: key }
+    PartRow(stringResource(R.string.card_reads)) { Text(words.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
+  }
+  // One of three short options: the standard segmented button, on one row under its label (docs/DESIGN.md, Settings).
+  Text(stringResource(R.string.card_fill_notify), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val options = FillNotify.entries.map { dev.medra.app.ui.settings.SettingOption(it.key, stringResource(notifyWords(it))) }
+  dev.medra.app.ui.settings.Segmented(
+    options,
+    fill.notify.key,
+    onChoose = { key -> if (key != null && key != fill.notify.key) change?.invoke(routine.id, (routine.fill ?: dev.medra.app.data.RoutineFill()).copy(notify = key)) },
+    optionTag = { "fill-notify-$it" },
+  )
 }
 
 /**

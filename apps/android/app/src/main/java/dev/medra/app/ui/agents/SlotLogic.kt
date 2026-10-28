@@ -26,6 +26,8 @@ enum class SlotKind(val type: String) {
   Bluetooth("bluetooth"),
   Time("time"),
   Minutes("minutes"),
+  /** The app a routine fills: the home's Tu día (`home:day`), one of the person's filled apps by id, or a new one (`new:<name>`). */
+  FilledApp("filled_app"),
   Text("text");
 
   companion object {
@@ -55,6 +57,7 @@ fun slotProblem(slot: IdeaSlot, value: JsonElement?, listed: List<String>? = nul
       if (slot.domain.isNotEmpty() && found.groupValues[1] !in slot.domain) SlotProblem.Shape else null
     }
     SlotKind.App -> if (text == null || !PACKAGE.matches(text)) SlotProblem.Shape else null
+    SlotKind.FilledApp -> if (text == null || text.isBlank() || '\n' in text) SlotProblem.Shape else null
     SlotKind.Time -> if (text == null || !CLOCK.matches(text)) SlotProblem.Shape else null
     SlotKind.Minutes -> {
       val p = value as? JsonPrimitive
@@ -93,6 +96,28 @@ fun startValues(idea: RoutineIdea): Map<String, JsonElement> =
     s.default?.takeIf { it !is JsonNull }?.let { s.name to it }
       ?: (s.name to JsonPrimitive(SLOT_TIME_START)).takeIf { SlotKind.of(s.type) == SlotKind.Time }
   }.toMap()
+
+/** The value of a filled-app slot that names the home's Tu día. */
+const val HOME_DAY = "home:day"
+
+/** The start of a filled-app slot's value that names a new app, made with the routine, by its name. */
+const val NEW_FILLED = "new:"
+
+/**
+ * What a filled-app slot offers: the person's filled apps ([listed], by value and name, the home's Tu día already as
+ * [HOME_DAY]), Tu día first when it is not made yet ([homeDay] names it), and the new app [chosen] names when it is one
+ * ([newApp] says it: "Nueva: Tu semana").
+ */
+fun filledAppItems(listed: List<Pair<String, String>>, chosen: String, homeDay: String, newApp: (String) -> String): List<dev.medra.app.ui.components.PickerItem> {
+  val items = listed.map { (value, name) -> dev.medra.app.ui.components.PickerItem(value, name) }.toMutableList()
+  if (items.none { it.key == HOME_DAY }) items.add(0, dev.medra.app.ui.components.PickerItem(HOME_DAY, homeDay))
+  if (chosen.startsWith(NEW_FILLED) && items.none { it.key == chosen }) items.add(dev.medra.app.ui.components.PickerItem(chosen, newApp(chosen.removePrefix(NEW_FILLED))))
+  return items
+}
+
+/** What picking [picked] in a filled-app slot keeps: one of [items] as it is, and a name typed there as a new app. */
+fun filledAppValue(picked: String, items: List<dev.medra.app.ui.components.PickerItem>): String =
+  if (items.any { it.key == picked }) picked else NEW_FILLED + picked.trim()
 
 /** Each slot's problem with [values], only for those that have one. */
 fun slotProblems(idea: RoutineIdea, values: Map<String, JsonElement>, places: List<String>? = null): Map<String, SlotProblem> =

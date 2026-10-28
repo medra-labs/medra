@@ -28,7 +28,7 @@ enum class FeatureGroup(@StringRes val title: Int) {
 fun featureGroup(id: String): FeatureGroup = when (id.substringBefore('.')) {
   "learning", "signal", "learner", "alarm_clock" -> FeatureGroup.Learning
   "memory", "form", "sycophancy" -> FeatureGroup.Memory
-  "morning", "offers", "routines", "notify", "day_card", "router", "gate" -> FeatureGroup.Agents
+  "offers", "routines", "notify", "router", "gate" -> FeatureGroup.Agents
   "connectors", "capabilities" -> FeatureGroup.Outside
   else -> FeatureGroup.Other
 }

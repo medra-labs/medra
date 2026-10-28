@@ -57,7 +57,6 @@ fun learningModel(context: Context, api: LearningApi? = null): LearningViewModel
 
 /** The icon of each kind of offer, and of a learner's or a signal's. */
 fun offerIcon(offer: AddOffer): String = when {
-  offer.kind == "morning" -> "sunrise"
   offer.kind == "agent" -> "lightbulb"
   offer.learner == "sleep" -> "moon"
   offer.learner == "routines" -> "map-pin"

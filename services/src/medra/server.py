@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager, nullcontext
-from datetime import date, timedelta
+from datetime import timedelta
 from collections.abc import Callable
 from typing import Any, Literal
 
@@ -28,7 +28,8 @@ from medra.apps.live import LiveApps, run_live_schedule
 from medra.apps.filling import Filling, FillingError
 from medra.apps.home import HomeDefaults
 from medra.apps.migrate_morning import MorningMove
-from medra.wake.reads import ReadWorld
+from medra.wake.reads import ReadWorld, agent_facts, app_facts, weather_facts
+from medra.heard import HeardLanguage
 from medra.apps.panel import PanelSources, add_panel_routes
 from medra.apps.template import AppError as AppsError
 from medra.apps.reach import declared_app
@@ -75,7 +76,6 @@ from medra.examples import add_example_routes
 from medra.incognito import INCOGNITO, forget as forget_incognito, is_incognito, mark_incognito, sweep as sweep_incognito, with_incognito
 from medra.images import RATIOS, ImageFinder, ImageFindError, RateLimited
 from medra.schedule import close_cut
-from medra.proactive import ProactiveError, prepare_day_card, quiet_turn, read_card, run_schedule, write_card
 from medra.devices import PHONE, PairingRefused
 from medra.mcp_server import McpServer
 from medra.pair import devices_of
@@ -101,7 +101,6 @@ from medra.tools.weather import Forecast, forecaster
 from medra.wake.api import add_away_routes, add_router_routes, add_wake_routes
 from medra.wake.corrections import RouterMemory
 from medra.wake.away import Seen, World as AwayWorld, assemble as assemble_away, gather as gather_away, words_in as away_words
-from medra.morning import MorningBook, MorningError, MorningSummary, agent_facts, app_facts, weather_facts
 from medra.notify.book import clip
 from medra.harness.manifest import Effect
 from medra.tools.registry import available_to, bundle_of, with_bundles
@@ -346,6 +345,8 @@ def create_app(
         tools[SUGGEST] = connectors.suggest_tool()
     # Which model each role uses: the person's choice, or the role's default (roles.py). A turn gets a route of models.
     roles = ModelRoles(settings, book.get, lambda: [a for a in book.templates if book.get(a) is not None])
+    # The language the person's phone last said (medra/heard.py): what is written with nobody asking is in it.
+    heard = HeardLanguage(settings)
     if DELEGATE not in tools:
         # Agents hand tasks to each other through the same registry, so an agent asked for help works with its own tools,
         # grants, connectors, profile and model route, as when the person talks to it (harness/delegation.py).
@@ -364,8 +365,6 @@ def create_app(
     # Medra's own MCP server, where a paired coding agent builds apps with the app maker's tools (medra/mcp_server.py).
     outside = McpServer(settings, apps, devices, library_reader(settings), set(tools)) if settings.apps_enabled else None
     running = 0
-    proactive_lock = asyncio.Lock()
-    last_refresh: float | None = None
     last_app_refresh: dict[str, float] = {}
     forecast = forecast or forecaster(settings.tool_timeout_seconds)
     live = LiveApps(
@@ -417,7 +416,7 @@ def create_app(
         lambda: tools,
         step_permission,
         # Nobody sends a language with a wake: a run's lines are in the phone's, as the last phone told the server.
-        line=lambda entry, args: step_line(entry, json.dumps(args), settings, settings.language or morning_book.choice().get("language")),
+        line=lambda entry, args: step_line(entry, json.dumps(args), settings, heard.of()),
     )
 
     def keeper(turn: dict[str, Any]) -> Callable[..., None]:
@@ -505,7 +504,7 @@ def create_app(
             agent = agent.model_copy(update={"tools": [*agent.tools, "routine_notes"], "grants": [*agent.grants, Grant(tool="routine_notes", permission=Permission.ALLOW)]})
 
         # Nobody sends a locale with a wake: the phone's language, as the last phone told the server, words its questions.
-        locale = settings.language or morning_book.choice().get("language")
+        locale = heard.of()
         keep = keeper({"kind": "routine", "agent": agent.id, "locale": locale})
 
         async def turn(history: list[Message], _: str):
@@ -600,19 +599,17 @@ def create_app(
     gate.seen = away_seen
 
     def away_world(language: str | None) -> AwayWorld:
-        # The home asks in the phone's language: what runs with nobody there (routines, the summary) is written in it.
-        morning_book.heard(language)
+        # The home asks in the phone's language: what runs with nobody there (routines) is written in it.
+        heard.heard(language)
         return AwayWorld(settings, waker, runs, routines, book, lambda c: titles.row(c).get("title"), away_words(settings, language), changes, language, learner.proposals, memory_view)
 
-    # The morning summary (morning.py): today's card, made at the person's time, and one notification.
-    morning_book = MorningBook(settings)
-
-    def morning_agent():
+    # What a routine's reads read (wake/reads.py): the agent and tools the calendar read names, the weather's place.
+    def reads_agent():
         return book.get(settings.morning.agent) or book.templates.get(settings.morning.agent)
 
-    def morning_tools(agent) -> dict[str, ToolEntry]:
-        """What the summary may read: its listed tools and the connectors given to its agent, never a write, and only what
-        the agent may use without asking (nobody is there to answer)."""
+    def calendar_tools(agent) -> dict[str, ToolEntry]:
+        """What the calendar read names: `morning.tools` and the connectors given to `morning.agent`, never a write, and
+        only what the agent may use without asking (nobody is there to answer)."""
         given = with_bundles(agent, tools)
         out = {}
         for name, entry in available_to(given, tools).items():
@@ -634,28 +631,8 @@ def create_app(
                     return str(place)
         return None
 
-    async def morning_facts() -> tuple[list[str], list[str]]:
-        lines = await weather_facts(weather_place(), forecast)
-        if settings.apps_enabled:
-            lines += app_facts(apps)
-        # Last night's sleep and a proposed alarm, only when the person turned on learning their sleep.
-        lines += learner.morning_lines(waker.now().date())
-        world = away_world(None)
-        lines += agent_facts(assemble_away(gather_away(world), lambda e: False, settings.wake_away_max))
-        agent = morning_agent()
-        services = sorted({e.service for e in morning_tools(agent).values() if e.service}) if agent else []
-        return lines, services
-
-    async def morning_turn(instruction: str) -> tuple[str, list[str]]:
-        agent = morning_agent()
-        if agent is None:
-            raise MorningError(f"no agent named {settings.morning.agent}", 404)
-        # The summary is today's card when it is on, so it takes the day card's model.
-        provider = roles.route(provider_of, "day_card", agent)
-        return await quiet_turn(settings, agent, provider, instruction, morning_tools(agent), check, settings.morning.max_rounds, settings.morning.timeout_seconds, "the morning summary took too long", "day_card")
-
     def server_notify(agent_id: str, title: str, line: str, source: str, routine: str | None = None, opens: dict[str, Any] | None = None) -> dict[str, Any] | None:
-        """One notification the server sends as [agent_id] (the morning summary, a failed sycophancy check), decided as any
+        """One notification the server sends as [agent_id] (a routine's fill, a failed sycophancy check), decided as any
         agent's (notify/book.py): the agent's grant for notify, the person's mute, the quiet hours and the daily cap.
         [source] says where it came from in the logs."""
         agent = book.get(agent_id)
@@ -694,11 +671,6 @@ def create_app(
             pusher.ping(notices.endpoints())
         return row
 
-    def morning_notify(title: str, line: str) -> dict[str, Any] | None:
-        return server_notify(settings.morning.agent, title, line, "morning")
-
-    morning = MorningSummary(settings, morning_book, waker.now, morning_facts, morning_turn, lambda day, card: write_card(settings, day, card), lambda day: read_card(settings, day), morning_notify, waker.log.write, gate)
-
     # Apps that routines fill (apps/filling.py): the link, the guidance, the notification and opening the app.
     filling = Filling(settings, apps, routines, waker).attach()
     filling.notify = lambda routine, title, line, app_id: server_notify(routine.agent, title, line, "routine", routine.id, {"kind": "app", "id": app_id})
@@ -713,8 +685,8 @@ def create_app(
         return agent_facts(assemble_away(gather_away(away_world(None)), lambda e: False, settings.wake_away_max))
 
     async def calendar_today() -> list[str]:
-        agent = morning_agent()
-        return sorted({e.service for e in morning_tools(agent).values() if e.service}) if agent else []
+        agent = reads_agent()
+        return sorted({e.service for e in calendar_tools(agent).values() if e.service}) if agent else []
 
     async def sleep_last_night() -> list[str]:
         return learner.morning_lines(waker.now().date())
@@ -722,17 +694,17 @@ def create_app(
     # What the home's default widgets read (apps/pieces.py): the person's agents and their latest conversations.
     apps.sources["agents"] = lambda: [
         {"id": r["id"], "name": r["name"], "icon": r["icon"], "state": r.get("state"), "state_text": r.get("role") or ""}
-        for r in book.listing(settings.language or morning_book.choice().get("language"))
+        for r in book.listing(heard.of())
         if r.get("hired")
     ]
     apps.sources["recent"] = lambda: titles.listing(settings.home.recent_max)
     home_defaults = HomeDefaults(settings, apps, routines)
     # The morning summary moved to a routine that fills "Tu día", once (apps/migrate_morning.py); until it is, the home's
     # defaults make no second "Tu día".
-    morning_move = MorningMove(settings, apps, routines, home_defaults, morning_book)
-    home_defaults.hold_day = lambda: morning.on() and not morning_move.done().get("finished")
+    morning_move = MorningMove(settings, apps, routines, home_defaults)
+    home_defaults.hold_day = morning_move.due
     # A routine made from an idea names the app it fills as home:day or new:<name> (wake/templates.py, filled_app).
-    routines.resolve_fills = lambda said: home_defaults.fills_for(said, settings.language or morning_book.choice().get("language"))
+    routines.resolve_fills = lambda said: home_defaults.fills_for(said, heard.of())
 
     # What a routine's `reads` read (wake/reads.py): the morning summary's facts, now any routine's.
     waker.reads = lambda: ReadWorld({"weather_here": weather_here, "apps_today": apps_today, "away_block": away_block, "calendar_today": calendar_today, "sleep_last_night": sleep_last_night})
@@ -848,7 +820,7 @@ def create_app(
 
     def tell_unknown(routine: Routine, facts: list[str]) -> None:
         """The one way a person hears that a routine could not read a fact: one notice, as the routine's agent."""
-        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        w = words_of(settings, heard.of())
         named = w["guard.and"].join(w.get(f"fact.{f}", f) for f in facts)
         server_notify(routine.agent, w["unknown.title"].format(name=routine.name), w["unknown.line"].format(facts=named), "routine")
 
@@ -856,12 +828,12 @@ def create_app(
 
     def tell_failing(routine: Routine, count: int, error: str) -> None:
         """A routine that failed `routines.fail_streak` times in a row: one notice, as the routine's agent."""
-        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        w = words_of(settings, heard.of())
         server_notify(routine.agent, w["failing.title"].format(name=routine.name, count=count), w["failing.line"].format(error=error), "routine")
 
     def tell_missing(routine: Routine, needs: list[str]) -> None:
         """A routine that paused itself because what it needs stayed missing: one notice, saying what."""
-        w = words_of(settings, settings.language or morning_book.choice().get("language"))
+        w = words_of(settings, heard.of())
         named = "; ".join(w.get(f"need.{n}", n) for n in needs)
         line = w["missing.paused"].format(hours=f"{settings.routines.missing_hold_hours:g}", needs=named)
         server_notify(routine.agent, w["missing.title"].format(name=routine.name), line, "routine")
@@ -896,52 +868,12 @@ def create_app(
     offer_world = OfferWorld(
         settings,
         learner,
-        # The morning offer: Tu día filled by a morning routine (apps/home.py), or the summary while it is on.
-        lambda: morning.on() or home_defaults.has_day_routine(),
-        lambda: home_defaults.add_day_routine(settings.language or morning_book.choice().get("language")),
         lambda: book.get(settings.learning.adviser) is not None,
         lambda: settings.learning.adviser in book.templates,
         lambda: hire_agent(settings.learning.adviser),
         lambda: settings.memory_digest.on,
         lambda: overrides.set("memory_digest.on", True),
     )
-
-    async def prepare(day: date, fresh: bool = False) -> dict[str, object]:
-        """The day card for [day], made if it is missing. Only one run at a time, so two requests do not pay twice. While the
-        morning summary is on, today's card is the summary: nothing before its time, and made at once if its time passed
-        and the scheduler has not made it yet. Once the summary was moved to "Tu día" (apps/migrate_morning.py), a phone that
-        still asks for the day card gets today's fill of it as the card, and nothing before it is written."""
-        if not morning.on() and morning_move.done().get("finished"):
-            card = morning_move.today_card(day)
-            if card is None:
-                raise HTTPException(404, "today's Tu día is not written yet")
-            return card
-        if morning.on():
-            found = morning.today()
-            if found is not None and not fresh:
-                return found
-            if not fresh and (morning.waiting_for_time() or morning_book.made() == day.isoformat()):
-                # Before its time there is no card for today; after a failed one, a new one waits for the person's refresh.
-                raise HTTPException(404, "today's morning summary is not made yet")
-            if not fresh and morning.past_its_morning():
-                # Past `morning.until` the home's request never writes a morning summary: it would be one at night.
-                raise HTTPException(404, "today's morning is over: its summary was not made in its time")
-            try:
-                return await morning.make({"kind": "manual" if fresh else "asked"}, again=fresh)
-            except MorningError as error:
-                raise HTTPException(error.status, str(error)) from error
-        agent = book.get(settings.proactive_agent) or book.templates.get(settings.proactive_agent)
-        if agent is None:
-            raise HTTPException(404, f"no agent named {settings.proactive_agent}")
-        async with proactive_lock:
-            provider = roles.route(provider_of, "day_card", agent)
-            try:
-                return await prepare_day_card(settings, agent, provider, day, tools, check, force=fresh)
-            except ProactiveError as error:
-                raise HTTPException(503, str(error)) from error
-            except Exception:
-                log.exception("the day card failed")
-                raise HTTPException(503, settings.prompts.server_error) from None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -957,7 +889,7 @@ def create_app(
         # The home's default widgets, each made once (apps/home.py).
         if settings.apps_enabled and settings.home.defaults:
             try:
-                home_defaults.ensure(settings.language or morning_book.choice().get("language"))
+                home_defaults.ensure(heard.of())
             except Exception:
                 log.exception("making the home's default widgets failed")
         # Incognito conversations a phone could not delete when it closed them are deleted now (medra/incognito.py).
@@ -981,7 +913,7 @@ def create_app(
                 log.info("closed %d runs a restart cut: %s", len(closed), ", ".join(closed))
         except Exception:
             log.exception("closing the runs a restart cut failed")
-        # The morning summary or the consolidation a restart cut is closed as interrupted, not run again (medra/schedule.py).
+        # A consolidation a restart cut is closed as interrupted, not run again (medra/schedule.py).
         try:
             cut = close_cut(waker.log.rows(), waker.log.write, waker.now())
             if cut:
@@ -995,12 +927,8 @@ def create_app(
                 log.info("went on with %d runs of steps a restart cut: %s", len(going), ", ".join(going))
         except Exception:
             log.exception("going on with the routines' steps a restart cut failed")
-        if settings.morning.enabled:
-            tasks.append(asyncio.create_task(morning.run()))
         if settings.learning.enabled:
             tasks.append(asyncio.create_task(learner.run()))
-        if settings.proactive_enabled and settings.proactive_schedule:
-            tasks.append(asyncio.create_task(run_schedule(settings, prepare)))
         if settings.apps_enabled and settings.app_refresh_schedule:
             tasks.append(asyncio.create_task(run_live_schedule(settings, live)))
         if settings.apps_enabled:
@@ -1079,7 +1007,7 @@ def create_app(
 
     def routine_step_line(step: Step, lang: str | None) -> str:
         """One step of a routine in its tool's own words, in [lang] or the phone's language (steps.said_of)."""
-        language = lang or settings.language or morning_book.choice().get("language")
+        language = heard.of(lang)
         return said_of(step, tools.get(step.tool or "") if step.tool else None, lambda entry, args: step_line(entry, json.dumps(args), settings, language), language, settings)
 
     add_watch_routes(app, phone_triggers, authorize)
@@ -1094,35 +1022,8 @@ def create_app(
     add_alarm_clock_routes(app, alarm_clock, authorize)
     add_data_routes(app, settings, backups, authorize)
     add_form_compare_routes(app, learner.form_compare, authorize)
-    add_notify_routes(app, notices, book, routines, waker, apps, authorize, morning)
+    add_notify_routes(app, notices, book, routines, waker, apps, authorize)
 
-    @app.get("/morning", dependencies=[Depends(authorize)])
-    async def morning_state(lang: str | None = None) -> dict[str, Any]:
-        """The morning summary: on, its time, whether it notifies, when it is made next (after the quiet hours) and whether
-        today's is made. The phone's language is kept, so the summary is written in it."""
-        morning_book.heard(lang)
-        return morning.state(lang)
-
-    @app.post("/morning", dependencies=[Depends(authorize)])
-    async def morning_choose(body: dict[str, Any] = Body(...), lang: str | None = None) -> dict[str, Any]:
-        """`{"on", "at", "notify"}`, any of them: the person's choice, answered as read back."""
-        if not settings.morning.enabled:
-            raise HTTPException(404, "the morning summary is turned off on this server")
-        try:
-            morning_book.choose({k: body.get(k) for k in ("on", "at", "notify")})
-        except MorningError as error:
-            raise HTTPException(error.status, str(error)) from error
-        return morning.state(lang)
-
-    if settings.morning.debug_trigger:
-
-        @app.post("/debug/morning", dependencies=[Depends(authorize)])
-        async def morning_now() -> dict[str, Any]:
-            """Makes today's summary now, whatever the time, for trying it out (`morning.debug_trigger`)."""
-            try:
-                return await morning.make({"kind": "manual"}, again=True)
-            except MorningError as error:
-                raise HTTPException(error.status, str(error)) from error
     add_connector_routes(app, connectors, book, authorize)
     add_network_routes(app, settings, authorize)
     home = Home(settings)
@@ -1488,7 +1389,7 @@ def create_app(
     async def get_features(lang: str | None = None) -> dict[str, Any]:
         """Every optional piece of Medra (medra/features.py): whether it is on now, the settings that turn it on with their
         words in the phone's language, the person's own switch, what it needs and what it sends outside while on."""
-        now = features.Now(settings, learner.store.switches(), morning_book.choice()["on"])
+        now = features.Now(settings, learner.store.switches())
         return {"features": features.listing(now, lambda name: overrides.row(name, lang))}
 
     @app.get("/capabilities", dependencies=[Depends(authorize)])
@@ -1908,7 +1809,7 @@ def create_app(
         if secret:
             agent = with_incognito(agent, settings, tools)
         # The person's language, as the last phone that started a turn speaks it: a routine's turn is worded in it.
-        morning_book.heard(request.locale)
+        heard.heard(request.locale)
         # Opened from inside an app, or a conversation that was: the app is in context for every turn of it.
         opened_in = marked(runs.folder, request.conversation) or (request.app if settings.apps_enabled else None)
         if opened_in:
@@ -2133,27 +2034,5 @@ def create_app(
         if request.headers.get("if-none-match") == tag:
             return Response(status_code=304, headers={"ETag": tag})
         return Response(text, media_type="text/css; charset=utf-8", headers={"ETag": tag, "Cache-Control": "no-cache"})
-
-    def require_proactive() -> None:
-        if not settings.proactive_enabled:
-            raise HTTPException(404, "the day card is turned off")
-
-    @app.get("/proactive/today", dependencies=[Depends(authorize)])
-    async def proactive_today() -> dict[str, object]:
-        """The card for the start of the person's day. It is prepared the first time it is asked for."""
-        require_proactive()
-        return await prepare(date.today())
-
-    @app.post("/proactive/refresh", dependencies=[Depends(authorize)])
-    async def proactive_refresh() -> dict[str, object]:
-        """Forces a new card for today. Refused when the last forced one was too recent: each costs model calls."""
-        require_proactive()
-        nonlocal last_refresh
-        now = time.monotonic()
-        if last_refresh is not None and now - last_refresh < settings.proactive_refresh_seconds:
-            wait = int(settings.proactive_refresh_seconds - (now - last_refresh)) + 1
-            raise HTTPException(429, "the card was refreshed a moment ago", headers={"Retry-After": str(wait)})
-        last_refresh = now
-        return await prepare(date.today(), fresh=True)
 
     return app

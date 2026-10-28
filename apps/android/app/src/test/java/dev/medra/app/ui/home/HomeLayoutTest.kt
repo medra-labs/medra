@@ -47,9 +47,11 @@ class HomeLayoutTest {
     val first = l.pages.first().items
     // No Ask bar: Medra's field opens by holding Home.
     assertEquals(listOf(BlockKind.Greeting, BlockKind.DayCard, BlockKind.Agents, BlockKind.Away, BlockKind.Recent), first.filter { it.item is HomeItem.Block }.map { (it.item as HomeItem.Block).kind })
-    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 1, 0, 4, 1), first[1])
-    // The apps after the dock take the row the blocks leave.
-    assertEquals(listOf("pkg.5", "pkg.6"), first.filter { it.item !is HomeItem.Block }.map { it.id })
+    assertEquals(Placed(HomeItem.Block(BlockKind.DayCard), 1, 0, 4, 2), first[1])
+    // Until the server says which widget each block is, the home keeps the shape whose blocks move (movedToWidgets).
+    assertEquals(BLOCKS_VERSION, l.version)
+    // The blocks fill the first page, so the apps after the dock go on the next.
+    assertEquals(listOf("pkg.5", "pkg.6"), l.pages[1].items.map { it.id })
   }
 
   @Test
