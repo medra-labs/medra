@@ -24,11 +24,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from medra.apps.store import AppStore, write_atomic
+from medra.apps.fills import FillError, FillFile, age_text, clean_fill, state_of
+from medra.apps.fills import moment as fill_moment
+from medra.apps.fills import shown as fill_shown
 from medra.apps.versions import RESTORED, Versions, author, listed, look_of
 from medra.harness.manifest import AppCaller, Grant, Permission
 from medra.apps import icons
 from medra.apps.reach import AppAction, declared_app, scope_key
-from medra.apps.template import AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
+from medra.apps.template import WRITTEN_VIEWS, AppError, AppTemplate, Piece, clean_text, fill, load_templates, resolve_params, title_of
 from medra.apps.alarm import ALARM_VIEWS
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
@@ -37,6 +40,7 @@ from medra.apps.weather import weather_summary
 from medra.apps.panel import summary as panel_summary
 from medra.settings import PANEL_VIEWS
 from medra.apps.words import app_words, short_date
+from medra.maker.widget_templates import fill as widget_fill
 from medra.proactive import write_json
 from medra.settings import Settings
 from medra.tools.notes import NAME
@@ -122,6 +126,15 @@ class AppBook:
         self.sources: dict[str, Callable[[], Any]] = {}
         self.store =AppStore(settings.apps_dir / "data", settings.app_store_max_bytes)
         self.versions = Versions(settings.apps_dir / "versions", settings.app_versions_keep)
+        # What the routines that fill an app write (apps/fills.py), kept beside it.
+        self.fills = FillFile(settings.apps_dir / "fills", settings.fill.keep)
+        # The routines that fill an app, as its page says them: [{id, agent, name, next, paused, paused_for}]. The server
+        # sets it from the routine book; a book on its own knows of none.
+        self.fill_routines: Callable[[str], list[dict[str, Any]]] = lambda app_id: []
+        # Told after a fill is kept, with the app, the newest fill before it and the new one (the notification).
+        self.after_fill: Callable[[str, dict[str, Any] | None, dict[str, Any]], None] | None = None
+        # Told when an app is deleted, by every way of deleting one (the routines that filled it pause).
+        self.deleted: Callable[[str], None] | None = None
         # While one_version holds: the apps changed inside it, each with its look from before the first change.
         self._held: dict[str, dict[str, Any] | None] | None = None
 
@@ -312,6 +325,8 @@ class AppBook:
         app = self._instance(app_id)
         template = self.template(app.template)
         ctx = self._context(app, template)
+        if template.view == "filled":
+            return self._get_filled(app, template, ctx)
         if template.kind == "live":
             return self._get_live(app, template, ctx)
         app = self._stored(app, template)
@@ -600,6 +615,9 @@ class AppBook:
         app = self._instance(app_id)
         self._file(app_id).unlink(missing_ok=True)
         self._live_file(app_id).unlink(missing_ok=True)
+        self.fills.discard(app_id)
+        if self.deleted is not None:
+            self.deleted(app_id)
         keep = self.settings.app_keep_deleted_data if keep_data is None else keep_data
         if app.store:
             self.store.discard(app.store, self.settings.apps_dir / "deleted" if keep else None)
@@ -617,6 +635,7 @@ class AppBook:
         snap = self.snapshot(app.id)
         if snap is not None:
             other.save_snapshot(app.id, snap)
+        self.fills.copy(app.id, other.fills)
 
     # --- versions: its look after each build or change, never its data ------------------------------------------
 
@@ -837,8 +856,172 @@ class AppBook:
         template = self.templates.get(app.template)
         return template is not None and template.kind == "live"
 
+    def refreshes(self, app: Instance) -> bool:
+        """Whether a live app's source is read again on open and on a schedule: not for a filled app (its routines write
+        it) nor for a widget (its source is read each time it is drawn)."""
+        template = self.templates.get(app.template)
+        return template is not None and template.kind == "live" and template.view not in WRITTEN_VIEWS
+
     def live_apps(self) -> list[Instance]:
-        return [a for a in self._all() if self.is_live(a)]
+        return [a for a in self._all() if self.refreshes(a)]
+
+    # --- filled apps: what the routines that fill them wrote (apps/fills.py) ----------------------------------
+
+    def is_filled(self, app: Instance) -> bool:
+        template = self.templates.get(app.template)
+        return template is not None and template.view == "filled"
+
+    def filled_apps(self) -> list[Instance]:
+        return [a for a in self._all() if self.is_filled(a)]
+
+    def fills_of(self, app_id: str) -> list[dict[str, Any]]:
+        """The app's fills, oldest first."""
+        return list(self.fills.read(app_id)["fills"])
+
+    def fills_today(self, app_id: str) -> int:
+        now = self.now()
+        made = [fill_moment(f.get("made_at")) for f in self.fills_of(app_id)]
+        return sum(1 for m in made if m is not None and (m.astimezone(now.tzinfo) if now.tzinfo else m).date() == now.date())
+
+    def add_fill(self, app_id: str, raw: Any, routine: str, agent: str, about: str, valid_until: datetime, tools_used: list[str] | None = None) -> dict[str, Any]:
+        """Keeps what a routine wrote into the app it fills, checked against the kinds its template draws and the
+        `fill.*` limits, and gives the app back as the person now sees it. Refused, with nothing kept, when the app is
+        not a filled one, is paused, was filled `fill.max_per_app_per_day` times today, or does not show the new fill."""
+        app = self._instance(app_id)
+        template = self.template(app.template)
+        if template.view != "filled":
+            raise AppError(f"{app.name} is not filled by a routine: log an entry with add instead")
+        if app.state == "paused":
+            raise AppError("that app is paused", 409)
+        if self.fills_today(app_id) >= self.settings.fill.max_per_app_per_day:
+            raise AppError(f"{app.name} was already filled {self.settings.fill.max_per_app_per_day} times today", 429)
+        try:
+            clean = clean_fill(raw, template.sections, self.settings)
+        except FillError as error:
+            raise AppError(str(error)) from error
+        now = self.now()
+        previous = (self.fills_of(app_id) or [None])[-1]
+        record = {
+            **clean,
+            "for": about,
+            "valid_until": valid_until.isoformat(timespec="minutes"),
+            "routine": routine,
+            "agent": agent,
+            "made_at": now.isoformat(timespec="seconds"),
+            "tools_used": list(dict.fromkeys(tools_used or [])),
+        }
+        self.fills.add(app_id, record)
+        shown = self.get(app_id)
+        if (self.fills_of(app_id) or [None])[-1] != record:
+            raise AppError("the fill was written but the app does not show it; say so instead of saying it is done", 500)
+        if self.after_fill is not None:
+            self.after_fill(app_id, previous, record)
+        return shown
+
+    def fill_failed(self, app_id: str, error: str, key: str = "failed") -> None:
+        """The latest run that should have filled the app did not: its last good fill stays, with when and why."""
+        self.fills.failed(app_id, self.now(), error, key)
+
+    def fill_opened(self, app_id: str) -> None:
+        """The person opened the app or its widget was drawn: it counts as used (`fill.pause_unopened_days`)."""
+        self.fills.opened(app_id, self.now())
+
+    def opened_at(self, app_id: str) -> datetime | None:
+        return fill_moment(self.fills.read(app_id).get("opened_at"))
+
+    def _waiting_text(self, app: Instance, routines: list[dict[str, Any]], words: Any) -> str:
+        """What a filled app says while it has nothing current: when it is written next, that it is paused for not being
+        opened, or that nothing fills it any more."""
+        now = self.now()
+        nexts = sorted(n for r in routines if not r.get("paused") and (n := fill_moment(r.get("next"))) is not None)
+        if nexts:
+            at = nexts[0].astimezone(now.tzinfo) if now.tzinfo else nexts[0]
+            clock = at.strftime("%H:%M")
+            if at.date() == now.date():
+                return words.filled_waiting.format(name=app.name, time=clock)
+            day = words.tomorrow if (at.date() - now.date()).days == 1 else short_date(at.date(), now.date(), words)
+            return words.filled_waiting_day.format(name=app.name, date=day, time=clock)
+        if any("unopened" in (r.get("paused_for") or []) for r in routines):
+            return words.filled_paused.format(days=self.settings.fill.pause_unopened_days)
+        return words.filled_none.format(name=app.name)
+
+    def filled_summary(self, app: Instance) -> dict[str, Any]:
+        """What a filled app's screen and widget draw (data.summary): the state of its newest fill, its content newest per
+        section, the line, and the one status line for that state."""
+        data = self.fills.read(app.id)
+        fills = list(data["fills"])
+        now = self.now()
+        words = app_words(self.settings, app.lang)
+        newest = fills[-1] if fills else None
+        state = state_of(newest, now, self.settings)
+        groups = fill_shown(fills, now, self.settings) if state in ("current", "stale") else []
+        for group in groups:
+            when = fill_moment(group.get("made_at"))
+            group["updated_text"] = self.updated_text(when, app.lang) if when else ""
+            group["age_text"] = age_text(when, now, words, self.settings, short_date) if when else ""
+        routines = self.fill_routines(app.id)
+        made = fill_moment(newest.get("made_at")) if newest else None
+        failed = fill_moment(data.get("failed_at"))
+        if state == "current":
+            status = self.updated_text(made, app.lang) if made else ""
+        elif state == "stale":
+            status = age_text(made, now, words, self.settings, short_date) if made else ""
+        else:
+            status = self._waiting_text(app, routines, words)
+        failed_local = (failed.astimezone(now.tzinfo) if now.tzinfo else failed) if failed else None
+        return {
+            "state": state,
+            "status_text": status,
+            "line": newest.get("line", "") if newest and state in ("current", "stale") else "",
+            "groups": groups,
+            "sections": [s for g in groups for s in g["sections"]],
+            "failed": failed is not None,
+            "failed_text": words.filled_failed.format(time=failed_local.strftime("%H:%M")) if failed_local else "",
+            "made_at": newest.get("made_at") if newest else None,
+            "valid_until": newest.get("valid_until") if newest else None,
+            "routines": routines,
+        }
+
+    def _get_filled(self, app: Instance, template: AppTemplate, ctx: Context) -> dict[str, Any]:
+        """A filled app as GET /apps/{id} sends it: the template's screen (or the maker's) drawing what its routines wrote.
+        Nothing is made here."""
+        summary = self.filled_summary(app)
+        part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+        screen = fill(self._shown(app, template.screen), **parts)
+        widget = fill(self._shown(app, template.widget, widget=True), **parts)
+        data = self.fills.read(app.id)
+        failed = fill_moment(data.get("failed_at"))
+        made = fill_moment(summary.get("made_at"))
+        return {
+            **self._row(app),
+            "params": app.params,
+            "lang": app.lang,
+            "inputs": [],
+            "program": screen,
+            "widget_program": widget if app.widget else None,
+            # Its template's widget is a free part too, so Medra's home draws it live like one the maker wrote.
+            "widget_written": True,
+            "data": {"entries": [], "ignored_lines": 0, "summary": summary},
+            "words": ctx.words,
+            "tools": self.declared(app),
+            "grants": [g.model_dump() for g in app.grants],
+            "reads": self.reads_shown(app),
+            "writes": self.reads_shown(app, write=True),
+            "live": {
+                "source": "routine",
+                "state": summary["state"],
+                "updated_at": made.isoformat(timespec="seconds") if made else None,
+                "updated_text": summary["status_text"],
+                "valid_until": summary["valid_until"],
+                "stale": summary["state"] != "current",
+                "failed": failed is not None,
+                "failed_at": failed.isoformat(timespec="seconds") if failed else None,
+                "error": data.get("error") if failed else None,
+                "routines": summary["routines"],
+            },
+            **self._agent_facts(app),
+        }
 
     def snapshot(self, app_id: str) -> dict[str, Any] | None:
         """The last thing a live app's source gave: `{made_at, ...}`, plus `failed_at` and `error` when the latest try failed."""

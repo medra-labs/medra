@@ -28,7 +28,10 @@ from medra.settings import PANEL_VIEWS
 TEMPLATES = Path(__file__).parents[3] / "apps"
 PLACEHOLDER = re.compile(r"\{\{(param|data|text|app|part)\.(\w+)\}\}")
 PIECE = re.compile(r"\{(\w+)\}")
-LIVE_VIEWS = ("weather", "live", *PANEL_VIEWS)  # the views whose data comes from a source, not from a note
+LIVE_VIEWS = ("weather", "live", "filled", "widget", *PANEL_VIEWS)  # the views whose data comes from a source, not from a note
+# The live views nothing refreshes by itself: a filled app is written by the routines that fill it (apps/fills.py), and a
+# widget's data is read from its source each time it is drawn (apps/pieces.py).
+WRITTEN_VIEWS = ("filled", "widget")
 
 
 class AppError(Exception):
@@ -177,7 +180,7 @@ class AppTemplate(Strict):
     description: str = Field(description="What the app is, in one line.")
     fits: list[str] = Field(default_factory=list, description="The kinds of app (app_kinds) this template is a base for; \"*\" fits any. The builder may not start an app of another kind from it (maker/design.py, template_fits).")
     kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
-    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock", "sleep", "workouts", "code", "home", "correlations"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py, apps/panel.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")
+    view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "filled", "widget", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock", "sleep", "workouts", "code", "home", "correlations"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py, apps/panel.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")
     title: str = Field(description="The app's name, with {param} placeholders: it becomes the app's title and the note's name.")
     params: list[Param]
     reads: list[str] = Field(description="What the app reads, as short chips.")
@@ -196,6 +199,7 @@ class AppTemplate(Strict):
     tools: list[str] = Field(default_factory=list, description="The tools its free-form parts use beyond its own data, from the one registry, or network:<host> (network:<host>:<port> for one of the person's own hosts on another port). The person grants each.")
     numbers: dict[str, float] = Field(default_factory=dict, description="The view's tunable figures, by name (millilitres a kilo of weight asks for, the weight a new exercise starts at).")
     reminder: Reminder | None = Field(default=None, description="When the app may remind the person, from its params. The phone schedules it.")
+    sections: dict[str, list[str]] = Field(default_factory=dict, description="For a filled app: the kinds of section its screen draws, each with the fields its body takes (a figure: value, unit, note). A routine's fill may use only these.")
 
     @field_validator("screen", "widget", mode="before")
     @classmethod
@@ -213,7 +217,11 @@ class AppTemplate(Strict):
         if self.view == "weather" and not self.conditions:
             raise ValueError("the weather needs its conditions")
         if self.kind == "live" and (self.entry is not None or self.inputs or self.view not in LIVE_VIEWS):
-            raise ValueError("a live template has no entries and no inputs, and its view is weather, live or a panel view")
+            raise ValueError("a live template has no entries and no inputs, and its view is weather, live, filled, widget or a panel view")
+        if self.view == "filled" and not self.sections:
+            raise ValueError("a filled app's template says the kinds of section its screen draws")
+        if self.sections and self.view != "filled":
+            raise ValueError("only a filled app's template has kinds of section")
         if self.view in PANEL_VIEWS and "waiting" not in self.variants:
             raise ValueError("a panel view needs its waiting programs, for a source that cannot answer yet")
         for condition in self.conditions:

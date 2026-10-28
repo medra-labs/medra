@@ -15,7 +15,7 @@ from medra.steps import Step
 from medra.wake.phone_plan import runs_on_phone
 from medra.wake.plan import data_fields, last_run_of, worded
 from medra.wake.router import Router
-from medra.wake.routines import SCHEDULE_KINDS, Routine, RoutineBook, RoutineError, change_of, cron_of
+from medra.wake.routines import APP_GONE, SCHEDULE_KINDS, UNOPENED, Routine, RoutineBook, RoutineError, change_of, cron_of
 from medra.wake.facts import catalog, guard_said, only_if_said
 from medra.wake.templates import TemplateError, Templates, fill, ideas, newer
 from medra.wake.triggers import TRIGGERS, Sources, said, slots_of, triggers_of, words_of
@@ -73,6 +73,9 @@ def status_said(routine: Routine, waker: Any, lang: str | None) -> str | None:
     named = lambda needs: "; ".join(w.get(f"need.{n}", n) for n in needs)  # noqa: E731
     if routine.finished is not None:
         return w["status.finished"]
+    for reason in (APP_GONE, UNOPENED):
+        if reason in routine.paused_for:
+            return w[f"fill.{reason}"].format(days=waker.settings.fill.pause_unopened_days)
     if routine.paused_for:
         return w["missing.paused"].format(hours=f"{waker.settings.routines.missing_hold_hours:g}", needs=named(routine.paused_for))
     missing = waker.missing(routine) if not routine.paused else []

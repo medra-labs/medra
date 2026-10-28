@@ -126,14 +126,14 @@ class LiveApps:
         """The app as GET /apps/{id} sends it, with a new result first when a live app's is missing or old."""
         app = self.book.instance(app_id)
         # An app with its own screen draws itself; asking its source for a new screen would only be thrown away.
-        if self.book.is_live(app) and app.state == "active" and not app.screen and self.book.due(app):
+        if self.book.refreshes(app) and app.state == "active" and not app.screen and self.book.due(app):
             await self.refresh(app_id)
         return self.book.get(app_id)
 
     async def refresh(self, app_id: str, force: bool = False) -> dict[str, Any]:
         """A new result for a live app, unless [force] is off and another request made one while this one waited."""
         app = self.book.instance(app_id)
-        if not self.book.is_live(app):
+        if not self.book.refreshes(app):
             return self.book.get(app_id)
         lock = self.locks.setdefault(app_id, asyncio.Lock())
         async with lock:

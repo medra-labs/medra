@@ -1,0 +1,50 @@
+<!--
+Base widget of an app a routine fills (apps/filled.json): the app's name, the fill's one line and its first figure, in
+the four states of data.summary.state (current, stale dimmed with when it is from, hidden or waiting with the line that
+says when it is written next). It adapts to every size the home offers with media queries, like the maker's bases.
+-->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; color: var(--fg); }
+  .w.old .body { opacity: 0.55; }
+  .name { font-size: var(--t14); font-weight: 600; color: var(--fg2); }
+  .figure b { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .figure span { font-size: var(--t14); color: var(--fg2); margin-left: 4px; }
+  .line { font-size: var(--t16); line-height: 1.35; overflow-wrap: anywhere; }
+  .status { font-size: var(--t12); color: var(--muted); }
+  /* Narrow: the figure stays, the line goes. */
+  @media (max-width: {widget_narrow}px) { .line { display: none; } }
+  /* One row: the line alone, beside the name. */
+  @media (max-height: {widget_short}px) {
+    .w { flex-direction: row; align-items: center; padding: 10px 14px; }
+    .figure, .status { display: none; }
+    .line { display: block; font-size: var(--t14); }
+  }
+</style>
+<div class="w" id="w">
+  <div class="name" id="name"></div>
+  <div class="body">
+    <div class="figure" id="figure"></div>
+    <div class="line" id="line"></div>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+<script>
+  function draw(c) {
+    var s = (c.data && c.data.summary) || {};
+    var shown = s.state === "current" || s.state === "stale";
+    document.getElementById("w").className = "w" + (s.state === "stale" ? " old" : "");
+    document.getElementById("name").textContent = (c.app && c.app.name) || "";
+    var fig = document.getElementById("figure");
+    fig.innerHTML = "";
+    var first = shown ? (s.sections || []).find(function (x) { return x.kind === "figure"; }) : null;
+    if (first) {
+      var b = document.createElement("b"); b.textContent = first.value || ""; fig.appendChild(b);
+      if (first.unit) { var u = document.createElement("span"); u.textContent = first.unit; fig.appendChild(u); }
+    }
+    document.getElementById("line").textContent = shown ? s.line || "" : s.status_text || "";
+    document.getElementById("status").textContent = shown ? s.status_text || "" : "";
+  }
+  medra.ready.then(draw);
+  medra.on("change", draw);
+</script>

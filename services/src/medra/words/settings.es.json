@@ -215,6 +215,10 @@
     "title": "Cómo dormiste",
     "description": "Si el resumen dice cuánto durmió la persona anoche. Solo cuando permitió la señal de pantalla y activó aprender su sueño (learning/)."
   },
+  "morning.until": {
+    "title": "Fin de la mañana del resumen",
+    "description": "El final de la mañana del resumen, como HH:MM: después, la petición de la pantalla de inicio no lo escribe, así que nunca se escribe de noche. Una rutina que sustituye al resumen mantiene vigente lo que escribe hasta entonces."
+  },
   "learning": {
     "title": "Aprender de ti",
     "description": ""
@@ -822,6 +826,14 @@
   "prompts.wake_by_hand": {
     "title": "Despertar manual",
     "description": ""
+  },
+  "prompts.wake_by_open": {
+    "title": "Despertar al abrir la app",
+    "description": "Por qué se despertó una rutina que llena una app cuando la persona la abrió."
+  },
+  "prompts.fill": {
+    "title": "Guía para llenar una app",
+    "description": "Lo que se le dice al turno de una rutina que llena una app, después de su instrucción (apps/fills.py). {name} y {app} son el nombre y el id de la app, {kinds} los tipos de sección que dibuja su plantilla, {about} la franja y {until} la hora en que deja de estar vigente."
   },
   "prompts.wake_by_event": {
     "title": "Despertar por evento",
@@ -4258,6 +4270,74 @@
   "routines.words": {
     "title": "Textos de las rutinas",
     "description": "Cómo se le dicen a la persona los comienzos de una rutina, lo que necesita y dónde activarlo, por idioma; el inglés es el texto de reserva."
+  },
+  "fill": {
+    "title": "Apps que llena una rutina",
+    "description": "Apps que llena una rutina: cuánto puede costar cada vez, cuándo un contenido se queda viejo y cada cuánto se puede llenar una app."
+  },
+  "fill.max_per_app_per_day": {
+    "title": "Veces al día por app",
+    "description": "Cuántas veces se puede llenar una misma app en un día, sumando todas las rutinas que la llenan, al abrirla y a mano."
+  },
+  "fill.on_open_after_minutes": {
+    "title": "Antigüedad para llenar al abrir",
+    "description": "Cuántos minutos debe tener lo último escrito en una app antes de que abrirla despierte a una rutina que la llena al abrir."
+  },
+  "fill.manual_min_seconds": {
+    "title": "Espera entre recargas a mano",
+    "description": "El tiempo mínimo entre dos recargas a mano de la misma app, en segundos."
+  },
+  "fill.max_rounds": {
+    "title": "Rondas de herramientas por llenado",
+    "description": "Cuántas veces puede pedir herramientas una ejecución de una rutina que llena una app antes de tener que responder."
+  },
+  "fill.timeout_seconds": {
+    "title": "Duración máxima de un llenado",
+    "description": "Cuánto puede durar en total una ejecución de una rutina que llena una app, en segundos."
+  },
+  "fill.stale_hide_hours": {
+    "title": "Horas que se ve lo viejo",
+    "description": "Cuántas horas después de escrito se sigue viendo, atenuado, un contenido viejo; después el widget muestra cuándo se escribe el siguiente."
+  },
+  "fill.max_apps": {
+    "title": "Apps llenadas a la vez",
+    "description": "Cuántas apps pueden llenar a la vez las rutinas de la persona. Al llegar, no se puede unir una rutina a otra app más hasta que alguna pare."
+  },
+  "fill.pause_unopened_days": {
+    "title": "Días sin abrir antes de pausar",
+    "description": "Días sin abrir una app llenada ni ver su widget antes de que las rutinas que la llenan se pausen solas, con una línea en la app que lo explica."
+  },
+  "fill.notify_default": {
+    "title": "Cuándo avisa al llenar",
+    "description": "Si una rutina que llena una app avisa en cada llenado, solo cuando cambió algo que marca como importante (o en el primero de su franja), o nunca, mientras la persona no elija otra cosa para esa rutina."
+  },
+  "fill.default_valid_hours": {
+    "title": "Horas que vale sin hora propia",
+    "description": "Cuántas horas sigue vigente lo que escribe una rutina sin hora propia (una que despierta con un evento)."
+  },
+  "fill.keep": {
+    "title": "Llenados que se guardan",
+    "description": "Cuántos llenados de una app se guardan; los más antiguos se van primero."
+  },
+  "fill.max_sections": {
+    "title": "Secciones por llenado",
+    "description": "El máximo de secciones que puede tener un llenado."
+  },
+  "fill.text_chars": {
+    "title": "Longitud de cada texto",
+    "description": "El texto más largo que puede tener una pieza de una sección, en caracteres."
+  },
+  "fill.list_items": {
+    "title": "Elementos por lista",
+    "description": "El máximo de elementos de la lista de una sección."
+  },
+  "fill.line_chars": {
+    "title": "Longitud de la línea",
+    "description": "La línea más larga que da un llenado para su aviso y para el widget estrecho, en caracteres."
+  },
+  "fill.periods": {
+    "title": "Franjas del día",
+    "description": "Las partes del día de las que habla un llenado, cada una desde la hora en que empieza (HH:MM) hasta que empieza la siguiente. La franja de un llenado es la parte del día en que cae la hora de su ejecución."
   },
   "routines.facts": {
     "title": "Datos que comprueba",

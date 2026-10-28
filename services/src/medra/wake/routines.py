@@ -22,12 +22,16 @@ from medra.settings import Settings
 from medra.steps import Prepare, Step, refusal, validate
 from medra.wake.admit import TOO_OFTEN, Problem, admit, notes
 from medra.wake.facts import OnlyIf
+from medra.wake.reads import READS
 from medra.wake.templates import TemplateRef
 from medra.wake.triggers import CLOCK, MATCH_KEYS, ROUTED, SCHEDULE_KINDS, EventKind, Schedule, Strict, Trigger, cron_of, triggers_of
 
 __all__ = ["CLOCK", "MATCH_KEYS", "ROUTED", "SCHEDULE_KINDS", "EventKind", "Schedule", "Trigger", "cron_of", "triggers_of"]
 
 ROUTINE_ID = re.compile(r"^[a-z0-9]{1,24}$")
+# What a routine that filled an app paused for (`paused_for`) when the app was deleted, and when nobody opened it.
+APP_GONE = "app_gone"
+UNOPENED = "unopened"
 
 
 class RoutineError(Exception):
@@ -68,6 +72,18 @@ class Origin(Strict):
     of: int = Field(ge=1)
     period: Literal["nights", "days", "visits"]
     place: str | None = None
+
+
+class FillOptions(Strict):
+    """How a routine fills its app (`Routine.fills`, apps/fills.py). Only for a routine that fills one."""
+
+    # Opening the app wakes it when its newest fill is older than `fill.on_open_after_minutes` and its time is still on.
+    on_open: bool = False
+    # always, changed (a section in `important` changed, or the first fill of its period) or never. None: `fill.notify_default`.
+    notify: Literal["always", "changed", "never"] | None = None
+    important: list[str] = Field(default_factory=list, max_length=20)
+    # Until when its fill is current, as HH:MM after its time (the morning until 14:00). None: its next time.
+    until: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class Routine(Strict):
@@ -119,6 +135,12 @@ class Routine(Strict):
     template: TemplateRef | None = None
     # Why Medra proposed it by itself, when it did (wake/repeats.py).
     origin: Origin | None = None
+    # The app it writes into, by id (apps/fills.py): its turn writes one fill through app_data. The apps a routine fills
+    # are read from the routines, so the link has one source.
+    fills: str | None = None
+    # Named sources its turn reads first (wake/reads.py), sent to it as data.
+    reads: list[str] = Field(default_factory=list)
+    fill: FillOptions = Field(default_factory=FillOptions)
 
 
 class RoutineChange(Strict):
@@ -142,6 +164,9 @@ class RoutineChange(Strict):
     away: Literal["failures", "always"] | None = None
     until: date | None = None
     notes: str | None = None
+    fills: str | None = None
+    reads: list[str] | None = None
+    fill: FillOptions | None = None
 
 
 def change_of(body: Any) -> RoutineChange:
@@ -218,6 +243,9 @@ class RoutineBook:
         self.permission: Callable[[str, Any, dict[str, Any]], Any] | None = None
         # Whether the person has each thing a trigger needs on now (wake/admit.py, `access`). Unset, nothing is asked.
         self.access: Callable[[str], bool] | None = None
+        # Why a routine cannot fill the app it names (no such app, not a filled one, too many filled apps), or None.
+        # The server sets it from the app book; unset, any app id is taken.
+        self.fillable: Callable[[Routine, list["Routine"]], str | None] | None = None
 
     def _file(self, agent: str) -> Path:
         # In a folder of their own, so the agents' folder still holds only manifests.
@@ -271,6 +299,17 @@ class RoutineBook:
             raise RoutineError("prepare needs a prompt, its own or the routine's")
         if len(routine.notes) > self.settings.routines.turn.notes_max_chars:
             raise RoutineError(f"the notes are longer than {self.settings.routines.turn.notes_max_chars} characters")
+        if routine.fills and not routine.prompt:
+            raise RoutineError("a routine that fills an app writes it in its model turn: it needs a prompt")
+        if not routine.fills and routine.fill != FillOptions():
+            raise RoutineError("fill is for a routine that fills an app (fills)")
+        unknown = [name for name in routine.reads if name not in READS]
+        if unknown:
+            raise RoutineError(f"reads is any of {', '.join(READS)}; {', '.join(unknown)} is not one")
+        if routine.fills and self.fillable is not None:
+            why = self.fillable(routine, [r for r in self.every() if r.id != routine.id])
+            if why:
+                raise RoutineError(why, 409)
         if routine.restore and not any(t.held for t in triggers_of(routine)):
             raise RoutineError("restore puts settings back when a trigger that lasts ends: the routine needs one (while)")
         try:
@@ -336,6 +375,9 @@ class RoutineBook:
                 notes=(change.notes or "").strip(),
                 template=template,
                 origin=origin,
+                fills=(change.fills or "").strip() or None,
+                reads=list(dict.fromkeys(change.reads or [])),
+                fill=change.fill or FillOptions(),
                 conversation=f"w_{Path(agent).name[:40]}_{routine_id}",
                 created=now,
                 since=now,
@@ -354,7 +396,9 @@ class RoutineBook:
             values[key] = value.strip() if isinstance(value, str) else value
         if "prompt" in given:
             values["prompt"] = values["prompt"] or None
-        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect"), ("when", []), ("events", []), ("restore", False)):
+        if "fills" in given:
+            values["fills"] = values["fills"] or None
+        for key, empty in (("steps", []), ("fallback", []), ("quiet", "respect"), ("when", []), ("events", []), ("restore", False), ("reads", []), ("fill", {})):
             if key in given and given[key] is None:
                 values[key] = empty
         if ("schedule" in given and given["schedule"] != (old.schedule.model_dump() if old.schedule else None)) or (
@@ -399,6 +443,15 @@ class RoutineBook:
         changed = self.get(agent, routine_id).model_copy(update=fields)
         self._save(agent, [changed if r.id == routine_id else r for r in routines])
         return changed
+
+    def filling(self, app_id: str) -> list[Routine]:
+        """The routines that fill [app_id]: the one source of the link between a routine and its app."""
+        return [r for r in self.every() if r.fills == app_id]
+
+    def app_gone(self, app_id: str) -> list[Routine]:
+        """[app_id] was deleted: every routine that filled it pauses, saying why on its card (`paused_for`), and keeps
+        the link, so making the app again or pointing it at another one is a change the person makes."""
+        return [self._set(r.agent, r.id, paused=True, paused_for=[APP_GONE]) for r in self.filling(app_id) if not r.paused]
 
     def delete(self, agent: str, routine_id: str) -> None:
         self.get(agent, routine_id)

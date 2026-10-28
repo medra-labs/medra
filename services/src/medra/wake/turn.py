@@ -29,6 +29,9 @@ class TurnScope:
     routine: str
     thinks: bool
     notified: int = 0
+    # For a routine that fills an app (apps/fills.py): the app, the period its fill is about and until when it is
+    # current (wake/fill.py). app_data's `fill` writes only inside such a turn, and only into that app.
+    fill: dict[str, Any] | None = None
 
 
 TURN: contextvars.ContextVar[TurnScope | None] = contextvars.ContextVar("medra_routine_turn", default=None)

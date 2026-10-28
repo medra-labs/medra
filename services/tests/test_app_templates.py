@@ -34,8 +34,8 @@ def icons() -> set[str]:
 def test_the_templates_ship_and_validate():
     templates = load_templates()
     panel = {"sleep", "workouts", "code", "home", "correlations"}
-    assert set(templates) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm-clock", *panel}
-    assert {t.id for t in templates.values() if t.kind == "live"} == {"weather", "live", *panel}
+    assert set(templates) == {"tracker", "checklist", "counter", "countdown", "weather", "live", "hydration", "meditation", "mood", "workout", "canvas", "alarm-clock", "filled", *panel}
+    assert {t.id for t in templates.values() if t.kind == "live"} == {"weather", "live", "filled", *panel}
     for t in templates.values():
         assert t.icon in icons(), f"{t.id} uses an icon the contract does not have"
         assert t.reads and t.keeps and t.unlocks and t.description and "\n" not in t.description
@@ -123,6 +123,7 @@ def test_params_are_checked_cut_and_given_their_defaults():
 # What each sector's widget template on the phone reads from the widget program (services/skills/app-maker/references/widgets.md):
 # the key figure first, then what the larger sizes add. The phone reads pieces by kind, so the order of kinds matters.
 WIDGET_PIECES = {
+    "filled": ["Sandbox"],
     "hydration": ["Ring", "Text", "Stat", "Bars", "Button"],
     "counter": ["Ring", "Stat", "Bars", "Button"],
     "meditation": ["Stat", "Stat", "Bars"],

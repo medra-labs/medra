@@ -280,6 +280,12 @@ class MorningSummary:
         now = self.now()
         return self.book.made() != now.date().isoformat() and slot_of(now.date(), choice["at"], self.settings.wake_quiet_hours, now.tzinfo) > now
 
+    def past_its_morning(self) -> bool:
+        """Whether today's morning is over (`morning.until`): a summary not made by then is not made on the home's request,
+        so it is never written at night."""
+        now = self.now()
+        return now >= datetime.combine(now.date(), clock_of(self.settings.morning.until), tzinfo=now.tzinfo)
+
     def on(self) -> bool:
         return self.settings.morning.enabled and bool(self.book.choice()["on"])
 

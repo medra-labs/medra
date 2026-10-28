@@ -40,6 +40,8 @@ from medra.wake.routines import Event, EventKind, Routine, RoutineBook, RoutineE
 from medra.wake.triggers import TRIGGERS, Sources, slots_of, triggers_of
 from medra.wake.triggers import due as latest_due
 from medra.wake.turn import TURN, TurnScope, is_silent, message, run_data, streak, thinks
+from medra.wake.fill import window_for
+from medra.wake.reads import ReadWorld, read_all
 
 log = logging.getLogger("medra")
 
@@ -48,6 +50,7 @@ current_routine: contextvars.ContextVar[str | None] = contextvars.ContextVar("cu
 
 # How a wake ended, or why it did not start.
 RUNNING, DONE, ERROR, STOPPED, INTERRUPTED, SKIPPED = "running", "done", "error", "stopped", "interrupted", "skipped"
+OUTSIDE_WINDOW = "outside_window"  # a filling routine woken outside the window its fill belongs to (wake/fill.py)
 
 
 def due_slot(cron: str, after: datetime, now: datetime, limit: int = 100_000) -> tuple[datetime | None, int]:
@@ -172,6 +175,14 @@ class Waker:
         # Whether the phone holds a routine (wake/phone_plan.py, PhonePlan.owns): then it runs there, from its copy, and the
         # server runs it on no slot and no change, so it never runs twice. "Probar ahora" still runs here.
         self.on_phone: Callable[[str], bool] = lambda routine_id: False
+        # What a routine's `reads` read (wake/reads.py); the server gives the sources. With none, every source is unread.
+        self.reads: Callable[[], ReadWorld] = ReadWorld
+        # The guidance a filling routine's turn gets after its prompt (the app, its kinds of section, its period); the
+        # server gives it from the app book.
+        self.fill_guidance: Callable[[Routine, dict[str, Any]], str] | None = None
+        # Told when the turn of a routine that fills an app ended, with the routine and its wake row: the server marks
+        # the app as failed when the turn wrote nothing into it.
+        self.after_fill_turn: Callable[[Routine, dict[str, Any]], None] | None = None
 
     # --- the scheduler -------------------------------------------------------------------------------------------
 
@@ -378,6 +389,8 @@ class Waker:
             return words.wake_by_time.format(slot=trigger["slot"][11:16])
         if trigger["kind"] == "event":
             return words.wake_by_event.get(trigger["event"], trigger["event"]).format_map(defaultdict(str, trigger.get("detail", {})))
+        if trigger["kind"] == "opened":
+            return words.wake_by_open
         return words.wake_by_hand
 
     async def wake(self, routine: Routine, trigger: dict[str, Any]) -> dict[str, Any]:
@@ -479,7 +492,8 @@ class Waker:
         return {"trigger": trigger, "would": would, "guard": checked.guard, "unknown": checked.unknown, "guards": checked.seen, "steps": steps, "given": given_by(trigger) if trigger else {}}
 
     def _facts(self, routine: Routine, trigger: dict[str, Any], cooling: bool = False, missed: bool = False, checked: Checked | None = None) -> tuple[Kind, Facts]:
-        kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
+        # Opening an app is not the person asking for a run: it goes by the rules an event goes by.
+        kind = {"time": Kind.ROUTINE_TIME, "event": Kind.ROUTINE_EVENT, "opened": Kind.ROUTINE_EVENT}.get(trigger["kind"], Kind.ROUTINE_MANUAL)
         steps = bool(routine.steps)
         if steps and kind is not Kind.ROUTINE_MANUAL:
             kind = Kind.ROUTINE_STEPS
@@ -544,7 +558,7 @@ class Waker:
         if checked is not None:
             row["guards"] = checked.seen
         kind, facts = self._facts(routine, trigger, cooling, missed, checked)
-        because = {"time": Because.SCHEDULE, "event": Because.EVENT, "app": Because.APP}.get(trigger["kind"], Because.HAND)
+        because = {"time": Because.SCHEDULE, "event": Because.EVENT, "app": Because.APP, "opened": Because.APP}.get(trigger["kind"], Because.HAND)
         if kind in (Kind.ROUTINE_TIME, Kind.ROUTINE_STEPS) and trigger["kind"] == "time" and occasion is None:
             occasion = str(trigger.get("slot"))
         context = {"routine": routine.id, "wake": row["id"], "conversation": routine.conversation, "slot": trigger.get("slot"), "event": trigger.get("event"), "detail": trigger.get("detail") or None}
@@ -578,16 +592,29 @@ class Waker:
         """Starts the routine's run for its [row], already written as running."""
         if routine.steps:
             return self._start_steps(routine, row)
+        fill = None
+        if routine.fills:
+            # A fill belongs to its window (wake/fill.py): a wake outside it writes nothing, and the log says why.
+            window = window_for(routine, row["trigger"], self.now(), self.settings, self.sources)
+            if window is None:
+                out = {**row, "outcome": SKIPPED, "reason": OUTSIDE_WINDOW}
+                self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": OUTSIDE_WINDOW})
+                return out
+            fill = {"app": routine.fills, "about": window.about, "valid_until": window.end.isoformat(timespec="minutes"), "wake": row["id"]}
         base = self.settings.prompts.wake.format(prompt=routine.prompt, name=routine.name, why=self.why(row["trigger"]), time=self.now().strftime("%H:%M"))
+        if fill is not None and self.fill_guidance is not None:
+            base += "\n\n" + self.fill_guidance(routine, fill)
+        # What its sources give (wake/reads.py), read now and sent as data with what started it.
+        read = await read_all(routine.reads, self.reads()) if routine.reads else None
         # Its prompt and this run's data, quoted; its last runs and notes only for an agent that thinks (wake/turn.py).
-        text = message(self.settings, base, run_data(row["trigger"]), routine.agent, self.routine_rows(routine), routine.notes)
-        return await self._begin_turn(routine, row, text, 0)
+        text = message(self.settings, base, run_data(row["trigger"], read), routine.agent, self.routine_rows(routine), routine.notes)
+        return await self._begin_turn(routine, row, text, 0, fill)
 
-    async def _begin_turn(self, routine: Routine, row: dict[str, Any], text: str, attempt: int) -> dict[str, Any]:
+    async def _begin_turn(self, routine: Routine, row: dict[str, Any], text: str, attempt: int, fill: dict[str, Any] | None = None) -> dict[str, Any]:
         """Starts the routine's model turn with [text]. A turn the server is too busy to start is tried again, up to
-        `routines.retry.max` times: nothing was called or changed yet."""
+        `routines.retry.max` times: nothing was called or changed yet. [fill] is the app it fills and its window."""
         token = current_routine.set(routine.id)
-        scope = TURN.set(TurnScope(routine.agent, routine.id, thinks(routine.agent, self.settings)))
+        scope = TURN.set(TurnScope(routine.agent, routine.id, thinks(routine.agent, self.settings), fill=fill))
         if row.get("decision"):
             self._deciding[routine.id] = row["decision"]
 
@@ -602,7 +629,7 @@ class Waker:
             busy = error.status == 429
             self.log.write({"id": row["id"], "outcome": SKIPPED, "reason": "busy" if busy else "still_running"})
             if busy and attempt < self.settings.routines.retry.max:
-                self._retry(routine, row, text, attempt + 1)
+                self._retry(routine, row, text, attempt + 1, fill)
             return {**row, "outcome": SKIPPED}
         finally:
             TURN.reset(scope)
@@ -612,7 +639,7 @@ class Waker:
         self.log.write({"id": row["id"], "run": run, **({"outcome": RUNNING, "retry": attempt} if attempt else {})})
         return {**row, "run": run}
 
-    def _retry(self, routine: Routine, row: dict[str, Any], text: str, attempt: int) -> None:
+    def _retry(self, routine: Routine, row: dict[str, Any], text: str, attempt: int, fill: dict[str, Any] | None = None) -> None:
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
@@ -627,7 +654,7 @@ class Waker:
             # Paused, deleted or already running meanwhile: nothing is tried again.
             if held(now, str(row["trigger"].get("kind"))) is not None or self.runs.running(now.conversation):
                 return
-            await self._begin_turn(now, row, text, attempt)
+            await self._begin_turn(now, row, text, attempt, fill)
 
         task = loop.create_task(later(), context=contextvars.Context())
         self._tasks.add(task)
@@ -767,6 +794,11 @@ class Waker:
             routine = self.routines.get(str((row or {}).get("agent")), str((row or {}).get("routine")))
         except RoutineError:
             return
+        if routine.fills and row is not None and self.after_fill_turn is not None:
+            try:
+                self.after_fill_turn(routine, row)
+            except Exception:
+                log.exception("recording how a filling routine ended failed")
         self.heard_end(routine)
 
     def heard_end(self, routine: Routine) -> None:
