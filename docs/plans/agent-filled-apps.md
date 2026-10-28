@@ -4,7 +4,10 @@ From the decision of 2026-10-28, "The morning summary is not a feature of its ow
 app". The morning summary today is code written for one case. The general way already has its two halves: a routine
 (an agent woken at a time or on an event) and a live app (a screen and a widget an agent writes). This plan joins them,
 so "Tu día" in the morning, a summary in the evening, one before training or one for the week are each a routine and an
-app, asked for in words or offered by an agent. Sizes use measured history: server-only batches 20-60 min of agent
+app, asked for in words or offered by an agent. Two later decisions of the same day widen it: "Nothing on the home is
+fixed: every piece is a widget" and "A widget does not need an app, and an app does not need a widget". So "Tu día" is
+one widget among Medra's default ones, and the greeting, the Ask bar, your agents and recent conversations become widgets
+written the same way. Sizes use measured history: server-only batches 20-60 min of agent
 time, phone batches with an emulator walk 1-3 h, one Gradle build at a time.
 
 ## What exists today
@@ -106,11 +109,13 @@ Data into the app's store, while the screen stays as the maker built it. Two way
   apps, and each run writes only what changed.
 
 The second is the plan, because it is cheaper per run, keeps the look the person chose, and makes "what it contains"
-something that can be read, compared and edited. A fill is one record in the app's store:
+something that can be read, compared and edited. A fill is one record, kept beside the app (`apps_dir/fills/<app>.json`,
+read and written only through `AppBook`, like the store). It is not a row of the typed store, since its sections nest:
 
 - `sections`: a list, each with a `key` the routine owns (`weather`, `calendar`, `water`), a title, and a body in one of
   a few kinds the template draws: a figure with its unit, a line, a short list, a picture, a link that opens an app or a
-  conversation. The kinds are the template's, so adding a kind means changing the template and no server code.
+  conversation. The kinds are the template's (`sections` in `apps/filled.json`, each with the fields its body takes), so
+  adding a kind means changing the template and no server code.
 - `line`: the one sentence for the notification and the narrow widget.
 - `for`: the period it is about (`2026-10-28 morning`, `week 44`), and `valid_until`, when it stops being current.
 - `routine`, `made_at`, and the tools it read, for the wake log.
@@ -162,7 +167,8 @@ The routine sends it, under its agent's `notify` grant, the person's mute, quiet
 fill's `line` and a tap that opens the app. Its source is the routine, so it lists under Rutinas in Notificaciones and
 "Silenciar esto" holds that routine's notifications while the app keeps being filled. A routine option,
 `notify: always | changed | never`, says whether it goes out on every fill or only when a section the person marked as
-important changed (the default for a morning routine is `always`, as today).
+important changed, or the first fill of its period when none are marked (the default is `changed`, from
+`fill.notify_default`; see the choices below).
 
 ### Editing what it contains by talking
 
@@ -172,7 +178,7 @@ goes through `decide_change` like any other, so it is applied or proposed by the
 change card with the lines out and in. Since the screen draws any section of the template's kinds, a new section needs
 no build. Only a new way of drawing ("ponlo como una línea del tiempo") goes to the maker through `change_app`. "Quita
 el tiempo" is the same path in reverse. "Hazme uno para la noche" adds a routine that fills the same app or makes a new
-one (open question 1).
+one (choice 1 below: it fills the same "Tu día").
 
 What the routine reads before it runs moves from `morning.py`'s fixed facts to a general list on the routine, `reads`:
 named context sources, each a function in one table (`weather_here`, `apps_today`, `away_block`, `calendar_today`,
@@ -196,6 +202,38 @@ All in typed config with a default, under `fill`:
 The agent's own `wake_max_per_day` and the gate still apply on top. The model is the routine's role in "Models per
 role", so the person can give fills a cheaper model.
 
+## Every piece of the home is a widget
+
+The home has one kind of piece: a widget, written in free HTML from the base templates and drawn live through the same
+path as an app's widget. Medra's own blocks (greeting, Ask bar, day card, your agents, recent conversations) stop being
+drawn by hand. Medra ships them as default widgets, and the person changes any of them by talking ("que el saludo diga
+qué toca entrenar hoy", "quítalo"); an agent may change one too, under its grants for that widget's app, by hand or from a
+routine, through the same `change_app` and `app_data` paths an app already has.
+
+- **Greeting.** A text widget with no background (`background: false`): plain words over the wallpaper. Its part writes
+  the greeting from the phone's clock with words the template gives, so it changes with the hour without a call.
+- **Ask bar.** A widget whose part is a field; a tap opens the chat over the screen with what was typed.
+- **Tu día.** The filled app's widget (below), placed on a new home and removable like any other.
+- **Your agents** and **recent conversations.** Widgets whose data the server gives through the one context every part
+  reads (`data.summary`): the agents with their state, the latest conversations with their titles. A tap on an item opens
+  it.
+
+These definitions live on the server (`home.widgets`, in order and size), so the phone draws a new home from one list
+and has no block of its own left. The data a default widget reads comes from a table of sources (`apps/pieces.py`:
+`greeting`, `agents`, `recent`, `ask`, `none`), one function each, with a test over the whole table.
+
+## Widgets without apps, and apps with several widgets
+
+A widget is its HTML, its data and who writes it; an app is behind it only when there is one. Inside, a standalone
+widget is an app with no full screen that does not show in the list of apps (`standalone: true`), so the maker, the
+size checks, versions and the drawing stay one. An app has zero, one or several widgets (`widgets`, each with an id, a
+name, its program, its size, `background` and `tap`). The app's first widget keeps today's fields (`widget`,
+`widget_screen`), so nothing written before changes; the rest are listed after it.
+
+What a tap does is the widget's `tap`: `app` (open the app; the default when there is one), `nothing`, `chat` (the chat
+over the screen, to change the widget by talking), or `said` with the person's own words for it. One function,
+`tap_of`, decides it for every kind of widget, with a test over the table.
+
 ## Migration
 
 ### Jose's morning summary to "Tu día"
@@ -204,11 +242,12 @@ One server step, run once at start and kept as a migration in `apps/migrate.py`,
 
 1. Makes an app "Tu día" from the filled-app base template, in the person's language, with its widget on.
 2. Makes a routine on `morning.agent` (Medra) that fills it: the time from `morning/choice.json`, the notification from
-   its `notify`, the prompt from `prompts.morning` (or the person's edited one), `reads` with the facts the summary had
+   its `notify` (on is `always`, as he has it now; off is `never`), the prompt from `prompts.morning` (or the person's edited one), `reads` with the facts the summary had
    (weather here, apps today, the away block, the calendar and last night's sleep when those are on), `valid_until`
-   at `morning.end` (14:00).
-3. Moves every morning card kept in the day card folder into the app's store as dated fills, so the history stays.
-4. Puts the widget where the day card block was on Medra's home, at the block's size.
+   at `morning.until` (14:00), the end of the summary's window that also fixes the greeting at night.
+3. Moves every morning card kept in the day card folder into the app's fills as dated fills, so the history stays.
+4. Records "Tu día" as the home's day widget (`home_defaults.json`), so the phone puts it where the day card block was,
+   at the block's size, and the default widgets do not make a second one.
 5. Turns `morning.on` off and records what it made, so a second start does nothing.
 
 Nothing is lost: the time, the notification, the prompt, the facts and the past cards each have a place. The offer
@@ -232,49 +271,65 @@ once by the migration, then dropped from old settings), the morning offer, `prep
 `prompts.proactive_day`, and on the phone `DayCard.kt`, `DayCardViewModel.kt`, `MorningTray.kt`, `MorningClient.kt`,
 `DayCardClient.kt`, `DayCardSettings`, the morning group in Notificaciones and the day widget, with their tests.
 
+## Choices made for the open questions
+
+Each is recorded in "Open" in docs/DECISIONS.md as the assistant's choice, for Jose to keep or change.
+
+1. **One app, by time slot.** Morning and evening fill the same "Tu día"; its content is the newest fill per section,
+   grouped by the period it is about, so the screen changes with the hour. "Hazme uno para la noche" adds a routine that
+   fills "Tu día"; a separate app is made only when the person asks for one.
+2. **Past its time, dimmed.** After `valid_until` the widget keeps the content dimmed with "De esta mañana"; after
+   `fill.stale_hide_hours` it gives way to the waiting line.
+3. **Notify only when there is something new.** The default `notify` of a filled routine is `changed`
+   (`fill.notify_default`, a setting): a fill whose sections the person marked important changed, or the first fill of
+   its period when none are marked.
+4. **No separate day card.** A new home starts with "Tu día" placed and removable, with a morning routine that fills it
+   (`home.day`). The day card and its sheet go with the morning summary.
+
 ## Batches
 
-### F1. The link and the fill (server, 40-60 min)
-- `Routine.fills`, `app_data` action `fill`, the fill record, `valid_until`, the filled-app base template's store shape.
+Server batches first, then phone batches, so the phone is built against endpoints that exist.
+
+### S1. The link and the fill (server, 40-60 min)
+- `Routine.fills`, `reads`, `fill` options; the filled-app template; `app_data` action `fill`; the fill record and its
+  file; deleting the app pauses the routines that filled it.
 - Tests: a fill written and read back through `AppBook`; two routines owning their sections; a write refused without the
-  grant; deleting the app pauses its routines.
+  grant or outside a filling routine's turn; deleting the app pauses its routines.
 
-### F2. Refresh, staleness, failure, notification and limits (server, 40-60 min)
-- `on_open`, refresh by hand, the `fill.*` settings, the stale states in `GET /apps/{id}`, the failure kept beside the
-  last good fill, `notify` modes, `reads` with its table of sources.
-- Tests: a table over every trigger kind and `opened`/`hand`, every state (current, stale, hidden, failed), every hour
-  against a period; caps reached.
+### S2. Refresh, staleness, failure, notification and limits (server, 40-60 min)
+- `on_open`, refresh by hand, the `fill.*` settings with Spanish words, the states in `GET /apps/{id}`, the failure
+  beside the last good fill, `notify` modes, `reads` with its table of sources, the window rule (the greeting at night).
+- Tests: tables over every trigger kind, every state, every hour against a period, every notify mode; caps reached.
 
-### F3. Editing by talking (server, 30-50 min)
+### S3. Editing by talking (server, 30-50 min)
 - The general agent's guidance and one helper that finds the routines filling an app; changes go through
   `decide_change` as a routine change.
-- Tests: "ponme también el calendario", "quita el tiempo", and a change refused without the grant, with a stand-in model.
+- Tests: "ponme también el calendario", "quita el tiempo", and a change refused without the grant.
 
-### F4. The filled app on the phone (phone, 2-3 h)
+### S4. Widgets without apps, several widgets, and the default home (server, 40-60 min)
+- `standalone` and `widgets` on an app, `tap_of`, `GET /widgets`, the widget endpoints, the source table and the default
+  widgets made once at start.
+- Tests: tables over every tap and every source; a standalone widget hidden from the list and reachable by the maker; a
+  second widget added, changed and removed with its read-back.
+
+### S5. Migration (server, 40-60 min)
+- The migration above, idempotent, run on a copy of real-shaped data; the morning summary and day card endpoints kept
+  working but unused once the phone stops calling them.
+
+### S6. Ideas for other filled apps (server, 20-40 min)
+- Routine ideas for the evening, before training and the week, each making a routine and filling "Tu día" or a new app.
+
+### P1. The widget path on the phone (phone, 2-3 h)
+- The home draws every piece from `GET /widgets`: no `Block` left, `background` and `tap` honoured, the default home
+  from `home.widgets`.
+- Emulator walk at Jose's density, locale and dark; zoomed screenshots.
+
+### P2. The filled app on the phone (phone, 2-3 h)
 - The base template's screen and widget in the four states, pull to refresh, the waiting line, the failure line.
-- Emulator walk at Jose's density, locale and dark: morning, past the period, failed, waiting. Zoomed screenshots.
 
-### F5. Migration (server, 40-60 min)
-- The migration above on a copy of Jose's data, checked against his current card, history and notification.
-
-### F6. Removing the morning summary and the day card (phone and server, 1.5-2.5 h)
-- The files listed under "What goes", the block replaced by the widget on the home, Notificaciones without its group.
+### P3. Removing the morning summary and the day card (phone and server, 1.5-2.5 h)
+- The files listed under "What goes", Notificaciones without its group; then the server pieces.
 - Emulator walk of a migrated home; the full suite.
 
-### F7. Ideas for other filled apps (server, 20-40 min)
-- Routine ideas for the evening, before training (calendar or place trigger) and the week, each making a routine and an
-  app; offered by agents through `routine_propose`.
-
-Order: F1 → F2 → F3 and F4 in parallel (one Gradle build at a time) → F5 → F6 → F7. The `live` view folding into this
-is after F7, with its own plan.
-
-## Open questions for Jose
-
-1. **One app or one per moment?** Morning and evening could fill the same "Tu día" (the screen changes with the hour) or
-   be two apps, "Tu día" and "Tu noche", each with its widget.
-2. **Past its time, dimmed or gone?** At 20:00 the widget can show the morning's content dimmed as "De esta mañana", or
-   only the line "Mañana a las 07:30".
-3. **Notify always or only when something changed?** The morning one could ping every day, or only when there is rain,
-   a meeting or something waiting for you.
-4. **The day card for people without a routine.** With the summary off, the home today still shows a day card made on
-   open. Should it go with the rest, leaving Medra to offer "Tu día", or stay until someone adds one?
+Order: S1 → S2 → S3 → S4 → S5 → S6, then P1 → P2 → P3. The `live` view folding into this is after P3, with its own
+plan.
