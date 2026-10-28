@@ -201,6 +201,8 @@ data class HomeLayout(
    * order and holds an installed app by its package name alone, as it always did.
    */
   val dockHeld: List<HomeItem> = emptyList(),
+  /** Whether this home was checked once against the copy kept from before the move to widgets ([repairedFrom]). */
+  val repaired: Boolean = false,
 )
 
 /**
@@ -605,21 +607,24 @@ data class HomeDefault(val key: String, val app: String, val widget: String = MA
 /**
  * The one move from Medra's blocks to widgets, for a home kept from before and for a new one alike (docs/DECISIONS.md,
  * "Nothing on the home is fixed: every piece is a widget"). Each block that became a widget ([BLOCK_WIDGET_KEYS]) turns into
- * the server's widget for its key ([defaults]) in the same cell and at the same size; one whose widget the server does not
- * have (the person took it away there) goes. [system] says which of Medra's widgets a system-hosted one on the home is, when
+ * the server's widget for its key ([defaults]) in the same cell and at the same size. One whose widget the person took away
+ * on the server ([removed]) goes; one the server has not made yet (it makes its defaults at start, and one that failed is
+ * made at the next) keeps its cell and waits, and the home stays at [BLOCKS_VERSION] until it is moved too, so a block is
+ * never lost because the server was behind. [system] says which of Medra's widgets a system-hosted one on the home is, when
  * it is one Medra now draws itself (an app's written widget, the old Ask and day widgets): it becomes that widget in its
  * place, and its system id is given back by the home. MedraApps and Away stay blocks, and a system widget inside a stack
- * stays as it is. Done once: a layout of [LAYOUT_VERSION] is returned as it is.
+ * stays as it is. The dock and every app are left as they are. Done once: a layout of [LAYOUT_VERSION] is returned as it is.
  */
-fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, system: (HomeItem.Widget) -> HomeItem.Piece? = { null }): HomeLayout {
+fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, removed: Set<String> = emptySet(), system: (HomeItem.Widget) -> HomeItem.Piece? = { null }): HomeLayout {
   if (version >= LAYOUT_VERSION) return this
   val byKey = defaults.associateBy { it.key }
   val seen = HashSet<String>()
+  var waiting = false
   fun moved(item: HomeItem): HomeItem? {
     val next = when (item) {
       is HomeItem.Block -> {
         val key = BLOCK_WIDGET_KEYS[item.kind] ?: return item
-        val found = byKey[key] ?: return null
+        val found = byKey[key] ?: return if (key in removed) null else item.also { waiting = true }
         HomeItem.Piece(found.app, found.widget)
       }
       is HomeItem.Widget -> system(item) ?: return item
@@ -629,7 +634,63 @@ fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, system: (HomeItem.Wid
     return if (seen.add(next.id)) next else item.takeIf { it is HomeItem.Widget }
   }
   val pages = pages.map { page -> HomePage(page.items.mapNotNull { p -> moved(p.item)?.let { p.copy(item = it) } }) }
-  return copy(version = LAYOUT_VERSION, pages = pages).dropEmptyPages()
+  return copy(version = if (waiting) version else LAYOUT_VERSION, pages = pages).dropEmptyPages()
+}
+
+/**
+ * Takes off the home each of Medra's widgets the server no longer has ([keys], `GET /widgets`), and nothing else: the one
+ * way a read of the widgets changes the home, so it never touches the dock or an app.
+ */
+fun HomeLayout.keepPieces(keys: Set<String>): HomeLayout {
+  val next = copy(pages = pages.map { page -> HomePage(page.items.filter { p -> (p.item as? HomeItem.Piece)?.let { it.key in keys } ?: true }) })
+  return if (next == this) this else next.dropEmptyPages()
+}
+
+/**
+ * The one check of a home against the copy kept from before the move to widgets ([backup], `layout.v2.json` or
+ * `layout.v1.json`), done once (docs/DECISIONS.md, 2026-10-28, "A home moved to widgets keeps what it had"). Version 1134
+ * could take pieces off a moved home (a read of the list of apps took the widgets with no app for deleted), and a dock
+ * could come out shorter than it went in. So, once the server's [defaults] are known:
+ * - each app of the backup's dock that is still installed ([installed]) and is nowhere on the home now goes back into the
+ *   dock, in its old order, while there is room ([dockSize]);
+ * - each old block whose widget the server has and that is nowhere on the home now goes back as that widget, in its old
+ *   cell when the cell is free, or the first free place of its old page.
+ * What the person placed since stays where it is. A home with no backup is only marked checked.
+ */
+fun HomeLayout.repairedFrom(backup: HomeLayout?, defaults: List<HomeDefault>, installed: Set<String>, dockSize: Int): HomeLayout {
+  if (repaired || version < LAYOUT_VERSION) return this
+  if (backup == null) return copy(repaired = true)
+  var l = this
+  val byKey = defaults.associateBy { it.key }
+  val lost = backup.dockItems().withIndex().filter { (_, item) ->
+    item.id !in placed() && when (item) {
+      is HomeItem.App -> item.packageName in installed
+      is HomeItem.MiniApp -> true
+      else -> false
+    }
+  }
+  // The old blocks first, so they take their old cells before anything else looks for a free one.
+  for ((pageIndex, page) in backup.pages.withIndex()) {
+    for (p in page.items) {
+      val key = (p.item as? HomeItem.Block)?.let { BLOCK_WIDGET_KEYS[it.kind] } ?: continue
+      val found = byKey[key] ?: continue
+      val piece = HomeItem.Piece(found.app, found.widget)
+      if (l.pieces().any { it.id == piece.id }) continue
+      val target = pageIndex.coerceAtMost(l.pages.size)
+      if (target == l.pages.size) l = l.copy(pages = l.pages + HomePage())
+      val onPage = l.pages[target]
+      l = if (l.fits(onPage, p.row, p.col, p.width, p.height)) l.withPage(target, HomePage(onPage.items + p.copy(item = piece)))
+      else l.place(piece, p.width, p.height, from = target)
+    }
+  }
+  if (lost.isNotEmpty()) {
+    // The old dock comes back whole: what went into the dock since, past the room left, moves to the pages, not away.
+    val since = l.dock.filter { it !in backup.dock }
+    val over = (l.dock.size + lost.size - dockSize).coerceAtLeast(0)
+    for (id in since.takeLast(over.coerceAtMost(since.size))) l = l.fromDock(id)
+    for ((index, item) in lost) l = l.toDockItem(item, dockSize, index.coerceAtMost(l.dock.size))
+  }
+  return l.copy(repaired = true)
 }
 
 /**

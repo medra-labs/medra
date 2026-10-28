@@ -162,7 +162,7 @@ internal fun PieceView(piece: HomeItem.Piece, row: dev.medra.app.data.MedraWidge
   val opener = LocalOpener.current
   val request = pieceTap(row?.tap, piece.app, row?.standalone ?: false)
   val tap: (() -> Unit)? = if (request != null && opener != null) ({ opener(request) }) else null
-  AppWidgetLive(piece.app, piece.id, settings, piece.widget, background = row?.background ?: true, tap = tap) { Box(Modifier.fillMaxSize()) }
+  AppWidgetLive(piece.app, piece.id, settings, piece.widget, background = row?.background ?: true, tap = tap, waitWhenUnreachable = true) { Box(Modifier.fillMaxSize()) }
 }
 
 /** A widget drawn by the system's host view, told the room it has ([width] by [height]) so it lays itself out for it. */

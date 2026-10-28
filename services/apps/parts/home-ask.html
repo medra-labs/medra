@@ -1,32 +1,24 @@
 <!--
 Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
-The Ask bar on Medra's home (apps/widget.json, source ask): one field. Sending what was typed, or a tap on it while it is
-empty, opens the chat over the screen with it (medra.open, kind chat).
+The Ask bar on Medra's home (apps/widget.json, source ask), as the home's Ask tray always looked: one rounded field over
+the wallpaper with its words and the microphone at the end. Nothing in it reacts by itself, so a tap anywhere does what
+the widget's tap says (the chat over the screen, with the field ready).
 -->
 <style>
-  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
-  .ask { box-sizing: border-box; height: 100vh; height: 100dvh; margin: 0; padding: 6px 8px; display: flex; align-items: center; }
-  input { flex: 1; min-width: 0; height: 100%; max-height: 52px; box-sizing: border-box; border: none; border-radius: 999px; padding: 0 18px;
-          background: var(--raised); color: var(--fg); font: inherit; font-size: var(--t16); outline: none; }
-  input::placeholder { color: var(--fg2); }
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: transparent; }
+  .ask { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 4px; display: flex; align-items: center; }
+  .tray { flex: 1; min-width: 0; height: 52px; max-height: 100%; box-sizing: border-box; border-radius: 26px; padding: 0 14px 0 20px;
+          background: var(--raised); color: var(--fg2); display: flex; align-items: center; gap: 12px; }
+  .tray span { flex: 1; min-width: 0; font-size: var(--t16); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tray svg { flex: none; display: block; }
 </style>
-<div class="ask"><input id="text" type="text" enterkeyhint="send" autocomplete="off"></div>
+<div class="ask"><div class="tray" id="tray"><span id="text"></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></div></div>
 <script>
-  function open(text) { if (window.medra && medra.open) medra.open({ kind: "chat", text: text || "" }); }
   function draw(c) {
     var s = (c.data && c.data.summary) || {};
-    var input = document.getElementById("text");
-    input.placeholder = s.placeholder || "";
-    input.setAttribute("aria-label", s.placeholder || "");
+    document.getElementById("text").textContent = s.placeholder || "";
+    document.getElementById("tray").setAttribute("aria-label", s.placeholder || "");
   }
-  document.getElementById("text").addEventListener("keydown", function (e) {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    open(this.value);
-    this.value = "";
-    // What was sent is not a draft: the field starts empty next time too.
-    this.dispatchEvent(new Event("input", { bubbles: true }));
-  });
   medra.ready.then(draw);
   medra.on("change", draw);
 </script>
