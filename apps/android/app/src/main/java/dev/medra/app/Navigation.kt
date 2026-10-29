@@ -34,7 +34,11 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import dev.medra.app.ui.home.KeyboardRoom
+import dev.medra.app.ui.home.Layer
+import dev.medra.app.ui.home.LocalOverHome
+import dev.medra.app.ui.home.OverHome
 import dev.medra.app.ui.home.barTakesRoom
+import dev.medra.app.ui.home.bottomBehind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -518,10 +522,15 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
   val keyboardUp = WindowInsets.ime.getBottom(density) > 0
   var reserved by remember { mutableIntStateOf(0) }
-  // The keyboard the drawer's search raises leaves the home behind as it was: the bar, the dock and the pages keep their room.
+  // A keyboard raised by anything over the home (the drawer, the chat over the screen, a glance, Open apps, a folder) is that
+  // layer's: the bar, the dock and the screens behind keep their room and nothing on them moves (KeyboardRoom).
+  val overHome = remember { OverHome() }
   val keyboardRoom = remember { KeyboardRoom() }
-  val keyboardShapes = keyboardRoom.shapesScreens(keyboardUp, drawer.visible)
-  val behindInsets = if (keyboardShapes) WindowInsets.safeDrawing else WindowInsets.systemBars.union(WindowInsets.displayCutout)
+  val over = overHome.layers + listOfNotNull(Layer.Drawer.takeIf { drawer.visible }, Layer.Talk.takeIf { talk != null }, Layer.Glance.takeIf { glance != null }, Layer.OpenApps.takeIf { openAppsShown })
+  val keyboardShapes = keyboardRoom.shapesScreens(keyboardUp, over, backStack.lastOrNull())
+  val behindBottom = bottomBehind(WindowInsets.systemBars.getBottom(density), barOn)
+  val behindInsets = if (keyboardShapes) WindowInsets.safeDrawing
+  else WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).union(WindowInsets.displayCutout).union(WindowInsets(bottom = behindBottom))
   val barShown = barTakesRoom(barOn, keyboardShapes, barSettings.hideWithKeyboard)
   val barFraction by animateFloatAsState(if (barShown) 1f else 0f, tween(look.pageOutMillis.coerceAtLeast(1)), label = "bar")
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
@@ -756,7 +765,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       settings = selectionSettings,
     )
   }
-  CompositionLocalProvider(LocalSelectionActions provides selectionActions, dev.medra.app.ui.actions.LocalBottomBar provides barSettings, dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections) {
+  CompositionLocalProvider(LocalSelectionActions provides selectionActions, dev.medra.app.ui.actions.LocalBottomBar provides barSettings, dev.medra.app.ui.apps.LocalAppIconLook provides appIconLook, LocalAskBarOrigin provides askOrigin, LocalToasts provides toasts, LocalOpenApp provides openAppFrom, LocalHeldMenus provides menus, LocalOpenNote provides openNote, dev.medra.app.ui.agents.LocalOpenConnections provides openConnections, LocalOverHome provides overHome) {
   ProvideOrigins(origins) {
   // Back on the home with nothing open does nothing, as on any launcher: without this the system would send Medra, the home
   // screen, to the back and bring it straight back. Registered first, so every other back handler comes before it.
@@ -819,7 +828,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           )
           Box(Modifier.windowInsetsBottomHeight(behindInsets))
         }
-        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved })) {
+        // While a layer's keyboard is up the screens do not see it, so a conversation under the chat over the screen stays still too.
+        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved }).then(if (keyboardShapes) Modifier else Modifier.consumeWindowInsets(WindowInsets.ime))) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         // The conversation grows out of the home's bar (ChatMorph) and folds back into it: the screens themselves do not fade,
         // their own content and the box do the moving. Every other change is a page change (PageTransition): the old
@@ -1129,7 +1139,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       talk, talkChats, barSettings,
       onExpand = { id -> talk = null; backStack.add(Chat(id)) },
       onClose = { talk = null },
-      modifier = Modifier.padding(bottom = barDp),
+      // It stops above whichever is higher, its own keyboard or the bar that keeps its room under it.
+      modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = barDp).union(WindowInsets.ime.only(WindowInsetsSides.Bottom))),
     )
     // The glance at a selection or a tapped word, in place under the text.
     GlanceHost(
