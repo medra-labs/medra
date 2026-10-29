@@ -62,6 +62,9 @@ from medra.learning.facts import FactBook
 from medra.learning.offers import World as OfferWorld
 from medra.learning.segments import model_labeller
 from medra.learning.store import SignalStore
+from medra.learning.naming import NAME_MODEL
+from medra.learning.visits import PLACE_MODEL
+from medra.weather_place import last_location, learned_home, resolve
 from medra.memory.api import add_memory_routes, add_memory_view_routes, add_proposal_routes
 from medra.memory.view import MemoryView
 from medra.memory.book import MemoryBook
@@ -366,7 +369,7 @@ def create_app(
     outside = McpServer(settings, apps, devices, library_reader(settings), set(tools)) if settings.apps_enabled else None
     running = 0
     last_app_refresh: dict[str, float] = {}
-    forecast = forecast or forecaster(settings.tool_timeout_seconds)
+    forecast = forecast or forecaster(settings.tool_timeout_seconds, naming=settings.weather_place, language=settings.language or settings.app_default_language)
     live = LiveApps(
         settings,
         apps,
@@ -618,9 +621,7 @@ def create_app(
                 out[name] = entry
         return out
 
-    def weather_place() -> str | None:
-        if settings.morning.place:
-            return settings.morning.place
+    def weather_app_place() -> str | None:
         for row in apps.listing() if settings.apps_enabled else []:
             if row.get("template") == "weather" and row.get("state") == "active":
                 try:
@@ -630,6 +631,27 @@ def create_app(
                 if place:
                     return str(place)
         return None
+
+    def learned_home_place() -> str | None:
+        wp, today = settings.weather_place, waker.now().date()
+        since = today - timedelta(days=settings.learning.inferred.retention_days)
+        names = learner.inferred.read("place_name", since, today, NAME_MODEL)
+        places = learner.inferred.read("place", since, today, PLACE_MODEL)
+        return learned_home(names, places, wp.home_confidence, wp.round_degrees)
+
+    def last_location_place() -> str | None:
+        wp, now = settings.weather_place, waker.now()
+        since = (now - timedelta(hours=wp.last_hours)).date()
+        rows = learner.store.read("points", since) + learner.store.read("location", since)
+        return last_location(rows, now, wp.last_hours, wp.round_degrees)
+
+    def weather_place() -> str | None:
+        """Where the weather is looked up, for every use of it (medra/weather_place.py)."""
+        found = resolve(
+            settings.weather_place.sources,
+            {"setting": lambda: settings.morning.place, "home": learned_home_place, "last_location": last_location_place, "weather_app": weather_app_place},
+        )
+        return found[0] if found else None
 
     def server_notify(agent_id: str, title: str, line: str, source: str, routine: str | None = None, opens: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """One notification the server sends as [agent_id] (a routine's fill, a failed sycophancy check), decided as any

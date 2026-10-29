@@ -1356,11 +1356,27 @@ class Morning(Strict):
         description="The tools the calendar read counts besides the connectors', and only those of them the agent has, that do not write and that the agent may use without asking.",
     )
     connectors: bool = Field(default=True, description="Whether the calendar read names the connectors given to `agent` (a calendar, for one), under the same grants as any turn; the routine the summary moves to reads the calendar when on.")
-    place: str | None = Field(default=None, description="Where the weather read looks the weather up. Unset, the place of the person's weather app, if they have one; otherwise it gives nothing.")
+    place: str | None = Field(default=None, description="Where the weather is looked up, before anything Medra learned (weather_place).")
     dir: Path = Field(default=ROOT / "data" / "morning", description="Where the summary kept the person's choice (on, time, notification, the phone's language) and its state. Read by the move to Tu día, which turns `on` off there.")
     sleep_line: bool = Field(default=True, description="Whether the sleep read says how long the person slept last night, and the summary's routine reads it. Only when they allowed the screen signal and turned on learning their sleep (learning/).")
     until: str = Field(default="14:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="The end of the summary's morning, as HH:MM: the routine it moves to keeps its fills current until then.")
     move_to_day: bool = Field(default=True, description="Whether the server moves a summary that is on into a routine that fills the app Tu día when it starts, once, keeping its time, notification, prompt and past cards (apps/migrate_morning.py). Off, it is not moved.")
+
+
+class WeatherPlace(Strict):
+    """Where the weather is looked up, for every use of it (medra/weather_place.py): the routines' weather read and the
+    weather Tu día draws first. The first source in `sources` that knows a place gives it."""
+
+    sources: list[Literal["setting", "home", "last_location", "weather_app"]] = Field(
+        default_factory=lambda: ["setting", "home", "last_location", "weather_app"],
+        description="Where the place comes from, in order: `morning.place`; the home Medra learned from the person's places; the phone's last reported location; the place of their weather app.",
+    )
+    home_confidence: float = Field(default=0.6, ge=0, le=1, description="How sure the learned home place must be (its place's confidence, learning/visits.py) to be used, unless the person confirmed it as home.")
+    last_hours: float = Field(default=72, gt=0, description="How recent the phone's last reported location must be, in hours, to be used.")
+    round_degrees: float = Field(default=0.05, gt=0, le=1, description="A learned place or a location is rounded to this many degrees (0.05 is about 5 km) before it goes to the forecast or to be named, so the person's exact place never leaves the server.")
+    reverse_url: str = Field(default="https://nominatim.openstreetmap.org/reverse", description="Where a rounded place is named (the town, for \"Vigo\" over the weather), as OpenStreetMap's Nominatim answers. Empty, a place from coordinates has no name.")
+    reverse_zoom: int = Field(default=10, ge=3, le=18, description="How fine the name is: 10 is the town or city.")
+    user_agent: str = Field(default="Medra (self-hosted personal server)", description="How the server names itself to the naming service, which asks for it.")
 
 
 Who = Literal["fixed", "propose", "adapt"]
@@ -3635,7 +3651,7 @@ class Fill(Strict):
     line_chars: int = Field(default=140, ge=20, description="The longest line a fill gives for its notification and the narrow widget, in characters.")
     weather_minutes: float = Field(default=30, ge=1, description="How old the forecast of a filled app that shows the weather (Tu día) may be before it is read again, in minutes. No model is called.")
     weather_hours: int = Field(default=5, ge=0, le=12, description="How many of the next hours a filled app that shows the weather draws, each with its sky and temperature.")
-    weather_hour_step: int = Field(default=1, ge=1, le=6, description="How many hours apart those hours are.")
+    weather_hour_step: int = Field(default=3, ge=1, le=6, description="How many hours apart those hours are.")
     weather_rain_percent: float = Field(default=30, ge=0, le=100, description="From this chance of rain on, an hour of a filled app's weather shows its chance under its temperature.")
     periods: dict[str, str] = Field(
         default_factory=lambda: {"night": "00:00", "morning": "05:00", "afternoon": "12:00", "evening": "20:00"},
@@ -4010,6 +4026,7 @@ class Settings(Strict):
     away: Away = Field(default_factory=Away)
     adapting: Adapting = Field(default_factory=Adapting)
     morning: Morning = Field(default_factory=Morning)
+    weather_place: WeatherPlace = Field(default_factory=WeatherPlace, description="Where the weather is looked up for the routines and Tu día: from the setting, the learned home, the last location or a weather app.")
     learning: Learning = Field(default_factory=Learning)
     offers: Offers = Field(default_factory=Offers)
     gate: Gate = Field(default_factory=Gate)

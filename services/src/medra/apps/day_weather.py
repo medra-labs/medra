@@ -3,8 +3,8 @@
 A filled app with its `weather` param on keeps a forecast of its own beside its fills, in the same file a live app keeps
 its last result (`apps_dir/live/<id>.json`): `{made_at, place, forecast}`, plus `failed_at` when the latest read failed,
 so the last forecast stays with the time it was read. The forecast is the server's own (tools/weather.fetch_forecast,
-no model call) for the person's place, the one the routine's weather read uses (`morning.place`, else their weather
-app's place), and it is read again every `fill.weather_minutes` (apps/live.py) or when that place changes.
+no model call) for the person's place, the one every use of the weather resolves (medra/weather_place.py),
+and it is read again every `fill.weather_minutes` (apps/live.py) or when that place changes.
 
 `day_weather` turns it into what the widget draws, in the app's language: the place and when it was read, the sky now as
 a Lucide icon with its drawing, the temperature, the day's high and low, the next hours with their chance of rain when it

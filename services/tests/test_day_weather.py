@@ -57,9 +57,9 @@ def test_the_widget_reads_the_forecast_and_the_line(tmp_path):
     assert wx["now_text"] == "12°" and wx["condition_text"] == "Despejado" and (wx["high"], wx["low"]) == ("16°", "9°")
     # The sky at night is the moon, drawn with Lucide's own paths.
     assert wx["icon"]["name"] == "moon" and wx["icon"]["paths"]
-    # The next five hours start after the one now, and say their chance of rain only from fill.weather_rain_percent on.
-    assert [x["label"] for x in wx["hours"]] == ["00", "01", "02", "03", "04"]
-    assert all(x["rain"] == "70 %" for x in wx["hours"]) and all(x["icon"]["paths"] for x in wx["hours"])
+    # Five hours, three apart, from the one after now; each says its chance of rain only from fill.weather_rain_percent on.
+    assert [x["label"] for x in wx["hours"]] == ["00", "03", "06", "09", "12"]
+    assert [x["rain"] for x in wx["hours"]] == ["70 %", "70 %", "70 %", "60 %", ""] and all(x["icon"]["paths"] for x in wx["hours"])
     assert wx["tomorrow"]["label"] == "Mañana" and wx["tomorrow"]["rain"] == "70 %"
     hours = h.apps.settings.model_copy(update={"fill": Settings().fill.model_copy(update={"weather_rain_percent": 90})})
     h.apps.settings = hours
