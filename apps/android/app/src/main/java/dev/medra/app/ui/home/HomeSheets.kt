@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,6 +127,8 @@ internal fun FolderPanel(
   onRemove: (String) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  // Its name raises a keyboard of its own: the home behind keeps its room (KeyboardRoom) and the folder rises above it.
+  OverHomeLayer(Layer.Folder, folder != null)
   val motion = LocalMotion.current
   val shown by animateFloatAsState(if (folder != null) 1f else 0f, motion.tweenOrSnap(if (folder != null) motion.openMillis else motion.closeMillis, easing = MedraEase), label = "folder")
   // The last folder stays drawn while the panel folds away.
@@ -135,7 +138,7 @@ internal fun FolderPanel(
   if (f == null || (folder == null && shown == 0f)) return
   BackHandler(enabled = folder != null, onBack = onDismiss)
   val colors = MaterialTheme.colorScheme
-  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+  Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
     Box(
       Modifier.fillMaxSize().graphicsLayer { alpha = shown }.background(Color.Black.copy(alpha = 0.22f))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),

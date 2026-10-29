@@ -135,7 +135,7 @@ fun ConversationsScreen(onOpen: (id: String, agent: String) -> Unit, onNew: () -
         ) { c ->
           // One opened from inside an app says which, after the agent's name when that is shown.
           val who = listOf(if (several) c.agent else "", c.appName).filter { it.isNotBlank() }.joinToString(" · ")
-          val row = Thread(title = c.shownTitle(words), text = c.turns.lastOrNull()?.text?.preview().orEmpty(), agent = who, icon = c.icon, time = c.updated.label())
+          val row = Thread(title = c.shownTitle(words), text = c.turns.lastOrNull()?.text?.let(::rowPreview).orEmpty(), agent = who, icon = c.icon, time = c.updated.label())
           Column {
             ConversationRow(row, c.agentId, onLongClick = { deleting = c.id }, onClick = { if (deleting == c.id) deleting = null else onOpen(c.id, c.agentId) })
             // Asking whether to delete appears in the row's own place: its room opens and the words come into focus.
@@ -189,8 +189,11 @@ private fun ConversationsSkeleton() {
   }
 }
 
-/** The words of an answer for a list row: the plain text, not the code of a screen. */
-private fun String.preview(): String = dev.medra.app.data.ReplySplit.of(this).let { listOf(it.before, it.after).firstOrNull { s -> s.isNotBlank() } ?: "·" }.lineSequence().first().take(90)
+/**
+ * The words of an answer for a list row: the plain text, not the code of a screen. An answer that is only a screen (a
+ * question card, a plan) has no words, and the row shows just who answered, with no mark standing in for them.
+ */
+internal fun rowPreview(answer: String): String = dev.medra.app.data.ReplySplit.of(answer).let { listOf(it.before, it.after).firstOrNull { s -> s.isNotBlank() } ?: "" }.trim().lineSequence().first().take(90)
 
 private fun Long.label(): String {
   val at = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault())
@@ -212,7 +215,9 @@ private fun ConversationRow(t: Thread, agentId: String, onLongClick: () -> Unit,
         SoftText(t.title, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), Modifier.weight(1f))
         Meta(t.time)
       }
-      FadingText(
+      // With nothing to preview (a conversation kept on the server only, or an answer that is only a screen), the row is its
+      // title alone, centred on the face, and no empty line is left under it.
+      if (t.agent.isNotBlank() || t.text.isNotBlank()) FadingText(
         buildAnnotatedString {
           if (t.agent.isNotBlank()) { withStyle(SpanStyle(color = colors.onSurface)) { append(t.agent) }; append("  ") }
           withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append(t.text) }

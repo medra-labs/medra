@@ -31,19 +31,59 @@ fun splitDock(apps: List<AppEntry>, size: Int): Pair<List<AppEntry>, List<AppEnt
 fun screensHeight(total: Int, dock: Int): Int = (total - dock).coerceAtLeast(0)
 
 /**
- * Whether the keyboard takes room from the screens, the dock and Medra's bar behind the drawer. The keyboard the drawer's
- * search raises is the drawer's: from the moment the drawer shows until that keyboard is down again, the home behind keeps
- * its size and nothing on it moves. Any other keyboard (a conversation's, a sheet's) takes its room as always.
+ * What can be shown over the home and the screens and raise a keyboard of its own: the drawer's search, the chat over the
+ * screen, the glance at a selection, Open apps and a folder's name. Each tells [OverHome] while it shows.
+ */
+enum class Layer { Drawer, Talk, Glance, OpenApps, Folder }
+
+/**
+ * The layers shown right now, as each one says (a [CompositionLocal][LocalOverHome] reaches those drawn inside the home,
+ * such as a folder). Read by [KeyboardRoom].
+ */
+class OverHome {
+  private val shown = androidx.compose.runtime.mutableStateMapOf<Layer, Boolean>()
+
+  fun set(layer: Layer, on: Boolean) { if (on) shown[layer] = true else shown.remove(layer) }
+
+  val layers: Set<Layer> get() = shown.keys.toSet()
+}
+
+val LocalOverHome = androidx.compose.runtime.staticCompositionLocalOf<OverHome?> { null }
+
+/** Says [layer] is over the home while [shown] is true, and no longer once it leaves. */
+@androidx.compose.runtime.Composable
+fun OverHomeLayer(layer: Layer, shown: Boolean) {
+  val over = LocalOverHome.current ?: return
+  androidx.compose.runtime.LaunchedEffect(over, layer, shown) { over.set(layer, shown) }
+  androidx.compose.runtime.DisposableEffect(over, layer) { onDispose { over.set(layer, false) } }
+}
+
+/**
+ * Whether the keyboard takes room from the screens, the dock and Medra's bar. One rule for every layer: a keyboard raised
+ * while anything is shown over the home ([Layer]) is that layer's, from the moment the layer shows until that keyboard is
+ * down again, and the home, the dock and the bar behind keep their room so nothing on them moves. Only a keyboard of a
+ * screen's own field (the home's, a conversation's) reshapes it. A new screen in front ends the layer's claim, so the
+ * keyboard of a conversation opened from a layer takes its room at once.
  */
 class KeyboardRoom {
-  private var drawers = false
+  private var layers = false
+  private var screen: Any? = null
 
-  /** Called with what is true now, each time either changes; says whether the keyboard reshapes what is behind. */
-  fun shapesScreens(keyboardUp: Boolean, drawerShown: Boolean): Boolean {
-    drawers = drawerShown || (drawers && keyboardUp)
-    return keyboardUp && !drawers
+  /** Called with what is true now, each time any of it changes; says whether the keyboard reshapes what is behind. */
+  fun shapesScreens(keyboardUp: Boolean, over: Set<Layer>, front: Any? = null): Boolean {
+    val moved = front != screen
+    screen = front
+    layers = over.isNotEmpty() || (layers && keyboardUp && !moved)
+    return keyboardUp && !layers
   }
 }
+
+/**
+ * The system bars' bottom inset the screens behind keep when the keyboard does not reshape them. While Medra's own bar is
+ * on, the system's navigation bar is hidden and takes no room, even when a keyboard over the home (or a swipe) brings it
+ * back for a moment: taking it then would lift the dock and the pages by its height.
+ */
+fun bottomBehind(systemBottom: Int, barOn: Boolean): Int = if (barOn) 0 else systemBottom
 
 /** Whether Medra's bar takes its room at the bottom: whenever it is on, unless a keyboard that reshapes the screens hides it. */
 fun barTakesRoom(barOn: Boolean, keyboardShapes: Boolean, hideWithKeyboard: Boolean): Boolean = barOn && !(keyboardShapes && hideWithKeyboard)
