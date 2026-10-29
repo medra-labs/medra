@@ -3,12 +3,20 @@ every size the home places them at, light and dark, with data shaped like Jose's
 anything else, and something shown beyond a label. His "Conversaciones recientes" at one row showed its first row cut
 through the middle, with "Ver todo" under it."""
 
+import base64
+import struct
+import zlib
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from medra.apps.book import AppBook
+from medra.apps.home import HomeDefaults
 from medra.check import library_reader
 from medra.maker.render import Renderer
 from medra.settings import Settings
+from medra.wake.routines import RoutineBook
 
 from tests.test_app_design import FakePictures
 from tests.test_maker_widgets import THEMES
@@ -99,3 +107,110 @@ async def test_a_list_with_nothing_in_it_says_so_at_every_size(tmp_path, source)
     b = book(tmp_path / "book", agents=[], recent=[])
     program, context = drawn(b, b.make_widget(source, "Lista", "es")["id"])
     fits(await render(tmp_path / "shots", program, context))
+
+
+# --- Tu día with the weather first, over the wallpaper (apps/parts/filled-weather.html) -------------------------------
+
+# Tu día is placed at any size: the home's full width at one to four rows, and two cells across at one and two rows.
+DAY_SIZES = {**HOME_SIZES, "two-by-one": [170, 80], "two-by-two": [170, 170]}
+DAY_SETTINGS = Settings(app_maker_widget_sizes=DAY_SIZES)
+MADRID = ZoneInfo("Europe/Madrid")
+# Like the prototype (docs/mockups/interactions/tu-dia.html, E and F): Vigo at 23:30, clear, rain early tomorrow.
+NIGHT = datetime(2026, 10, 29, 23, 30, tzinfo=MADRID)
+LINE = "Mañana a las 19:00 toca pierna, y te queda medio litro de agua."
+
+
+def vigo(day: datetime = NIGHT) -> dict:
+    """A forecast as tools/weather.fetch_forecast gives it, for today and tomorrow in Vigo."""
+    first, second = day.date(), day.date() + timedelta(days=1)
+    stamps = [f"{d.isoformat()}T{h:02d}:00" for d in (first, second) for h in range(24)]
+    temps = [13 - abs(h - 15) / 3 for h in range(24)] + [12 - abs(h - 15) / 3 for h in range(24)]
+    chance = [5] * 24 + [70 if h < 8 else 60 if h < 11 else 10 for h in range(24)]
+    codes = [0] * 24 + [3, 3, 3, 61, 61, 61, 61, 61, 80, 80, 80, 2] + [2] * 12
+    is_day = [1 if 8 <= h < 19 else 0 for h in range(24)] * 2
+    return {
+        "place": "Vigo", "country": "ES", "units": "celsius",
+        "current": {"temperature_2m": 12.2, "weather_code": 0, "is_day": 0},
+        "daily": {"time": [first.isoformat(), second.isoformat()], "weather_code": [0, 61], "temperature_2m_max": [16.1, 14.4], "temperature_2m_min": [9.2, 8.7], "precipitation_sum": [0.0, 3.1], "precipitation_probability_max": [5, 70]},
+        "hourly": {"time": stamps, "temperature_2m": temps, "precipitation_probability": chance, "weather_code": codes, "is_day": is_day},
+    }
+
+
+def wallpaper(top: tuple[int, int, int], bottom: tuple[int, int, int], glow: tuple[int, int, int], size: int = 120) -> str:
+    """A wallpaper as a data: URL: a vertical gradient with a soft glow, drawn here so the test needs no picture."""
+    rows = []
+    for y in range(size):
+        row = bytearray([0])
+        for x in range(size):
+            t = y / (size - 1)
+            g = max(0.0, 1 - ((x - size * 0.75) ** 2 + (y - size * 0.2) ** 2) ** 0.5 / (size * 0.6))
+            row += bytes(min(255, int(top[i] * (1 - t) + bottom[i] * t + glow[i] * g * 0.5)) for i in range(3))
+        rows.append(bytes(row))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+# A light wallpaper under the light theme and a dark one under the dark, as Medra's own wallpapers follow the theme.
+WALLPAPERS = {"light": wallpaper((214, 228, 240), (236, 226, 212), (255, 244, 220)), "dark": wallpaper((22, 30, 48), (8, 9, 12), (40, 56, 90))}
+
+
+def day_book(tmp_path, now: datetime = NIGHT) -> tuple[AppBook, str]:
+    """A home's Tu día made as a new home makes it (weather first, no background), with the clock at [now]."""
+    s = Settings(apps_dir=tmp_path / "apps", agents_dir=tmp_path / "agents", wake_dir=tmp_path / "wakes")
+    b = AppBook(s, clock=lambda: now)
+    home = HomeDefaults(s, b, RoutineBook(s))
+    return b, home.ensure("es")["day"]
+
+
+def day_summary(b: AppBook, app_id: str, line: str | None = LINE, state: str = "current", forecast: dict | None = None) -> dict:
+    """What Tu día's widget reads: the forecast kept for it, and the routine's line as a fill gives it."""
+    if forecast is not None:
+        b.save_snapshot(app_id, {"made_at": NIGHT.replace(minute=25).isoformat(timespec="seconds"), "asked": "Vigo", "forecast": forecast})
+    summary = b.filled_summary(b.instance(app_id))
+    if line is not None:
+        summary.update({"state": state, "line": line, "status_text": "De esta mañana" if state == "stale" else "Actualizado a las 07:30"})
+    return summary
+
+
+async def render_day(folder, program: str, context: dict) -> list:
+    folder.mkdir(parents=True, exist_ok=True)
+    renderer = Renderer(DAY_SETTINGS, folder, pictures=FakePictures())
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    verdict = library_reader(DAY_SETTINGS)(program)
+    assert verdict is not None and verdict.get("tree")
+    return await renderer.widget(verdict.get("tree"), verdict.get("state") or {}, context["app"]["name"], "es", context, [], WALLPAPERS)
+
+
+def day_fits(renders: list) -> None:
+    """Every size in both themes over its wallpaper: nothing cut, nothing over anything else, nothing past an edge."""
+    assert sorted((r.name, r.theme) for r in renders) == sorted((f"widget-{s}", t) for s in DAY_SIZES for t in THEMES)
+    for r in renders:
+        w = r.report.get("widget") or {}
+        parts = r.report.get("parts") or []
+        measures = [part.get("measure") or {} for part in parts]
+        where = (r.name, r.theme)
+        assert r.error is None and r.path is not None, (where, r.error)
+        assert not w.get("empty"), (where, w)
+        assert w.get("cut") == [], (where, w)
+        assert [c for m in measures for c in m.get("cut") or []] == [], (where, measures)
+        assert [o for m in measures for o in m.get("overlap") or []] == [], (where, measures)
+        assert [c for m in measures for c in m.get("wide") or []] == [], (where, measures)
+        assert [f for part in parts for f in part.get("faults") or []] == [], where
+
+
+@needs_reader
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["weather-and-line", "weather-alone", "stale-line", "line-alone"])
+async def test_tu_dia_with_the_weather_first_fits_every_size_over_the_wallpaper(tmp_path, case):
+    b, day = day_book(tmp_path / "book")
+    forecast = None if case == "line-alone" else vigo()
+    line = None if case == "weather-alone" else LINE
+    summary = day_summary(b, day, line, "stale" if case == "stale-line" else "current", forecast)
+    program, context = drawn(b, day, summary)
+    assert "Sandbox" in program and b.get(day)["widgets"][0]["background"] is False
+    day_fits(await render_day(tmp_path / "shots", program, context))

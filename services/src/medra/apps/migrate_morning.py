@@ -121,7 +121,7 @@ class MorningMove:
                 return day
             except Exception:
                 pass
-        made = self.apps.create("filled", {"what": self.home.name("day", language)}, widget=True, lang=language, strict=True)
+        made = self.apps.create("filled", self.home.day_params(language), widget=True, lang=language, strict=True)
         spec = next((w for w in self.settings.home.widgets if w.key == "day"), None)
         if spec is not None:
             self.apps.change_widget(made["id"], "main", {"columns": spec.columns, "rows": spec.rows, "background": spec.background, "tap": spec.tap})

@@ -8,6 +8,9 @@ wrote once the reader has passed them. Each app keeps its last good result, with
 `apps_dir/live/<id>.json`. A try that fails keeps that result and records when it failed, so the person sees the
 last screen and when it was made, never an empty page.
 
+A filled app with its weather on (Tu día, apps/day_weather.py) keeps a forecast the same way, for the person's place,
+read again every `fill.weather_minutes` by the same schedule and on open, with no model call.
+
 Opening an app (GET /apps/{id}) makes a new result when the last one is older than the app's interval; a forced
 refresh makes one now. One run per app at a time, and a second request waits for the first and gets its result.
 """
@@ -19,7 +22,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from medra.apps.book import AppBook, Instance
+from medra.apps.book import AppBook, Instance, moment
 from medra.apps.panel import PANEL_VIEWS, PanelSources
 from medra.apps.template import AppError
 from medra.harness.loop import Check
@@ -120,6 +123,8 @@ class LiveApps:
         self.signals = signals
         # Where the panel views read their figures (apps/panel.py); the server gives it once learning is set up.
         self.panel: PanelSources | None = None
+        # The person's place for a filled app that shows the weather (Tu día): the one the routines' weather read uses.
+        self.place: Callable[[], str | None] = lambda: None
         self.locks: dict[str, asyncio.Lock] = {}
 
     async def get(self, app_id: str) -> dict[str, Any]:
@@ -128,7 +133,53 @@ class LiveApps:
         # An app with its own screen draws itself; asking its source for a new screen would only be thrown away.
         if self.book.refreshes(app) and app.state == "active" and not app.screen and self.book.due(app):
             await self.refresh(app_id)
+        elif self.weather_due(app):
+            await self.refresh_weather(app_id)
         return self.book.get(app_id)
+
+    # --- the weather a filled app draws first (apps/day_weather.py) ----------------------------------------------
+
+    def weather_due(self, app: Instance) -> bool:
+        """Whether a filled app that shows the weather should read its forecast again: none yet, older than
+        `fill.weather_minutes`, or about another place than the person's now. Not right after a failed try."""
+        if app.state != "active" or not self.book.shows_weather(app):
+            return False
+        snap = self.book.snapshot(app.id)
+        place = self.place()
+        if not place:
+            return False
+        moved = bool(snap) and snap.get("forecast") is not None and (snap or {}).get("asked") != place
+        return self.book.due(app, snap) or (moved and not self._just_failed(snap))
+
+    def _just_failed(self, snap: dict[str, Any] | None) -> bool:
+        failed = moment((snap or {}).get("failed_at"))
+        return failed is not None and (self.book.now() - failed).total_seconds() < self.settings.app_live_retry_seconds
+
+    async def refresh_weather(self, app_id: str) -> dict[str, Any] | None:
+        """Reads the forecast of a filled app that shows the weather, once at a time. A read that fails keeps the last
+        forecast, with when it was read, and says when it failed. Gives back what is kept."""
+        lock = self.locks.setdefault(app_id, asyncio.Lock())
+        async with lock:
+            app = self.book.instance(app_id)
+            if not self.weather_due(app):
+                return self.book.snapshot(app_id)
+            previous = self.book.snapshot(app_id) or {}
+            now = self.book.now()
+            place = self.place() or ""
+            try:
+                found = await self.forecast(place, "celsius")
+                if found is None:
+                    raise LiveError(f"no place called {place}", "not_found")
+            except LiveError as error:
+                self._failed(app, previous, now, str(error), error.key)
+                return self.book.snapshot(app_id)
+            except Exception as error:
+                log.exception("reading the weather of %s failed", app_id)
+                self._failed(app, previous, now, type(error).__name__, "failed")
+                return self.book.snapshot(app_id)
+            kept = {"made_at": self.book.now().isoformat(timespec="seconds"), "asked": place, "forecast": found}
+            self.book.save_snapshot(app_id, kept)
+            return kept
 
     async def refresh(self, app_id: str, force: bool = False) -> dict[str, Any]:
         """A new result for a live app, unless [force] is off and another request made one while this one waited."""
@@ -197,6 +248,14 @@ class LiveApps:
                 continue
             try:
                 await self.refresh(app.id)
+                done.append(app.id)
+            except AppError:
+                continue
+        for app in self.book.filled_apps():
+            if not self.weather_due(app):
+                continue
+            try:
+                await self.refresh_weather(app.id)
                 done.append(app.id)
             except AppError:
                 continue

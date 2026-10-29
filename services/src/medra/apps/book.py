@@ -36,6 +36,7 @@ from medra.apps.alarm import ALARM_VIEWS
 from medra.apps.sectors import SECTOR_VIEWS, due_days
 from medra.apps.views import VIEWS as NOTE_VIEWS
 from medra.apps.views import Context
+from medra.apps.day_weather import day_weather
 from medra.apps.weather import weather_summary
 from medra.apps.panel import summary as panel_summary
 from medra.settings import PANEL_VIEWS
@@ -1070,7 +1071,12 @@ class AppBook:
         else:
             status = self._waiting_text(app, routines, words)
         failed_local = (failed.astimezone(now.tzinfo) if now.tzinfo else failed) if failed else None
+        weather = self.shows_weather(app)
         return {
+            # Weather first (apps/day_weather.py): its own widget, the forecast it keeps, and the line under it.
+            "variant": "weather" if weather else None,
+            "weather": self.day_weather(app) if weather else None,
+            "app_icon": {"name": app.icon, "paths": icons.paths(app.icon)} if weather else None,
             "state": state,
             "status_text": status,
             "line": newest.get("line", "") if newest and state in ("current", "stale") else "",
@@ -1082,6 +1088,19 @@ class AppBook:
             "valid_until": newest.get("valid_until") if newest else None,
             "routines": routines,
         }
+
+    def shows_weather(self, app: Instance) -> bool:
+        """Whether a filled app draws the weather first (its `weather` param, on for Tu día): it keeps a forecast of its
+        own, read again on its own interval (apps/live.py)."""
+        return self.is_filled(app) and app.params.get("weather") == "on"
+
+    def day_weather(self, app: Instance) -> dict[str, Any] | None:
+        """What a filled app's widget draws of the weather, from the forecast it keeps; None before the first one."""
+        weather = self.templates.get("weather")
+        if weather is None:
+            return None
+        texts = self.template(app.template).words(app.lang)
+        return day_weather(self.snapshot(app.id), weather, app.lang, self.now(), self.settings, app_words(self.settings, app.lang), texts)
 
     def _get_piece(self, app: Instance, template: AppTemplate, ctx: Context) -> dict[str, Any]:
         """A widget with no app of its own (apps/widget.json) as GET /apps/{id} sends it: its source read now (apps/pieces.py)
@@ -1145,8 +1164,9 @@ class AppBook:
         summary = self.filled_summary(app)
         part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
-        screen = fill(self._shown(app, template.screen), **parts)
-        widget = fill(self._shown(app, template.widget, widget=True), **parts)
+        programs = template.program(summary.get("variant"))
+        screen = fill(self._shown(app, programs.screen), **parts)
+        widget = fill(self._shown(app, programs.widget, widget=True), **parts)
         data = self.fills.read(app.id)
         failed = fill_moment(data.get("failed_at"))
         made = fill_moment(summary.get("made_at"))
@@ -1196,6 +1216,8 @@ class AppBook:
         template = self.template(app.template)
         if template.view == "weather":
             return float(self.settings.app_weather_refresh_minutes)
+        if template.view == "filled":
+            return float(self.settings.fill.weather_minutes)
         if template.view in PANEL_VIEWS:
             return float(self.settings.panel.refresh_minutes[template.view])
         return float(app.params.get("every") or template.param("every").default)

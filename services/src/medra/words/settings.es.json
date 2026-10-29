@@ -177,7 +177,7 @@
   },
   "morning.place": {
     "title": "Lugar",
-    "description": "Dónde busca el tiempo la lectura del tiempo. Sin definir, el lugar de la app del tiempo de la persona, si tiene una; si no, no da nada."
+    "description": "Dónde se mira el tiempo, antes que cualquier cosa que haya aprendido Medra (weather_place)."
   },
   "morning.dir": {
     "title": "Carpeta de estado",
@@ -4303,6 +4303,22 @@
     "title": "Longitud de la línea",
     "description": "La línea más larga que da un llenado para su aviso y para el widget estrecho, en caracteres."
   },
+  "fill.weather_minutes": {
+    "title": "Cada cuánto se lee el tiempo",
+    "description": "Cuántos minutos puede tener la previsión de una app llenada que muestra el tiempo (Tu día) antes de leerla otra vez. No se llama a ningún modelo."
+  },
+  "fill.weather_hours": {
+    "title": "Horas que muestra el tiempo",
+    "description": "Cuántas de las próximas horas dibuja una app llenada que muestra el tiempo, cada una con su cielo y su temperatura."
+  },
+  "fill.weather_hour_step": {
+    "title": "Separación entre horas",
+    "description": "Cuántas horas hay entre cada una de esas horas."
+  },
+  "fill.weather_rain_percent": {
+    "title": "Lluvia que se muestra",
+    "description": "A partir de esta probabilidad de lluvia, una hora del tiempo de una app llenada muestra su probabilidad bajo la temperatura."
+  },
   "fill.periods": {
     "title": "Franjas del día",
     "description": "Las partes del día de las que habla un llenado, cada una desde la hora en que empieza (HH:MM) hasta que empieza la siguiente. La franja de un llenado es la parte del día en que cae la hora de su ejecución."
@@ -4706,5 +4722,37 @@
   "app_maker_measure.widget_label_texts": {
     "title": "Textos de un widget vacío",
     "description": "Cuántos textos puede mostrar un widget sin imagen y seguir contando como vacío: uno es solo una etiqueta (el nombre de la app), no un widget."
+  },
+  "weather_place": {
+    "title": "Dónde se mira el tiempo",
+    "description": "Dónde se busca el tiempo para las rutinas y Tu día: el ajuste, la casa que aprendió Medra, la última ubicación o una app del tiempo."
+  },
+  "weather_place.sources": {
+    "title": "De dónde sale el sitio",
+    "description": "De dónde sale el sitio, en orden: morning.place; la casa que Medra aprendió de tus sitios; la última ubicación del móvil; el sitio de tu app del tiempo."
+  },
+  "weather_place.home_confidence": {
+    "title": "Seguridad de la casa aprendida",
+    "description": "Lo segura que debe ser la casa aprendida para usarla, salvo que la hayas confirmado como casa."
+  },
+  "weather_place.last_hours": {
+    "title": "Antigüedad de la última ubicación",
+    "description": "Cuántas horas puede tener la última ubicación del móvil para usarla."
+  },
+  "weather_place.round_degrees": {
+    "title": "Redondeo del sitio",
+    "description": "A cuántos grados se redondea un sitio aprendido o una ubicación antes de pedir la previsión o su nombre (0,05 son unos 5 km), para que tu sitio exacto no salga del servidor."
+  },
+  "weather_place.reverse_url": {
+    "title": "Servicio que nombra el sitio",
+    "description": "Dónde se pone nombre a un sitio redondeado (el pueblo o la ciudad sobre el tiempo), como responde Nominatim de OpenStreetMap. Vacío, un sitio por coordenadas no tiene nombre."
+  },
+  "weather_place.reverse_zoom": {
+    "title": "Detalle del nombre",
+    "description": "Lo fino que es el nombre: 10 es el pueblo o la ciudad."
+  },
+  "weather_place.user_agent": {
+    "title": "Cómo se presenta el servidor",
+    "description": "Cómo se nombra el servidor ante el servicio que pone nombre al sitio, que lo pide."
   }
 }

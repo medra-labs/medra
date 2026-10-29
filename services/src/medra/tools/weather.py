@@ -12,6 +12,8 @@ import asyncio
 import httpx
 
 from medra.harness.manifest import Effect
+from medra.settings import WeatherPlace
+from medra.weather_place import coordinates
 from medra.tools.registry import ToolEntry, define, says
 
 GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
@@ -32,17 +34,49 @@ async def get(http: httpx.AsyncClient, url: str, params: dict[str, Any], attempt
     return response
 
 
-def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None) -> Forecast:
+async def town_of(http: httpx.AsyncClient, lat: float, lon: float, naming: WeatherPlace, language: str) -> str:
+    """The town at [lat], [lon] (already rounded), as OpenStreetMap's Nominatim names it; "" when it cannot say."""
+    if not naming.reverse_url:
+        return ""
+    try:
+        reply = await http.get(
+            naming.reverse_url,
+            params={"lat": lat, "lon": lon, "format": "jsonv2", "zoom": naming.reverse_zoom, "accept-language": language},
+            headers={"User-Agent": naming.user_agent},
+        )
+        reply.raise_for_status()
+        found = reply.json()
+    except (httpx.HTTPError, ValueError):
+        return ""
+    address = found.get("address") or {} if isinstance(found, dict) else {}
+    for key in ("city", "town", "village", "municipality", "county"):
+        if address.get(key):
+            return str(address[key])
+    return str(found.get("name") or "") if isinstance(found, dict) else ""
+
+
+def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None, naming: WeatherPlace | None = None, language: str = "en") -> Forecast:
+    naming = naming or WeatherPlace()
+    towns: dict[str, str] = {}  # the name of each rounded place, asked once
+
     async def fetch_forecast(place_name: str, units: str = "celsius") -> dict[str, Any] | None:
-        """Today and tomorrow in [place_name]: `{place, country, current, daily, hourly}` as Open-Meteo names its fields."""
+        """Today and tomorrow in [place_name], a town or a geo URI (medra/weather_place.py): `{place, country, current,
+        daily, hourly}` as Open-Meteo names its fields. A geo URI is not geocoded; its town is named once, and stays
+        empty when it cannot be."""
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
-            first = await get(http, GEOCODING, {"name": place_name, "count": 5})
-            first.raise_for_status()
-            found = first.json().get("results")
-            if not found:
-                return None
-            # The most populated match: "Lisboa" is the capital of Portugal, not a village elsewhere.
-            place = max(found, key=lambda p: p.get("population") or 0)
+            at = coordinates(place_name)
+            if at is not None:
+                if not towns.get(place_name):
+                    towns[place_name] = await town_of(http, at[0], at[1], naming, language)
+                place = {"name": towns[place_name], "latitude": at[0], "longitude": at[1], "country_code": ""}
+            else:
+                first = await get(http, GEOCODING, {"name": place_name, "count": 5})
+                first.raise_for_status()
+                found = first.json().get("results")
+                if not found:
+                    return None
+                # The most populated match: "Lisboa" is the capital of Portugal, not a village elsewhere.
+                place = max(found, key=lambda p: p.get("population") or 0)
             second = await get(
                 http,
                 FORECAST,
@@ -50,7 +84,7 @@ def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None
                     "latitude": place["latitude"],
                     "longitude": place["longitude"],
                     "current": "temperature_2m,weather_code,is_day",
-                    "hourly": "temperature_2m,precipitation_probability",
+                    "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
                     "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
                     "temperature_unit": "fahrenheit" if units == "fahrenheit" else "celsius",
                     "timezone": "auto",
@@ -60,7 +94,7 @@ def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None
             second.raise_for_status()
             data = second.json()
         return {
-            "place": place.get("name", place_name),
+            "place": place.get("name", place_name) if at is None else place["name"],
             "country": place.get("country_code", ""),
             "units": "fahrenheit" if units == "fahrenheit" else "celsius",
             "current": data.get("current") or {},
