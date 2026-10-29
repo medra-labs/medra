@@ -598,7 +598,8 @@ fun HomeScreen(
         // Over a photo the dots sit on a small glass, or the quiet ones would be lost in it.
         val glass = settings.photoGlass(look)
         val dotsGlass = if (glass.shows) Modifier.photoGlass(glass, corner = 12.dp).padding(horizontal = 10.dp, vertical = 5.dp) else Modifier
-        if (settings.pageDots && (pageCount > 1 || LocalMedraPage.current != null)) PageDots(pagerState, Modifier.wiped(wipe).then(dotsGlass))
+        val medraDot = medraDotShown(LocalMedraPage.current != null, editing)
+        if (settings.pageDots && (pageCount > 1 || medraDot)) PageDots(pagerState, medraDot, Modifier.wiped(wipe).then(dotsGlass))
       }
     }
     // Zoomed out: Wallpapers, Widgets and Settings under the pages, as on One UI.
@@ -1339,12 +1340,12 @@ private fun ResizeFrame(label: String, sizeDp: Int, onDrag: (ResizeEdge, Float, 
 
 /** The dots under the pages: one for each, the one the person is on strongest. */
 @Composable
-private fun PageDots(state: PagerState, modifier: Modifier = Modifier) {
+private fun PageDots(state: PagerState, medraDot: Boolean, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val label = stringResource(R.string.page_of, state.currentPage + 1, state.pageCount)
   Row(modifier.clearAndSetSemantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     // The Medra page, left of the first, is a hollow dot, as One UI marks its own page there.
-    if (LocalMedraPage.current != null) Box(Modifier.size(7.dp).graphicsLayer { alpha = 0.5f }.border(1.5.dp, colors.onSurfaceVariant, CircleShape).testTag("medra-page-dot"))
+    if (medraDot) Box(Modifier.size(7.dp).graphicsLayer { alpha = 0.5f }.border(1.5.dp, colors.onSurfaceVariant, CircleShape).testTag("medra-page-dot"))
     repeat(state.pageCount) { i ->
       val on by animateFloatAsState(if (i == state.currentPage) 1f else 0f, tweenSoft(), label = "dot")
       Box(Modifier.size(6.dp).graphicsLayer { alpha = 0.28f + 0.62f * on; scaleX = 1f + 0.35f * on; scaleY = 1f + 0.35f * on }.background(colors.onSurfaceVariant, CircleShape))

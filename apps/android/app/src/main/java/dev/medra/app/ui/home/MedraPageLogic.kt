@@ -145,3 +145,9 @@ fun medraPageOn(look: HomeLook, settings: MedraPageSettings): Boolean = look.med
  */
 fun medraPageOpen(section: PageKind?, pageOn: Boolean, routines: List<Routine>? = null): NavKey? =
   if (pageOn) null else seeAllOf(section ?: PageKind.Conversations, routines)
+
+/**
+ * Whether the page dots start with the Medra page's hollow dot: only while the page is there to swipe to. Zoomed out to
+ * edit, the Medra page is not among the cards, so its dot is not either (docs/DESIGN.md, the Medra page).
+ */
+fun medraDotShown(pageOn: Boolean, editing: Boolean): Boolean = pageOn && !editing

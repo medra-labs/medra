@@ -191,4 +191,11 @@ class MedraPageLogicTest {
     assertEquals(1f, settleTarget(0.5f, 0f, settings))
     assertEquals(0f, settleTarget(0.2f, 0f, settings))
   }
+
+  @Test
+  fun theMedraPagesDotIsNotAmongTheZoomedOutCards() {
+    assertTrue(medraDotShown(pageOn = true, editing = false))
+    assertFalse(medraDotShown(pageOn = true, editing = true))
+    assertFalse(medraDotShown(pageOn = false, editing = false))
+  }
 }
