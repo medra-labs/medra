@@ -547,10 +547,14 @@ class Renderer:
         done = await asyncio.gather(*(one(theme) for theme in s.app_maker_themes))
         return [r for r, _ in done], (done[-1][1] if done else {})
 
-    async def widget(self, tree: dict[str, Any] | None, state: dict[str, Any], name: str, lang: str, context: dict[str, Any] | None = None, tools: list[str] | None = None) -> list[Render]:
+    async def widget(
+        self, tree: dict[str, Any] | None, state: dict[str, Any], name: str, lang: str, context: dict[str, Any] | None = None, tools: list[str] | None = None, wallpapers: dict[str, str] | None = None
+    ) -> list[Render]:
         """The widget at every size of app_maker_widget_sizes, light and dark, drawn as Medra's home draws it: the same
         pieces and parts as a screen, in a box of that size, a full part edge to edge. The measure says what reaches past
-        the box or is cut, and whether it shows anything beyond a label (widget_measure)."""
+        the box or is cut, and whether it shows anything beyond a label (widget_measure). With [wallpapers] (a picture as
+        a data: URL, by theme) a widget with no background is drawn as the home draws it then: with no surface, over that
+        picture."""
         s = self.settings
         wait = s.app_maker_render_wait_ms
         jobs = []
@@ -561,7 +565,8 @@ class Renderer:
                 def build(w: int = w, h: int = h, theme: str = theme, ctx: dict[str, Any] = ctx, size: str = size) -> str:
                     body, _, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools or [], wait), self.found)
                     inner = self.part_frame(full, ctx, theme, tools or [], wait, h) if full is not None else body
-                    return page(widget_box(inner, w, h, full is not None, s.app_maker_measure), theme, f"{name} {size}", ctx, wait, s.app_maker_measure, self.css)
+                    box = widget_box(inner, w, h, full is not None, s.app_maker_measure, (wallpapers or {}).get(theme))
+                    return page(box, theme, f"{name} {size}", ctx, wait, s.app_maker_measure, self.css)
 
                 jobs.append(self.shot(f"widget-{size}", theme, build, w + 2 * WIDGET_MARGIN_DP, h + 2 * WIDGET_MARGIN_DP, False))
         # Every size and theme side by side, in the order they are listed.
@@ -628,13 +633,17 @@ window.__medraWidgetMeasure = function (kids) {
 """
 
 
-def widget_box(inner: str, width: int, height: int, full: bool, measure: MakerMeasure | None = None) -> str:
+def widget_box(inner: str, width: int, height: int, full: bool, measure: MakerMeasure | None = None, wallpaper: str | None = None) -> str:
     """One widget size as Medra's home draws it: a rounded box of [width] by [height] dp on the surface, its pieces inside
-    the home's padding, or a full part edge to edge ([full]). What does not fit is hidden by the box, and measured."""
+    the home's padding, or a full part edge to edge ([full]). What does not fit is hidden by the box, and measured. With
+    [wallpaper] (a data: URL) there is no surface: the box is drawn over that picture, as a widget with no background."""
     m = measure or MakerMeasure()
     script = WIDGET_JS.replace("__ITEMS__", str(m.items_listed)).replace("__LABEL__", str(m.widget_label_texts))
     content = inner if full else f'<div class="wpad">{inner}</div>'
-    return f'<style>{WIDGET_CSS}</style><div class="wbox" style="width:{width}px;height:{height}px;--wpad:{m.widget_padding_dp // 2}px">{content}</div><script>{script}</script>'
+    ground = ""
+    if wallpaper and wallpaper.startswith("data:image/"):
+        ground = f"<style>html, body {{ background: url('{wallpaper}') center / cover no-repeat !important; }} .wbox {{ background: transparent; }}</style>"
+    return f'<style>{WIDGET_CSS}</style>{ground}<div class="wbox" style="width:{width}px;height:{height}px;--wpad:{m.widget_padding_dp // 2}px">{content}</div><script>{script}</script>'
 
 
 def data_url(path: Path) -> str:

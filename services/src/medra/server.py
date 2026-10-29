@@ -675,6 +675,9 @@ def create_app(
     filling = Filling(settings, apps, routines, waker).attach()
     filling.notify = lambda routine, title, line, app_id: server_notify(routine.agent, title, line, "routine", routine.id, {"kind": "app", "id": app_id})
 
+    # A filled app that shows the weather first (Tu día) reads it for the same place (apps/day_weather.py).
+    live.place = weather_place
+
     async def weather_here() -> list[str]:
         return await weather_facts(weather_place(), forecast)
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Builds Medra's three Lucide indexes from one Lucide release on npm.
+"""Builds Medra's Lucide indexes from one Lucide release on npm.
 
 - services/src/medra/apps/lucide.json: every icon's name and tags, and the old names that still mean an icon (aliases),
   so the app maker can search the whole set by meaning.
 - packages/contract/src/lucide.ts: every icon name and alias, which the pieces' icon contract accepts.
 - apps/android/app/src/main/assets/lucide/icons.json: every icon's drawing as SVG path strings on Lucide's 24-unit grid
   (a filled shape starts with "!"), and the same aliases, so the phone draws any icon the server names.
+- services/src/medra/apps/lucide-paths.json: the same drawings, for the server's own free-HTML parts that draw an icon
+  the settings name (Tu día's weather, apps/day_weather.py).
 
 All three come from the same release, so the server and the reader only ever take icons the phone can draw. Run it again with another
 version to update: `python3 scripts/lucide-index.py 1.61.0`. It only downloads and reads JSON and text; nothing from the
@@ -24,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "services/src/medra/apps/lucide.json"
 PHONE = ROOT / "apps/android/app/src/main/assets/lucide"
 CONTRACT = ROOT / "packages/contract/src/lucide.ts"
+SERVER_PATHS = ROOT / "services/src/medra/apps/lucide-paths.json"
 
 
 def package(name: str, version: str) -> tarfile.TarFile:
@@ -118,7 +121,9 @@ def main(version: str) -> None:
     for name in sorted(nodes):
         drawn[name] = [("!" if attrs.get("fill") not in (None, "none") else "") + shape_path(tag, attrs) for tag, attrs in nodes[name]]
     PHONE.mkdir(parents=True, exist_ok=True)
-    (PHONE / "icons.json").write_text(json.dumps({"version": version, "icons": drawn, "aliases": dict(sorted(aliases.items()))}, separators=(",", ":")) + "\n")
+    drawings = json.dumps({"version": version, "icons": drawn, "aliases": dict(sorted(aliases.items()))}, separators=(",", ":")) + "\n"
+    (PHONE / "icons.json").write_text(drawings)
+    SERVER_PATHS.write_text(drawings)
     (PHONE / "LICENSE").write_text(licence)
     CONTRACT.write_text(
         "// Written by scripts/lucide-index.py from Lucide " + version + ": every icon name, and the old names that still mean one.\n"

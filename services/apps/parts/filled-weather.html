@@ -1,0 +1,197 @@
+<!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
+Tu día with the weather first (apps/filled.json, variant weather; docs/DECISIONS.md "Tu día puts the weather first, with
+no background"): no card behind it, words over the wallpaper in the theme's tones with a soft shadow of the opposite
+tone, as the phone's own weather widget. data.summary.weather is the server's forecast for the person's place
+(apps/day_weather.py): the place and when it was read, the sky now as a Lucide drawing, the temperature, the day's high
+and low, the next hours (the chance of rain only when it matters) and tomorrow. Under a hairline, one line from Medra,
+the routine's line (data.summary.line): what comes next, dimmed with when it is from once it is old. No line, the weather
+alone; no weather yet, the line alone, or when it is written next. It never greets.
+Sizes: 4 by 1 the icon, temperature, sky, high and low, the place and the line; 2 by 1 the icon, temperature, place, high
+and low; 2 by 2 the place and when, the temperature, sky, high and low and the line; 4 by 2 adds the next hours; 4 by 3
+gives the line room; 4 by 4 adds tomorrow.
+-->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: transparent; }
+  :root { --halo: rgba(255, 255, 255, 0.75); }
+  :root[data-theme="dark"] { --halo: rgba(0, 0, 0, 0.55); }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+       color: var(--fg); text-shadow: 0 1px 8px var(--halo), 0 0 2px var(--halo); }
+  svg { display: block; flex: none; filter: drop-shadow(0 1px 3px var(--halo)); }
+  .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-width: 0; }
+  .now { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .temp { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cond { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--t14); line-height: 18px; }
+  .hl { color: var(--fg2); font-size: var(--t12); line-height: 16px; font-variant-numeric: tabular-nums; }
+  .cond .pl { display: none; }
+  .where { flex: none; max-width: 45%; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; min-width: 0; }
+  .place { display: flex; align-items: center; gap: 4px; font-size: var(--t14); line-height: 18px; font-weight: 500; max-width: 100%; }
+  .upd { font-size: var(--t12); line-height: 16px; color: var(--fg2); }
+  .hours { display: flex; justify-content: space-between; flex: none; }
+  .hour { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 36px; font-variant-numeric: tabular-nums; }
+  .hour .h { font-size: 11px; line-height: 13px; color: var(--fg2); }
+  .hour .t { font-size: 13px; line-height: 15px; }
+  .hour .p { font-size: 10px; line-height: 12px; height: 12px; color: var(--data); font-weight: 600; }
+  .tomorrow { display: none; align-items: center; gap: 8px; flex: none; font-size: var(--t14); line-height: 20px; }
+  .tomorrow .label { font-weight: 500; }
+  .tomorrow .rest { flex: 1; min-width: 0; color: var(--fg2); }
+  .fill { flex: 1; min-height: 0; }
+  /* The line wraps, and loses whole words at its end (with an ellipsis) until the widget holds it: never a cut line. */
+  .line { flex: none; border-top: 1px solid color-mix(in srgb, var(--fg) 22%, transparent); padding-top: 6px; font-size: var(--t14); line-height: 18px; overflow-wrap: anywhere; }
+  .line .when { color: var(--fg2); }
+  .old .line .text { color: var(--fg2); }
+  .face { display: flex; align-items: center; gap: 8px; flex: none; font-size: var(--t16); line-height: 22px; font-weight: 600; min-width: 0; }
+  /* Only the line, with no forecast yet: larger, in the middle. */
+  .alone { justify-content: center; }
+  .alone .fill { display: none; }
+  .alone .line { border-top: 0; padding-top: 0; font-size: var(--t16); line-height: 22px; }
+  /* 4 by 3 and up: a larger temperature and the line in full; 4 by 4: tomorrow too. */
+  @media (min-width: {widget_wide}px) and (min-height: 240px) {
+    .w { gap: 12px; }
+    .temp { font-size: 56px; }
+  }
+  @media (min-width: {widget_wide}px) and (min-height: {widget_tall}px) {
+    .w { padding: 14px 16px; gap: 14px; }
+    .now { gap: 8px; }
+    .tomorrow { display: flex; }
+  }
+  /* One row: icon, temperature, sky with high and low, the place, and the line under them (4 by 1). */
+  @media (max-height: {widget_short}px) {
+    .w { padding: 6px 12px; gap: 4px; justify-content: center; }
+    .temp { font-size: 34px; }
+    .now { gap: 8px; }
+    .upd, .hours, .tomorrow, .fill { display: none; }
+    .cond { font-size: var(--t12); line-height: 16px; gap: 0; }
+    .line { border-top: 0; padding-top: 0; font-size: var(--t12); line-height: 16px; }
+    .alone .line { font-size: var(--t14); line-height: 18px; }
+  }
+  /* Two cells across, one row: the icon, the temperature, the place and high and low; the line only when there is no weather. */
+  @media (max-height: {widget_short}px) and (max-width: {widget_narrow}px) {
+    .w { padding: 6px 10px; }
+    .temp { font-size: 30px; }
+    .now { gap: 6px; }
+    .where, .cond .sky, .line { display: none; }
+    .cond .pl { display: block; font-weight: 500; }
+    .alone .line { display: block; }
+  }
+  /* Two cells across, two rows: the place and when, the temperature, sky, high and low, and the line. */
+  @media (max-width: {widget_narrow}px) and (min-height: {widget_taller}px) {
+    .w { gap: 6px; }
+    .top { flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
+    .where { align-items: flex-start; text-align: left; max-width: 100%; }
+    .now { flex-wrap: wrap; row-gap: 4px; }
+    .temp { font-size: 40px; }
+    .cond { flex-basis: 100%; flex-direction: row; gap: 6px; }
+    .hours, .tomorrow { display: none; }
+  }
+</style>
+<div class="w" id="w"></div>
+<script>
+  var NS = "http://www.w3.org/2000/svg";
+  // A Lucide drawing as the server gives it: path strings on a 24 grid, a filled shape starting with "!".
+  function icon(found, size, stroke) {
+    if (!found || !found.paths || !found.paths.length) return null;
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("width", size); s.setAttribute("height", size); s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", stroke || 2);
+    s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true");
+    found.paths.forEach(function (d) {
+      var p = document.createElementNS(NS, "path"), filled = d.charAt(0) === "!";
+      p.setAttribute("d", filled ? d.slice(1) : d);
+      if (filled) { p.setAttribute("fill", "currentColor"); p.setAttribute("stroke", "none"); }
+      s.appendChild(p);
+    });
+    return s;
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function highLow(x) { return x.high || x.low ? "↑" + x.high + " ↓" + x.low : ""; }
+  function draw(c) {
+    var s = (c.data && c.data.summary) || {};
+    var wx = s.weather;
+    var w = document.getElementById("w");
+    w.innerHTML = "";
+    var shown = s.state === "current" || s.state === "stale";
+    var old = s.state === "stale";
+    var line = shown ? (s.line || "").replace(/\s+/g, " ").trim() : "";
+    w.className = "w" + (old ? " old" : "") + (wx ? "" : " alone");
+    if (!wx) {
+      // No forecast yet (no place known, or not read yet): the app's face, its icon and name, over its line.
+      var face = el("div", "face");
+      var mark = icon(s.app_icon, 20, 2);
+      if (mark) face.appendChild(mark);
+      face.appendChild(el("span", "one", (c.app && c.app.name) || ""));
+      w.appendChild(face);
+    }
+    if (wx) {
+      var top = el("div", "top");
+      var now = el("div", "now");
+      var big = icon(wx.icon, 40, 1.6);
+      if (big) now.appendChild(big);
+      if (wx.now_text) now.appendChild(el("span", "temp", wx.now_text));
+      var cond = el("div", "cond");
+      if (wx.condition_text) cond.appendChild(el("span", "sky one", wx.condition_text));
+      if (wx.place) cond.appendChild(el("span", "pl one", wx.place));
+      if (highLow(wx)) cond.appendChild(el("span", "hl one", highLow(wx)));
+      now.appendChild(cond);
+      top.appendChild(now);
+      var where = el("div", "where");
+      if (wx.place) {
+        var place = el("div", "place");
+        var pin = icon(wx.place_icon, 13, 2.2);
+        if (pin) place.appendChild(pin);
+        place.appendChild(el("span", "one", wx.place));
+        where.appendChild(place);
+      }
+      if (wx.updated_text) where.appendChild(el("div", "upd one", wx.updated_text));
+      top.appendChild(where);
+      w.appendChild(top);
+      if ((wx.hours || []).length) {
+        var hours = el("div", "hours");
+        wx.hours.forEach(function (h) {
+          var col = el("div", "hour");
+          col.appendChild(el("span", "h", h.label));
+          var i = icon(h.icon, 18, 2);
+          if (i) col.appendChild(i);
+          col.appendChild(el("span", "t", h.temp));
+          col.appendChild(el("span", "p", h.rain || ""));
+          hours.appendChild(col);
+        });
+        w.appendChild(hours);
+      }
+      if (wx.tomorrow) {
+        var t = el("div", "tomorrow");
+        t.appendChild(el("span", "label", wx.tomorrow.label));
+        var ti = icon(wx.tomorrow.icon, 20, 2);
+        if (ti) t.appendChild(ti);
+        t.appendChild(el("span", "rest one", [wx.tomorrow.condition_text, highLow(wx.tomorrow), wx.tomorrow.rain].filter(Boolean).join(" · ")));
+        w.appendChild(t);
+      }
+    }
+    // The line from Medra: what comes next. With no forecast and nothing written, when it is written next.
+    var said = line || (wx ? "" : s.status_text || "");
+    if (said) {
+      var l = el("div", "line");
+      // One run of words: when it is from goes inside the line, so the two never sit as boxes over each other.
+      var text = el("span", "text");
+      if (line && old && s.status_text) text.appendChild(el("span", "when", s.status_text + " · "));
+      var words = said.split(" "), run = document.createTextNode(said);
+      text.appendChild(run);
+      l.appendChild(text);
+      w.appendChild(l);
+      while (w.scrollHeight > w.clientHeight + 1 && words.length > 1) {
+        words.pop();
+        run.textContent = words.join(" ").replace(/[\s,.;:·-]+$/, "") + "…";
+      }
+      if (w.scrollHeight > w.clientHeight + 1) w.removeChild(l);
+    }
+    // What is left of a tall widget stays below, so the weather and the line sit together at the top.
+    w.appendChild(el("div", "fill"));
+  }
+  var last = null;
+  function show(c) { last = c; draw(c); }
+  medra.ready.then(show);
+  medra.on("change", show);
+  // The person resizes the widget: the line is fitted again to the room it has now.
+  window.addEventListener("resize", function () { if (last) draw(last); });
+</script>

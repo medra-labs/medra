@@ -14,6 +14,19 @@
       "kind": "text",
       "default": "Your day",
       "hint": "the app's name in the person's language: Tu día, Antes de entrenar, Tu semana"
+    },
+    {
+      "name": "weather",
+      "label": "Weather first",
+      "kind": "choice",
+      "default": "off",
+      "options": ["off", "on"],
+      "option_labels": {
+        "off": "only what its routines write",
+        "on": "the weather where the person is first, with what its routines write under it"
+      },
+      "hide_when": "off",
+      "hint": "on only if the person wants the weather drawn first in its widget, as Tu día has it"
     }
   ],
   "reads": ["What its routines write"],
@@ -29,11 +42,17 @@
   "texts": {
     "en": {
       "part_title": "Its content",
-      "waiting": "Nothing written yet"
+      "waiting": "Nothing written yet",
+      "weather_updated": "Updated {time}",
+      "weather_updated_day": "Updated {date} {time}",
+      "weather_tomorrow": "Tomorrow"
     },
     "es": {
       "part_title": "Su contenido",
-      "waiting": "Aún no hay nada escrito"
+      "waiting": "Aún no hay nada escrito",
+      "weather_updated": "Actualizado {time}",
+      "weather_updated_day": "Actualizado {date} {time}",
+      "weather_tomorrow": "Mañana"
     }
   },
   "locales": {
@@ -43,13 +62,27 @@
       "keeps": ["Se queda aquí"],
       "unlocks": ["Un resumen escrito a su hora"],
       "title": "{what}",
-      "params": {"what": "Nombre"},
+      "params": {"what": "Nombre", "weather": "El tiempo primero"},
+      "options": {"weather": {"off": "solo lo que escriben sus rutinas", "on": "primero el tiempo donde estás, y debajo lo que escriben sus rutinas"}},
       "defaults": {"what": "Tu día"}
     }
   },
   "parts": {
     "day": "filled-day.html",
-    "day_widget": "filled-widget.html"
+    "day_widget": "filled-widget.html",
+    "weather_widget": "filled-weather.html"
+  },
+  "variants": {
+    "weather": {
+      "screen": [
+        "root = Reply([day])",
+        "day = Sandbox({{part.day}}, {{text.part_title}}, null, \"full\")"
+      ],
+      "widget": [
+        "root = Reply([widget])",
+        "widget = Sandbox({{part.weather_widget}}, {{app.name}}, null, \"full\")"
+      ]
+    }
   },
   "screen": [
     "root = Reply([day])",

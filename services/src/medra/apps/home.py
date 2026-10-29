@@ -23,6 +23,25 @@ from medra.wake.routines import FillOptions, RoutineBook, RoutineChange, Routine
 
 log = logging.getLogger("medra")
 
+# Earlier defaults of `home.day_prompt`, newest first: a routine that still asks with one of them asks with the one now
+# (`settle_day_prompt`). The first one wrote the person's morning, and every fill greeted them.
+FORMER_DAY_PROMPTS = (
+    "Write the person's morning: a short look at the day ahead they take in at a glance. Use what you were given "
+    "(the weather here, their apps' goals and reminders, what agents did or wait on, last night's sleep) and, when "
+    "a calendar is connected, read today's events with your tools. A few sections, each one thing; leave out what is "
+    "empty and do not mention what is not connected. A quiet day can be one line.",
+)
+
+
+def moved_prompt(prompt: str, wanted: str) -> str | None:
+    """[prompt] with an earlier default of `home.day_prompt` at its start replaced by [wanted], keeping what came after
+    it (the person's own words for the morning summary, apps/migrate_morning.py); None when it does not start with one,
+    so a prompt the person wrote is left as it is."""
+    for former in FORMER_DAY_PROMPTS:
+        if prompt == former or prompt.startswith(former + "\n"):
+            return wanted + prompt[len(former) :]
+    return None
+
 
 class HomeDefaults:
     def __init__(self, settings: Settings, apps: AppBook, routines: RoutineBook):
@@ -53,27 +72,70 @@ class HomeDefaults:
     def record(self, key: str, app_id: str) -> None:
         write_atomic(self.file, json.dumps({**self._kept(), "made": {**self.made(), key: app_id}}, indent=2, ensure_ascii=False) + "\n")
 
-    def settle_looks(self) -> list[str]:
-        """Once, gives each default made before its look changed in `home.widgets` the background it has there now (the
-        Ask field became words over the wallpaper, 2026-10-28), so a home made earlier looks like a new one. Recorded as
-        `looks_settled` beside what was made; gives back the keys it changed."""
+    def _settled(self) -> dict[str, int]:
+        """The version of the look each default was last given (`home.widgets`' `look`). A file from before versions,
+        with `looks_settled`, settled every default at the first."""
         kept = self._kept()
-        if kept.get("looks_settled"):
-            return []
+        looks = kept.get("looks")
+        if isinstance(looks, dict):
+            return {str(k): v for k, v in looks.items() if isinstance(v, int)}
+        return {spec.key: 1 for spec in self.settings.home.widgets} if kept.get("looks_settled") else {}
+
+    def settle_looks(self) -> list[str]:
+        """Once per version of its look, gives each default made before it the background and params it has in
+        `home.widgets` now (the Ask field became words over the wallpaper, 2026-10-28; Tu día puts the weather first with
+        no background, 2026-10-29), so a home made earlier looks like a new one. The version each was given is kept in
+        `looks`; gives back the keys it changed. A param is changed only when the person did not change it from the
+        template's default, so their own choice stays."""
+        settled = self._settled()
         changed = []
         made = self.made()
         for spec in self.settings.home.widgets:
             app_id = made.get(spec.key)
-            if not app_id:
+            if not app_id or settled.get(spec.key, 0) >= spec.look:
                 continue
             try:
                 app = self.apps.instance(app_id)
+                template = self.apps.template(app.template)
+                touched = False
                 if app.widget and app.look.background != spec.background:
                     self.apps.change_widget(app_id, "main", {"background": spec.background})
+                    touched = True
+                names = {p.name: p for p in template.params}
+                params = {k: v for k, v in spec.params.items() if k in names and app.params.get(k) != v and str(app.params.get(k, names[k].default)) == str(names[k].default)}
+                if params:
+                    self.apps.change(app_id, params)
+                    touched = True
+                if touched:
                     changed.append(spec.key)
             except (AppError, ValueError, OSError):
                 log.exception("settling the look of the home's default widget %s failed", spec.key)
-        write_atomic(self.file, json.dumps({**self._kept(), "looks_settled": True}, indent=2, ensure_ascii=False) + "\n")
+            settled[spec.key] = spec.look
+        write_atomic(self.file, json.dumps({**self._kept(), "looks": settled, "looks_settled": True}, indent=2, ensure_ascii=False) + "\n")
+        return changed
+
+    def settle_day_prompt(self) -> list[str]:
+        """Once per default, the routines that fill the home's Tu día and still ask with an earlier default of
+        `home.day_prompt` (`FORMER_DAY_PROMPTS`; the morning summary's move kept the person's own words after it) ask with
+        the one now: the morning one greeted the person every day. A prompt the person changed is never touched. Gives
+        back the routines it changed."""
+        wanted = self.settings.home.day_prompt.strip()
+        kept = self._kept()
+        if kept.get("day_prompt") == wanted:
+            return []
+        changed = []
+        day = self.made().get("day")
+        for routine in self.routines.filling(day) if day else []:
+            now = (routine.prompt or "").strip()
+            after = moved_prompt(now, wanted)
+            if after is None or after == now:
+                continue
+            try:
+                self.routines.update(routine.agent, routine.id, RoutineChange(prompt=after))
+                changed.append(routine.id)
+            except RoutineError:
+                log.exception("the routine %s that fills Tu día kept its prompt", routine.id)
+        write_atomic(self.file, json.dumps({**self._kept(), "day_prompt": wanted}, indent=2, ensure_ascii=False) + "\n")
         return changed
 
     def removed(self) -> list[str]:
@@ -102,12 +164,13 @@ class HomeDefaults:
                 continue
             self.record(spec.key, app_id)
         self.settle_looks()
+        self.settle_day_prompt()
         return self.made()
 
     def _day(self, language: str, look: dict[str, Any]) -> str:
         """"Tu día": a filled app with its widget at the home's size, and a morning routine that fills it."""
         home = self.settings.home
-        made = self.apps.create("filled", {"what": self.name("day", language)}, widget=True, lang=language, strict=True)
+        made = self.apps.create("filled", self.day_params(language), widget=True, lang=language, strict=True)
         self.apps.change_widget(made["id"], "main", look)
         if home.day_routine:
             try:
@@ -116,6 +179,12 @@ class HomeDefaults:
                 # The app stays, waiting for a routine the person adds; it says so on itself.
                 log.exception("the routine that fills %s could not be made", made["id"])
         return made["id"]
+
+    def day_params(self, language: str) -> dict[str, Any]:
+        """The params Tu día is made with: its name in [language], and those its default in `home.widgets` gives (the
+        weather first)."""
+        spec = next((w for w in self.settings.home.widgets if w.source == "day"), None)
+        return {"what": self.name("day", language), **(spec.params if spec else {})}
 
     def add_day_routine(self, lang: str | None = None, app_id: str | None = None) -> Any:
         """The morning routine that fills Tu día (`home.day_*`), into [app_id] or the home's Tu día (made when it is not
@@ -152,7 +221,7 @@ class HomeDefaults:
                     return day
                 except AppError:
                     pass
-            made = self.apps.create("filled", {"what": self.name("day", language)}, widget=True, lang=language, strict=True)["id"]
+            made = self.apps.create("filled", self.day_params(language), widget=True, lang=language, strict=True)["id"]
             self.record("day", made)
             return made
         if said.startswith("new:"):

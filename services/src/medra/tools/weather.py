@@ -50,7 +50,7 @@ def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None
                     "latitude": place["latitude"],
                     "longitude": place["longitude"],
                     "current": "temperature_2m,weather_code,is_day",
-                    "hourly": "temperature_2m,precipitation_probability",
+                    "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
                     "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
                     "temperature_unit": "fahrenheit" if units == "fahrenheit" else "celsius",
                     "timezone": "auto",

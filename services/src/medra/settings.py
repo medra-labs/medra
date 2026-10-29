@@ -3565,13 +3565,15 @@ class HomeWidget(Strict):
     rows: int = Field(default=2, ge=1, le=8, description="How many cells down it takes on a new home.")
     background: bool = Field(default=True, description="Whether it is drawn on a surface of its own, or as words over the wallpaper.")
     tap: Literal["app", "nothing", "chat", "said"] | None = Field(default=None, description="What a tap does; unset, it opens its app when it has one and does nothing otherwise.")
+    params: dict[str, str] = Field(default_factory=dict, description="Params its app is made with, beside its name: Tu día's weather on.")
+    look: int = Field(default=1, ge=1, description="The version of its look (background and params). A default made with an older one takes this look once (apps/home.py, settle_looks).")
 
 
 def _home_widgets() -> list[HomeWidget]:
     return [
         HomeWidget(key="greeting", source="greeting", columns=4, rows=1, background=False, tap="chat"),
         HomeWidget(key="ask", source="ask", columns=4, rows=1, background=False, tap="chat"),
-        HomeWidget(key="day", source="day", columns=4, rows=2),
+        HomeWidget(key="day", source="day", columns=4, rows=2, background=False, params={"weather": "on"}, look=2),
         HomeWidget(key="agents", source="agents", columns=4, rows=2, tap="nothing"),
         HomeWidget(key="recent", source="recent", columns=4, rows=2, tap="nothing"),
     ]
@@ -3601,10 +3603,12 @@ class Home(Strict):
     day_reads: list[str] = Field(default_factory=lambda: ["weather_here", "apps_today", "away_block", "calendar_today", "sleep_last_night"], description="What the routine that fills Tu día reads before it writes.")
     day_prompt: str = Field(
         default=(
-            "Write the person's morning: a short look at the day ahead they take in at a glance. Use what you were given "
-            "(the weather here, their apps' goals and reminders, what agents did or wait on, last night's sleep) and, when "
-            "a calendar is connected, read today's events with your tools. A few sections, each one thing; leave out what is "
-            "empty and do not mention what is not connected. A quiet day can be one line."
+            "Write the person's day ahead, to take in at a glance. Use what you were given (the weather here, their apps' "
+            "goals and reminders, what agents did or wait on, last night's sleep) and, when a calendar is connected, read "
+            "today's events with your tools. A few sections, each one thing; leave out what is empty and do not mention what "
+            "is not connected. The line is what comes next for them (a training, the water still to drink, an agent waiting "
+            "for their yes), not the weather, which the widget shows by itself. Never greet them or use their name: no "
+            "\"good morning\", no \"hi\"."
         ),
         description="What the routine that fills Tu día is asked to do.",
     )
@@ -3629,6 +3633,10 @@ class Fill(Strict):
     text_chars: int = Field(default=400, ge=20, description="The longest text one piece of a section may have, in characters.")
     list_items: int = Field(default=8, ge=1, description="The most items a section's list may have.")
     line_chars: int = Field(default=140, ge=20, description="The longest line a fill gives for its notification and the narrow widget, in characters.")
+    weather_minutes: float = Field(default=30, ge=1, description="How old the forecast of a filled app that shows the weather (Tu día) may be before it is read again, in minutes. No model is called.")
+    weather_hours: int = Field(default=5, ge=0, le=12, description="How many of the next hours a filled app that shows the weather draws, each with its sky and temperature.")
+    weather_hour_step: int = Field(default=1, ge=1, le=6, description="How many hours apart those hours are.")
+    weather_rain_percent: float = Field(default=30, ge=0, le=100, description="From this chance of rain on, an hour of a filled app's weather shows its chance under its temperature.")
     periods: dict[str, str] = Field(
         default_factory=lambda: {"night": "00:00", "morning": "05:00", "afternoon": "12:00", "evening": "20:00"},
         description="The parts of the day a fill is about, each from the time it starts (HH:MM) until the next one starts. A fill's period is the part of the day its run's time falls in.",

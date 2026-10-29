@@ -63,3 +63,20 @@ def search(query: str, limit: int) -> list[dict[str, Any]]:
 def near(name: Any, limit: int) -> list[str]:
     """Icons whose names share words with an unknown [name], to say in a refusal."""
     return [found["name"] for found in search(str(name or "").replace("-", " "), limit)]
+
+
+PATHS = Path(__file__).with_name("lucide-paths.json")
+
+
+@lru_cache(maxsize=1)
+def drawings() -> dict[str, Any]:
+    return json.loads(PATHS.read_text(encoding="utf-8"))
+
+
+def paths(name: Any) -> list[str]:
+    """An icon's drawing as SVG path strings on Lucide's 24-unit grid (a filled shape starts with "!"), for a free-HTML
+    part that draws an icon the settings name; [] when there is no such icon. The same drawings as the phone's
+    (lucide-paths.json, written by scripts/lucide-index.py with lucide.json)."""
+    found = drawings()
+    wanted = canonical(name)
+    return list(found["icons"].get(wanted or "", []))
