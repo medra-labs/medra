@@ -63,7 +63,9 @@ The app talks to one server, the person's own (`docs/SELF-HOSTING.md`), through 
   and scrolls faster; `MEDRA_APK_VARIANT=debug` hands out the debug one), copies the server, starts it,
   and puts the APK with its version file in the server's `data/app/`. The app asks `GET /app/latest` when it starts and once
   a day (`UpdateSettings`), shows "There is a new version · Update", downloads the APK, checks its SHA-256 and opens the
-  system installer (`PackageInstaller` session). The first time, Android asks to allow installs from Medra; the line says
+  system installer (`PackageInstaller` session). A download that breaks off, or comes shorter than the size the server
+  announced, is picked up with a `Range` request (guarded by `If-Range` on the ETag) up to `downloadAttempts` times;
+  a file that arrives whole in one go and does not match fails at once, and is never kept. The first time, Android asks to allow installs from Medra; the line says
   so and opens that setting. No cable after the first install.
 - **Checking it on the emulator.** Turn the network off with `adb shell svc wifi disable; adb shell svc data disable` and
   on again with `enable`: the line comes and goes by itself. To try an update, serve a build with a higher

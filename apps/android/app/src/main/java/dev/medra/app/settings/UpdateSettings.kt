@@ -12,4 +12,11 @@ data class UpdateSettings(
   val apkPath: String = "/app/latest.apk",
   /** How long the download may go without a byte before it fails. */
   val downloadReadTimeoutMillis: Int = 60_000,
+  /**
+   * How many times the APK is asked for before the update fails. A download that broke off (mobile data, a tunnel that
+   * dropped) is picked up where it stopped on the next try, so a cut costs only the bytes still missing.
+   */
+  val downloadAttempts: Int = 4,
+  /** How long to wait after a cut before asking again, so a network that is switching has a moment to come back. */
+  val downloadRetryDelayMillis: Long = 2_000,
 )

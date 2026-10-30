@@ -2,6 +2,7 @@ package dev.medra.app.data
 
 import dev.medra.app.settings.ConnectionSettings
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
@@ -294,16 +295,45 @@ class Connection(
       }
     }
 
-  /** Saves what [path] answers into [into]. False when it could not, and nothing is left behind. */
-  suspend fun download(path: String, into: File, readTimeoutMillis: Int, progress: (Long) -> Unit = {}): Boolean =
+  /** Saves what [path] answers into [into]. False when it could not, or not all of it came, and nothing is left behind. */
+  suspend fun download(path: String, into: File, readTimeoutMillis: Int, progress: (Long) -> Unit = {}): Boolean {
+    val got = fetch(path, into, readTimeoutMillis, progress = progress)
+    if (got.outcome != Fetched.Whole) withContext(Dispatchers.IO) { into.delete() }
+    return got.outcome == Fetched.Whole
+  }
+
+  /**
+   * Saves what [path] answers into [into] and says whether every byte the server announced arrived. With [resume] (the
+   * ETag of the answer that left [into] part-way) only the missing bytes are asked for, and a server whose file changed
+   * since sends all of it again instead. A stream that ends or breaks early keeps what came, for the next call.
+   */
+  suspend fun fetch(path: String, into: File, readTimeoutMillis: Int, resume: String? = null, progress: (Long) -> Unit = {}): Fetch =
     withContext(Dispatchers.IO) {
-      val connection = open(path, readTimeoutMillis = readTimeoutMillis) ?: return@withContext false
+      val connection = open(path, readTimeoutMillis = readTimeoutMillis) ?: return@withContext Fetch(Fetched.Refused)
+      var etag: String? = null
+      var appended = false
       try {
-        if (status(connection) != 200) return@withContext false
+        val have = if (resume != null && into.isFile) into.length() else 0L
+        // The bytes as they are on the server, never compressed on the way, so sizes and ranges count the same bytes.
+        connection.setRequestProperty("accept-encoding", "identity")
+        if (have > 0) {
+          connection.setRequestProperty("range", "bytes=$have-")
+          connection.setRequestProperty("if-range", resume)
+        }
+        val code = status(connection)
+        etag = connection.getHeaderField("ETag")?.takeIf { it.isNotBlank() }
+        val total = when {
+          code == 200 -> connection.contentLengthLong
+          code == 206 && have > 0 -> rangeTotal(connection.getHeaderField("Content-Range"), have) ?: return@withContext dropped(into, etag)
+          // Bytes past the end were asked for: what is kept is no part of the file the server has now.
+          code == 416 && have > 0 -> return@withContext dropped(into, etag)
+          else -> return@withContext Fetch(Fetched.Refused).also { into.delete() }
+        }
+        appended = code == 206
         into.parentFile?.mkdirs()
-        var read = 0L
+        var read = if (appended) have else 0L
         connection.inputStream.use { input ->
-          into.outputStream().use { output ->
+          FileOutputStream(into, appended).use { output ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
               val n = input.read(buffer)
@@ -314,16 +344,29 @@ class Connection(
             }
           }
         }
-        true
+        // A server that said how long the file is and sent less broke off; one that did not say ends the file with the stream.
+        Fetch(if (total < 0 || read == total) Fetched.Whole else Fetched.Cut, etag, appended)
       } catch (e: Exception) {
-        into.delete()
-        if (e is CancellationException) throw e
-        if (e is IOException) failed()
-        false
+        if (e is CancellationException) {
+          into.delete()
+          throw e
+        }
+        if (e is IOException) {
+          failed()
+          Fetch(Fetched.Cut, etag, appended)
+        } else {
+          into.delete()
+          Fetch(Fetched.Refused)
+        }
       } finally {
         connection.disconnect()
       }
     }
+
+  private fun dropped(into: File, etag: String?): Fetch {
+    into.delete()
+    return Fetch(Fetched.Cut, etag)
+  }
 
   companion object {
     @Volatile private var shared: Connection? = null
@@ -335,6 +378,28 @@ class Connection(
       shared = connection
     }
   }
+}
+
+/** How a [Connection.fetch] ended. */
+enum class Fetched {
+  /** Every byte the server announced is in the file. */
+  Whole,
+  /** The stream ended or broke before that: what came is kept, so the next call asks only for the rest. */
+  Cut,
+  /** No server, or an answer that is not the file: nothing is left behind. */
+  Refused,
+}
+
+/** What a [Connection.fetch] got: how it ended, the answer's ETag to resume with, and whether it added to bytes kept from before. */
+data class Fetch(val outcome: Fetched, val etag: String? = null, val appended: Boolean = false)
+
+/** The full size a `Content-Range: bytes start-end/total` names when it continues right after the [have] bytes kept, or null. */
+fun rangeTotal(header: String?, have: Long): Long? {
+  val m = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""").matchEntire(header?.trim() ?: return null) ?: return null
+  if (m.groupValues[1].toLongOrNull() != have) return null
+  val end = m.groupValues[2].toLongOrNull() ?: return null
+  val total = m.groupValues[3].toLongOrNull() ?: return end + 1
+  return if (end + 1 == total) total else null
 }
 
 /** Asks the server for [ConnectionSettings.probePath]: any status is an answer, 401 is a refused token. */
