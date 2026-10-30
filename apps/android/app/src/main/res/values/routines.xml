@@ -115,4 +115,5 @@
     <string name="router_set">Set in settings: %1$s</string>
     <string name="router_forget">Delete %1$s</string>
     <string name="routines_all">All routines</string>
+    <string name="medra_list_routines_empty">No routines yet</string>
 </resources>

@@ -65,6 +65,8 @@ class AgentBook:
         self._whose: dict[str, str] = {}
         self._asking: dict[str, set[str]] = {}
         self._failed: set[str] = set()
+        # The conversation each agent's latest event came from: where it works now while it works.
+        self._latest: dict[str, str] = {}
         self.shipped = load_templates() if templates is None else templates
         self.today = today
         self.access = AccessBook(settings)
@@ -254,6 +256,7 @@ class AgentBook:
                     "autonomy": self.mode(mine) if mine else None,
                     "working": self.is_working(shown.id) if mine else False,
                     "waiting": self.is_waiting(shown.id) if mine else False,
+                    "at": self.at(shown.id) if mine else None,
                     "failed": shown.id in self._failed if mine else False,
                     "said": self.said(shown.id) if mine else None,
                     "access": self.access_of(shown.id).model_dump(mode="json") if mine else None,
@@ -301,6 +304,15 @@ class AgentBook:
         """A run of the agent waits for the person's answer to a question it asked (a permission, a question card, a plan)."""
         return any(self._whose.get(c) == agent_id and asked for c, asked in self._asking.items())
 
+    def at(self, agent_id: str) -> str | None:
+        """The conversation the agent is busy in, for whatever shows it at work (Open apps' card opens it and shows its
+        picture): the one where it waits for the person's answer, else the one its latest event came from while it works.
+        None while it rests, or when its run is not in a log (a stream with no conversation)."""
+        waits = [c for c, asked in self._asking.items() if asked and self._whose.get(c) == agent_id]
+        if waits:
+            return waits[-1]
+        return self._latest.get(agent_id) if self.is_working(agent_id) else None
+
     def whose(self, conversation: str) -> str | None:
         """The agent a conversation is with, as its logs said since the server started, or None."""
         return self._whose.get(conversation)
@@ -312,11 +324,13 @@ class AgentBook:
         kind = event.get("type")
         if kind == "message" and event.get("agent"):
             self._whose[conversation] = str(event["agent"])
+            self._latest[str(event["agent"])] = conversation
             self._asking.pop(conversation, None)
             return
         agent = self._whose.get(conversation)
         if agent is None:
             return
+        self._latest[agent] = conversation
         if kind in ("ask", "answered"):
             try:
                 asked = json.loads(event.get("text") or "{}").get("id")

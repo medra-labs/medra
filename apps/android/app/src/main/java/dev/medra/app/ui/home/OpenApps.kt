@@ -102,6 +102,13 @@ sealed interface OpenCard {
   }
 }
 
+/**
+ * The conversation an agent at work is in, the one its card opens and pictures: where the server says it waits or works
+ * ([Agent.at]); from a server that does not say, its newest conversation on the phone.
+ */
+internal fun agentConversation(agent: Agent, conversations: List<Conversation>): String? =
+  agent.at ?: conversations.filter { it.agentId == agent.id }.maxByOrNull { it.updated }?.id
+
 /** A time the server or the phone kept, in milliseconds whether it came in seconds or milliseconds. */
 internal fun millisOf(time: Long): Long = if (time in 1 until 100_000_000_000L) time * 1000 else time
 
@@ -126,8 +133,7 @@ fun openCards(
   val medra = if (!settings.showMedra) emptyList() else buildList {
     val byId = conversations.associateBy { it.id }
     agents.orEmpty().filter { agentStatus(it) == AgentStatus.Working || agentStatus(it) == AgentStatus.Waiting }.forEach { agent ->
-      val latest = conversations.filter { it.agentId == agent.id }.maxByOrNull { it.updated }
-      add(OpenCard.AgentAtWork(agent, latest?.id))
+      add(OpenCard.AgentAtWork(agent, agentConversation(agent, conversations)))
     }
     val recent = conversations.filter { now - millisOf(it.updated) <= settings.recentMinutes * 60_000L }.sortedByDescending { it.updated }
     (opened.mapNotNull { byId[it] } + recent).distinctBy { it.id }

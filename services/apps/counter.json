@@ -192,7 +192,7 @@
     "week = Bars({{data.week}}, {{app.name}}, {{data.week_labels}}, {{data.highlight}}, {{data.goal_line}}, {{data.week_max}})",
     "recent = Heading({{text.recent}}, 2)",
     "log = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"check\")))",
-    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+    "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
   ],
   "widget": [
     "root = Reply([ring, streak, week, log])",

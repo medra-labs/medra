@@ -53,6 +53,13 @@ from medra.tools.notes import NAME
 VIEWS = {**NOTE_VIEWS, **SECTOR_VIEWS, **ALARM_VIEWS}
 
 
+def summary_of(view: str, entries: list[dict[str, Any]], params: dict[str, Any], ctx: Any) -> dict[str, Any]:
+    """What a stored app's screen and widget read (data.summary): its view's figures, and whether Undo has something to
+    take back (it removes the last record, apps/store.py). Every app that offers Undo shows it only then, so an app with
+    nothing logged has no Undo that does nothing."""
+    return {**VIEWS[view].summary(entries, params, ctx), "undoable": bool(entries)}
+
+
 class Instance(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -433,7 +440,7 @@ class AppBook:
             return self._get_live(app, template, ctx)
         app = self._stored(app, template)
         entries = self._entries(app, template)
-        summary = VIEWS[template.view].summary(entries, app.params, ctx)
+        summary = summary_of(template.view, entries, app.params, ctx)
         parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": template.part_html}
         programs = template.program(summary.get("variant"))
         shown_screen = self._shown(app, programs.screen)
@@ -513,7 +520,7 @@ class AppBook:
         params = self.resolve(template_id, {}, language)
         probe = Instance(id="starter", template=template.id, name=template.name, icon=template.icon, params=params, lang=language, created=self._today())
         ctx = self._context(probe, template)
-        data = VIEWS[template.view].summary([], params, ctx) if template.kind == "note" else {}
+        data = summary_of(template.view, [], params, ctx) if template.kind == "note" else {}
         return {
             "template": template.id,
             "screen": template.screen,

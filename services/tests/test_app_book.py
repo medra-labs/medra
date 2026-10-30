@@ -265,3 +265,57 @@ def test_the_parser_reads_the_entry_format_of_every_template():
     for template in (t for t in load_templates().values() if t.entry):
         rows, skipped = parse("# title\n\nwords\n", template.entry, 100)
         assert rows == [] and skipped == 0
+
+
+
+# Every template whose screen has a button that takes the last record back (apps/store.py, remove_last).
+UNDO_ACTION = '{"undo": true}'
+
+
+def screens(t) -> list[list[str]]:
+    return [p.splitlines() for p in [t.screen, *(v.screen for v in t.variants.values())] if p]
+
+
+WITH_UNDO = sorted(t.id for t in load_templates().values() if any(UNDO_ACTION in line for s in screens(t) for line in s))
+
+
+def undo_line(program: str) -> str:
+    return next(line for line in program.splitlines() if line.startswith("undo ="))
+
+
+def test_every_app_that_offers_undo_offers_it_only_when_there_is_something_to_undo():
+    """Polish 2026-10-29: Agua with nothing logged showed "Deshacer" with nothing to undo. One rule for every template
+    that has the button: it stands on data.undoable, which the book gives every stored app."""
+    assert {"counter", "hydration", "meditation", "mood", "tracker", "workout"} <= set(WITH_UNDO)
+    for t in load_templates().values():
+        for screen in screens(t):
+            for line in screen:
+                if UNDO_ACTION in line:
+                    assert line.startswith("undo = {{data.undoable}} ? Button("), (t.id, line)
+
+
+@pytest.mark.parametrize("template", WITH_UNDO)
+def test_an_app_with_nothing_logged_has_no_undo(tmp_path, template):
+    made = book(tmp_path).create(template, {}, lang="es")
+    assert made["data"]["summary"]["undoable"] is False
+    assert undo_line(made["program"]).startswith("undo = false ? Button(")
+
+
+@pytest.mark.parametrize(("template", "entry"), [("counter", {}), ("hydration", {"value": 250})])
+def test_undo_shows_once_something_is_logged_and_goes_with_the_last_record(tmp_path, template, entry):
+    b = book(tmp_path)
+    app = b.create(template, {}, lang="es")["id"]
+    logged = b.append(app, entry)
+    assert logged["data"]["summary"]["undoable"] is True and undo_line(logged["program"]).startswith("undo = true ? Button(")
+    undone = b.append(app, {"undo": True})
+    assert undone["data"]["summary"]["undoable"] is False and undo_line(undone["program"]).startswith("undo = false ? Button(")
+
+
+def test_agua_with_nothing_logged_does_not_name_its_week_chart_after_the_tab_above_it(tmp_path):
+    """Polish 2026-10-29: the week chart's label fell back to "Semana", the tab just above it."""
+    b = book(tmp_path)
+    made = b.create("hydration", {"what": "Agua"}, lang="es")
+    summary = made["data"]["summary"]
+    assert summary["week_label"] == "Nada anotado esta semana" and summary["week_label"] != made["words"]["week"]
+    logged = b.append("agua", {"value": 250})["data"]["summary"]
+    assert logged["week_label"].startswith("Media de")

@@ -215,7 +215,8 @@
       "remind_title": "Time for some water",
       "remind_text": "Tap to log a glass in {name}",
       "glass_title": "The day's water, and your cups to add one",
-      "week_label": "Average {avg} a day"
+      "week_label": "Average {avg} a day",
+      "week_none": "Nothing logged this week"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app. Una línea por bebida, como `- 2026-10-18 11:20: 330`. Si la editas a mano, la app la lee.",
@@ -243,7 +244,8 @@
       "remind_title": "Hora de beber agua",
       "remind_text": "Toca para anotar un vaso en {name}",
       "glass_title": "El agua del día, y tus vasos para añadir uno",
-      "week_label": "Media de {avg} al día"
+      "week_label": "Media de {avg} al día",
+      "week_none": "Nada anotado esta semana"
     }
   },
   "locales": {
@@ -314,7 +316,7 @@
     "month = Calendar({{data.month_values}}, {{data.month_first}}, {{data.month_label}}, {{data.weekdays}}, {{data.month_today}})",
     "today = Heading({{data.today_heading}}, 2)",
     "log = Group(@Each({{data.today_log}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"glass-water\")))",
-    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+    "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
   ],
   "widget": [
     "root = Reply([glass, left, streak, week, add])",

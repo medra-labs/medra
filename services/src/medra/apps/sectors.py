@@ -176,7 +176,7 @@ def hydration_summary(entries: Entries, params: dict[str, Any], ctx: Context) ->
         "streak_text": days_text(streak, ctx),
         "best_note": ctx.words["best_is"].format(best=days_text(best, ctx)),
         "avg_text": amount(round(sum(logged) / len(logged))) if logged else "-",
-        "week_label": ctx.words["week_label"].format(avg=amount(round(sum(logged) / len(logged)))) if logged else ctx.words["week"],
+        "week_label": ctx.words["week_label"].format(avg=amount(round(sum(logged) / len(logged)))) if logged else ctx.words["week_none"],
         **week_of(per_day, ctx, goal),
         **month_of({d: v / goal for d, v in per_day.items()} if goal > 0 else {}, ctx),
     }

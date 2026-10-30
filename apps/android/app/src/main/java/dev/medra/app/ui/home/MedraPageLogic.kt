@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import dev.medra.app.Agents
 import dev.medra.app.Chat
 import dev.medra.app.Conversations
+import dev.medra.app.MedraList
 import dev.medra.app.Routines
 import dev.medra.app.data.Agent
 import dev.medra.app.data.Conversation
@@ -127,13 +128,24 @@ fun targetOf(item: PageItem): PageTarget = when (item) {
 }
 
 /**
- * "Ver más" of a group: the full screen of its kind. Medra's apps are listed in Agents & apps. Routines live by agent: when
- * every routine is one agent's, its routines; otherwise Agents & apps, where each agent's card opens its own.
+ * "Ver más" of a group: the full screen of its kind, where every one of them is listed. Conversations and agents have their
+ * own screens, and Medra's apps are listed in Agents & apps. Routines live by agent, and Agents & apps lists none of them,
+ * so theirs is the list of every routine of every agent ([MedraList]), each opening among its agent's routines.
  */
-fun seeAllOf(kind: PageKind, routines: List<Routine>? = null): NavKey = when (kind) {
+fun seeAllOf(kind: PageKind): NavKey = when (kind) {
   PageKind.Conversations -> Conversations
   PageKind.Agents, PageKind.Apps -> Agents
-  PageKind.Routines -> routines?.map { it.agent }?.distinct()?.singleOrNull()?.let { Routines(it) } ?: Agents
+  PageKind.Routines -> MedraList(kind.key)
+}
+
+/**
+ * The full list of [kind] ([MedraList]): every item the page knows, in the page's order, under the name of what it belongs
+ * to when there are several of those (a routine's agent), so a long list reads by agent. Null while it has not been read.
+ */
+fun medraListGroups(kind: PageKind, data: MedraPageData): List<Pair<String?, List<PageItem>>>? {
+  val items = itemsOf(kind, data) ?: return null
+  val groups = items.groupBy { (it as? PageItem.Wake)?.let { w -> w.agentName.ifBlank { w.routine.agent } } }
+  return if (groups.size <= 1) listOf(null to items) else groups.toList()
 }
 
 /** Whether the page is there: the person's own choice when they made one, the setting's default otherwise. */
@@ -143,8 +155,8 @@ fun medraPageOn(look: HomeLook, settings: MedraPageSettings): Boolean = look.med
  * Where "Ver todo" of a widget (`medra.open({kind: "medra", section})`) goes: the page, when it is there (null), or else the
  * full screen of the widget's [section], so the way in never leads nowhere.
  */
-fun medraPageOpen(section: PageKind?, pageOn: Boolean, routines: List<Routine>? = null): NavKey? =
-  if (pageOn) null else seeAllOf(section ?: PageKind.Conversations, routines)
+fun medraPageOpen(section: PageKind?, pageOn: Boolean): NavKey? =
+  if (pageOn) null else seeAllOf(section ?: PageKind.Conversations)
 
 /**
  * Whether the page dots start with the Medra page's hollow dot: only while the page is there to swipe to. Zoomed out to

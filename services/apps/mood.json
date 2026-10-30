@@ -219,7 +219,7 @@
     "counts = Bars({{data.counts}}, {{text.this_month}}, {{data.face_labels}}, {{data.top}}, null, {{data.count_max}}, null, {{data.face_scores}})",
     "recent = Heading({{text.recent}}, 2)",
     "log = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"smile\")))",
-    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+    "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
   ],
   "widget": [
     "root = Reply([face, streak, week])",
