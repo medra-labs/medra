@@ -127,6 +127,25 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 .diff .add { color: var(--ink); box-shadow: inset 2px 0 0 var(--violet); padding-left: 8px; margin-top: 4px; }
 .dimmed { filter: brightness(.55); }
 
+/* widgets with no box */
+.wall2 { max-width: 1180px; margin: 10px auto 0; border-radius: 28px; padding: 30px; display: flex; flex-wrap: wrap; gap: 34px; align-items: center; justify-content: center;
+  background: #1b1e24 url("https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1400&q=60") center/cover; }
+.wx { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6), 0 2px 18px rgba(0,0,0,.6); }
+.wt { font-size: 52px; font-weight: 250; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; line-height: 1; color: #fff; }
+.wm { display: flex; flex-direction: column; font-size: 13px; color: #e8ebf0; gap: 2px; }
+.wm span { display: flex; align-items: center; gap: 6px; }
+.wm1 { font-size: 13px; color: #e8ebf0; }
+.w41b { display: flex; align-items: center; gap: 16px; width: 340px; }
+.w22 { width: 150px; height: 150px; position: relative; }
+.ring { width: 150px; height: 150px; transform: rotate(-90deg); filter: drop-shadow(0 1px 8px rgba(0,0,0,.5)); }
+.ring .rb { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 7; }
+.ring .rf { fill: none; stroke: #6fbf8e; stroke-width: 7; stroke-linecap: round; }
+.rc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.w42 { width: 340px; display: flex; flex-direction: column; gap: 12px; }
+.steps2 { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #e8ebf0; font-variant-numeric: tabular-nums; }
+.steps2 span { display: flex; align-items: center; gap: 5px; }
+.steps2 .ln { flex: 1; height: 1px; background: rgba(255,255,255,.35); }
+.w21b { display: flex; align-items: baseline; gap: 8px; }
 /* widgets */
 .wids { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 30px; }
 .wall { background: linear-gradient(160deg, #263044, #0d0f14); border-radius: 24px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
@@ -290,7 +309,27 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
           <div class="row"><svg class="i"><use href="#tv"/></svg><div class="w">En la tele o un altavoz<span>lo que reproduce Home Assistant</span></div><svg class="i s"><use href="#plus"/></svg></div>
           <div class="row"><svg class="i"><use href="#link"/></svg><div class="w">Una radio o un archivo<span>un enlace o una canción del móvil</span></div><svg class="i s"><use href="#plus"/></svg></div>
         </div>
+
       </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>5 · Tu alarma de ahora, pasada a Medra</h2>
+    <p class="d">Tu alarma de Hermes contada con las piezas nuevas: una alarma solo con normas, copiadas de su AGENTS.md, y al sonar lo mismo que hace hoy <code>tv-alarm-launch.sh</code>. Cada paso comprueba que ha pasado de verdad antes de darlo por hecho.</p>
+    <div class="screen">
+      <div class="head"><svg class="i"><use href="#x"/></svg><span class="name">Despertar</span><span class="btn dim"><svg class="i"><use href="#check"/></svg></span></div>
+      <div class="body" style="gap:12px">
+        <div class="addb"><svg class="i s"><use href="#plus"/></svg>Añadir hora</div>
+        <div class="blk"><div class="bh"><span>Normas</span><svg class="i xs"><use href="#x"/></svg></div>
+          <div class="tx" style="font-size:13px">Si hay «Despertar» en el calendario, esa hora; no la recalcules.<br>Si el calendario no se lee, la de ese día guardada la víspera.<br>Si no hay, 7 h tras dejar el móvil; finde nunca después de las 11.<br>Si estoy fuera de casa, no la canceles: avísame de que no habrá tele.<br>Si vengo de dormir poco y toca madrugar, dímelo; la hora no cambia.</div>
+        </div>
+        <div class="chips"><span class="chip on">L</span><span class="chip on">M</span><span class="chip on">X</span><span class="chip on">J</span><span class="chip on">V</span><span class="chip on">S</span><span class="chip on">D</span></div>
+        <div class="card">
+          <div class="row"><svg class="i"><use href="#lamp"/></svg><div class="w">Amanecer en la bombilla<span>script.amanecer, velocidad 1</span></div><em>−20 min</em></div>
+          <div class="row"><svg class="i"><use href="#tv"/></svg><div class="w">Tele con tu amanecer<span>enciende, abre /tv/alarm y comprueba que conecta</span></div><em>−20 min</em></div>
+          <div class="row"><svg class="i"><use href="#bell"/></svg><div class="w">El móvil suena<span>solo si la tele no confirma</span></div><em>a la hora</em></div>
+        </div>
       </div>
     </div>
   </div>
@@ -319,19 +358,33 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
   </div>
 </div>
 
-<div class="wids">
-  <div class="wall" style="width:360px">
-    <div class="wl">Widget 4×1</div>
-    <div class="w41"><svg class="i" style="width:26px;height:26px;color:#e8ecf3"><use href="#clock"/></svg><span class="t" style="color:var(--lavender)">07:00</span><div class="x">Viernes · Clase<br>en 8 h 32 min</div></div>
+<h2 style="max-width:1540px;margin:40px auto 4px;font-size:16px">Widgets, sobre tu fondo y sin caja</h2>
+<p class="lead">Van directamente sobre el fondo de pantalla, sin tarjeta ni degradado, como Tu día. Aquí el fondo es una foto oscura de ejemplo.</p>
+<div class="wall2">
+  <div class="wx w41b">
+    <div class="wt">07:00</div>
+    <div class="wm"><span><svg class="av" style="width:14px;height:14px"><use href="#agent"/></svg> Clase · viernes</span><span>en 8 h 32 · dormirías 8 h</span></div>
   </div>
-  <div class="wall" style="width:190px">
-    <div class="wl">Widget 2×1</div>
-    <div class="w41"><span class="t" style="font-size:34px;color:var(--lavender)">07:00</span><div class="x">vie</div></div>
+  <div class="wx w22">
+    <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="rb"/><circle cx="60" cy="60" r="52" class="rf" stroke-dasharray="230 327"/></svg>
+    <div class="rc"><span class="wt" style="font-size:34px">07:00</span><span class="wm1">vie · 8 h</span></div>
   </div>
+  <div class="wx w42">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="wt">07:00</span><span class="wm1">Clase · viernes</span></div>
+    <div class="steps2">
+      <span><svg class="i xs"><use href="#lamp"/></svg>06:40</span><span class="ln"></span>
+      <span><svg class="i xs"><use href="#bell"/></svg>07:00</span><span class="ln"></span>
+      <span><svg class="i xs"><use href="#tv"/></svg>07:00</span>
+    </div>
+    <div class="wm1"><svg class="av" style="width:14px;height:14px;vertical-align:-2px"><use href="#agent"/></svg> 15 min más: el miércoles dormiste poco</div>
+  </div>
+  <div class="wx w21b"><span class="wt" style="font-size:30px">07:00</span><span class="wm1">vie</span></div>
 </div>
+<p class="lead" style="margin-top:10px">De izquierda a derecha: 4×1 con la hora y cuánto falta; 2×2 con un anillo de cuánto dormirías frente a tus 8 h; 4×2 con la mañana paso a paso y la norma que usó hoy; 2×1, solo la hora. Sobre una foto la hora va en blanco para que se lea; cuando la ha movido el agente, lo dice su cara pequeña al lado.</p>
 
 <ol class="q">
   <li>¿Te encaja un solo tipo de alarma con hora, normas o las dos?</li>
+  <li>La 5, tu alarma de ahora: ¿está bien contada? Hoy la tele arranca 20 min antes de la hora, con la luz.</li>
   <li>La línea de la noche de arriba en Alarmas: ¿te sirve o la quito?</li>
   <li>Mientras dura la semana en sombra, ¿enseño en cada alarma la hora que eligió Hermes o la dejo solo en el registro?</li>
 </ol>
