@@ -5,8 +5,8 @@ no background"): no card behind it, words over the wallpaper in the theme's tone
 tone, as the phone's own weather widget. data.summary.weather is the server's forecast for the person's place
 (apps/day_weather.py): the place and when it was read, the sky now as a Lucide drawing, the temperature, the day's high
 and low, the next hours (the chance of rain only when it matters) and tomorrow. Under a hairline, one line from Medra,
-the routine's line (data.summary.line): what comes next, dimmed with when it is from once it is old. No line, the weather
-alone; no weather yet, the line alone, or when it is written next. It never greets.
+the routine's line (data.summary.line): what comes next, dimmed with when it is from once it is old. Nothing written yet,
+when it is written next in the line's place; no weather yet, the line alone. It never greets.
 Sizes: 4 by 1 the icon, temperature, sky, high and low, the place and the line; 2 by 1 the icon, temperature, place, high
 and low; 2 by 2 the place and when, the temperature, sky, high and low and the line; 4 by 2 adds the next hours; 4 by 3
 gives the line room; 4 by 4 adds tomorrow.
@@ -168,8 +168,9 @@ gives the line room; 4 by 4 adds tomorrow.
         w.appendChild(t);
       }
     }
-    // The line from Medra: what comes next. With no forecast and nothing written, when it is written next.
-    var said = line || (wx ? "" : s.status_text || "");
+    // The line from Medra: what comes next. While nothing is written yet (before the first fill, or after the last one
+    // went old), when it is written next, under the weather too, so the line's place is never left empty.
+    var said = line || (shown ? "" : s.status_text || "");
     if (said) {
       var l = el("div", "line");
       // One run of words: when it is from goes inside the line, so the two never sit as boxes over each other.

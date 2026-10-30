@@ -15,7 +15,7 @@ from medra.apps.book import AppBook
 from medra.apps.home import HomeDefaults
 from medra.check import library_reader
 from medra.maker.render import Renderer
-from medra.settings import Settings
+from medra.settings import Home, Settings
 from medra.wake.routines import RoutineBook
 
 from tests.test_app_design import FakePictures
@@ -109,6 +109,43 @@ async def test_a_list_with_nothing_in_it_says_so_at_every_size(tmp_path, source)
     fits(await render(tmp_path / "shots", program, context))
 
 
+# Many agents and conversations, more than any home size holds.
+MANY_AGENTS = [{"id": f"a{i}", "name": f"Agente {i}", "icon": "bot", "state": "idle", "state_text": "Esperando"} for i in range(20)]
+MANY_RECENT = [{"id": f"c{i}", "title": f"Conversación número {i}"} for i in range(20)]
+# The home's sizes, and a row as the phone draws one (a 6-row page on a 480 dpi phone with Medra's bar: about 96 dp).
+LIST_SIZES = {**HOME_SIZES, "phone-one-row": [350, 96], "phone-two-rows": [350, 192]}
+LIST_SETTINGS = Settings(app_maker_widget_sizes=LIST_SIZES)
+# The most a list may leave empty under its last row: its padding and part of a row, never a row it could have shown.
+LIST_FOOT_DP = 24
+
+
+@needs_reader
+@pytest.mark.anyio
+@pytest.mark.parametrize("source", ["agents", "recent"])
+async def test_a_long_list_fills_its_widget_at_every_size(tmp_path, source):
+    """Polish 2026-10-29: "Tus agentes" and "Conversaciones recientes" showed one row in two cells with an empty strip
+    under it. At every size the rows that fit share the list's height: nothing cut, and no room for a row left unused."""
+    s = Settings(apps_dir=tmp_path / "book" / "apps", agents_dir=tmp_path / "book" / "agents", home=Home(recent_max=len(MANY_RECENT)))
+    b = AppBook(s)
+    b.sources = {"agents": lambda: MANY_AGENTS, "recent": lambda: MANY_RECENT}
+    program, context = drawn(b, b.make_widget(source, "Lista", "es")["id"])
+    folder = tmp_path / "shots"
+    folder.mkdir(parents=True, exist_ok=True)
+    renderer = Renderer(LIST_SETTINGS, folder, pictures=FakePictures())
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    verdict = library_reader(LIST_SETTINGS)(program)
+    renders = await renderer.widget(verdict.get("tree"), verdict.get("state") or {}, context["app"]["name"], "es", context, [])
+    assert sorted(r.name for r in renders) == sorted(f"widget-{s}" for s in LIST_SIZES for _ in THEMES)
+    for r in renders:
+        measures = [part.get("measure") or {} for part in r.report.get("parts") or []]
+        where = (r.name, r.theme)
+        assert (r.report.get("widget") or {}).get("cut") == [], where
+        assert [c for m in measures for c in m.get("cut") or []] == [], where
+        feet = [m["foot"] for m in measures if m.get("foot") is not None]
+        assert feet and max(feet) <= LIST_FOOT_DP, (where, feet)
+
+
 # --- Tu día with the weather first, over the wallpaper (apps/parts/filled-weather.html) -------------------------------
 
 # Tu día is placed at any size: the home's full width at one to four rows, and two cells across at one and two rows.
@@ -186,6 +223,10 @@ async def render_day(folder, program: str, context: dict) -> list:
     return await renderer.widget(verdict.get("tree"), verdict.get("state") or {}, context["app"]["name"], "es", context, [], WALLPAPERS)
 
 
+# The most Tu día may leave empty under what it shows at two rows: its padding and a little.
+DAY_FOOT_DP = 40
+
+
 def day_fits(renders: list) -> None:
     """Every size in both themes over its wallpaper: nothing cut, nothing over anything else, nothing past an edge."""
     assert sorted((r.name, r.theme) for r in renders) == sorted((f"widget-{s}", t) for s in DAY_SIZES for t in THEMES)
@@ -214,3 +255,29 @@ async def test_tu_dia_with_the_weather_first_fits_every_size_over_the_wallpaper(
     program, context = drawn(b, day, summary)
     assert "Sandbox" in program and b.get(day)["widgets"][0]["background"] is False
     day_fits(await render_day(tmp_path / "shots", program, context))
+
+
+@needs_reader
+@pytest.mark.anyio
+async def test_tu_dia_before_its_first_fill_says_when_it_is_written_under_the_weather(tmp_path):
+    """Polish 2026-10-29: before its first fill Tu día showed the weather over an empty band. The line's place says when
+    the routine writes it, so at two rows the widget is full: the weather, the next hours and that line."""
+    b, day = day_book(tmp_path / "book")
+    summary = day_summary(b, day, None, forecast=vigo())
+    assert summary["state"] == "waiting" and summary["status_text"]
+    program, context = drawn(b, day, summary)
+    sizes = {"two-rows": DAY_SIZES["two-rows"], "phone-two-rows": [350, 192]}
+    folder = tmp_path / "shots"
+    folder.mkdir(parents=True, exist_ok=True)
+    renderer = Renderer(Settings(app_maker_widget_sizes=sizes), folder, pictures=FakePictures())
+    if not renderer.available:
+        pytest.skip("no headless browser on this machine")
+    verdict = library_reader(DAY_SETTINGS)(program)
+    renders = await renderer.widget(verdict.get("tree"), verdict.get("state") or {}, context["app"]["name"], "es", context, [], WALLPAPERS)
+    assert len(renders) == len(sizes) * len(THEMES)
+    for r in renders:
+        measures = [part.get("measure") or {} for part in r.report.get("parts") or []]
+        assert [c for m in measures for c in m.get("cut") or []] == [], r.name
+        feet = [m["foot"] for m in measures if m.get("foot") is not None]
+        assert feet and max(feet) <= DAY_FOOT_DP, (r.name, r.theme, feet)
+

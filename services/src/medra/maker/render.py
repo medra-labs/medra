@@ -143,13 +143,18 @@ HOST_JS = r"""
     var W = window.innerWidth, H = window.innerHeight, de = document.documentElement;
     var out = { width: W, height: Math.max(de.scrollHeight, document.body ? document.body.scrollHeight : 0), viewport: H, overflowX: de.scrollWidth > W + 1, wide: [], clipped: [], cut: [], overlap: [], faint: [], palette: [], empty_pictures: [], texts: 0, drawn: 0 };
     var boxes = [];
+    // The lowest edge of what shows (a text seen whole, a picture in view), for the room left empty under it (foot).
+    var low = null;
     var all = document.body ? document.body.querySelectorAll("*") : [];
     for (var i = 0; i < all.length; i++) {
       var el = all[i], tag = el.tagName;
       if (tag === "SCRIPT" || tag === "STYLE") continue;
       var r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
       var cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
-      if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") out.drawn++;
+      if (tag === "CANVAS" || tag === "svg" || tag === "SVG" || tag === "IMG" || tag === "IFRAME") {
+        out.drawn++;
+        if (r.top < H && r.left < W && r.right > 0) low = Math.max(low === null ? 0 : low, Math.min(r.bottom, H));
+      }
       // A picture set as a box's background (a poster behind its words) is drawn too.
       else if (/url\(/.test(cs.backgroundImage || "") && r.width >= 32 && r.height >= 32) out.drawn++;
       var hole = emptyPicture(el, cs, r);
@@ -169,7 +174,10 @@ HOST_JS = r"""
           var wideEnough = s.box.right - s.box.left > 0;
           if (s.by && wideEnough && seen < tall - 1 && (seen > 0 || s.by === "the part's height") && out.cut.length < M.items)
             out.cut.push(label(el) + (seen > 0 ? " shows " + Math.round(seen) + " of its " + Math.round(tall) + " dp" : " is below") + ", cut by " + s.by);
-          if (seen >= tall - 1) boxes.push({ el: el, box: tb });
+          if (seen >= tall - 1) {
+            boxes.push({ el: el, box: tb });
+            if (wideEnough) low = Math.max(low === null ? 0 : low, s.box.bottom);
+          }
         }
         var fg = rgba(cs.color), bg = window.__medraTop && !window.__medraPart ? null : ground(el);
         if (fg && out.palette.length < M.palette) out.palette.push(cs.color + " on " + own(el));
@@ -184,6 +192,7 @@ HOST_JS = r"""
         }
       }
     }
+    out.foot = low === null ? null : Math.max(0, Math.round(H - low));
     // Two texts drawn over each other: neither reads. Nested elements share their box on purpose, so they do not count,
     // nor do a few dp of touching line boxes.
     for (var a = 0; a < boxes.length && a < M.boxes && out.overlap.length < M.items; a++) {

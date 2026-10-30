@@ -3,23 +3,26 @@ Design brief: a base Medra ships, drawn from what the server gives in data.summa
 The person's agents on Medra's home (apps/widget.json, source agents): one line each, with its state, from
 data.summary.agents (the server's list of the agents the person has). A tap on one opens it (medra.open, kind agent);
 "Ver todo" (data.summary.see_all) sits on the title's line and opens the Medra page (medra.open, kind medra), or Agents
-when the page is off. A row shows whole or not at all: the ones that do not fit wrap out of sight, so nothing is ever
-cut through the middle.
+when the page is off. A row shows whole or not at all, and the rows that fit share the list's height, so the list fills
+the widget at any size with no empty strip under it.
 -->
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
-  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; color: var(--fg); }
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; color: var(--fg); }
   .head { display: flex; align-items: baseline; gap: 12px; flex: none; min-width: 0; }
-  .title { flex: 1; min-width: 0; font-size: var(--t14); font-weight: 600; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Whole rows only: a row that does not fit wraps into a second column, out of sight past the right edge. */
-  .list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 40px; }
-  .list > * { width: 100%; flex: none; }
-  button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border: none; background: none;
-           color: var(--fg); font: inherit; font-size: var(--t16); text-align: left; }
+  .title { flex: 1; min-width: 0; font-size: var(--t14); line-height: 20px; font-weight: 600; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Whole rows that fill the list: as many as fit at a row's least height (--row), each then an even share of the height,
+     so no empty strip is left under the last one. A row that does not fit goes to a second column, out of sight past the
+     right edge. */
+  .list { --row: 24px; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-auto-flow: column; grid-auto-columns: 100%;
+          grid-template-rows: repeat(auto-fill, minmax(var(--row), 1fr)); column-gap: 40px; }
+  .list > * { align-self: center; min-width: 0; }
+  button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; border: none; background: none;
+           color: var(--fg); font: inherit; font-size: var(--t16); line-height: 22px; text-align: left; }
   button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .state { flex: none; font-size: var(--t12); color: var(--fg2); }
-  .empty { padding: 4px 0; font-size: var(--t14); color: var(--fg2); }
-  button.all { display: block; flex: none; width: auto; padding: 0; font-size: var(--t14); color: var(--fg2); text-align: right; }
+  .empty { padding: 0; font-size: var(--t14); color: var(--fg2); }
+  button.all { display: block; flex: none; width: auto; padding: 0; font-size: var(--t14); line-height: 20px; color: var(--fg2); text-align: right; }
 </style>
 <div class="w" id="w"></div>
 <script>
