@@ -5,6 +5,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -134,7 +135,8 @@ interface CheckClock {
 
 /**
  * Asks the person's server for a newer build when the app starts and then when it comes to the front [UpdateSettings.checkEveryMinutes] after the last answer, and
- * when the person says Update: downloads it into [folder], checks its SHA-256 and hands it to the system installer.
+ * when the person says Update: downloads it into [folder] (picking up a download that broke off), checks its SHA-256 and
+ * hands it to the system installer.
  */
 class Updater(
   private val connection: Connection,
@@ -179,7 +181,8 @@ class Updater(
     }
   }
 
-  /** The person said Update. */
+  /** The person said Update. A second tap while it starts is the same update: two downloads into one file spoil both. */
+  @Synchronized
   fun update() {
     val offered = when (val s = _state.value) {
       is UpdateState.Available -> s.release
@@ -190,8 +193,8 @@ class Updater(
       }
       else -> return
     }
+    _state.value = UpdateState.Downloading(offered, 0)
     scope.launch {
-      _state.value = UpdateState.Downloading(offered, 0)
       // The server may have been given a newer build since it was offered: its size and SHA-256 are read again, so the
       // download is checked against the file the server serves now, never against a description kept from before.
       val release = freshest(offered)
@@ -200,17 +203,41 @@ class Updater(
       _state.value = UpdateState.Downloading(release, 0)
       withContext(Dispatchers.IO) { folder.listFiles()?.forEach { it.delete() } }
       val file = File(folder, "medra-${release.versionCode}.apk")
-      val got = connection.download(settings.apkPath, file, settings.downloadReadTimeoutMillis) { done -> _state.value = UpdateState.Downloading(release, done) }
-      if (!got) {
-        _state.value = UpdateState.Failed(release, UpdateFailure.Download)
-        return@launch
+      val why = fetchChecked(release, file)
+      if (why == null) install(release, file) else _state.value = UpdateState.Failed(release, why)
+    }
+  }
+
+  /**
+   * Gets the build into [file] and checks it, asking up to [UpdateSettings.downloadAttempts] times. A download that broke
+   * off, or came shorter than the release says, is picked up where it stopped; a file pieced together that does not match
+   * is fetched once more whole. A file that came whole in one go and does not match is the wrong file, and fails at once.
+   * Null when [file] is the build; otherwise why not, with nothing left behind.
+   */
+  private suspend fun fetchChecked(release: Release, file: File): UpdateFailure? {
+    var etag: String? = null
+    var attempt = 0
+    while (true) {
+      attempt++
+      val got = connection.fetch(settings.apkPath, file, settings.downloadReadTimeoutMillis, resume = etag) { done -> _state.value = UpdateState.Downloading(release, done) }
+      if (got.outcome == Fetched.Refused) return UpdateFailure.Download
+      val short = got.outcome == Fetched.Cut || release.size > 0 && withContext(Dispatchers.IO) { file.length() } < release.size
+      val last = attempt >= settings.downloadAttempts
+      if (!short) {
+        if (withContext(Dispatchers.IO) { matches(file, release) }) return null
+        withContext(Dispatchers.IO) { file.delete() }
+        if (!got.appended || last) return UpdateFailure.Mismatch
+        etag = null
+        continue
       }
-      if (!withContext(Dispatchers.IO) { matches(file, release) }) {
-        file.delete()
-        _state.value = UpdateState.Failed(release, UpdateFailure.Mismatch)
-        return@launch
+      if (last) {
+        withContext(Dispatchers.IO) { file.delete() }
+        return UpdateFailure.Download
       }
-      install(release, file)
+      // Without an ETag the server cannot say whether its file is still the one begun, so the next try starts over.
+      etag = got.etag
+      if (etag == null) withContext(Dispatchers.IO) { file.delete() }
+      delay(settings.downloadRetryDelayMillis)
     }
   }
 
