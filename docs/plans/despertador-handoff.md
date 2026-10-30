@@ -40,6 +40,19 @@ parallel agent and its state is in its own commits under `apps/android/` on this
 
 ## Android
 
-See the parallel agent's commits on this branch (`apps/android/`). Its brief: Alarmas list, detail with clock dial,
-editor without mode switch, actions picker, talk panel, rings from `GET /alarms/rings` reusing `alarm/AlarmFallback.kt`
-and `AlarmRing.kt`. Not verified on the emulator.
+WIP commit 37e7d2a0. NOTHING compiled or tested; Gradle and the emulator were never started.
+
+- Written: `alarm/Alarms.kt` (model of the `/alarms` contract, `ACTION_RULES`, `fireOf`, `ringsToSet`, `localRings` for
+  fixed-time alarms without a server), `alarm/AlarmsClient.kt`, `alarm/AlarmRings.kt` (one exact ring per night, re-armed,
+  polls only for `unless_confirmed`), `alarm/RingMusic.kt` (MediaBrowser or play-from-search, checks `isMusicActive`),
+  `settings/AlarmsSettings.kt`, `res/values{,-es}/alarms.xml`.
+- Changed: `AlarmFallback` (setAt/cancelAt/isOwnRing, rearm calls AlarmRings), `AlarmRing.start` (music, vibrate, falls
+  back to the alarm sound after `musicCheckSeconds`), manifest (AlarmRingsReceiver, music queries), `Offline.kt`, and
+  `AlarmRings.refresh` from `Push.kt`, `MedraApplication.kt`, `QuestionWatch.kt`.
+- Not started: every Compose screen (`ui/alarms`: list with night line, detail with clock dial, editor, 3b picker, talk
+  panel), routing the alarm-clock app to it (AppActivity, NavKey Alarms, `medra://alarms`), calm switch variant,
+  `AlarmsTest` table tests.
+- Next: first compile (expect import and `AlarmFallback.setAt` fixes; `OfflineRuleTest` may need the new paths), then UI,
+  tests and the emulator walk at density 480, Spanish, dark.
+- Assumptions: ring nights on the phone are prefixed `alarm:`; local fixed-time nights are `<id>@<date>T<HH:MM>`; music in
+  rings is `{package, query}` or `{uri}`.
