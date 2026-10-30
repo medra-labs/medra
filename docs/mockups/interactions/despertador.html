@@ -41,9 +41,9 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 .acts { display: flex; gap: 8px; }
 .b { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; }
 .b.strong { background: var(--fill); color: var(--fill-ink); }
-.sw { width: 44px; height: 26px; border-radius: 99px; background: var(--fill); position: relative; flex-shrink: 0; }
-.sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--fill-ink); }
-.sw.no { background: #3a3d45; } .sw.no::after { right: auto; left: 3px; background: #9aa0a8; }
+.sw { width: 44px; height: 26px; border-radius: 99px; background: #4a4f5a; position: relative; flex-shrink: 0; }
+.sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); }
+.sw.no { background: transparent; box-shadow: inset 0 0 0 1.5px #4a4f5a; } .sw.no::after { right: auto; left: 5px; top: 5px; width: 16px; height: 16px; background: #6b707a; }
 
 /* The night: from now to the next alarm, with the sleep it leaves */
 .night { padding: 6px 4px 2px; }
@@ -98,8 +98,8 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 .seg span { flex: 1; text-align: center; padding: 9px 4px; border-radius: 999px; font-size: 13px; color: var(--fg2); }
 .seg span.on { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
 .chips { display: flex; justify-content: space-between; }
-.chip { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--surface); color: var(--fg2); }
-.chip.on { background: var(--fill); color: var(--fill-ink); font-weight: 600; }
+.chip { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.chip.on { background: var(--raised); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 .write { background: var(--surface); border-radius: 18px; padding: 12px 14px; font-size: 14px; color: var(--ink); min-height: 120px; line-height: 1.5; }
 .write .ph { color: var(--muted); }
 .cursor { display: inline-block; width: 2px; height: 16px; background: var(--ink); vertical-align: -3px; }
@@ -146,6 +146,30 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 .steps2 span { display: flex; align-items: center; gap: 5px; }
 .steps2 .ln { flex: 1; height: 1px; background: rgba(255,255,255,.35); }
 .w21b { display: flex; align-items: baseline; gap: 8px; }
+/* widgets in Tu día's family: no box, words over the wallpaper with a soft halo */
+.home { max-width: 760px; margin: 12px auto 0; border-radius: 28px; padding: 26px 18px; background: #101318; display: flex; flex-direction: column; gap: 26px; }
+.ww { color: #eef0f3; text-shadow: 0 1px 8px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 8px; padding: 6px 12px; }
+.ww .wi { width: 34px; height: 34px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ww .wi.s { width: 18px; height: 18px; stroke-width: 1.8; }
+.ww .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ww .now { display: flex; align-items: center; gap: 10px; }
+.ww .temp { font-size: 46px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.ww .cond { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 18px; }
+.ww .hl { color: #b9bec7; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.ww .where { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.ww .place { font-size: 14px; font-weight: 500; }
+.ww .upd { font-size: 12px; color: #b9bec7; }
+.ww .hours { display: flex; justify-content: space-around; }
+.ww .hour { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 40px; font-variant-numeric: tabular-nums; }
+.ww .hour .h { font-size: 11px; color: #b9bec7; } .ww .hour .t { font-size: 13px; }
+.ww .line { border-top: 1px solid rgba(238,240,243,.22); padding-top: 6px; font-size: 14px; line-height: 18px; }
+.ww .lf { display: flex; align-items: center; gap: 8px; }
+.w42x { width: 100%; }
+.row2x { display: flex; gap: 26px; }
+.w41x { width: 100%; justify-content: center; }
+.w41x .temp { font-size: 34px; } .w41x .wi { width: 28px; height: 28px; }
+.w21x { width: 50%; } .w21x .temp { font-size: 30px; } .w21x .wi { width: 24px; height: 24px; }
+.w22x { width: 50%; gap: 4px; } .w22x .temp { font-size: 46px; }
 /* widgets */
 .wids { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 30px; }
 .wall { background: linear-gradient(160deg, #263044, #0d0f14); border-radius: 24px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
@@ -186,6 +210,7 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 </svg>
 
 <h1>Despertador: alarmas con hora, con normas o con las dos</h1>
+<p class="lead"><b>Último:</b> esferas de reloj en el widget 2×2, en el 4×1 y junto a la hora de una alarma; días e interruptores sin blanco.</p>
 <p class="lead"><b>Cambios:</b> ya no hay selector arriba; la hora y las normas se añaden o se quitan cada una en su bloque. Lo que pasa al sonar (sonido, luz, tele, música…) se añade desde lo que tienes conectado (3b). La música va con cualquier app tuya, no solo con Spotify.</p>
 <p class="lead">Solo hay un tipo de alarma. Cada una puede llevar una hora, unas normas escritas en palabras, o las dos cosas. Las normas las aplica el agente del Despertador. Cuando él ha puesto o movido una hora, esa hora sale en lavanda, porque en Medra ese color quiere decir que un agente lo ha cambiado. Una alarma solo con hora suena como cualquier alarma del móvil.</p>
 <div class="kinds">
@@ -239,7 +264,7 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
       <div class="body">
         <div class="hero">
           <span class="when">Mañana, viernes</span>
-          <span class="big">07:00</span>
+          <span style="display:flex;align-items:center;justify-content:space-between"><span class="big">07:00</span><svg class="dial" viewBox="0 0 100 100" width="92" height="92"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(238,240,243,.18)" stroke-width="1.2"/><path d="M38.6 92.5 A44 44 0 0 1 28.0 88.1" fill="none" stroke="#f2b46b" stroke-width="3.2" stroke-linecap="round"/><line x1="50.0" y1="7.0" x2="50.0" y2="11.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="71.5" y1="12.8" x2="70.5" y2="14.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="87.2" y1="28.5" x2="85.5" y2="29.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="93.0" y1="50.0" x2="89.0" y2="50.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="87.2" y1="71.5" x2="85.5" y2="70.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="71.5" y1="87.2" x2="70.5" y2="85.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="50.0" y1="93.0" x2="50.0" y2="89.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="28.5" y1="87.2" x2="29.5" y2="85.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="12.8" y1="71.5" x2="14.5" y2="70.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="7.0" y1="50.0" x2="11.0" y2="50.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="12.8" y1="28.5" x2="14.5" y2="29.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="28.5" y1="12.8" x2="29.5" y2="14.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="50" y1="50" x2="38.0" y2="70.8" stroke="#eef0f3" stroke-width="3.2" stroke-linecap="round"/><line x1="50" y1="50" x2="50.0" y2="16.0" stroke="#eef0f3" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#eef0f3"/></svg></span>
           <span class="from">parte de <s>06:45</s> · L M X J V</span>
         </div>
         <div class="said"><svg class="av"><use href="#agent"/></svg><span>El miércoles dormiste 5 h 50, así que te dejo 15 min más. Si te acuestas antes de las 23:00, dormirías <b>8 h</b>.</span></div>
@@ -357,29 +382,28 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
   </div>
 </div>
 
-<h2 style="max-width:1540px;margin:40px auto 4px;font-size:16px">Widgets, sobre tu fondo y sin caja</h2>
-<p class="lead">Van directamente sobre el fondo de pantalla, sin tarjeta ni degradado, como Tu día. Aquí el fondo es una foto oscura de ejemplo.</p>
-<div class="wall2">
-  <div class="wx w41b">
-    <div class="wt">07:00</div>
-    <div class="wm"><span><svg class="av" style="width:14px;height:14px"><use href="#agent"/></svg> Clase · viernes</span><span>en 8 h 32 · dormirías 8 h</span></div>
+<h2 style="max-width:1540px;margin:40px auto 4px;font-size:16px">Widgets, de la misma familia que Tu día</h2>
+<p class="lead">Se dibujan igual que el widget del tiempo de Tu día, directamente sobre el fondo y sin caja: icono de línea, la cifra grande y fina, el texto al lado y, tras una raya fina, la línea de Medra. Las horas de la mañana van como las horas del tiempo. Aquí están sobre un inicio oscuro, con Tu día arriba para compararlos.</p>
+<div class="home">
+  <div class="ww w42x">
+    <div class="top"><div class="now"><svg class="wi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></svg><span class="temp">14°</span><div class="cond"><span>Despejado</span><span class="hl">↑17° ↓9°</span></div></div><div class="where"><span class="place">Redondela</span><span class="upd">22:28</span></div></div>
+    <div class="hours"><div class="hour"><span class="h">01</span><span class="t">12°</span></div><div class="hour"><span class="h">04</span><span class="t">11°</span></div><div class="hour"><span class="h">07</span><span class="t">10°</span></div><div class="hour"><span class="h">10</span><span class="t">14°</span></div><div class="hour"><span class="h">13</span><span class="t">17°</span></div></div>
+    <div class="line">Mañana clase a las 08:30 · Tu día</div>
   </div>
-  <div class="wx w22">
-    <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="rb"/><circle cx="60" cy="60" r="52" class="rf" stroke-dasharray="230 327"/></svg>
-    <div class="rc"><span class="wt" style="font-size:34px">07:00</span><span class="wm1">vie · 8 h</span></div>
+  <div class="ww w42x">
+    <div class="top"><div class="now"><svg class="wi" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg><span class="temp">07:00</span><div class="cond"><span>Clase</span><span class="hl">viernes · en 8 h 32</span></div></div><div class="where"><span class="place">Dormirías 8 h</span><span class="upd">si te acuestas ya</span></div></div>
+    <div class="hours"><div class="hour"><span class="h">luz</span><svg class="wi s" viewBox="0 0 24 24"><use href="#lamp"/></svg><span class="t">06:40</span></div><div class="hour"><span class="h">tele</span><svg class="wi s" viewBox="0 0 24 24"><use href="#tv"/></svg><span class="t">06:40</span></div><div class="hour"><span class="h">suena</span><svg class="wi s" viewBox="0 0 24 24"><use href="#bell"/></svg><span class="t">07:00</span></div></div>
+    <div class="line"><span class="lf"><svg style="width:16px;height:16px;flex:none"><use href="#agent"/></svg><span>15 min más tarde: el miércoles dormiste poco.</span></span></div>
   </div>
-  <div class="wx w42">
-    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="wt">07:00</span><span class="wm1">Clase · viernes</span></div>
-    <div class="steps2">
-      <span><svg class="i xs"><use href="#lamp"/></svg>06:40</span><span class="ln"></span>
-      <span><svg class="i xs"><use href="#bell"/></svg>07:00</span><span class="ln"></span>
-      <span><svg class="i xs"><use href="#tv"/></svg>07:00</span>
-    </div>
-    <div class="wm1"><svg class="av" style="width:14px;height:14px;vertical-align:-2px"><use href="#agent"/></svg> 15 min más: el miércoles dormiste poco</div>
+  <div class="row2x">
+    <div class="ww w41x"><div class="now"><svg class="dial" viewBox="0 0 100 100" width="44" height="44"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(238,240,243,.18)" stroke-width="1.2"/><line x1="50" y1="50" x2="38.0" y2="70.8" stroke="#eef0f3" stroke-width="3.2" stroke-linecap="round"/><line x1="50" y1="50" x2="50.0" y2="16.0" stroke="#eef0f3" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#eef0f3"/></svg><span class="temp">07:00</span><div class="cond"><span>Clase · viernes</span><span class="hl">en 8 h 32 · luz 06:40</span></div></div></div>
   </div>
-  <div class="wx w21b"><span class="wt" style="font-size:30px">07:00</span><span class="wm1">vie</span></div>
+  <div class="row2x">
+    <div class="ww w21x"><div class="now"><svg class="wi" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg><span class="temp">07:00</span><div class="cond"><span>vie</span></div></div></div>
+    <div class="ww w22x" style="flex-direction:row;align-items:center;gap:14px"><svg class="dial" viewBox="0 0 100 100" width="120" height="120"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(238,240,243,.18)" stroke-width="1.2"/><path d="M35.0 91.3 A44 44 0 0 1 28.0 88.1" fill="none" stroke="#f2b46b" stroke-width="3.2" stroke-linecap="round"/><line x1="50.0" y1="7.0" x2="50.0" y2="11.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="71.5" y1="12.8" x2="70.5" y2="14.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="87.2" y1="28.5" x2="85.5" y2="29.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="93.0" y1="50.0" x2="89.0" y2="50.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="87.2" y1="71.5" x2="85.5" y2="70.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="71.5" y1="87.2" x2="70.5" y2="85.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="50.0" y1="93.0" x2="50.0" y2="89.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="28.5" y1="87.2" x2="29.5" y2="85.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="12.8" y1="71.5" x2="14.5" y2="70.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="7.0" y1="50.0" x2="11.0" y2="50.0" stroke="rgba(238,240,243,.55)" stroke-width="1.6" stroke-linecap="round"/><line x1="12.8" y1="28.5" x2="14.5" y2="29.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="28.5" y1="12.8" x2="29.5" y2="14.5" stroke="rgba(238,240,243,.55)" stroke-width="1" stroke-linecap="round"/><line x1="50" y1="50" x2="38.0" y2="70.8" stroke="#eef0f3" stroke-width="3.2" stroke-linecap="round"/><line x1="50" y1="50" x2="50.0" y2="16.0" stroke="#eef0f3" stroke-width="2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#eef0f3"/></svg><div style="display:flex;flex-direction:column;gap:2px"><span class="place">Clase</span><span class="temp" style="font-size:34px">07:00</span><span class="hl">vie · en 8 h 32</span><span class="hl">luz desde 06:40</span></div></div>
+  </div>
 </div>
-<p class="lead" style="margin-top:10px">De izquierda a derecha: 4×1 con la hora y cuánto falta; 2×2 con un anillo de cuánto dormirías frente a tus 8 h; 4×2 con la mañana paso a paso y la norma que usó hoy; 2×1, solo la hora. Sobre una foto la hora va en blanco para que se lea; cuando la ha movido el agente, lo dice su cara pequeña al lado.</p>
+<p class="lead" style="margin-top:10px">Tamaños: 4×2 con la mañana paso a paso; 4×1 con una esfera pequeña, la hora y cuándo; 2×1 solo la hora; 2×2 con la esfera y, en ámbar, el tramo en que la luz ya está amaneciendo. La alarma que solo tiene normas dice «se decide a las 06:00» hasta que el agente pone la hora.</p>
 
 <ol class="q">
   <li>¿Te encaja un solo tipo de alarma con hora, normas o las dos?</li>
