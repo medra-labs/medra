@@ -179,7 +179,7 @@
     "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))",
     "recent = Heading({{text.recent}}, 2)",
     "history = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"notebook-text\")))",
-    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+    "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
   ],
   "widget": [
     "root = Reply([now, logged, week])",
@@ -202,7 +202,7 @@
         "log = Button({{text.log}}, @ToAssistant({{text.log}} + \" \" + $in_value, {\"app\": {{app.id}}, \"entry\": {\"value\": $in_value}}))",
         "recent = Heading({{text.recent}}, 2)",
         "history = Group(@Each({{data.recent}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"notebook-text\")))",
-        "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+        "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
       ],
       "widget": [
         "root = Reply([now, logged, week])",

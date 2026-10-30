@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from medra.apps.book import AppBook
+from medra.apps.book import AppBook, summary_of
 from medra.apps.migrate import LEGACY_FIELDS, migrate_all, migrate_app, revert
 from medra.apps.note import parse, render
 from medra.apps.sectors import SECTOR_VIEWS
@@ -151,7 +151,7 @@ def summary_from_note(b: AppBook, app_id: str) -> dict:
     app = b.instance(app_id)
     t = b.template(app.template)
     text = (b.settings.notes_dir / f"{app.note}.md").read_text(encoding="utf-8")
-    return VIEWS[t.view].summary(parse(text, t.entry, b.settings.app_max_entries)[0], app.params, b._context(app, t))
+    return summary_of(t.view, parse(text, t.entry, b.settings.app_max_entries)[0], app.params, b._context(app, t))
 
 
 def entries_for(b: AppBook, template: str) -> list[dict]:

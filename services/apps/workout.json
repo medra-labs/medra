@@ -212,7 +212,7 @@
     "volume = Bars({{data.week}}, {{text.week_volume}}, {{data.week_labels}}, {{data.highlight}}, null, {{data.week_max}}, {{param.unit}})",
     "title = Heading({{text.today_sets}}, 2)",
     "today = Group(@Each({{data.today_sets}}, \"e\", Row(e.title, null, e.text, e.meta, null, null, \"dumbbell\")))",
-    "undo = Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\")"
+    "undo = {{data.undoable}} ? Button({{text.undo}}, @ToAssistant({{text.undo}}, {\"app\": {{app.id}}, \"entry\": {\"undo\": true}}), \"soft\") : null"
   ],
   "widget": [
     "root = Reply([volume, last, week])",
