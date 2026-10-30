@@ -3,162 +3,224 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Despertador, cómo queda la app</title>
+<title>Despertador: una app con su agente y sus reglas</title>
 <style>
-:root { --bg: #0b0c0f; --surface: #16181d; --raised: #20232a; --line: rgba(255,255,255,.08); --text: #eef0f3; --fg2: #c3c7ce; --muted: #8a8f98; --violet: #7c5cf0; --lavender: #c4b5fa; --warm: #f2b46b; --good: #7fd49a; }
+:root { --bg: #0b0c0f; --surface: #16181d; --raised: #20232a; --line: rgba(255,255,255,.08); --ink: #eef0f3; --fg2: #c3c7ce; --muted: #8a8f98; --fill: #e6e8ec; --fill-ink: #111317; --violet: #7c5cf0; --lavender: #c4b5fa; --ok: #6fbf8e; }
 * { box-sizing: border-box; }
-body { margin: 0; background: #050506; color: var(--text); font: 400 15px/1.4 system-ui, -apple-system, "Roboto", sans-serif; padding: 28px 16px 60px; }
-h1 { font-size: 20px; font-weight: 600; margin: 0 auto 6px; max-width: 1180px; }
-.lead { color: var(--muted); margin: 0 auto 8px; max-width: 1180px; }
-.grid { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; margin-top: 22px; }
+body { margin: 0; background: #050506; color: var(--ink); font: 400 15px/1.4 system-ui, -apple-system, "Roboto", sans-serif; padding: 28px 16px 60px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 auto 6px; max-width: 1540px; }
+.lead { color: var(--muted); margin: 0 auto 6px; max-width: 1540px; }
+.grid { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; margin-top: 22px; }
 .opt { width: 360px; }
 .opt h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
-.opt p.d { color: var(--muted); font-size: 13px; margin: 0 0 10px; min-height: 54px; }
-.screen { height: 740px; border-radius: 28px; overflow: hidden; background: var(--bg); padding: 22px 20px; display: flex; flex-direction: column; gap: 16px; position: relative; }
-.bar { display: flex; justify-content: space-between; align-items: center; color: var(--fg2); font-size: 14px; }
+.opt p.d { color: var(--muted); font-size: 13px; margin: 0 0 10px; min-height: 72px; }
+.screen { height: 760px; border-radius: 28px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; position: relative; }
+.body { padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1; overflow: hidden; }
+svg.i { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+svg.s { width: 18px; height: 18px; }
+.head { display: flex; align-items: center; gap: 10px; padding: 16px 14px 10px; color: var(--fg2); }
+.head .name { flex: 1; font-size: 17px; color: var(--ink); font-weight: 500; }
+.head .btn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
+.head .btn.dim { opacity: .35; }
+.av { width: 30px; height: 30px; flex-shrink: 0; }
 .quiet { font-size: 12px; color: var(--muted); }
-.small { font-size: 12px; color: var(--muted); }
-.card { background: var(--surface); border-radius: 18px; padding: 4px 14px; }
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 14px; }
+.when { font-size: 14px; color: var(--fg2); margin-bottom: -12px; }
+.big { font-size: 72px; font-weight: 600; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tag { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--lavender); margin-bottom: 4px; }
+.tag .av { width: 18px; height: 18px; }
+.why { font-size: 15px; color: var(--fg2); }
+.why b { font-weight: 500; color: var(--ok); }
+h3 { margin: 0 4px -8px; font-size: 12px; font-weight: 500; color: var(--muted); display: flex; justify-content: space-between; }
+.card { background: var(--surface); border-radius: 18px; padding: 2px 14px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; color: var(--ink); min-height: 48px; }
 .row + .row { border-top: 1px solid var(--line); }
-.row em { margin-left: auto; font-style: normal; color: var(--fg2); font-variant-numeric: tabular-nums; }
-.row .ic { width: 20px; text-align: center; color: var(--fg2); }
+.row svg.i { color: var(--fg2); width: 20px; height: 20px; }
+.row .w { flex: 1; display: flex; flex-direction: column; }
+.row .w span { font-size: 12px; color: var(--muted); }
+.row em { font-style: normal; color: var(--fg2); font-variant-numeric: tabular-nums; }
 .row.off { opacity: .5; }
-h3 { margin: 0 4px -8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.acts { display: flex; gap: 8px; }
+.b { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; color: var(--ink); }
+.b.strong { background: var(--fill); color: var(--fill-ink); }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .day { background: var(--surface); border-radius: 10px; padding: 8px 2px; text-align: center; display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .day .d { color: var(--muted); } .day .t { font-weight: 600; } .day .o { font-size: 11px; color: var(--muted); }
 .day.next { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
-.pill { align-self: stretch; text-align: center; padding: 13px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; }
-.big { font-size: 72px; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.thin { font-weight: 250; }
-.why { color: var(--fg2); font-size: 15px; }
-.why b { color: var(--good); font-weight: 500; }
-/* B: like a clock app */
-.alarms .al { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border-radius: 22px; padding: 16px 18px; }
-.alarms .al .t { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
-.alarms .al .s { font-size: 12px; color: var(--muted); }
-.sw { width: 44px; height: 26px; border-radius: 99px; background: var(--violet); position: relative; flex-shrink: 0; }
-.sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
-.sw.offsw { background: #3a3d45; } .sw.offsw::after { right: auto; left: 3px; }
-.dots { display: flex; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 6px; }
-.dots b { color: var(--lavender); font-weight: 500; }
-/* C: the morning as a line */
-.sky { border-radius: 22px; padding: 18px; background: linear-gradient(180deg, #151a2b 0%, #2a2140 55%, #4a2f3a 100%); }
-.tl { position: relative; margin: 6px 0 0 8px; padding-left: 20px; border-left: 2px solid rgba(255,255,255,.18); }
-.tl div { position: relative; margin: 0 0 16px; font-size: 14px; }
-.tl div::before { content: ""; position: absolute; left: -27px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--warm); }
-.tl div.w::before { background: var(--warm); }
-.tl span { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cmp { display: flex; justify-content: space-between; background: var(--surface); border-radius: 16px; padding: 12px 14px; font-size: 13px; }
-.cmp b { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; display: block; }
+.legend { font-size: 12px; color: var(--muted); margin: -10px 4px 0; }
+/* rules editor */
+.doc { background: var(--surface); border-radius: 18px; padding: 14px 16px; font-size: 14px; line-height: 1.55; color: var(--fg2); flex: 1; overflow: hidden; }
+.doc .h { color: var(--ink); font-weight: 600; font-size: 14px; margin: 10px 0 2px; }
+.doc .h:first-child { margin-top: 0; }
+.doc p { margin: 0 0 6px; }
+.doc .cursor { display: inline-block; width: 2px; height: 16px; background: var(--ink); vertical-align: -3px; }
+.doc .new { color: var(--ink); background: rgba(124,92,240,.16); box-shadow: inset 2px 0 0 var(--violet); padding: 2px 6px; border-radius: 4px; display: block; margin: 0 -6px 6px; }
+.field { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 999px; height: 50px; padding: 0 8px 0 18px; color: var(--muted); font-size: 14px; }
+.field span { flex: 1; }
+.field .mic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--fg2); }
+/* chat over the app */
+.over { position: absolute; left: 0; right: 0; bottom: 0; height: 60%; background: var(--raised); border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; }
+.over .head { padding: 12px 12px 6px; }
+.over .head .name { font-size: 15px; }
+.msgs { padding: 4px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; font-size: 14px; }
+.me { align-self: flex-end; background: var(--surface); border-radius: 18px 18px 4px 18px; padding: 9px 13px; max-width: 80%; }
+.it { color: var(--fg2); }
+.diff { background: var(--bg); border-radius: 14px; padding: 10px 12px; font-size: 13px; color: var(--fg2); }
+.diff .add { color: var(--ink); box-shadow: inset 2px 0 0 var(--violet); padding-left: 8px; margin-top: 4px; }
+.dimmed { filter: brightness(.6); }
 /* widgets */
 .wids { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 30px; }
-.wall { background: linear-gradient(160deg, #1d2433, #0d0f14); border-radius: 24px; padding: 18px; width: 360px; display: flex; flex-direction: column; gap: 16px; }
-.w41 { display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 10px rgba(0,0,0,.4); }
+.wall { background: linear-gradient(160deg, #263044, #0d0f14); border-radius: 24px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; text-shadow: 0 1px 10px rgba(0,0,0,.45); }
+.wl { font-size: 12px; color: #cfd5e2; }
+.w41 { display: flex; align-items: center; gap: 12px; }
 .w41 .t { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
-.w21 { width: 160px; text-shadow: 0 1px 10px rgba(0,0,0,.4); }
-.w21 .t { font-size: 32px; font-weight: 300; font-variant-numeric: tabular-nums; }
-.q { max-width: 1180px; margin: 36px auto 0; color: var(--fg2); }
+.w41 .x { font-size: 13px; color: #cfd5e2; }
+.q { max-width: 1540px; margin: 36px auto 0; color: var(--fg2); }
 .q li { margin: 6px 0; }
 </style>
 </head>
 <body>
-<h1>Despertador: cómo queda la app</h1>
-<p class="lead">A es lo que hay construido ahora. B y C son dos formas distintas de verlo. Todas muestran la misma noche: no hay «Despertar» en el calendario, dejaste el móvil a las 00:40 y con 7 h de sueño sale 07:40. Es una semana en sombra, así que debajo de cada día va la hora que eligió Hermes.</p>
-<p class="lead">Abajo están los widgets para el inicio y las preguntas.</p>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Lucide icons -->
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="lamp" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+    <symbol id="tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+    <symbol id="speech" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></symbol>
+    <symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+    <!-- The Despertador agent's face: the large violet companion holding Medra's light bubble, two dot eyes -->
+    <symbol id="agent" viewBox="0 0 32 32"><path d="M15 4c6.6 0 11 4.6 11 11s-4.4 12-11 12S4 21.6 4 15 8.4 4 15 4z" fill="#7c5cf0"/><circle cx="25" cy="24" r="6.2" fill="#0b0c0f"/><circle cx="25" cy="24" r="4.5" fill="#c4b5fa"/><circle cx="11.5" cy="15" r="1.5" fill="#0b0c0f"/><circle cx="18" cy="15" r="1.5" fill="#0b0c0f"/></symbol>
+  </defs>
+</svg>
+
+<h1>Despertador: una app con su agente y sus reglas</h1>
+<p class="lead">La app no lleva la regla dentro del código. Tiene su agente, el Despertador, y unas reglas escritas en palabras, como un AGENTS.md suyo. Cada noche y a las 06:00 el agente las lee, mira tu calendario y tu sueño, y apunta la hora. Las reglas las cambias tú escribiendo o pidiéndoselo. La pantalla también se puede cambiar, con el creador de apps o desde el ordenador.</p>
+<p class="lead">Lo que puede dejarte dormido no depende del modelo. Si el agente no apunta hora a tiempo, se usa la última que salió bien, y si la casa no confirma que ha despertado, suena el móvil.</p>
 
 <div class="grid">
   <div class="opt">
-    <h2>A · Lo de ahora</h2>
-    <p class="d">Todo en una pantalla: la hora grande, por qué sale esa, lo que hace la casa, saltar esta mañana, la semana y lo último que pasó. Tocas la hora para cambiarla solo esa mañana.</p>
+    <h2>1 · Hoy</h2>
+    <p class="d">La hora grande y el porqué. El porqué lo escribe el agente, por eso va con su cara. Luego los pasos de la mañana, cambiar y saltar, y la semana con la hora de Hermes debajo mientras dura la sombra. Arriba, el libro abre las reglas.</p>
     <div class="screen">
-      <div class="bar"><span>‹ Despertador</span><span>⋮</span></div>
-      <div class="quiet">En prueba: todavía no suena nada y te despierta tu alarma de siempre.</div>
-      <div class="small" style="font-size:14px;color:var(--fg2);margin-bottom:-12px">Mañana, sábado</div>
-      <div class="big">07:40</div>
-      <div class="why">Dejaste el móvil a las 00:40, y 7 h de sueño dan 07:40.<br><span>Dormirías <b>7 h</b></span></div>
-      <h3>Qué pasa</h3>
-      <div class="card">
-        <div class="row"><span class="ic">💡</span>Luz del cuarto, amaneciendo despacio<em>07:10</em></div>
-        <div class="row"><span class="ic">📺</span>Tele, abre tu página de la mañana<em>07:40</em></div>
-        <div class="row off"><span class="ic">💬</span>Unas palabras para la mañana<em>Sin configurar</em></div>
+      <div class="head"><svg class="i"><use href="#chev"/></svg><svg class="av"><use href="#agent"/></svg><span class="name">Despertador</span><span class="btn" title="Reglas"><svg class="i"><use href="#book"/></svg></span><span class="btn" title="Más"><svg class="i"><use href="#dots"/></svg></span></div>
+      <div class="body">
+        <div class="quiet">En sombra: apunta la hora y la compara, pero todavía no suena nada.</div>
+        <div class="when">Mañana, sábado</div>
+        <div class="big">07:40</div>
+        <div>
+          <div class="tag"><svg class="av"><use href="#agent"/></svg>Despertador</div>
+          <div class="why">No hay «Despertar» en el calendario. Dejaste el móvil a las 00:40, así que con 7 h salen las 07:40, antes de tu tope de finde (11:00). Dormirías <b>7 h</b>.</div>
+        </div>
+        <h3>La mañana</h3>
+        <div class="card">
+          <div class="row"><svg class="i"><use href="#lamp"/></svg><div class="w">Luz del cuarto<span>amanece en 30 min</span></div><em>07:10</em></div>
+          <div class="row"><svg class="i"><use href="#tv"/></svg><div class="w">Tele<span>abre tu página de la mañana</span></div><em>07:40</em></div>
+          <div class="row"><svg class="i"><use href="#speech"/></svg><div class="w">Unas palabras<span>las escribe a esa hora</span></div><em>07:41</em></div>
+        </div>
+        <div class="acts"><span class="b"><svg class="i s"><use href="#clock"/></svg>Cambiar</span><span class="b"><svg class="i s"><use href="#skip"/></svg>Saltar</span></div>
+        <h3>Esta semana</h3>
+        <div class="week">
+          <div class="day"><span class="d">L</span><span class="t">06:45</span><span class="o">06:45</span></div>
+          <div class="day"><span class="d">M</span><span class="t">06:45</span><span class="o">06:45</span></div>
+          <div class="day"><span class="d">X</span><span class="t">07:15</span><span class="o">07:15</span></div>
+          <div class="day"><span class="d">J</span><span class="t">06:45</span><span class="o">06:50</span></div>
+          <div class="day"><span class="d">V</span><span class="t">06:45</span><span class="o">06:45</span></div>
+          <div class="day next"><span class="d">S</span><span class="t">07:40</span><span class="o"></span></div>
+          <div class="day"><span class="d">D</span><span class="t">—</span><span class="o"></span></div>
+        </div>
+        <div class="legend">Debajo, la hora que eligió Hermes.</div>
       </div>
-      <div class="pill">Saltar esta mañana</div>
-      <h3>Esta semana</h3>
-      <div class="week">
-        <div class="day"><span class="d">L</span><span class="t">06:45</span><span class="o">06:45</span></div>
-        <div class="day"><span class="d">M</span><span class="t">06:45</span><span class="o">06:45</span></div>
-        <div class="day"><span class="d">X</span><span class="t">07:15</span><span class="o">07:15</span></div>
-        <div class="day"><span class="d">J</span><span class="t">06:45</span><span class="o">06:50</span></div>
-        <div class="day"><span class="d">V</span><span class="t">06:45</span><span class="o">06:45</span></div>
-        <div class="day next"><span class="d">S</span><span class="t">07:40</span><span class="o"></span></div>
-        <div class="day"><span class="d">D</span><span class="t">—</span><span class="o"></span></div>
-      </div>
-      <div class="small" style="margin-top:-10px">Debajo de cada día, la hora que eligió tu otra alarma.</div>
     </div>
   </div>
 
   <div class="opt">
-    <h2>B · Como la app Reloj</h2>
-    <p class="d">Igual que la app Reloj de Samsung: una alarma por fila con su interruptor. Arriba va la que calcula Medra y debajo las fijas que quieras tener. La explicación y la casa quedan dentro de cada alarma.</p>
-    <div class="screen alarms">
-      <div class="bar"><span>‹ Despertador</span><span>＋ ⋮</span></div>
-      <div class="quiet">Suena en 9 h 12 min · en prueba, sin sonar</div>
-      <div class="al">
-        <div><div class="s">Medra · sábado</div><div class="t">07:40</div><div class="dots">💡 07:10 · 📺 07:40 · <b>tras 7 h de sueño</b></div></div>
-        <div class="sw"></div>
+    <h2>2 · Reglas</h2>
+    <p class="d">Las reglas del agente en palabras, para editarlas como una nota. El check de arriba guarda y está apagado mientras no cambies nada. Abajo, un campo para pedirle el cambio en vez de escribirlo tú.</p>
+    <div class="screen">
+      <div class="head"><svg class="i"><use href="#chev"/></svg><span class="name">Reglas</span><span class="btn dim" title="Guardar"><svg class="i"><use href="#check"/></svg></span></div>
+      <div class="body">
+        <div class="doc">
+          <div class="h">La hora</div>
+          <p>Si hay un «Despertar» en el calendario, esa hora manda.</p>
+          <p>Si no, 7 h después de dejar el móvil la noche antes, redondeado a 5 min.</p>
+          <p>Si no se puede leer el calendario, el último «Despertar» del mismo día de la semana.</p>
+          <div class="h">Fines de semana y festivos</div>
+          <p>Sábado y domingo nunca después de las 11:00.</p>
+          <p>Un festivo cuenta como finde.</p>
+          <div class="h">La mañana</div>
+          <p>La luz empieza a amanecer 30 min antes y la tele se enciende a la hora.</p>
+          <p>Las palabras: el tiempo, lo primero del día y nada más. Dos frases.<span class="cursor"></span></p>
+        </div>
+        <div class="field"><span>Dile cómo cambiarlas</span><span class="mic"><svg class="i s"><use href="#mic"/></svg></span></div>
       </div>
-      <div class="al">
-        <div><div class="s">L M X J V</div><div class="t">06:45</div><div class="dots">💡 06:15 · 📺 06:45 · si hay clase</div></div>
-        <div class="sw"></div>
-      </div>
-      <div class="al">
-        <div><div class="s">Domingo</div><div class="t">10:30</div><div class="dots">solo luz</div></div>
-        <div class="sw offsw"></div>
-      </div>
-      <div class="small" style="padding:0 6px">Si tocas una, se abre con su porqué, los pasos de la casa y el botón de saltar esta mañana.</div>
     </div>
   </div>
 
   <div class="opt">
-    <h2>C · La mañana como una línea</h2>
-    <p class="d">La hora y la mañana dibujada como una línea: la luz empieza, sube y luego se enciende la tele. Durante la semana en sombra, una tarjeta pone a Medra y a Hermes lado a lado.</p>
+    <h2>3 · Cambiarlas hablando</h2>
+    <p class="d">Si se lo pides, el agente propone el cambio y lo enseña marcado en violeta, porque lo cambia él. No se guarda hasta que tocas Aplicar. Es el mismo chat que se abre manteniendo inicio, con la app detrás.</p>
     <div class="screen">
-      <div class="bar"><span>‹ Despertador</span><span>⋮</span></div>
-      <div class="sky">
-        <div class="small" style="color:#d9cfe9">Mañana, sábado</div>
-        <div class="big thin">07:40</div>
-        <div class="why" style="color:#e7def3;margin-top:6px">7 h después de dejar el móvil</div>
+      <div class="dimmed">
+        <div class="head"><svg class="i"><use href="#chev"/></svg><svg class="av"><use href="#agent"/></svg><span class="name">Despertador</span><span class="btn"><svg class="i"><use href="#book"/></svg></span><span class="btn"><svg class="i"><use href="#dots"/></svg></span></div>
+        <div class="body"><div class="when">Mañana, sábado</div><div class="big">07:40</div></div>
       </div>
-      <div class="tl">
-        <div>Empieza a amanecer la luz<span>07:10</span></div>
-        <div>Luz al máximo<span>07:35</span></div>
-        <div class="w">Tele con tu mañana<span>07:40</span></div>
+      <div class="over">
+        <div class="head"><svg class="av"><use href="#agent"/></svg><span class="name">Despertador</span><span class="btn"><svg class="i s"><use href="#plus"/></svg></span><span class="btn"><svg class="i s"><use href="#expand"/></svg></span><span class="btn"><svg class="i s"><use href="#x"/></svg></span></div>
+        <div class="msgs">
+          <div class="me">Los viernes déjame media hora más</div>
+          <div class="it">Lo añado a las reglas. Este viernes saldría a las 07:15 en vez de a las 06:45.</div>
+          <div class="diff">Fines de semana y festivos
+            <div class="add">Los viernes, 30 min más tarde de lo que salga, salvo que haya un «Despertar».</div>
+          </div>
+          <div class="acts"><span class="b">Cambiar algo</span><span class="b strong">Aplicar</span></div>
+        </div>
+        <div style="padding:8px 12px 14px"><div class="field"><span>Escribe a Despertador</span><span class="mic"><svg class="i s"><use href="#mic"/></svg></span></div></div>
       </div>
-      <div class="cmp"><div><span class="small">Medra</span><b>07:40</b></div><div><span class="small">Hermes</span><b>07:40</b></div><div><span class="small">Semana</span><b style="color:var(--good)">6 de 6</b></div></div>
-      <div style="display:flex;gap:8px"><div class="pill" style="flex:1">Cambiar hora</div><div class="pill" style="flex:1">Saltar</div></div>
-      <div class="small">La semana entera y el registro, en «Ver más».</div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2>4 · La mañana, paso a paso</h2>
+    <p class="d">Los pasos son tuyos: cuál va, en qué orden y cuánto antes o después de la hora. Con el más añades otro, por ejemplo música o encender el enchufe. Si un paso no tiene dispositivo elegido, sale apagado.</p>
+    <div class="screen">
+      <div class="head"><svg class="i"><use href="#chev"/></svg><span class="name">La mañana</span><span class="btn" title="Añadir paso"><svg class="i"><use href="#plus"/></svg></span><span class="btn dim" title="Guardar"><svg class="i"><use href="#check"/></svg></span></div>
+      <div class="body">
+        <div class="card">
+          <div class="row"><svg class="i" style="color:var(--muted)"><use href="#grip"/></svg><svg class="i"><use href="#lamp"/></svg><div class="w">Luz del cuarto<span>Bombilla · amanece</span></div><em>−30 min</em></div>
+          <div class="row"><svg class="i" style="color:var(--muted)"><use href="#grip"/></svg><svg class="i"><use href="#tv"/></svg><div class="w">Tele<span>Tele del dormitorio · tu mañana</span></div><em>a la hora</em></div>
+          <div class="row"><svg class="i" style="color:var(--muted)"><use href="#grip"/></svg><svg class="i"><use href="#speech"/></svg><div class="w">Unas palabras<span>en la tele, según las reglas</span></div><em>+1 min</em></div>
+          <div class="row off"><svg class="i" style="color:var(--muted)"><use href="#grip"/></svg><svg class="i"><use href="#phone"/></svg><div class="w">Que suene el móvil<span>solo si la casa no confirma</span></div><em>+10 min</em></div>
+        </div>
+        <div class="quiet" style="padding:0 4px">El último paso no se puede quitar: es el que evita que te quedes dormido si algo falla.</div>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="wids">
-  <div class="wall">
-    <div class="small" style="color:#cfd5e2">Widget 4×1</div>
-    <div class="w41"><span style="font-size:26px">⏰</span><span class="t">07:40</span><div><div>Sábado</div><div class="small" style="color:#cfd5e2">luz 07:10 · en prueba</div></div></div>
+  <div class="wall" style="width:360px">
+    <div class="wl">Widget 4×1</div>
+    <div class="w41"><svg class="i" style="width:28px;height:28px;color:#e8ecf3"><use href="#clock"/></svg><span class="t">07:40</span><div class="x">Sábado<br>luz 07:10</div></div>
   </div>
-  <div class="wall" style="width:200px">
-    <div class="small" style="color:#cfd5e2">Widget 2×1</div>
-    <div class="w21"><div class="t">⏰ 07:40</div><div class="small" style="color:#cfd5e2">sábado</div></div>
+  <div class="wall" style="width:190px">
+    <div class="wl">Widget 2×1</div>
+    <div class="w41"><span class="t" style="font-size:34px">07:40</span><div class="x">sáb</div></div>
   </div>
 </div>
 
 <ol class="q">
-  <li>¿A, B o C, o cogemos partes de varias?</li>
-  <li>¿Quieres alarmas fijas además de la que calcula Medra, como en B, o solo la suya?</li>
-  <li>Mientras esté en sombra, ¿enseñamos la comparación con Hermes como en C, o la dejo fuera de la app?</li>
-  <li>¿Te sirven los widgets, y cuál pondrías?</li>
+  <li>¿Así está bien, con Hoy, Reglas y La mañana como tres pantallas, o quieres las reglas en la misma pantalla que la hora?</li>
+  <li>¿Quieres que te avise cuando cambie la hora de un día respecto a lo normal, o con verlo en la app basta?</li>
+  <li>¿Algún paso más para la mañana, como música o el enchufe?</li>
 </ol>
 </body>
 </html>
