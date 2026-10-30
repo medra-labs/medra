@@ -213,6 +213,18 @@ class Home:
             return None
         return _json(reply.text, {} if entity else [])
 
+    async def call(self, domain: str, service: str, data: dict[str, Any]) -> tuple[int | None, str]:
+        """Calls [domain].[service] with [data] through the kept connection and the one network rule, which only lets
+        through the domains `prefixes` allows: the status (None when nothing came back) and what came back, masked."""
+        connection = the_connection(self.settings)
+        if connection is None:
+            return None, "Home Assistant is not connected."
+        if not domain.replace("_", "").isalnum() or not service.replace("_", "").isalnum():
+            return None, "That is not a Home Assistant service."
+        net = self._net(HostBook(self.settings.connectors_dir), Vault(self.settings).host_headers)
+        reply = await net.exchange("POST", f"{connection.scheme}://{_host(connection.host)}:{connection.port}{SERVICES}{domain}/{service}", data)
+        return reply.status, str(reply.text)
+
     async def entities(self, domains: list[str]) -> list[dict[str, Any]]:
         """The person's entities by name, from `GET /api/states` through the kept connection."""
         connection = the_connection(self.settings)

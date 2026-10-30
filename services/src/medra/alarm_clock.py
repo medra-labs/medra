@@ -67,6 +67,9 @@ class ChangeRefused(Exception):
         self.status = status
 
 
+# The id of the alarm the old Despertador is carried over as (medra/alarms.py): its rows in nights.jsonl have no `alarm`.
+LEGACY = "despertador"
+
 REFUSED = "active is not built yet (it comes with firing and checking, P3), so it works as shadow and fires nothing"
 
 
@@ -344,6 +347,28 @@ class AlarmClock:
         self.lock = asyncio.Lock()
         # Called when tonight's alarm changes (a new evening, a mark): the server pushes "check now" to the phone.
         self.on_change: Callable[[], None] = lambda: None
+        # The old Despertador is one alarm among the person's (medra/alarms.py, the one with `legacy`): its mode and days
+        # come from there once the alarms are kept. Unset, they are the settings', as before.
+        self.legacy: Callable[[], dict[str, Any] | None] = lambda: None
+        # Whether an active alarm fires what it does at home (medra/alarms.py). False, active is refused and works as shadow.
+        self.fires = False
+
+    def mode(self) -> str:
+        """The old Despertador's mode: its alarm's (off while that alarm is off), or the setting before the alarms are kept."""
+        found = self.legacy()
+        if found is None:
+            return self.settings.alarm_clock.mode
+        return str(found.get("mode") or "off") if found.get("on", True) else "off"
+
+    def ruling(self, days: list[int] | None = None) -> Settings:
+        """The settings the rule works the time out with: the old Despertador's days ([days], or its alarm's)."""
+        found = self.legacy()
+        wanted = days if days is not None else (found or {}).get("days")
+        if not wanted:
+            return self.settings
+        copy = self.settings.model_copy()
+        copy.alarm_clock = self.settings.alarm_clock.model_copy(update={"days": sorted(set(wanted))})
+        return copy
 
     @property
     def folder(self) -> Path:
@@ -355,7 +380,7 @@ class AlarmClock:
         """Whether it works anything out: not off, the server takes signals, and it has something to go on (the calendar
         allowed, or the sleep learned). Its row in the features table says the same."""
         lr = self.settings.learning
-        return self.settings.alarm_clock.mode != "off" and lr.enabled and (self.learner.store.kind_on("calendar") or self.learner.runs("sleep"))
+        return self.mode() != "off" and lr.enabled and (self.learner.store.kind_on("calendar") or self.learner.runs("sleep"))
 
     def make(self, morning: date, planning: datetime | None = None) -> dict[str, Any]:
         """Works out [morning]'s wake from what the learner has now, with the person's change for it when there is one
@@ -367,7 +392,7 @@ class AlarmClock:
         """[morning]'s wake as the rule works it out, before any change by hand."""
         sleep = self.sleep()
         if self.settings.alarm_clock.rule != "after_sleep":
-            return work_out(self.learner.calendar(morning, morning), sleep, morning, self.settings)
+            return work_out(self.learner.calendar(morning, morning), sleep, morning, self.ruling())
         r = self.settings.alarm_clock.after_sleep
         off = None
         if planning is not None:
@@ -379,7 +404,7 @@ class AlarmClock:
             self.learner.calendar(morning, morning),
             sleep,
             morning,
-            self.settings,
+            self.ruling(),
             screen_off=off,
             cached=self.cached(morning, r.cache_days),
             calendar_fresh=self.calendar_fresh(r.calendar_fresh_hours),
@@ -431,8 +456,9 @@ class AlarmClock:
             return {}
         return found if isinstance(found, dict) else {}
 
-    def nights(self) -> list[dict[str, Any]]:
-        """Every evening kept, newest first."""
+    def nights(self, alarm: str | None = LEGACY) -> list[dict[str, Any]]:
+        """Every evening kept for [alarm], newest first: the old Despertador's by default (rows with no `alarm`), every
+        alarm's with None."""
         try:
             text = (self.folder / "nights.jsonl").read_text()
         except OSError:
@@ -443,7 +469,7 @@ class AlarmClock:
                 row = json.loads(line)
             except json.JSONDecodeError:
                 continue  # a line a stop cut halfway
-            if isinstance(row, dict):
+            if isinstance(row, dict) and (alarm is None or str(row.get("alarm") or LEGACY) == alarm):
                 rows.append(row)
         # Two rows made in the same second: the one written later is the newer.
         return [r for _, r in sorted(enumerate(rows), key=lambda x: (str(x[1].get("made")), x[0]), reverse=True)]
@@ -451,7 +477,7 @@ class AlarmClock:
     def keep(self, row: dict[str, Any]) -> None:
         append_line(self.folder / "nights.jsonl", json.dumps(row, ensure_ascii=False))
         oldest = (self.now().date() - timedelta(days=self.settings.alarm_clock.keep_days)).isoformat()
-        rows = self.nights()
+        rows = self.nights(None)
         if any(str(r.get("for")) < oldest for r in rows):
             kept = [r for r in reversed(rows) if str(r.get("for")) >= oldest]
             write_atomic(self.folder / "nights.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept))
@@ -485,10 +511,10 @@ class AlarmClock:
     def row(self, now: datetime, trigger: str, worked: dict[str, Any]) -> dict[str, Any]:
         """A morning worked out, as it is kept: when and how, the mode, the time and why, and what the routine would do."""
         a = self.settings.alarm_clock
-        row = {"made": now.isoformat(timespec="seconds"), "trigger": trigger, "mode": a.mode, **worked, "fired": False}
+        row = {"made": now.isoformat(timespec="seconds"), "trigger": trigger, "mode": self.mode(), **worked, "fired": False}
         filled = filled_routine(self.settings)
         row["would"] = would_do(filled["routine"], worked.get("starts"))
-        if a.mode == "active":
+        if self.mode() == "active" and not self.fires:
             row["refused"] = REFUSED
         return row
 
@@ -549,7 +575,7 @@ class AlarmClock:
         """Tonight's alarm for the phone: when to ring (an absolute moment), the grace after it, its state and its id."""
         nights = self.nights()
         a = self.settings.alarm_clock
-        return tonight_of(a.mode, nights[0] if nights else None, self.marks(), a.grace_minutes, self.zone(), a.fallback_in_shadow)
+        return tonight_of(self.mode(), nights[0] if nights else None, self.marks(), a.grace_minutes, self.zone(), a.fallback_in_shadow)
 
     def mark(self, nid: str, state: str) -> dict[str, Any] | None:
         """Marks tonight's alarm [state] (verified when the house woke the person, disarmed when nobody should ring, armed to
@@ -603,7 +629,7 @@ class AlarmClock:
         change back to what the rule works out. It changes only Medra's own plan (the row tonight's alarm is read from)
         and never calls Home Assistant or another alarm. It keeps the morning as the newest row, reads it back, and fails
         unless the newest row, which tonight's alarm reads, now shows what was asked. The caller holds the lock."""
-        if self.settings.alarm_clock.mode == "off":
+        if self.mode() == "off":
             raise ChangeRefused(409, "the Despertador is off")
         wanted = self.next_morning()
         if morning != wanted:
@@ -642,7 +668,7 @@ class AlarmClock:
         for row in nights:
             newest.setdefault(str(row.get("for")), row)
         filled = filled_routine(self.settings)
-        on = a.mode != "off"
+        on = self.mode() != "off"
         upcoming = newest.get(key) or (self.make(morning) if on else None)
         if upcoming is not None and "would" not in upcoming:
             upcoming = {**upcoming, "would": would_do(filled["routine"], upcoming.get("starts"))}
@@ -658,7 +684,7 @@ class AlarmClock:
             found = row or {}
             week.append({"for": day.isoformat(), "time": found.get("time"), "source": found.get("source"), "ahead": ahead, "other": (others.get(day.isoformat()) or {}).get("time")})
         return {
-            "mode": a.mode,
+            "mode": self.mode(),
             "working": self.runs(),
             "rule": a.rule,
             "today": today.isoformat(),
@@ -678,11 +704,11 @@ class AlarmClock:
         """The last evening for the adviser (learning_read). Nothing while off or before the first one."""
         a = self.settings.alarm_clock
         found = self.nights()
-        if a.mode == "off" or not found:
+        if self.mode() == "off" or not found:
             return []
         last = found[0]
-        out = [f"Despertador ({a.mode}, worked out {str(last['made'])[:16]}): {last['text']} Nothing fires; the person's own alarm still wakes them."]
-        if a.mode == "active":
+        out = [f"Despertador ({self.mode()}, worked out {str(last['made'])[:16]}): {last['text']} Nothing fires; the person's own alarm still wakes them."]
+        if self.mode() == "active" and not self.fires:
             out.append(f"- Active was refused: {REFUSED}.")
         return out
 
@@ -720,7 +746,7 @@ class AlarmClock:
         nights = self.nights()
         evenings = sorted({str(r.get("for")) for r in nights if r.get("trigger") == "schedule"})
         return {
-            "mode": a.mode,
+            "mode": self.mode(),
             "runs": self.runs(),
             "params": {
                 "rule": a.rule,
@@ -748,7 +774,7 @@ def add_alarm_clock_routes(app: FastAPI, clock_: AlarmClock, authorize: Callable
     @app.post("/alarm-clock/run", dependencies=[Depends(authorize)])
     async def alarm_clock_run() -> dict[str, Any]:
         """Works out tomorrow's wake now, by hand, and keeps it. Fires nothing. Off, nothing is worked out."""
-        if clock_.settings.alarm_clock.mode == "off":
+        if clock_.mode() == "off":
             return {"row": None, "reason": "off"}
         return {"row": await clock_.evening()}
 

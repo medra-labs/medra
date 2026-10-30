@@ -2845,6 +2845,106 @@ class AlarmRoutine(Strict):
     agent: str = Field(default="alarm-clock", description="The agent the routine belongs to: its model turn writes the speech, and its permissions decide the steps.")
 
 
+def _alarm_words() -> dict[str, dict[str, str]]:
+    return {
+        "en": {
+            "name": "Alarm clock",
+            "norm_calendar": "If there is a \"Despertar\" in the calendar, that time; do not work it out again.",
+            "norm_cache": "If the calendar cannot be read, the time kept the evening before for that day.",
+            "norm_after_sleep": "Otherwise, {hours} h after I leave the phone; on {weekend}, never after {latest}.",
+            "norm_holidays": "Holidays count as the weekend.",
+            "norm_first_event": "Otherwise, {lead} min before the first event with a time, never before {earliest}.",
+            "norm_usual": "With no event, my usual waking time.",
+            "weekend": "the weekend",
+            "group_phone": "Phone",
+            "group_home_assistant": "Home Assistant",
+            "group_medra": "Medra",
+            "group_music": "Music",
+            "sound": "Sound",
+            "sound_detail": "pick the tone and volume",
+            "vibrate": "Vibration",
+            "vibrate_detail": "",
+            "ha_light": "{name}",
+            "ha_light_detail": "turn on, dawn, colour",
+            "ha_script": "{name}",
+            "ha_script_detail": "run the script",
+            "ha_tv": "{name}",
+            "ha_tv_detail": "turn on, open a page",
+            "ha_switch": "{name}",
+            "ha_switch_detail": "turn on or off",
+            "words": "A few words",
+            "words_detail": "the agent writes them and they are said aloud",
+            "music_app": "With an app",
+            "music_app_detail": "the music app you have: Spotify, YouTube Music, Deezer…",
+            "music_file": "A file",
+            "music_file_detail": "a song kept on the phone",
+            "ring": "The phone rings",
+            "ring_detail_always": "at the time",
+            "ring_detail_unconfirmed": "only if the house does not confirm",
+            "pending": "It is decided at {at}",
+            "talk_said": "{change}",
+        },
+        "es": {
+            "name": "Despertador",
+            "norm_calendar": "Si hay «Despertar» en el calendario, esa hora; no la recalcules.",
+            "norm_cache": "Si el calendario no se lee, la de ese día guardada la víspera.",
+            "norm_after_sleep": "Si no hay, {hours} h tras dejar el móvil; {weekend} nunca después de las {latest}.",
+            "norm_holidays": "Los festivos cuentan como fin de semana.",
+            "norm_first_event": "Si no, {lead} min antes del primer evento con hora, nunca antes de las {earliest}.",
+            "norm_usual": "Sin eventos, mi hora de despertar de siempre.",
+            "weekend": "el finde",
+            "group_phone": "Móvil",
+            "group_home_assistant": "Home Assistant",
+            "group_medra": "Medra",
+            "group_music": "Música",
+            "sound": "Sonido",
+            "sound_detail": "elige tono y volumen",
+            "vibrate": "Vibración",
+            "vibrate_detail": "",
+            "ha_light": "{name}",
+            "ha_light_detail": "encender, amanecer, color",
+            "ha_script": "{name}",
+            "ha_script_detail": "lanzar el script",
+            "ha_tv": "{name}",
+            "ha_tv_detail": "encender, abrir una página",
+            "ha_switch": "{name}",
+            "ha_switch_detail": "encender o apagar",
+            "words": "Unas palabras",
+            "words_detail": "las escribe el agente y se dicen en voz alta",
+            "music_app": "Con una app",
+            "music_app_detail": "la de música que tengas: Spotify, YouTube Music, Deezer…",
+            "music_file": "Un archivo",
+            "music_file_detail": "una canción guardada en el móvil",
+            "ring": "El móvil suena",
+            "ring_detail_always": "a la hora",
+            "ring_detail_unconfirmed": "solo si la casa no confirma",
+            "pending": "Se decide a las {at}",
+            "talk_said": "{change}",
+        },
+    }
+
+
+def _talk_prompt() -> str:
+    return (
+        "The person wants to change the norms of their alarm \"{name}\". These are its norms now, one per line:\n{norms}\n\n"
+        "Its own time: {time}. Its days: {days}. What the person said: \"{ask}\".\n\n"
+        "Write the norms as they would be after the change, one per line, keeping every line that does not change word for "
+        "word and in the person's language, and one short sentence for the person saying what you changed and, when you can "
+        "tell, what time the next morning would ring instead. Answer only with JSON: {{\"norms\": \"...\", \"said\": \"...\"}}."
+    )
+
+
+def _plan_prompt() -> str:
+    return (
+        "It is time to decide the alarms that follow norms ({moment}). Read them with alarms_read, then, for each one, work "
+        "out the time for its morning from its norms and what alarms_read gives (the calendar, when the phone was left last "
+        "night, the sleep learned, whether the person is home, holidays). Keep it with alarm_plan_set: the time, or null when "
+        "the norms say it does not ring, one short line in the person's language saying why, and the norm line that decided "
+        "it. When the norms say to tell the person something (they slept little, they are away), do it with one notification. "
+        "If a norm needs what is not known yet (the phone left at night, in the evening), leave that alarm for the morning plan."
+    )
+
+
 class AlarmClock(Strict):
     """The Despertador (medra/alarm_clock.py, Phase 6 P1): each evening it works out when to wake the person tomorrow, from
     a "Despertar" event in the phone's calendar or else from `learning.alarm` (lead time and earliest time over the first
@@ -2866,6 +2966,20 @@ class AlarmClock(Strict):
     fallback_in_shadow: bool = Field(default=False, description="Whether the phone's fallback alarm rings while the Despertador is in shadow. Off: in shadow the old alarm still wakes the person, so the phone stays silent and only rings once the mode is active.")
     grace_minutes: int = Field(default=15, ge=0, le=180, description="The phone's alarm, when the house did not wake the person: it rings this many minutes after the wake time unless the server says the night was verified (GET /alarm-clock/tonight).")
     dir: Path = Field(default=ROOT / "data" / "alarm_clock", description="Where the evenings it worked out and its state are kept.")
+    agent: str = Field(default="alarm-clock", description="The agent that applies the alarms' norms (medra/alarms.py): it is woken at the evening and morning plans and keeps each alarm's time with alarm_plan_set.")
+    plan_prompt: str = Field(default_factory=_plan_prompt, description="What the Despertador's agent is told when the alarms with norms are due to be decided; {moment} is evening or morning.")
+    talk_prompt: str = Field(default_factory=_talk_prompt, description="What the Despertador's agent is asked to change an alarm's norms by talking; {name}, {norms}, {time}, {days} and {ask} are filled in. It answers with the norms after the change and one sentence.")
+    talk_timeout_seconds: float = Field(default=60.0, gt=0, le=600, description="How long a change of norms by talking may take before it is given up, in seconds.")
+    talk_keep: int = Field(default=20, ge=1, le=200, description="How many proposed changes of norms are kept waiting for Apply.")
+    max_alarms: int = Field(default=30, ge=1, le=500, description="The most alarms a person can have.")
+    max_actions: int = Field(default=12, ge=1, le=50, description="The most things that can happen when one alarm rings, the phone's ring included.")
+    norms_max_chars: int = Field(default=4000, ge=100, le=40000, description="The longest the norms of one alarm can be, in characters.")
+    name_max_chars: int = Field(default=60, ge=1, le=200, description="The longest an alarm's name can be, in characters.")
+    ring_grace_minutes: int = Field(default=0, ge=0, le=180, description="An alarm that rings unless the house confirmed rings this many minutes after its time when nothing confirmed (GET /alarms/rings).")
+    check_seconds: float = Field(default=30.0, gt=0, le=600, description="How long a thing done at home is read back before it counts as not confirmed, in seconds.")
+    check_every_seconds: float = Field(default=3.0, gt=0, le=60, description="How often a thing done at home is read back while it is checked, in seconds.")
+    fire_catch_up_minutes: int = Field(default=10, ge=0, le=120, description="Something an active alarm does at home still runs when the server comes back at most this many minutes late; later, it is skipped and the phone rings.")
+    words: dict[str, dict[str, str]] = Field(default_factory=_alarm_words, description="What the alarms say by language code: the name and norms the old Despertador is carried over with, and the names of what can happen when one rings. English is the fallback.")
 
     @field_validator("days")
     @classmethod
