@@ -61,6 +61,13 @@
         </intent>
         <!-- "Open Tailscale", when the server's address is a tailnet one. -->
         <package android:name="com.tailscale.ipn" />
+        <!-- The music apps an alarm can play from when it rings (alarm/RingMusic.kt): any app, not one service. -->
+        <intent>
+            <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
     </queries>
 
     <application
@@ -225,6 +232,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Each of the Despertador's alarms (alarm/AlarmRings.kt): only Medra's own alarms reach it. -->
+        <receiver
+            android:name=".alarm.AlarmRingsReceiver"
+            android:exported="false" />
         <!-- Tonight's alarm and its snooze: only Medra's own alarms reach it. -->
         <receiver
             android:name=".alarm.AlarmFallbackReceiver"

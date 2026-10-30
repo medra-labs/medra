@@ -63,6 +63,9 @@ private val KEPT: List<Pair<String, KeptKind>> = listOf(
   "/apps" to KeptKind.Apps,
   "/apps/*" to KeptKind.Apps,
   "/apps/*/versions" to KeptKind.Apps,
+  // The Despertador's alarms (ui/alarms): shown as they were while the server cannot be reached. Its rings are a live read.
+  "/alarms" to KeptKind.Apps,
+  "/alarms/actions" to KeptKind.Apps,
 )
 
 /** Writes that are not the person's own refusal to make, by method and path pattern. Any other write is [Offline.Refuse]. */
@@ -87,6 +90,8 @@ private val WRITES: List<Triple<String, String, Offline>> = listOf(
   // A phone step's answer and a «Hecho» wait on the phone and go at the next check (routines/PhoneStepRunner.kt).
   Triple("POST", "/routines/phone-steps/*", Offline.Background),
   Triple("POST", "/routines/phone-steps/*/done", Offline.Background),
+  // What the phone heard of a ring (it rang, music played) is a record: tried again later, nothing is said.
+  Triple("POST", "/alarms/rings", Offline.Background),
 )
 
 private fun matches(pattern: String, path: String): Boolean {

@@ -42,6 +42,9 @@ object AlarmFallback {
 
   fun isRoutine(night: String): Boolean = night.startsWith(ROUTINE)
 
+  /** A ring that is not the fallback's night (a routine's, or one of the Despertador's alarms): its snooze rings again with its own words. */
+  fun isOwnRing(night: String): Boolean = isRoutine(night) || night.startsWith(AlarmRings.PREFIX)
+
   val settings = AlarmFallbackSettings()
   private val json = Json { ignoreUnknownKeys = true }
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -129,8 +132,8 @@ object AlarmFallback {
   /** Puts the ring off [AlarmFallbackSettings.snoozeMinutes]; the snooze rings without asking, since the person asked for it. */
   fun snooze(context: Context, night: String, nowMillis: Long = System.currentTimeMillis()) {
     val at = nowMillis + settings.snoozeMinutes.coerceAtLeast(1) * 60_000L
-    if (isRoutine(night)) {
-      // A routine's ring rings again later, and never touches the Despertador's night.
+    if (isOwnRing(night)) {
+      // A routine's ring, or an alarm's, rings again later, and never touches the fallback's night.
       set(context, at, CODE_ROUTINE, ACTION_ROUTINE_RING, night, AlarmRing.labelOf(night))
       return
     }
@@ -178,9 +181,16 @@ object AlarmFallback {
     return true
   }
 
-  private fun set(context: Context, atMillis: Long, code: Int, action: String, night: String, label: String? = null) {
+  private fun set(context: Context, atMillis: Long, code: Int, action: String, night: String, label: String? = null) =
+    setAt(context, atMillis, code, action, night, label)
+
+  /**
+   * The one way Medra sets an alarm that rings (the fallback's night, a routine's ring, each of the Despertador's alarms in
+   * AlarmRings): an alarm clock when exact alarms are allowed, else an inexact one that may come late. [receiver] hears it.
+   */
+  fun setAt(context: Context, atMillis: Long, code: Int, action: String, night: String, label: String? = null, receiver: Class<out BroadcastReceiver> = AlarmFallbackReceiver::class.java) {
     val am = alarms(context) ?: return
-    val fire = pending(context, code, action, night, label)
+    val fire = if (receiver == AlarmFallbackReceiver::class.java) pending(context, code, action, night, label) else ringPending(context, code, action, night, receiver)
     runCatching {
       if (canExact(context)) {
         // An alarm clock: exact, through Doze, and the system shows it as the next alarm.
@@ -192,6 +202,11 @@ object AlarmFallback {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, fire)
       }
     }.onFailure { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, fire) }
+  }
+
+  /** Cancels an alarm [setAt] set with [code] and [action] for [receiver]. */
+  fun cancelAt(context: Context, code: Int, action: String, receiver: Class<out BroadcastReceiver>) {
+    alarms(context)?.cancel(ringPending(context, code, action, null, receiver))
   }
 
   /** The night's alarm fired: asks the server and rings unless it says not to. Called with the broadcast held open. */
@@ -232,6 +247,9 @@ class AlarmFallbackReceiver : BroadcastReceiver() {
 /** After a restart, a clock or zone change, an update, or exact alarms being allowed, the alarm is set again. */
 class AlarmFallbackRearmReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action in REARM_ACTIONS) AlarmFallback.rearmAll(context)
+    if (intent.action in REARM_ACTIONS) {
+      AlarmFallback.rearmAll(context)
+      AlarmRings.rearmAll(context)
+    }
   }
 }

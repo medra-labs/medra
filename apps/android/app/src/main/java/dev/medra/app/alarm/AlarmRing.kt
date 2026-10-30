@@ -38,6 +38,10 @@ object AlarmRing {
   const val ACTION_STOP = "dev.medra.app.alarm.STOP"
   const val ACTION_SNOOZE = "dev.medra.app.alarm.SNOOZE"
   const val NOTIFICATION_ID = 7100
+  const val EXTRA_MUSIC_PACKAGE = "music_package"
+  const val EXTRA_MUSIC_QUERY = "music_query"
+  const val EXTRA_MUSIC_URI = "music_uri"
+  const val EXTRA_VIBRATE = "vibrate"
   private val _ringing = MutableStateFlow<String?>(null)
 
   /** The night that is ringing now, or null. The ringing screen closes when it goes. */
@@ -74,12 +78,21 @@ object AlarmRing {
   /** What the ring's notification and screen say for [night]: a routine's label, or the Despertador's words. */
   fun words(context: Context, night: String): Pair<String, String> =
     if (AlarmFallback.isRoutine(night)) (labels[night] ?: context.getString(R.string.routine_ring_title)) to context.getString(R.string.routine_ring_text)
+    else if (night.startsWith(AlarmRings.PREFIX)) (labels[night]?.takeIf { it.isNotBlank() } ?: context.getString(R.string.alarms_ring_title)) to context.getString(R.string.alarms_ring_text)
     else context.getString(R.string.alarm_ring_title) to context.getString(R.string.alarm_ring_text)
 
-  /** Starts ringing for [night]; a routine's ring says [label]. */
-  fun start(context: Context, night: String, label: String? = null) {
+  /**
+   * Starts ringing for [night]; a routine's ring, or an alarm's, says [label]. With [music] the ring first asks for it and
+   * plays the alarm sound only if no music is heard soon after (AlarmsSettings.musicCheckSeconds); [vibrate] off, it does not vibrate.
+   */
+  fun start(context: Context, night: String, label: String? = null, music: RingMusic? = null, vibrate: Boolean = true) {
     if (label != null) labels[night] = label
-    val intent = Intent(context, AlarmRingService::class.java).setAction(ACTION_START).putExtra(AlarmFallback.EXTRA_NIGHT, night)
+    val intent = Intent(context, AlarmRingService::class.java).setAction(ACTION_START).putExtra(AlarmFallback.EXTRA_NIGHT, night).putExtra(EXTRA_VIBRATE, vibrate)
+    when (music) {
+      is RingMusic.App -> intent.putExtra(EXTRA_MUSIC_PACKAGE, music.packageName).putExtra(EXTRA_MUSIC_QUERY, music.query)
+      is RingMusic.File -> intent.putExtra(EXTRA_MUSIC_URI, music.uri)
+      null -> Unit
+    }
     runCatching { ContextCompat.startForegroundService(context, intent) }.onFailure { insistent(context, night) }
   }
 
@@ -140,7 +153,7 @@ class AlarmRingService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
-      AlarmRing.ACTION_START -> ring(intent.getStringExtra(AlarmFallback.EXTRA_NIGHT) ?: "")
+      AlarmRing.ACTION_START -> ring(intent.getStringExtra(AlarmFallback.EXTRA_NIGHT) ?: "", RingMusicIntent.of(intent), intent.getBooleanExtra(AlarmRing.EXTRA_VIBRATE, true))
       AlarmRing.ACTION_SNOOZE -> {
         val night = AlarmRing.ringing.value
         end()
@@ -151,7 +164,7 @@ class AlarmRingService : Service() {
     return START_NOT_STICKY
   }
 
-  private fun ring(night: String) {
+  private fun ring(night: String, music: RingMusic? = null, vibrateOn: Boolean = true) {
     val note = AlarmRing.notification(this, night, silent = true)
     val started = runCatching {
       val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
@@ -171,18 +184,19 @@ class AlarmRingService : Service() {
       }
     }
     if (player == null) {
-      player = runCatching {
-        MediaPlayer().apply {
-          setAudioAttributes(AlarmRing.attributes)
-          setDataSource(this@AlarmRingService, AlarmRing.sound())
-          isLooping = true
-          prepare()
-          start()
+      when (music) {
+        // A file on the phone plays as the alarm, with alarm usage; if it cannot be read, the alarm sound plays.
+        is RingMusic.File -> player = play(android.net.Uri.parse(music.uri)) ?: play(AlarmRing.sound())
+        // An app is asked to play; only when music is really heard soon after does the alarm sound stay quiet.
+        is RingMusic.App -> {
+          RingMusicIntent.start(this, music)
+          handler.postDelayed({ if (AlarmRing.ringing.value == night && !RingMusicIntent.heard(this) && player == null) player = play(AlarmRing.sound()) }, AlarmRings.settings.musicCheckSeconds.coerceAtLeast(1) * 1000L)
         }
-      }.getOrNull()
+        null -> player = play(AlarmRing.sound())
+      }
     }
     val s = AlarmFallback.settings
-    if (s.vibrate && s.vibration.isNotEmpty()) {
+    if (vibrateOn && s.vibrate && s.vibration.isNotEmpty()) {
       vibrator = if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java)?.defaultVibrator else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
       runCatching {
         if (Build.VERSION.SDK_INT >= 26) vibrator?.vibrate(VibrationEffect.createWaveform(s.vibration.toLongArray(), 0), AlarmRing.attributes)
@@ -191,7 +205,23 @@ class AlarmRingService : Service() {
     }
   }
 
+  private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+  /** Plays [uri] looping with alarm usage, or null when it cannot be read. */
+  private fun play(uri: Uri): MediaPlayer? =
+    runCatching {
+      MediaPlayer().apply {
+        setAudioAttributes(AlarmRing.attributes)
+        setDataSource(this@AlarmRingService, uri)
+        isLooping = true
+        prepare()
+        start()
+      }
+    }.getOrNull()?.takeIf { it.isPlaying }
+
   private fun end() {
+    handler.removeCallbacksAndMessages(null)
+    RingMusicIntent.pause(this)
     runCatching { player?.stop() }
     player?.release()
     player = null
