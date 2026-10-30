@@ -167,7 +167,7 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 </svg>
 
 <h1>Despertador: alarmas con hora, con normas o con las dos</h1>
-<p class="lead"><b>Cambios:</b> ya no hay selector arriba; la hora y las normas se añaden o se quitan cada una en su bloque. Lo que pasa al sonar (sonido, luz, tele…) se añade desde lo que tienes conectado (3b).</p>
+<p class="lead"><b>Cambios:</b> ya no hay selector arriba; la hora y las normas se añaden o se quitan cada una en su bloque. Lo que pasa al sonar (sonido, luz, tele, música…) se añade desde lo que tienes conectado (3b). La música va con cualquier app tuya, no solo con Spotify.</p>
 <p class="lead">Solo hay un tipo de alarma. Cada una puede llevar una hora, unas normas escritas en palabras, o las dos cosas. Las normas las aplica el agente del Despertador. Cuando él ha puesto o movido una hora, esa hora sale en lavanda, porque en Medra ese color quiere decir que un agente lo ha cambiado. Una alarma solo con hora suena como cualquier alarma del móvil.</p>
 <div class="kinds">
   <div class="kind"><b>Solo hora</b>18:30 de lunes, miércoles y viernes. Suena a esa hora, sin más.</div>
@@ -265,7 +265,7 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
 
   <div class="opt">
     <h2>3b · Añadir algo al sonar</h2>
-    <p class="d">Sale de lo que tienes conectado, agrupado por conexión: el móvil, Home Assistant y lo que vayas conectando. Lo que aún no está conectado aparece al final con «Conectar». Al elegir algo, eliges cuándo pasa respecto a la hora.</p>
+    <p class="d">Sale de lo que tienes conectado, agrupado por conexión: el móvil, Home Assistant y lo que vayas conectando. La música no depende de un servicio: suena con la app que tengas en el móvil, en lo que reproduce Home Assistant, o desde una radio o un archivo. Al elegir algo, eliges cuándo pasa respecto a la hora.</p>
     <div class="screen">
       <div class="head"><svg class="i"><use href="#chev"/></svg><span class="name">Al sonar</span></div>
       <div class="body">
@@ -284,10 +284,13 @@ h3 { margin: 0 4px -6px; font-size: 12px; font-weight: 500; color: var(--muted);
         <div class="card">
           <div class="row"><svg class="i"><use href="#speech"/></svg><div class="w">Unas palabras<span>las escribe el agente y se dicen en voz alta</span></div><svg class="i s"><use href="#plus"/></svg></div>
         </div>
-        <div class="grp"><span>Sin conectar</span></div>
+        <div class="grp"><span>Música</span></div>
         <div class="card">
-          <div class="row off"><svg class="i"><use href="#music"/></svg><div class="w">Música<span>Spotify</span></div><span class="conn"><svg class="i xs"><use href="#link"/></svg>Conectar</span></div>
+          <div class="row"><svg class="i"><use href="#music"/></svg><div class="w">En el móvil<span>con la app de música que tengas: Spotify, YouTube Music, Deezer…</span></div><svg class="i s"><use href="#plus"/></svg></div>
+          <div class="row"><svg class="i"><use href="#tv"/></svg><div class="w">En la tele o un altavoz<span>lo que reproduce Home Assistant</span></div><svg class="i s"><use href="#plus"/></svg></div>
+          <div class="row"><svg class="i"><use href="#link"/></svg><div class="w">Una radio o un archivo<span>un enlace o una canción del móvil</span></div><svg class="i s"><use href="#plus"/></svg></div>
         </div>
+      </div>
       </div>
     </div>
   </div>
