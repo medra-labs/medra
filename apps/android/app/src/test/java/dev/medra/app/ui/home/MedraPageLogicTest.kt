@@ -3,6 +3,7 @@ package dev.medra.app.ui.home
 import dev.medra.app.Agents
 import dev.medra.app.Chat
 import dev.medra.app.Conversations
+import dev.medra.app.MedraList
 import dev.medra.app.Routines
 import dev.medra.app.data.Agent
 import dev.medra.app.data.Conversation
@@ -153,10 +154,22 @@ class MedraPageLogicTest {
     assertEquals(Conversations, seeAllOf(PageKind.Conversations))
     assertEquals(Agents, seeAllOf(PageKind.Agents))
     assertEquals(Agents, seeAllOf(PageKind.Apps))
-    // Routines live by agent: one agent's go to its routines, several agents' to Agents & apps.
-    assertEquals(Routines("general"), seeAllOf(PageKind.Routines, data.routines!!.filter { it.agent == "general" }))
-    assertEquals(Agents, seeAllOf(PageKind.Routines, data.routines))
-    assertEquals(Agents, seeAllOf(PageKind.Routines, null))
+    // Polish 2026-10-29: "Ver más" of Rutinas opened Agents & apps, which lists no routine. It opens the list of every one.
+    assertEquals(MedraList("routines"), seeAllOf(PageKind.Routines))
+  }
+
+  @Test
+  fun the_list_of_every_routine_has_all_of_them_by_agent_and_each_opens_among_its_agent_s() {
+    val groups = medraListGroups(PageKind.Routines, data)!!
+    assertEquals(listOf("Entreno", "Medra"), groups.map { it.first })
+    assertEquals(listOf(listOf("coach/r2"), listOf("general/r1", "general/r3")), groups.map { g -> g.second.map { it.id } })
+    assertEquals(data.routines!!.size, groups.sumOf { it.second.size })
+    assertEquals(PageTarget.Go(Routines("coach", focus = "r2")), targetOf(groups[0].second[0]))
+    // One agent's routines need no names over them; not read yet is null, none read is one empty group.
+    val one = data.copy(routines = data.routines!!.filter { it.agent == "general" })
+    assertEquals(listOf<String?>(null), medraListGroups(PageKind.Routines, one)!!.map { it.first })
+    assertNull(medraListGroups(PageKind.Routines, data.copy(routines = null)))
+    assertEquals(listOf(null to emptyList<PageItem>()), medraListGroups(PageKind.Routines, data.copy(routines = emptyList())))
   }
 
   @Test

@@ -43,6 +43,7 @@ enum class TopBackScreen(val underBar: Boolean) {
   Routines(true),
   RoutineIdeas(true),
   WakeLog(true),
+  MedraList(true),
   WhatsNew(true),
   Chat(true),
   Page(true),

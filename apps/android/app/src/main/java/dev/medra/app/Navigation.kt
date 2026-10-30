@@ -393,7 +393,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       is dev.medra.app.ui.home.OpenRequest.App -> AppLaunch.open(context, request.id)
       is dev.medra.app.ui.home.OpenRequest.MedraPage -> {
         talk = null
-        dev.medra.app.ui.home.medraPageOpen(request.section, medraPageOn, medraData.routines)?.let { backStack.add(it) } ?: medraPage.show()
+        dev.medra.app.ui.home.medraPageOpen(request.section, medraPageOn)?.let { backStack.add(it) } ?: medraPage.show()
       }
     }
   }
@@ -869,7 +869,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                             is dev.medra.app.ui.home.PageTarget.App -> openAppFrom(target.id)
                           }
                         },
-                        onSeeAll = { kind -> backStack.add(dev.medra.app.ui.home.seeAllOf(kind, medraData.routines)) },
+                        onSeeAll = { kind -> backStack.add(dev.medra.app.ui.home.seeAllOf(kind)) },
                         onSettings = openSettings,
                         onNew = { backStack.add(Chat()) },
                       ),
@@ -906,6 +906,21 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   dev.medra.app.ui.agents.FixPlace.Learning -> backStack.add(WhatIKnow)
                   dev.medra.app.ui.agents.FixPlace.Advanced -> backStack.add(AdvancedSettings())
                   else -> Unit
+                }
+              }
+              entry<MedraList> { key ->
+                dev.medra.app.ui.home.PageKind.of(key.kind)?.let { kind ->
+                  LaunchedEffect(kind) { runCatching { medraIndex.refresh() } }
+                  dev.medra.app.ui.home.MedraListScreen(
+                    kind, medraData, onBack = { backStack.pop() },
+                    onOpen = { target ->
+                      when (target) {
+                        is dev.medra.app.ui.home.PageTarget.Go -> backStack.add(target.key)
+                        is dev.medra.app.ui.home.PageTarget.App -> openAppFrom(target.id)
+                      }
+                    },
+                    modifier = Modifier.safeDrawingPadding(),
+                  )
                 }
               }
               entry<Routines> { key -> RoutinesScreen(key.agent, focus = key.focus, onBack = { backStack.pop() }, onLog = { backStack.add(WakeLog(key.agent)) }, modifier = Modifier.safeDrawingPadding(), onExplain = { agent, say -> backStack.add(Chat(agent = agent, say = say)) }, onIdeas = { backStack.add(RoutineIdeas) }, onOpenInApp = openInApp) }
