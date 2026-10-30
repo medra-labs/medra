@@ -29,6 +29,11 @@ data class Agent(
   val working: Boolean = false,
   /** A run of it waits for the person's answer to a question it asked (a permission, a question card, a plan). */
   val waiting: Boolean = false,
+  /**
+   * The conversation it is busy in, as the server says: where it waits for the person, else where it works now. Null at
+   * rest, or from a server that does not say.
+   */
+  val at: String? = null,
   /** Its last run ended in an error, and none has ended well since. */
   val failed: Boolean = false,
   /** The last thing it said, as one line. */
@@ -270,6 +275,7 @@ class AgentsClient(private val connection: Connection = Connection.shared()) {
         autonomy = o["autonomy"]?.jsonPrimitive?.contentOrNull,
         working = o["working"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
         waiting = o["waiting"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
+        at = o["at"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         failed = o["failed"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false,
         said = o["said"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         defaultDays = o["default_days"]?.jsonPrimitive?.intOrNull,

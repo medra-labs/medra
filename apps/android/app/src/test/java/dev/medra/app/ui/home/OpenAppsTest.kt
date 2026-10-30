@@ -39,6 +39,23 @@ class OpenAppsTest {
     assertEquals("Agua", (cards[4] as OpenCard.MedraApp).entry?.label)
   }
 
+  /**
+   * Polish 2026-10-29: Medra waited in "Hazme una app", but its card pictured "Qué tiempo hace", its newest conversation.
+   * The card is the conversation the server says the agent is in, waiting or working; the newest only when it does not say.
+   */
+  @Test
+  fun an_agent_card_is_the_conversation_it_waits_or_works_in_not_its_newest() {
+    val medra = Agent("general", "Medra", "sparkles", "")
+    val conversations = listOf(chat("hazme-una-app", 20), chat("que-tiempo", 1))
+    fun cardOf(agent: Agent) = openCards(emptyList(), emptyList(), emptyList(), conversations, listOf(agent), emptyList(), emptyMap(), now, settings)
+      .filterIsInstance<OpenCard.AgentAtWork>().single()
+    val waiting = cardOf(medra.copy(waiting = true, at = "hazme-una-app"))
+    assertEquals("hazme-una-app", waiting.conversation)
+    assertEquals("chat:hazme-una-app", pictureKey(waiting))
+    assertEquals("que-tiempo", cardOf(medra.copy(working = true, at = "que-tiempo")).conversation)
+    assertEquals("que-tiempo", cardOf(medra.copy(working = true)).conversation)
+  }
+
   @Test
   fun what_was_swiped_away_stays_away_until_it_is_used_again_and_each_kind_keeps_its_cap() {
     val dismissed = mapOf("phone:pkg.1" to now - 3000, "phone:pkg.2" to now - 3000, "chat:a" to now)
