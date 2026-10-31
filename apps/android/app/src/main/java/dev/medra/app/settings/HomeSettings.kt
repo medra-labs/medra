@@ -186,8 +186,11 @@ data class DrawerSettings(
   val pullSlopDp: Int = 12,
   /** How dark the home goes under a fully open drawer (0 to 1). */
   val scrim: Float = 0.32f,
-  /** The All apps button opens the drawer with its search focused and the keyboard up; the swipe up opens it to browse. */
-  val searchOnButton: Boolean = true,
+  /**
+   * The drawer opens with its search focused and the keyboard up, however it is opened (the All apps button, a swipe up,
+   * a link, the home line inside an app), so an app is found with no extra tap. Off, it opens to browse.
+   */
+  val searchOnOpen: Boolean = true,
 )
 
 

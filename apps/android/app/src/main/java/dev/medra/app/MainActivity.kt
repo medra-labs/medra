@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
   private var open by mutableStateOf<androidx.navigation3.runtime.NavKey?>(null)
   private var launch by mutableStateOf<LaunchRequest?>(null)
   /** When the system's home button was last pressed with Medra in front, which takes Medra back to its Today page. */
-  private var homePressed by mutableStateOf(0L)
+  private var homePressed by mutableStateOf<dev.medra.app.ui.home.HomePress?>(null)
 
   /** The conversation a question's notification opens, and when it was tapped, so a second tap opens it again. */
   private var question by mutableStateOf<Pair<String, Long>?>(null)
@@ -56,7 +56,11 @@ class MainActivity : ComponentActivity() {
       // A notification about a phone action opens its conversation: what waits for the phone is done now (phone/PhoneQueue.kt).
       PhoneQueue.soon(this)
     }
-    if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) homePressed = System.nanoTime()
+    // As a launcher tells them apart: in front with the focus and not brought back from behind another app.
+    if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+      val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+      homePressed = dev.medra.app.ui.home.HomePress(System.nanoTime(), alreadyOnHome)
+    }
   }
 
   /**

@@ -41,12 +41,20 @@ object AppLaunch {
   /** The app an intent opens, when it is one of these links and the id is a valid one. */
   fun idOf(intent: Intent?): String? = (parseLaunch(intent?.dataString) as? WidgetLaunch.App)?.id
 
+  /** The extra that names what the page does as it opens, chosen in the app's icon menu ([appActionOpensPage]). */
+  private const val ACTION = "dev.medra.app.APP_ACTION"
+
+  /** What the page was opened to do (refresh, its versions, a copy), or null for a plain opening. */
+  fun actionOf(intent: Intent?): AppAction? =
+    intent?.getStringExtra(ACTION)?.let { name -> AppAction.entries.firstOrNull { it.name == name } }?.takeIf(::appActionOpensPage)
+
   /**
    * Opens the app. With [from] and [rect] (the tapped icon or row, in [from]'s coordinates) it grows out of them, as an app
    * does from a launcher's icon; otherwise it takes the system's own app-open transition. With less motion it appears at once.
-   * The starting window is a plain tone, never Medra's own icon, since the app is not Medra.
+   * The starting window is a plain tone, never Medra's own icon, since the app is not Medra. With [action], the page does it
+   * as it opens (its icon's menu asked to refresh it, or for its versions or a copy).
    */
-  fun open(context: Context, id: String, from: View? = null, rect: Rect? = null, reduced: Boolean = false) {
+  fun open(context: Context, id: String, from: View? = null, rect: Rect? = null, reduced: Boolean = false, action: AppAction? = null) {
     val options = when {
       reduced -> ActivityOptions.makeCustomAnimation(context, 0, 0)
       from != null && rect != null && rect.width > 0f && rect.height > 0f ->
@@ -54,7 +62,10 @@ object AppLaunch {
       else -> ActivityOptions.makeBasic()
     }
     if (Build.VERSION.SDK_INT >= 33) options.splashScreenStyle = SplashScreen.SPLASH_SCREEN_STYLE_SOLID_COLOR
-    val intent = intent(context, id).apply { if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    val intent = intent(context, id).apply {
+      if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      if (action != null) putExtra(ACTION, action.name)
+    }
     runCatching { context.startActivity(intent, options.toBundle()) }
   }
 

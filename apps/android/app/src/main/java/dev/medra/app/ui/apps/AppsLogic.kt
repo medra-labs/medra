@@ -1,5 +1,6 @@
 package dev.medra.app.ui.apps
 
+import dev.medra.app.R
 import dev.medra.app.data.MedraApp
 import dev.medra.app.data.MedraAppDetail
 import dev.medra.app.settings.AppsSettings
@@ -42,49 +43,65 @@ fun kindLabel(app: MedraApp, settings: AppsSettings = AppsSettings()): String? {
   return kind.takeUnless { words(kind).any { k -> named.any { same(k, it) } } }
 }
 
-/** What can be done to an app from its page: the two in its header, and the rest in its "…" menu. */
-enum class AppAction { Medra, More, Refresh, AddToHome, RemoveFromHome, AddWidget, PinToPhone, Versions, Duplicate, Pause, Resume, ForgetAnswers, Delete }
+/**
+ * What can be done to one of the person's apps from its icon's menu, wherever the icon is held (a page of the home, the
+ * dock, the drawer): the app's page has no menu of its own (docs/DECISIONS.md, "Inside an app, Medra's chrome is the
+ * iPhone's"). Putting the app on the home or taking it off is the hold's own button for that place ([dev.medra.app.ui.home.holdOf]).
+ * [label] and [icon] are how each one shows.
+ */
+enum class AppAction(val label: Int, val icon: String) {
+  Refresh(R.string.app_refresh, "refresh-cw"),
+  AddWidget(R.string.add_widget_to_home, "layout-dashboard"),
+  PinToPhone(R.string.add_to_phone_home, "smartphone"),
+  Versions(R.string.app_versions, "history"),
+  Duplicate(R.string.app_duplicate, "copy"),
+  Pause(R.string.pause, "pause"),
+  Resume(R.string.resume, "play"),
+  ForgetAnswers(R.string.app_forget_answers, "lock"),
+  Delete(R.string.app_delete, "trash-2"),
+}
 
-/** What the header of an app's page needs to know to choose its actions. */
-data class AppHeaderFacts(
-  /** The app's detail has been read, so Medra can open over it. */
-  val loaded: Boolean,
-  /** The app was deleted elsewhere while its page was open. */
-  val gone: Boolean = false,
+/** What the menu of an app's icon needs to know to choose its actions, from the server's list of apps. */
+data class AppFacts(
   val live: Boolean = false,
   val paused: Boolean = false,
-  val onHome: Boolean = false,
+  /** Its widget can be put on the home from here (the menu does not already offer each of its widgets by name). */
   val canAddWidget: Boolean = false,
+  /** A shortcut can be pinned on the phone's own launcher: Medra is not the launcher and the launcher takes them. */
   val canPinToPhone: Boolean = false,
   /** The person allowed this app's parts something (a host, a tool) that can be taken back. */
   val hasGrants: Boolean = false,
 )
 
-/** The header's actions in sight, in order, and those of its "…" menu, in order. */
-data class AppHeaderPlan(val bar: List<AppAction>, val menu: List<AppAction>)
+/**
+ * The one place that decides what can be done to an app, for every kind of app (a note template, a canvas, a live screen,
+ * paused or not) and every place its icon is held, so every surface lists the same: refreshing a live one, its widget, a
+ * shortcut on the phone's launcher, its versions, a copy, pausing or resuming, forgetting what was allowed, and deleting it
+ * (with its Undo), last.
+ */
+fun appActionsPlan(facts: AppFacts): List<AppAction> = listOfNotNull(
+  AppAction.Refresh.takeIf { facts.live },
+  AppAction.AddWidget.takeIf { facts.canAddWidget },
+  AppAction.PinToPhone.takeIf { facts.canPinToPhone },
+  // Every kind keeps its versions and can be copied.
+  AppAction.Versions,
+  AppAction.Duplicate,
+  if (facts.paused) AppAction.Resume else AppAction.Pause,
+  AppAction.ForgetAnswers.takeIf { facts.hasGrants },
+  AppAction.Delete,
+)
+
+/** What the menu of [app]'s icon knows about it, from the server's list and what the home can do now. */
+fun appFactsOf(app: MedraApp, canAddWidget: Boolean, canPinToPhone: Boolean): AppFacts =
+  AppFacts(live = app.live, paused = app.paused, canAddWidget = canAddWidget, canPinToPhone = canPinToPhone, hasGrants = app.hasGrants)
 
 /**
- * The one place that decides the actions of an app's header, for every kind of app (a note template, a canvas, a live
- * screen, paused or not). In sight there are only two, Medra to ask about the app and "…", so the name has the room;
- * refreshing, home, widget, its versions, a copy, pausing, what was allowed and deleting (with its Undo) are in the menu,
- * delete last.
- * A page that is still being read shows none, and an app deleted elsewhere offers nothing.
+ * Whether an action opens the app's page to be done there: refreshing shows the screen being made (and may ask whether to
+ * write it now), and the versions and a copy are panels over the page. The rest is done where the icon is, with a toast.
  */
-fun appHeaderPlan(facts: AppHeaderFacts): AppHeaderPlan {
-  if (!facts.loaded || facts.gone) return AppHeaderPlan(emptyList(), emptyList())
-  val menu = listOfNotNull(
-    AppAction.Refresh.takeIf { facts.live },
-    if (facts.onHome) AppAction.RemoveFromHome else AppAction.AddToHome,
-    AppAction.AddWidget.takeIf { facts.canAddWidget },
-    AppAction.PinToPhone.takeIf { facts.canPinToPhone },
-    // Every kind keeps its versions and can be copied.
-    AppAction.Versions,
-    AppAction.Duplicate,
-    if (facts.paused) AppAction.Resume else AppAction.Pause,
-    AppAction.ForgetAnswers.takeIf { facts.hasGrants },
-    AppAction.Delete,
-  )
-  return AppHeaderPlan(listOf(AppAction.Medra, AppAction.More), menu)
+fun appActionOpensPage(action: AppAction): Boolean = when (action) {
+  AppAction.Refresh, AppAction.Versions, AppAction.Duplicate -> true
+  AppAction.AddWidget, AppAction.PinToPhone, AppAction.Pause, AppAction.Resume, AppAction.ForgetAnswers, AppAction.Delete -> false
 }
 
 /**
@@ -121,39 +138,58 @@ fun rowsAfter(rows: List<AppRow>, detail: MedraAppDetail, settings: AppsSettings
 enum class AppPageKind { WholePart, Pieces, Loading, Gone, Unreachable, PhoneDrawn }
 
 /**
- * How an app's page sits in the window. [header] is the old bar with the icon, the name, the face and "…";
- * [floatingActions] puts the face and "…" as two small buttons over the screen's top corner instead. [contentUnderBars]
- * lets the screen draw under the status bar and the three buttons, padded so nothing of it is out of reach; [barOverContent]
- * draws the three buttons over the screen with no band of their own. [scrimInTheme] says the gradient under them is the
- * page's own tone, nearly solid at the edge, so pieces that scroll by fade out under the buttons; otherwise it is a light
- * veil of black or white over a screen the app paints itself (a sky), which stays in sight. [restsBelowControls] says
- * that at scroll position 0 nothing of the screen sits under the floating face and "…": a page of pieces starts below
- * them, and a part that is the whole screen is told the corner they take (`--medra-controls-*`) to keep its content out
- * of it or beside it. [haloOverContent] keeps their soft halo, so they read over whatever scrolls under them.
+ * How an app's page sits in the window (docs/DECISIONS.md, "Inside an app, Medra's chrome is the iPhone's"). Medra adds
+ * two things to an app, as an iPhone does: the home line at the bottom and the agent's face at the top. [header] is the old
+ * bar with the icon, the name and the face, for a page that is not full screen; [floatingFace] puts the face alone over the
+ * screen's top corner, a small button with no shadow. [contentUnderBars] lets the screen draw under the status bar and the
+ * home line, padded so nothing of it is out of reach; [lineOverContent] draws the home line over the screen with no strip
+ * of its own. [topFade] fades what scrolls up under the status bar and the face in the page's own tone (a page of pieces);
+ * a screen the app paints itself (a sky) keeps its top in sight. [restsBelowControls] says that at scroll position 0
+ * nothing of the screen sits under the face: a page of pieces starts below it, and a part that is the whole screen is told
+ * the corner it takes ([faceCorner], the CSS variables `--medra-controls-start`, `-end` and `-height`) to keep its content
+ * out of it or beside it.
  */
 data class AppPageFrame(
   val header: Boolean,
-  val floatingActions: Boolean,
+  val floatingFace: Boolean,
   val contentUnderBars: Boolean,
-  val barOverContent: Boolean,
-  val scrimInTheme: Boolean = false,
+  val lineOverContent: Boolean,
+  val topFade: Boolean = false,
   val restsBelowControls: Boolean = false,
-  val haloOverContent: Boolean = false,
 )
 
 /**
- * The one rule for how every kind of app page is framed (docs/DECISIONS.md, "Every app is full screen"). With
- * [AppsSettings.fullBleed] on, no page has a header: the face and "…" float in a corner, the screen goes edge to edge and
- * the buttons sit over it. A page the phone draws keeps its own top and so its room, though the buttons still have no band.
- * Off, every page has its header and the buttons their strip.
+ * The one rule for how every kind of app page is framed. With [AppsSettings.fullBleed] on, no page has a header: the face
+ * floats in a corner, the screen goes edge to edge and the home line sits over it. A page the phone draws (the Despertador)
+ * has its own header, which holds its title and its actions in that corner, so it keeps its room under the status bar and
+ * no face floats over it; the home line still has no strip. Off, every other page has its header and the home line its
+ * own strip under the screen.
  */
 fun appPageFrame(kind: AppPageKind, settings: AppsSettings = AppsSettings()): AppPageFrame {
-  if (!settings.fullBleed) return AppPageFrame(header = kind != AppPageKind.PhoneDrawn, floatingActions = false, contentUnderBars = false, barOverContent = false)
+  if (!settings.fullBleed) return AppPageFrame(header = kind != AppPageKind.PhoneDrawn, floatingFace = false, contentUnderBars = false, lineOverContent = false)
   return when (kind) {
-    AppPageKind.PhoneDrawn -> AppPageFrame(header = false, floatingActions = false, contentUnderBars = false, barOverContent = true)
-    AppPageKind.WholePart -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, restsBelowControls = true, haloOverContent = true)
-    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true, restsBelowControls = true, haloOverContent = true)
+    AppPageKind.PhoneDrawn -> AppPageFrame(header = false, floatingFace = false, contentUnderBars = false, lineOverContent = true)
+    AppPageKind.WholePart -> AppPageFrame(header = false, floatingFace = true, contentUnderBars = true, lineOverContent = true, restsBelowControls = true)
+    else -> AppPageFrame(header = false, floatingFace = true, contentUnderBars = true, lineOverContent = true, topFade = true, restsBelowControls = true)
   }
+}
+
+/** The size, in dp, of the floating face's button: the smallest touch target. */
+const val FACE_BUTTON_DP = 48
+
+/** The corner the floating face takes over the screen, in dp: its width at the start or at the end, and its height. */
+data class FaceCorner(val start: Float = 0f, val end: Float = 0f, val height: Float = 0f)
+
+/**
+ * The corner of the screen the floating face covers, for a page whose screen rests below it ([AppPageFrame.restsBelowControls]):
+ * as wide as the face's button and its gap from the side, as tall as the button with its gap above and below, at the corner
+ * [AppsSettings.floatingAtStart] says. Nothing anywhere else, and nothing for a page with no floating face.
+ */
+fun faceCorner(frame: AppPageFrame, settings: AppsSettings = AppsSettings()): FaceCorner {
+  if (!frame.floatingFace || !frame.restsBelowControls) return FaceCorner()
+  val width = (settings.floatingSideDp + FACE_BUTTON_DP).toFloat()
+  val height = (settings.floatingTopDp * 2 + FACE_BUTTON_DP).toFloat()
+  return if (settings.floatingAtStart) FaceCorner(start = width, height = height) else FaceCorner(end = width, height = height)
 }
 
 /** The kind of page an app's state shows now, for [appPageFrame]. */

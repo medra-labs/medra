@@ -15,6 +15,8 @@ data class ConnectionSettings(
   /** What the probe asks for. Any answer means the server is there; 401 means it no longer lets this device in. */
   val probePath: String = "/devices/me",
   val probeTimeoutMillis: Int = 4_000,
+  /** How solid the page's tone is under the line when it floats over the home (0 to 1), so it reads over the widgets. */
+  val lineOverHomeAlpha: Float = 0.94f,
   val connectTimeoutMillis: Int = 10_000,
   /** After the server could not be reached, the next try waits this long, then [retryFactor] times longer each time, up to [maxRetryMillis]. */
   val firstRetryMillis: Long = 2_000,

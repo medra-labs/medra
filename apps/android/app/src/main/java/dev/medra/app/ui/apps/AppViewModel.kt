@@ -195,6 +195,9 @@ class AppViewModel(
 
   private var session: Session? = null
 
+  /** What is done to the app on the server, the same from here as from its icon's menu. */
+  private val commands = AppCommands(source, env)
+
   init {
     // The server can be reached again: a page that could not be read is read now, with no tap.
     viewModelScope.launch { recovered.collect { if (_state.value.unreachable || _state.value.detail == null) load() } }
@@ -325,11 +328,10 @@ class AppViewModel(
   /** Forgets every answer the person gave this app, so each tool and host asks again. */
   fun forgetAnswers() {
     viewModelScope.launch {
-      val tools = grantsOf(_state.value.detail?.raw ?: return@launch).keys
-      var last: MedraAppDetail? = null
-      for (t in tools) last = source.grant(id, t, null) ?: last
-      last?.let { show(it, fresh = false) }
-      _state.update { it.copy(notice = AppNotice(env.text(R.string.app_forgot_answers))) }
+      val known = _state.value.detail ?: return@launch
+      val outcome = commands.forgetAnswers(id, known)
+      outcome.detail?.let { show(it, fresh = false) }
+      _state.update { it.copy(notice = if (outcome.ok) AppNotice(env.text(R.string.app_forgot_answers)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
     }
   }
 
@@ -369,14 +371,9 @@ class AppViewModel(
   /** Pauses the app (it keeps everything and takes no new entries) or resumes it. */
   fun setPaused(paused: Boolean) {
     viewModelScope.launch {
-      val ok = source.setPaused(id, paused)
-      val detail = if (ok) source.get(id) else null
-      if (detail != null) {
-        show(detail, fresh = false)
-        AppChanges.tell(AppChange.changed(id, detail))
-        env.widget(detail)
-      }
-      _state.update { it.copy(notice = if (ok) AppNotice(env.text(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
+      val outcome = commands.setPaused(id, paused)
+      outcome.detail?.let { show(it, fresh = false) }
+      _state.update { it.copy(notice = if (outcome.ok) AppNotice(env.text(if (paused) R.string.app_paused_notice else R.string.app_resumed_notice)) else AppNotice(env.text(R.string.app_unreachable), error = true)) }
     }
   }
 
@@ -386,9 +383,8 @@ class AppViewModel(
    */
   fun delete(): Deferred<Boolean> =
     viewModelScope.async {
-      val ok = source.delete(id)
-      if (ok) env.gone(id)
-      else _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
+      val ok = commands.delete(id)
+      if (!ok) _state.update { it.copy(notice = AppNotice(env.text(R.string.app_unreachable), error = true)) }
       ok
     }
 
@@ -396,11 +392,7 @@ class AppViewModel(
    * Deletes the app for good once its Undo is over (ui/actions/Removals.kt). It runs after the page has closed, so it
    * touches nothing of the page: the server, and what the phone kept of the app.
    */
-  suspend fun deleteForGood(): Boolean {
-    val ok = source.delete(id)
-    if (ok) env.gone(id)
-    return ok
-  }
+  suspend fun deleteForGood(): Boolean = commands.delete(id)
 
   fun clearNotice() = _state.update { it.copy(notice = null) }
 

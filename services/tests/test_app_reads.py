@@ -211,3 +211,13 @@ async def test_the_app_tools_keep_a_declared_read_and_refuse_an_app_that_is_not_
     assert "It has the screen you wrote" in kept and book.instance("comidas").tools == ["app:agua"]
     refused = await entries["app_update"].run({"app": "comidas", "screen": book.get("comidas")["program"], "tools": ["app:nope"]})
     assert "there is no app with the id nope" in refused
+
+
+def test_the_list_says_which_apps_have_answers_to_forget(tmp_path):
+    # The phone's icon menu offers "forget answers" from the list alone, without reading each app.
+    _, book = two_apps(tmp_path)
+    assert {r["id"]: r["has_grants"] for r in book.listing()} == {"agua": False, "comidas": False}
+    book.grant("comidas", "app:agua", "allow")
+    assert {r["id"]: r["has_grants"] for r in book.listing()} == {"agua": False, "comidas": True}
+    book.grant("comidas", "app:agua", None)
+    assert book.row("comidas")["has_grants"] is False

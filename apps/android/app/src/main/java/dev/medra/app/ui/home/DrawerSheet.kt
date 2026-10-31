@@ -127,15 +127,16 @@ class DrawerSheetState internal constructor(private val scope: CoroutineScope, i
   /** Whether anything of the sheet is on screen. */
   val visible by derivedStateOf { isOpen || dragging || anim.value > 0f }
 
-  /** Asks the drawer's search to open with the focus and the keyboard: a new number each time it is asked. */
+  /**
+   * Asks the drawer's search to open with the focus and the keyboard: a new number each time the sheet settles open from
+   * closed, whatever opened it (the All apps button, a swipe up on the home or the dock, a link, the home line inside an
+   * app), when [DrawerSettings.searchOnOpen] says so. One place, so every way in opens the drawer the same.
+   */
   var searchRequest by mutableIntStateOf(0)
     private set
 
-  /** Opens the drawer; with [search], its search opens focused with the keyboard up, so an app is found with no extra tap. */
-  fun open(search: Boolean = false) {
-    if (search) searchRequest++
-    settle(true, 0f)
-  }
+  /** Opens the drawer, as the All apps button, a link or an app's home line do. */
+  fun open() = settle(true, 0f)
 
   fun close() = settle(false, 0f)
 
@@ -158,6 +159,8 @@ class DrawerSheetState internal constructor(private val scope: CoroutineScope, i
   }
 
   private fun settle(open: Boolean, velocityY: Float) {
+    // Opening from closed asks for the search, so a swipe opens the drawer exactly as the button does.
+    if (open && !isOpen && settings.searchOnOpen) searchRequest++
     isOpen = open
     val from = progress
     val target = if (open) 1f else 0f

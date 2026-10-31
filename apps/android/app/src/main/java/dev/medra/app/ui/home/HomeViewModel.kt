@@ -134,6 +134,8 @@ class HomeViewModel(
   private var layout: HomeLayout? = null
   /** The Medra apps as the backend last listed them; null until it has answered once. */
   private var miniList: List<MedraApp>? = null
+  /** The apps deleted from their icon's menu whose Undo is still offered: they are drawn nowhere until it is over. */
+  private var going: Set<String> = emptySet()
 
   init {
     refresh()
@@ -151,7 +153,7 @@ class HomeViewModel(
    * the list of apps never decides about one.
    */
   fun follow(what: AppChange) {
-    if (what.deleted) change { remove(miniHomeId(what.id)) }
+    if (what.deleted) { going = going - what.id; change { remove(miniHomeId(what.id)) } }
     refreshMinis()
     refreshPieces()
   }
@@ -278,9 +280,21 @@ class HomeViewModel(
 
   private fun publish() {
     val l = layout ?: return
+    // An app being deleted with Undo is not drawn anywhere, and comes back where it was if Undo is tapped.
+    val listed = miniList?.filterNot { it.id in going }
+    val entries = miniEntries(l, listed).filterValues { e -> e.mini?.app !in going }
     state.value =
-      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(look = l.look), emptyMap()), drawer = drawerApps(emptyList(), miniList))
-      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + miniEntries(l, miniList)), miniList.orEmpty(), drawerApps(installed, miniList))
+      if (!settings.showApps) HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(look = l.look), emptyMap()), drawer = drawerApps(emptyList(), listed))
+      else HomeUiState.Ready(installed, HomeModel(l, installed.associateBy { it.packageName } + entries), listed.orEmpty(), drawerApps(installed, listed))
+  }
+
+  /**
+   * Hides app [app] from the home, the dock and the drawer while its deletion can still be undone, or shows it again where
+   * it was. Once it is gone for good the home follows its deletion as for any other ([follow]).
+   */
+  fun hideApp(app: String, hidden: Boolean) {
+    going = if (hidden) going + app else going - app
+    publish()
   }
 
   /** A layout that was shown and not written yet (a look while a slider moved). */
@@ -517,6 +531,12 @@ fun drawerApps(installed: List<AppEntry>, minis: List<MedraApp>?): List<AppEntry
 data class HomeModel(val layout: HomeLayout, val entries: Map<String, AppEntry>) {
   fun dock(): List<AppEntry> = layout.dock.mapNotNull { entries[it] }
 }
+
+/**
+ * Whether the home is drawn yet: once its saved layout is read (or could not be, which shows what there is), never while it
+ * is loading, so it never shows an empty stand-in that then fills in.
+ */
+fun homeShows(state: HomeUiState): Boolean = state !is HomeUiState.Loading
 
 sealed interface HomeUiState {
   data object Loading : HomeUiState

@@ -39,6 +39,8 @@ data class MedraApp(
    * `GET /apps`, so what the phone keeps of apps by that list never counts it (`AppLocal.tracks`).
    */
   val standalone: Boolean = false,
+  /** The person answered something for the app's parts (a host, a tool) that can be forgotten, as the server's list says. */
+  val hasGrants: Boolean = false,
 ) {
   val live: Boolean get() = templateKind == "live"
 
@@ -401,6 +403,7 @@ class MedraAppsClient(
         templateIcon = o.text("template_icon").orEmpty(),
         hue = AppHue.of(o["color"] as? JsonObject),
         standalone = o.flag("standalone"),
+        hasGrants = o.flag("has_grants"),
       )
 
     private fun JsonObject.flag(key: String): Boolean = (this[key] as? JsonPrimitive)?.booleanOrNull ?: false
