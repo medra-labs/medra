@@ -13,7 +13,7 @@ class AppPageFrameTest {
 
   @Test fun everyKindOfPageIsFramedByTheOneRule() {
     // kind to its frame with full screen on, then off: header, floating, under the bars, buttons over the screen.
-    val bleed = AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true)
+    val bleed = AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true, restsBelowControls = true, haloOverContent = true)
     val framed = AppPageFrame(header = true, floatingActions = false, contentUnderBars = false, barOverContent = false)
     val table = mapOf(
       AppPageKind.WholePart to (bleed.copy(scrimInTheme = false) to framed),
@@ -28,6 +28,17 @@ class AppPageFrameTest {
       assertEquals("$kind on", frames.first, appPageFrame(kind, on))
       assertEquals("$kind off", frames.second, appPageFrame(kind, off))
     }
+  }
+
+  @Test fun nothingSitsUnderTheFloatingButtonsAtRestAndTheyKeepTheirHalo() {
+    // Every kind that floats the face and "…" starts its screen clear of them and keeps their halo for what scrolls under.
+    AppPageKind.entries.map { appPageFrame(it, on) }.filter { it.floatingActions }.also { assertTrue(it.isNotEmpty()) }.forEach {
+      assertTrue("$it rests below the controls", it.restsBelowControls)
+      assertTrue("$it keeps the halo", it.haloOverContent)
+    }
+    // Where nothing floats, nothing makes room for it.
+    AppPageKind.entries.map { appPageFrame(it, off) }.forEach { assertFalse(it.restsBelowControls) }
+    assertFalse(appPageFrame(AppPageKind.PhoneDrawn, on).restsBelowControls)
   }
 
   @Test fun fullScreenIsTheDefault() {

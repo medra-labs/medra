@@ -61,7 +61,8 @@ When the app shows real things and a picture helps (a character, a place, a book
   piece is a `full` Sandbox *is* the app: it fills the whole screen, under the status bar and Medra's buttons, with the
   agent's face and "…" floating in a top corner. Paint the background edge to edge and keep text and taps clear with
   `--medra-inset-top`, `--medra-inset-bottom` and, for the top row, `--medra-controls-end` (or `-start`) and
-  `--medra-controls-height`. Inside it, size to the viewport with `100vh` then `100dvh`, never `height: 100%`. A feed scrolls inside the part (`overflow-y: auto`,
+  `--medra-controls-height`: at rest nothing to read or tap sits under the floating pair; it may scroll under them.
+  Inside it, size to the viewport with `100vh` then `100dvh`, never `height: 100%`. A feed scrolls inside the part (`overflow-y: auto`,
   `scroll-snap-type: y mandatory` for one card per swipe).
 - `layout: "box"` sits in the screen with a height in dp; `layout: "background"` sits behind the other pieces. A part
   says what it is in `title`, for people who cannot see it. The phone gives a box exactly that height and does not

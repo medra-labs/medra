@@ -239,14 +239,14 @@ fun MedraAppPage(
         AppAction.Medra, AppAction.More -> null
       }
       for (action in header.bar) when (action) {
-        AppAction.Medra -> FloatingHalo(floating, halo) { AppMedraButton(medraFace, appMedraState(medraTurns, medraFace)) {
+        AppAction.Medra -> FloatingHalo(floating, halo, frame.haloOverContent) { AppMedraButton(medraFace, appMedraState(medraTurns, medraFace)) {
           if (!medraOpened) {
             medraOn = detail.conversation
             medraOpened = true
           }
           panel = if (panel == "medra") null else "medra"
         } }
-        AppAction.More -> FloatingHalo(floating, halo) {
+        AppAction.More -> FloatingHalo(floating, halo, frame.haloOverContent) {
           PopoverMenu(label = stringResource(R.string.more), items = header.menu.mapNotNull(::item), align = if (floating && look.floatingAtStart) PopoverAlign.Start else PopoverAlign.End) {
             lucide("ellipsis")?.let { Icon(it, null, Modifier.size(20.dp), tint = if (floating) ink else MaterialTheme.colorScheme.onSurfaceVariant) }
           }
@@ -277,9 +277,9 @@ fun MedraAppPage(
       val insets = SandboxInsets(
         top = bleed.calculateTopPadding().value,
         bottom = bleed.calculateBottomPadding().value,
-        controlsStart = if (frame.floatingActions && look.floatingAtStart) controlsWidth.value else 0f,
-        controlsEnd = if (frame.floatingActions && !look.floatingAtStart) controlsWidth.value else 0f,
-        controlsHeight = if (frame.floatingActions) controlsHeight.value else 0f,
+        controlsStart = if (frame.restsBelowControls && look.floatingAtStart) controlsWidth.value else 0f,
+        controlsEnd = if (frame.restsBelowControls && !look.floatingAtStart) controlsWidth.value else 0f,
+        controlsHeight = if (frame.restsBelowControls) controlsHeight.value else 0f,
       ).takeIf { frame.contentUnderBars } ?: SandboxInsets()
       Box(Modifier.weight(1f).fillMaxWidth()) {
         CompositionLocalProvider(LocalSandboxInsets provides insets) {
@@ -289,9 +289,10 @@ fun MedraAppPage(
         if (panel == null) FilledAppLine(state, onRefresh = viewModel::refreshAndSay, onWait = viewModel::keepAsIs, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = insets.bottom.dp), onNoticeGone = viewModel::clearNotice)
       }
     } else Column(
-      // Full screen, the pieces scroll under the status bar and the buttons, and start clear of the floating face and "…".
+      // Full screen, the pieces scroll under the status bar and the buttons, and at rest start below the floating face and
+      // "…" (restsBelowControls), so nothing to tap is under them until the person scrolls.
       Modifier.weight(1f).fillMaxWidth().scrollIndicator(scroll).verticalScroll(scroll)
-        .padding(top = if (frame.floatingActions) bleed.calculateTopPadding() + controlsHeight else 0.dp, bottom = bleed.calculateBottomPadding())
+        .padding(top = if (frame.restsBelowControls) bleed.calculateTopPadding() + controlsHeight else 0.dp, bottom = bleed.calculateBottomPadding())
         .padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -393,8 +394,8 @@ fun MedraAppPage(
  * ([floating] false) it is the button alone.
  */
 @Composable
-private fun FloatingHalo(floating: Boolean, halo: Color, content: @Composable () -> Unit) {
-  if (!floating) return content()
+private fun FloatingHalo(floating: Boolean, halo: Color, withHalo: Boolean, content: @Composable () -> Unit) {
+  if (!floating || !withHalo) return content()
   val reach = LocalAppsSettings.current.floatingHaloDp.dp
   Box(
     Modifier.size(48.dp).drawBehind {

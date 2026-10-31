@@ -126,9 +126,20 @@ enum class AppPageKind { WholePart, Pieces, Loading, Gone, Unreachable, PhoneDra
  * lets the screen draw under the status bar and the three buttons, padded so nothing of it is out of reach; [barOverContent]
  * draws the three buttons over the screen with no band of their own. [scrimInTheme] says the gradient under them is the
  * page's own tone, nearly solid at the edge, so pieces that scroll by fade out under the buttons; otherwise it is a light
- * veil of black or white over a screen the app paints itself (a sky), which stays in sight.
+ * veil of black or white over a screen the app paints itself (a sky), which stays in sight. [restsBelowControls] says
+ * that at scroll position 0 nothing of the screen sits under the floating face and "…": a page of pieces starts below
+ * them, and a part that is the whole screen is told the corner they take (`--medra-controls-*`) to keep its content out
+ * of it or beside it. [haloOverContent] keeps their soft halo, so they read over whatever scrolls under them.
  */
-data class AppPageFrame(val header: Boolean, val floatingActions: Boolean, val contentUnderBars: Boolean, val barOverContent: Boolean, val scrimInTheme: Boolean = false)
+data class AppPageFrame(
+  val header: Boolean,
+  val floatingActions: Boolean,
+  val contentUnderBars: Boolean,
+  val barOverContent: Boolean,
+  val scrimInTheme: Boolean = false,
+  val restsBelowControls: Boolean = false,
+  val haloOverContent: Boolean = false,
+)
 
 /**
  * The one rule for how every kind of app page is framed (docs/DECISIONS.md, "Every app is full screen"). With
@@ -140,8 +151,8 @@ fun appPageFrame(kind: AppPageKind, settings: AppsSettings = AppsSettings()): Ap
   if (!settings.fullBleed) return AppPageFrame(header = kind != AppPageKind.PhoneDrawn, floatingActions = false, contentUnderBars = false, barOverContent = false)
   return when (kind) {
     AppPageKind.PhoneDrawn -> AppPageFrame(header = false, floatingActions = false, contentUnderBars = false, barOverContent = true)
-    AppPageKind.WholePart -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true)
-    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true)
+    AppPageKind.WholePart -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, restsBelowControls = true, haloOverContent = true)
+    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true, restsBelowControls = true, haloOverContent = true)
   }
 }
 
