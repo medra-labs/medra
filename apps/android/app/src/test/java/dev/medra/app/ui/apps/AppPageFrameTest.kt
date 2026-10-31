@@ -13,10 +13,10 @@ class AppPageFrameTest {
 
   @Test fun everyKindOfPageIsFramedByTheOneRule() {
     // kind to its frame with full screen on, then off: header, floating, under the bars, buttons over the screen.
-    val bleed = AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true)
+    val bleed = AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true)
     val framed = AppPageFrame(header = true, floatingActions = false, contentUnderBars = false, barOverContent = false)
     val table = mapOf(
-      AppPageKind.WholePart to (bleed to framed),
+      AppPageKind.WholePart to (bleed.copy(scrimInTheme = false) to framed),
       AppPageKind.Pieces to (bleed to framed),
       AppPageKind.Loading to (bleed to framed),
       AppPageKind.Gone to (bleed to framed),

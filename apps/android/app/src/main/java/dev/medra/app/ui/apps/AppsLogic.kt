@@ -124,9 +124,11 @@ enum class AppPageKind { WholePart, Pieces, Loading, Gone, Unreachable, PhoneDra
  * How an app's page sits in the window. [header] is the old bar with the icon, the name, the face and "…";
  * [floatingActions] puts the face and "…" as two small buttons over the screen's top corner instead. [contentUnderBars]
  * lets the screen draw under the status bar and the three buttons, padded so nothing of it is out of reach; [barOverContent]
- * draws the three buttons over the screen with no band of their own.
+ * draws the three buttons over the screen with no band of their own. [scrimInTheme] says the gradient under them is the
+ * page's own tone, nearly solid at the edge, so pieces that scroll by fade out under the buttons; otherwise it is a light
+ * veil of black or white over a screen the app paints itself (a sky), which stays in sight.
  */
-data class AppPageFrame(val header: Boolean, val floatingActions: Boolean, val contentUnderBars: Boolean, val barOverContent: Boolean)
+data class AppPageFrame(val header: Boolean, val floatingActions: Boolean, val contentUnderBars: Boolean, val barOverContent: Boolean, val scrimInTheme: Boolean = false)
 
 /**
  * The one rule for how every kind of app page is framed (docs/DECISIONS.md, "Every app is full screen"). With
@@ -138,7 +140,8 @@ fun appPageFrame(kind: AppPageKind, settings: AppsSettings = AppsSettings()): Ap
   if (!settings.fullBleed) return AppPageFrame(header = kind != AppPageKind.PhoneDrawn, floatingActions = false, contentUnderBars = false, barOverContent = false)
   return when (kind) {
     AppPageKind.PhoneDrawn -> AppPageFrame(header = false, floatingActions = false, contentUnderBars = false, barOverContent = true)
-    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true)
+    AppPageKind.WholePart -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true)
+    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true)
   }
 }
 

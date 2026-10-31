@@ -209,7 +209,9 @@ class AppActivity : ComponentActivity() {
           modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
         )
         // How the page sits in the window, by the one rule for every kind of app page (appPageFrame).
-        val frame = appPageFrame(if (isAlarmsApp(app)) AppPageKind.PhoneDrawn else AppPageKind.Pieces, apps)
+        // The page says how it is framed once its screen is known (a whole part or pieces); the Despertador is the phone's.
+        var pageFrame by remember { mutableStateOf<AppPageFrame?>(null) }
+        val frame = if (isAlarmsApp(app)) appPageFrame(AppPageKind.PhoneDrawn, apps) else pageFrame ?: appPageFrame(AppPageKind.Loading, apps)
         if (!frame.barOverContent) {
           Column(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
             val sides = if (barShown) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
@@ -244,13 +246,14 @@ class AppActivity : ComponentActivity() {
           val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .then(if (keyboardEnds) Modifier.windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)) else Modifier)
           if (isAlarmsApp(app)) dev.medra.app.ui.alarms.AlarmsHost(onBack = { dispatcher?.onBackPressed() ?: finish() }, modifier = page.padding(bleed))
-          else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = page, bleed = if (frame.contentUnderBars) bleed else PaddingValues(0.dp), topLight = tone.top)
+          else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = page, bleed = if (frame.contentUnderBars) bleed else PaddingValues(0.dp), topLight = tone.top, onFrame = { if (it != pageFrame) pageFrame = it })
           if (barShown) {
             // The buttons' ink follows how light the screen is just above them, with a soft gradient of the other tone
             // under them so they read over anything that scrolls by.
             val light = tone.bottom ?: !LocalTheme.current.dark
             val ink = if (light) Color(0xFF1C1B1F) else Color.White
-            val scrim = (if (light) Color.White else Color.Black).copy(alpha = apps.barScrimAlpha)
+            val scrim = if (frame.scrimInTheme) MaterialTheme.colorScheme.background.copy(alpha = apps.barScrimThemeAlpha)
+              else (if (light) Color.White else Color.Black).copy(alpha = apps.barScrimAlpha)
             val rise = apps.barScrimRiseDp.dp
             Column(
               Modifier.align(Alignment.BottomCenter).fillMaxWidth().drawBehind {

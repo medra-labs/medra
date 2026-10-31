@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -133,6 +134,8 @@ fun MedraAppPage(
   bleed: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
   /** Whether the screen under the status bar reads as light, so the floating face and "…" take a dark ink; null until read. */
   topLight: Boolean? = null,
+  /** Told how the page is framed now, so the window draws the buttons' gradient to match. */
+  onFrame: (AppPageFrame) -> Unit = {},
 ) {
   val look = LocalAppsSettings.current
   val state by viewModel.state.collectAsStateWithLifecycle()
@@ -181,6 +184,7 @@ fun MedraAppPage(
   // How this page sits in the window (appPageFrame): with no header, the face and "…" float over the screen's top corner.
   val whole = wholeScreenPart(state.screen?.piece).takeIf { app != null && !state.gone }
   val frame = appPageFrame(appPageKind(phoneDrawn = false, wholePart = whole != null, hasScreen = state.screen?.piece != null, gone = state.gone, unreachable = state.unreachable), look)
+  androidx.compose.runtime.SideEffect { onFrame(frame) }
   // The floating buttons' ink and halo follow how light the screen is under the status bar; until it is read, the theme's.
   val light = topLight ?: (MaterialTheme.colorScheme.background.luminance() > 0.5f)
   val ink = if (light) Color(0xFF1C1B1F) else Color.White
@@ -334,6 +338,15 @@ fun MedraAppPage(
         }
       }
     }
+  }
+  // Over a page of pieces, what scrolls up fades out under the status bar and the floating buttons, in the page's tone,
+  // as it does under the three buttons; a screen the app paints itself keeps its top in sight.
+  if (frame.contentUnderBars && frame.scrimInTheme) {
+    val tone = MaterialTheme.colorScheme.background
+    Box(
+      Modifier.align(Alignment.TopCenter).fillMaxWidth().height(bleed.calculateTopPadding() + controlsHeight)
+        .background(Brush.verticalGradient(0f to tone.copy(alpha = look.barScrimThemeAlpha), 0.6f to tone.copy(alpha = look.barScrimThemeAlpha * 0.8f), 1f to Color.Transparent)),
+    )
   }
   if (frame.floatingActions) {
     Row(

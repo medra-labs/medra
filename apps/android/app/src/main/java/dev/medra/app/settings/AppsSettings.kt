@@ -70,10 +70,12 @@ data class AppsSettings(
   val floatingTopDp: Int = 4,
   val floatingSideDp: Int = 8,
   /** The soft halo behind each floating button, so it reads on any screen: its strength at the centre and how far it reaches past the button, in dp. */
-  val floatingHaloAlpha: Float = 0.38f,
+  val floatingHaloAlpha: Float = 0.3f,
   val floatingHaloDp: Int = 6,
   /** The soft gradient under the three buttons over a full-screen app: its strength at the bottom edge and how tall it is over the buttons, in dp. */
   val barScrimAlpha: Float = 0.28f,
+  /** Over a page of pieces, the gradient is the page's own tone, this strong at the bottom edge, so what scrolls under fades out. */
+  val barScrimThemeAlpha: Float = 0.92f,
   val barScrimRiseDp: Int = 24,
   /**
    * How the page reads whether its screen is light or dark where the status bar and the buttons sit, so their icons stay
