@@ -352,6 +352,8 @@ class AlarmClock:
         self.legacy: Callable[[], dict[str, Any] | None] = lambda: None
         # Whether an active alarm fires what it does at home (medra/alarms.py). False, active is refused and works as shadow.
         self.fires = False
+        # What runs after each pass, set by the alarms (medra/alarms.py, Alarms.tick).
+        self.after_tick: Callable[[], Awaitable[None]] | None = None
 
     def mode(self) -> str:
         """The old Despertador's mode: its alarm's (off while that alarm is off), or the setting before the alarms are kept."""
@@ -388,11 +390,11 @@ class AlarmClock:
         in the evening."""
         return by_hand(self.ruled(morning, planning), self.hands().get(morning.isoformat()), self.settings)
 
-    def ruled(self, morning: date, planning: datetime | None = None) -> dict[str, Any]:
+    def ruled(self, morning: date, planning: datetime | None = None, days: list[int] | None = None) -> dict[str, Any]:
         """[morning]'s wake as the rule works it out, before any change by hand."""
         sleep = self.sleep()
         if self.settings.alarm_clock.rule != "after_sleep":
-            return work_out(self.learner.calendar(morning, morning), sleep, morning, self.ruling())
+            return work_out(self.learner.calendar(morning, morning), sleep, morning, self.ruling(days))
         r = self.settings.alarm_clock.after_sleep
         off = None
         if planning is not None:
@@ -404,7 +406,7 @@ class AlarmClock:
             self.learner.calendar(morning, morning),
             sleep,
             morning,
-            self.ruling(),
+            self.ruling(days),
             screen_off=off,
             cached=self.cached(morning, r.cache_days),
             calendar_fresh=self.calendar_fresh(r.calendar_fresh_hours),
@@ -549,7 +551,11 @@ class AlarmClock:
         if planned is not None:
             await self.plan(planned)
         slot = self.slot(now)
-        return None if slot is None else await self.evening(slot)
+        row = None if slot is None else await self.evening(slot)
+        if self.after_tick is not None:
+            # The alarms (medra/alarms.py): their plans after the old Despertador's rows, then what is due of each.
+            await self.after_tick()
+        return row
 
     async def loop(self, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
         """Looks every `wake_tick_seconds` whether the evening is due, so turning it on needs no restart."""

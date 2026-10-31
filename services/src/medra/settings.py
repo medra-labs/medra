@@ -702,6 +702,7 @@ class PromptTexts(Strict):
             "conversation_ended": "because a conversation with {agent} ended",
             "live_app_refreshed": "because the live app {app} was refreshed",
             "visit_ended": "because the person left a place ({where}) after {minutes} min",
+            "alarm_plan_due": "because the alarms with norms are due to be decided ({moment}, for {morning})",
             "notification": "because a notification from {label} reached the person's phone",
             "home": "because {name} in the person's home changed to {state}",
             "place.arrive": "because the person arrived at {place}",
@@ -1198,6 +1199,7 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "live_app_refreshed_named": "{app} refreshes",
                 "visit_ended": "you leave a place",
                 "visit_ended_named": "you leave {value}",
+                "alarm_plan_due": "the alarms with norms are due to be decided",
                 "notification": "a notification reaches your phone",
                 "notification_named": "a notification from {value} reaches your phone",
                 "notification_routed": "a notification for this agent reaches your phone",
@@ -1228,6 +1230,7 @@ def _source_words() -> dict[str, dict[str, Any]]:
                 "live_app_refreshed_named": "se actualiza {app}",
                 "visit_ended": "te vas de un sitio",
                 "visit_ended_named": "te vas de {value}",
+                "alarm_plan_due": "toca decidir las alarmas con normas",
                 "notification": "te llega una notificación al móvil",
                 "notification_named": "te llega una notificación de {value} al móvil",
                 "notification_routed": "te llega una notificación que es para este agente",
@@ -1917,6 +1920,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.conversation_ended": "a conversation ended",
             "event.live_app_refreshed": "a live app was refreshed",
             "event.visit_ended": "you left a place",
+            "event.alarm_plan_due": "the alarms with norms were due to be decided",
             "event.notification": "a notification reached your phone",
             "rule.allowed": "Your rules let it through",
             "rule.by_hand": "You asked, so no rule holds it back",
@@ -1979,6 +1983,7 @@ def _gate_words() -> dict[str, dict[str, str]]:
             "event.conversation_ended": "terminó una conversación",
             "event.live_app_refreshed": "se actualizó una app en vivo",
             "event.visit_ended": "te fuiste de un sitio",
+            "event.alarm_plan_due": "tocaba decidir las alarmas con normas",
             "event.notification": "te llegó una notificación al móvil",
             "rule.allowed": "Tus reglas lo dejaron pasar",
             "rule.by_hand": "Lo pediste tú, así que ninguna regla lo frena",
@@ -2874,6 +2879,11 @@ def _alarm_words() -> dict[str, dict[str, str]]:
             "ha_switch_detail": "turn on or off",
             "words": "A few words",
             "words_detail": "the agent writes them and they are said aloud",
+            "speech": "Good morning",
+            "speech_detail": "said aloud when you stop the alarm",
+            "tv_page": "TV page",
+            "tv_page_detail": "opens your morning page on the TV",
+            "group_tv": "TV",
             "music_app": "With an app",
             "music_app_detail": "the music app you have: Spotify, YouTube Music, Deezer…",
             "music_file": "A file",
@@ -2911,6 +2921,11 @@ def _alarm_words() -> dict[str, dict[str, str]]:
             "ha_switch_detail": "encender o apagar",
             "words": "Unas palabras",
             "words_detail": "las escribe el agente y se dicen en voz alta",
+            "speech": "Buenos días",
+            "speech_detail": "se dice en voz alta al parar la alarma",
+            "tv_page": "Página en la tele",
+            "tv_page_detail": "abre tu página de la mañana en la tele",
+            "group_tv": "Tele",
             "music_app": "Con una app",
             "music_app_detail": "la de música que tengas: Spotify, YouTube Music, Deezer…",
             "music_file": "Un archivo",
@@ -2934,15 +2949,40 @@ def _talk_prompt() -> str:
     )
 
 
-def _plan_prompt() -> str:
+
+def _speech_norms() -> dict[str, str]:
+    return {
+        "en": "Greet me by name.\nThree or four warm sentences.\nSay how I slept as a plain fact.\nGive today's weather in a useful way.\nEnd with a short push forward, as a friend would say it.",
+        "es": "Salúdame por mi nombre.\nTres o cuatro frases cálidas.\nDi cómo he dormido como un dato, sin más.\nCuéntame el tiempo de hoy de forma útil.\nTermina con un empujón corto, como lo diría un amigo.",
+    }
+
+
+def _speech_prompt() -> str:
     return (
-        "It is time to decide the alarms that follow norms ({moment}). Read them with alarms_read, then, for each one, work "
-        "out the time for its morning from its norms and what alarms_read gives (the calendar, when the phone was left last "
-        "night, the sleep learned, whether the person is home, holidays). Keep it with alarm_plan_set: the time, or null when "
-        "the norms say it does not ring, one short line in the person's language saying why, and the norm line that decided "
-        "it. When the norms say to tell the person something (they slept little, they are away), do it with one notification. "
-        "If a norm needs what is not known yet (the phone left at night, in the evening), leave that alarm for the morning plan."
+        "Write the good-morning that is said aloud right now, as the person has just stopped their alarm \"{name}\". Follow "
+        "these norms, which the person wrote:\n{norms}\n\nWhat Medra knows this morning:\n{facts}\n\nWrite it in {language}, "
+        "as plain spoken text: no lists, no emoji, no dashes, nothing to read on a screen. Answer only with the text."
     )
+
+
+class AlarmSpeech(Strict):
+    """"Buenos días": what is said aloud when an alarm with that action is stopped (medra/alarms.py). The Despertador's
+    agent writes it at that moment from the action's norms and what Medra knows; it is spoken by the first voice of
+    `voices` that gives audio, and by the phone's own voice at the end of the chain."""
+
+    voices: list[Literal["elevenlabs", "edge", "phone"]] = Field(default_factory=lambda: ["elevenlabs", "edge", "phone"], description="The voices tried in order; the first that gives audio speaks. phone: the phone's own text to speech, which always works.")
+    elevenlabs_key_env: str = Field(default="ELEVENLABS_API_KEY", description="The environment variable that holds the ElevenLabs key. With none, ElevenLabs is skipped.")
+    elevenlabs_url: str = Field(default="https://api.elevenlabs.io/v1/text-to-speech/{voice}", description="ElevenLabs' text to speech address; {voice} is the voice's id.")
+    elevenlabs_voice: str = Field(default="", max_length=80, description="The ElevenLabs voice's id. Empty, ElevenLabs is skipped.")
+    elevenlabs_model: str = Field(default="eleven_multilingual_v2", description="The ElevenLabs model the speech is made with.")
+    edge_voices: dict[str, str] = Field(default_factory=lambda: {"es": "es-ES-AlvaroNeural", "en": "en-GB-RyanNeural"}, description="The edge-tts voice by language code. It needs the edge-tts package on the server; without it, edge is skipped.")
+    timeout_seconds: float = Field(default=45.0, gt=0, le=300, description="How long writing the speech, or making one voice's audio, may take before the next step of the chain is tried, in seconds.")
+    max_chars: int = Field(default=900, ge=50, le=5000, description="The longest the spoken text may be, in characters.")
+    norms: dict[str, str] = Field(default_factory=_speech_norms, description="The norms a new \"Buenos días\" starts with, by language code. Each alarm's own are edited in its action.")
+    prompt: str = Field(default_factory=_speech_prompt, description="What the Despertador's agent is told to write the speech; {name}, {norms}, {facts} and {language} are filled in.")
+    notes: list[str] = Field(default_factory=list, description="Notes of the person's read for the speech, by name (their goals, their diary), given to the agent as background.")
+    note_chars: int = Field(default=1500, ge=0, le=20000, description="How much of each note in `notes` is given, from its end, in characters.")
+    keep: int = Field(default=10, ge=1, le=100, description="How many spoken good-mornings are kept, with their audio.")
 
 
 class AlarmClock(Strict):
@@ -2951,7 +2991,7 @@ class AlarmClock(Strict):
     event and the usual sleep), and keeps it with its reasons and its steps. In shadow it only keeps them; nothing fires.
     Active is refused until it can fire and check what it fired."""
 
-    mode: Literal["off", "shadow", "active"] = Field(default="off", description="off: it works out nothing. shadow: each evening it keeps tomorrow's time and why, and fires nothing. active: not built yet; it is refused and works as shadow.")
+    mode: Literal["off", "shadow", "active"] = Field(default="off", description="off: it works out nothing. shadow: each evening it keeps tomorrow's time and why, and fires nothing. active: it does the house's part and reads it back. It is the mode the old Despertador is carried over to its alarm with; after that each alarm has its own.")
     rule: Literal["first_event", "after_sleep"] = Field(default="first_event", description="How the time is worked out when the calendar has no \"Despertar\". first_event: the adviser's rule (`learning.alarm`): before the first event, or the usual waking time. after_sleep: the time kept for that weekday when the calendar cannot be read, else last night's sleep plus some hours, capped on weekends (`after_sleep`).")
     after_sleep: AfterSleepRule = Field(default_factory=AfterSleepRule, description="The after_sleep rule's values.")
     routine: AlarmRoutine = Field(default_factory=AlarmRoutine, description="The routine of fixed steps it would run, as a template the person fills. Never installed by itself.")
@@ -2967,7 +3007,9 @@ class AlarmClock(Strict):
     grace_minutes: int = Field(default=15, ge=0, le=180, description="The phone's alarm, when the house did not wake the person: it rings this many minutes after the wake time unless the server says the night was verified (GET /alarm-clock/tonight).")
     dir: Path = Field(default=ROOT / "data" / "alarm_clock", description="Where the evenings it worked out and its state are kept.")
     agent: str = Field(default="alarm-clock", description="The agent that applies the alarms' norms (medra/alarms.py): it is woken at the evening and morning plans and keeps each alarm's time with alarm_plan_set.")
-    plan_prompt: str = Field(default_factory=_plan_prompt, description="What the Despertador's agent is told when the alarms with norms are due to be decided; {moment} is evening or morning.")
+    speech: AlarmSpeech = Field(default_factory=AlarmSpeech, description="\"Buenos días\": the good-morning said aloud when an alarm with it is stopped, and its voices.")
+    tv_open_path: str = Field(default="/api/tv/{device}/command", description="Where a TV page action asks the TV bridge to open a page, after its address; {device} is the TV. It is sent {\"type\": \"webview.navigate\", \"path\": page}.")
+    tv_speech_path: str = Field(default="/api/briefing/text", description="Where the TV bridge takes the good-morning to say it on the TV page, after its address. It is sent {\"device\", \"text\", \"audio_url\"}.")
     talk_prompt: str = Field(default_factory=_talk_prompt, description="What the Despertador's agent is asked to change an alarm's norms by talking; {name}, {norms}, {time}, {days} and {ask} are filled in. It answers with the norms after the change and one sentence.")
     talk_timeout_seconds: float = Field(default=60.0, gt=0, le=600, description="How long a change of norms by talking may take before it is given up, in seconds.")
     talk_keep: int = Field(default=20, ge=1, le=200, description="How many proposed changes of norms are kept waiting for Apply.")
@@ -4349,6 +4391,8 @@ class Settings(Strict):
             "alarm_clock_set": {"en": "wake you at {time} on the next morning", "es": "despertarte a las {time} la próxima mañana"},
             "alarm_clock_set.skip": {"en": "not wake you on the next morning", "es": "no despertarte la próxima mañana"},
             "alarm_clock_set.undo": {"en": "go back to the time the Despertador works out", "es": "volver a la hora que calcula el Despertador"},
+            "alarm_plan_set": {"en": "set the alarm at {time}", "es": "poner la alarma a las {time}"},
+            "alarm_plan_set.none": {"en": "leave the alarm without ringing that morning", "es": "dejar la alarma sin sonar esa mañana"},
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},

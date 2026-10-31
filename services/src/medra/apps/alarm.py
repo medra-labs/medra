@@ -224,4 +224,68 @@ def alarm_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dic
     }
 
 
-ALARM_VIEWS: dict[str, View] = {"alarm_clock": View(lambda params, ctx: [], alarm_entries, alarm_summary)}
+ALARMS = "alarms"
+# How each kind of action is named in the widget's row of steps, and its Lucide icon; the ring comes last.
+STEP_ICONS = {"ha_light": "lightbulb", "ha_script": "sunrise", "ha_tv": "tv", "tv_page": "tv", "ha_switch": "plug", "music_app": "music", "music_file": "music", "ring": "bell"}
+
+
+def widget_of(ctx: Context) -> dict[str, Any]:
+    """The widgets' data (alarm-clock-widget.html): the next alarm that rings, from every alarm (medra/alarms.py), with
+    when it is, what happens before it and the clock dial's hands; or a line saying there is none."""
+    from medra.apps.icons import paths
+
+    w = ctx.words
+    base = {"state": "none", "line": w.get("w_none", ""), "alarm_icon": paths("alarm-clock"), "agent_icon": paths("sparkles")}
+    source = ctx.sources.get(ALARMS)
+    try:
+        listing = source() if source is not None else None
+    except Exception:
+        listing = None
+    if not isinstance(listing, dict):
+        return base
+    views = [v for v in listing.get("alarms") or [] if v.get("on") and v.get("mode") != "off" and v.get("next")]
+    first = next((v for v in views if v["id"] == (listing.get("night") or {}).get("next_alarm")), None) or (views[0] if views else None)
+    if first is None:
+        return base
+    n = first["next"]
+    day = iso_day(n.get("for"))
+    shorts = [x.strip() for x in w.get("w_days", "").split(",")]
+    day_short = shorts[day.weekday()] if day and len(shorts) == 7 else ""
+    minutes = None
+    if n.get("ring_at_epoch") and (listing.get("night") or {}).get("now_epoch"):
+        minutes = max(0, (int(n["ring_at_epoch"]) - int(listing["night"]["now_epoch"])) // 60)
+    in_text = w["w_in"].format(h=minutes // 60, m=f"{minutes % 60:02d}") if minutes is not None else ""
+    starts = {s["action"]: s["at"] for s in n.get("starts") or []}
+    steps, light = [], None
+    for a in first.get("actions") or []:
+        if a["kind"] not in STEP_ICONS or a["id"] not in starts:
+            continue
+        steps.append({"label": w.get(f"w_step_{a['kind']}", a.get("label") or ""), "icon": paths(STEP_ICONS[a["kind"]]), "at": starts[a["id"]]})
+        if a["kind"] in ("ha_light", "ha_script") and light is None:
+            light = starts[a["id"]]
+    t = hm_minutes(n.get("time"))
+    sleep = f"{round(minutes / 60)} h" if minutes is not None else ""
+    return {
+        **base,
+        "state": "on" if n.get("time") else "pending",
+        "time": n.get("time") or "",
+        "name": first.get("name") or "",
+        "day": day_short,
+        "day_long": day_name(day, ctx) if day else "",
+        "in_text": in_text,
+        "agent": n.get("by") == "agent",
+        "line": n.get("why") or "",
+        "pending_text": w["w_pending"].format(at=n.get("decides_at") or "") if not n.get("time") else "",
+        "sleep_text": w["w_sleep"].format(hours=sleep) if sleep and n.get("time") else "",
+        "sleep_sub": w["w_sleep_sub"],
+        "light_text": w["w_light_from"].format(at=light) if light else "",
+        "steps": steps[-3:],
+        "dial": {"minutes": t, "light": hm_minutes(light)} if t is not None else None,
+    }
+
+
+def alarm_widget_summary(entries: Entries, params: dict[str, Any], ctx: Context) -> dict[str, Any]:
+    return {**alarm_summary(entries, params, ctx), "next": widget_of(ctx)}
+
+
+ALARM_VIEWS: dict[str, View] = {"alarm_clock": View(lambda params, ctx: [], alarm_entries, alarm_widget_summary)}

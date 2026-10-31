@@ -1,0 +1,34 @@
+{
+  "about": "An alarm with norms only, carried over from an older alarm planner and started in shadow: a sunrise on a light and a TV page some minutes before, the phone ringing at the time only if the house does not confirm, and \"Buenos días\" when it is stopped. Every ${name} is filled from a values file the person keeps outside the repo (python -m medra.alarm_seed). It replaces the alarm the old Despertador was carried over as, keeping its id and its history; with none, it is a new alarm.",
+  "slots": {
+    "name": "The alarm's name.",
+    "norms": "The alarm's norms, one per line, in the person's words.",
+    "days": "Its days, 1 for Monday to 7 for Sunday; [] for every day an event or the norms give.",
+    "lead_minutes": "How many minutes before the time the light and the TV start (a negative number).",
+    "sunrise_script": "The Home Assistant script that makes the light dawn.",
+    "sunrise_label": "How the sunrise is named in the alarm.",
+    "sunrise_variables": "What the sunrise script is given, as an object.",
+    "tv_bridge": "The TV bridge's address (scheme, host and port), which must be one of the person's hosts.",
+    "tv_device": "The TV's name in the TV bridge.",
+    "tv_page": "The page the TV opens.",
+    "tv_label": "How the TV step is named in the alarm.",
+    "speech_norms": "The norms of the good-morning, one per line, in the person's words.",
+    "speech_notes": "The notes the good-morning reads as background, by name."
+  },
+  "alarm": {
+    "name": "${name}",
+    "on": true,
+    "time": null,
+    "norms": "${norms}",
+    "days": "${days}",
+    "mode": "shadow",
+    "actions": [
+      {"kind": "ha_script", "offset_minutes": "${lead_minutes}", "args": {"entity": "${sunrise_script}", "label": "${sunrise_label}", "variables": "${sunrise_variables}"}},
+      {"kind": "tv_page", "offset_minutes": "${lead_minutes}", "args": {"bridge": "${tv_bridge}", "device": "${tv_device}", "page": "${tv_page}", "label": "${tv_label}"}},
+      {"kind": "speech", "offset_minutes": 0, "args": {"norms": "${speech_norms}"}}
+    ]
+  },
+  "settings": {
+    "alarm_clock.speech.notes": "${speech_notes}"
+  }
+}

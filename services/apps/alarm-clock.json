@@ -3,7 +3,9 @@
   "name": "Alarm clock",
   "icon": "alarm-clock",
   "description": "The Despertador's face: the next wake time big, why it is that time, what the house does that morning, the week, and the time changed in place for one morning. It reads Medra's own wake plan on the server and keeps nothing in its note.",
-  "fits": ["other"],
+  "fits": [
+    "other"
+  ],
   "view": "alarm_clock",
   "title": "{what}",
   "params": [
@@ -40,7 +42,9 @@
       }
     ]
   },
-  "tools": ["alarm_clock_set"],
+  "tools": [
+    "alarm_clock_set"
+  ],
   "numbers": {
     "default_wake": 420,
     "adjust_step": 5,
@@ -117,7 +121,23 @@
       "saved_back_later": "Back to the time it works out.",
       "not_saved": "It could not be changed, so the time from before stays.",
       "earlier": "Earlier",
-      "later": "Later"
+      "later": "Later",
+      "widget_title": "The next alarm, when and what happens before it",
+      "w_none": "No alarm is on",
+      "w_days": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+      "w_in": "in {h} h {m}",
+      "w_pending": "decided at {at}",
+      "w_sleep": "You would sleep {hours}",
+      "w_sleep_sub": "if you go to bed now",
+      "w_light_from": "light from {at}",
+      "w_step_ha_light": "light",
+      "w_step_ha_script": "light",
+      "w_step_ha_tv": "TV",
+      "w_step_tv_page": "TV",
+      "w_step_ha_switch": "plug",
+      "w_step_music_app": "music",
+      "w_step_music_file": "music",
+      "w_step_ring": "rings"
     },
     "es": {
       "note_intro": "Medra guarda esta nota para la app, y se queda vacía: la hora de despertar vive en el plan de Medra, en el servidor.",
@@ -187,7 +207,23 @@
       "saved_back_later": "Vuelve a la hora que calcula.",
       "not_saved": "No se pudo cambiar, así que sigue la hora de antes.",
       "earlier": "Antes",
-      "later": "Después"
+      "later": "Después",
+      "widget_title": "La próxima alarma, cuándo y qué pasa antes",
+      "w_none": "No hay ninguna alarma puesta",
+      "w_days": "lun,mar,mié,jue,vie,sáb,dom",
+      "w_in": "en {h} h {m}",
+      "w_pending": "se decide a las {at}",
+      "w_sleep": "Dormirías {hours}",
+      "w_sleep_sub": "si te acuestas ya",
+      "w_light_from": "luz desde {at}",
+      "w_step_ha_light": "luz",
+      "w_step_ha_script": "luz",
+      "w_step_ha_tv": "tele",
+      "w_step_tv_page": "tele",
+      "w_step_ha_switch": "enchufe",
+      "w_step_music_app": "música",
+      "w_step_music_file": "música",
+      "w_step_ring": "suena"
     }
   },
   "locales": {
@@ -218,11 +254,11 @@
     "clock = Sandbox({{part.clock}}, {{text.part_title}}, null, \"full\")"
   ],
   "widget": [
-    "root = Reply([next, why])",
-    "next = Stat({{text.next_label}}, {{data.time_text}}, {{data.when_text}})",
-    "why = Text({{data.widget_note}})"
+    "root = Reply([widget])",
+    "widget = Sandbox({{part.widget}}, {{text.widget_title}}, null, \"full\")"
   ],
   "parts": {
-    "clock": "alarm-clock.html"
+    "clock": "alarm-clock.html",
+    "widget": "alarm-clock-widget.html"
   }
 }

@@ -441,7 +441,7 @@ class AppBook:
         app = self._stored(app, template)
         entries = self._entries(app, template)
         summary = summary_of(template.view, entries, app.params, ctx)
-        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": template.part_html}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}}
         programs = template.program(summary.get("variant"))
         shown_screen = self._shown(app, programs.screen)
         shown = entries[-self.settings.app_entries_returned :] if self.settings.app_entries_returned else []

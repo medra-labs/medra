@@ -89,6 +89,7 @@ class EventKind(StrEnum):
     LIVE_APP_REFRESHED = "live_app_refreshed"  # a live app made its screen again: {app}
     VISIT_ENDED = "visit_ended"  # the person left a place (learning/visit_events.py): {place, name, category, where, minutes, ...}
     NOTIFICATION = "notification"  # a notification reached the person's phone (wake/router.py): {app, label, category}
+    ALARM_PLAN_DUE = "alarm_plan_due"  # the alarms with norms are due to be decided (medra/alarms.py): {moment, morning}
 
 
 # What an event of each kind may be narrowed by. A rule names none (any) or some of them.
@@ -99,6 +100,7 @@ MATCH_KEYS: dict[EventKind, tuple[str, ...]] = {
     EventKind.LIVE_APP_REFRESHED: ("app",),
     EventKind.VISIT_ENDED: ("place", "name", "category"),
     EventKind.NOTIFICATION: ("app", "category"),
+    EventKind.ALARM_PLAN_DUE: ("moment",),
 }
 
 # The kinds the router scores against the agents (wake/router.py). A `routed` rule of one of them wakes its routine only
