@@ -33,6 +33,10 @@ on = true
 [alarm_clock]
 mode = "shadow"
 
+# The notes the good-morning reads as background.
+[alarm_clock.speech]
+notes = ["Metas"]
+
 # On-device capabilities are offered to apps and agents; each still asks Jose the first time.
 [capabilities.ocr]
 on = true
