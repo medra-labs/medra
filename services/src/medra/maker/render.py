@@ -424,6 +424,12 @@ async def stop_browser(process: asyncio.subprocess.Process) -> None:
                 transport.close()
 
 
+def screen_vars(state: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
+    """What a part reads as `vars`, as the phone gives it: the program's `$variables` by name without the `$`, then what
+    the context already has."""
+    return {**{str(k).lstrip("$"): v for k, v in (state or {}).items()}, **(context.get("vars") or {})}
+
+
 class Renderer:
     """Renders one app's screen and widget, and runs its parts, with the browser found in the settings."""
 
@@ -538,7 +544,7 @@ class Renderer:
         width, height, wait = s.app_maker_width_dp, s.app_maker_height_dp, s.app_maker_render_wait_ms
 
         async def one(theme: str) -> tuple[Render, dict[str, Any]]:
-            ctx = {**context, "theme": theme}
+            ctx = {**context, "theme": theme, "vars": screen_vars(state, context)}
 
             def build() -> tuple[str, Any, Any]:
                 body, drawn, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools, wait), self.found)
@@ -569,7 +575,7 @@ class Renderer:
         jobs = []
         for size, (w, h) in s.app_maker_widget_sizes.items():
             for theme in s.app_maker_themes:
-                ctx = {**(context or {}), "lang": lang, "theme": theme}
+                ctx = {**(context or {}), "lang": lang, "theme": theme, "vars": screen_vars(state, context or {})}
 
                 def build(w: int = w, h: int = h, theme: str = theme, ctx: dict[str, Any] = ctx, size: str = size) -> str:
                     body, _, full = screen_body(tree, state, lambda p, n: self.part_frame(p, ctx, theme, tools or [], wait), self.found)

@@ -65,7 +65,7 @@ from medra.learning.segments import model_labeller
 from medra.learning.store import SignalStore
 from medra.learning.naming import NAME_MODEL
 from medra.learning.visits import PLACE_MODEL
-from medra.weather_place import last_location, learned_home, resolve
+from medra.weather_place import last_location, learned_home, resolve, saved_places
 from medra.memory.api import add_memory_routes, add_memory_view_routes, add_proposal_routes
 from medra.memory.view import MemoryView
 from medra.memory.book import MemoryBook
@@ -84,6 +84,7 @@ from medra.devices import PHONE, PairingRefused
 from medra.mcp_server import McpServer
 from medra.pair import devices_of
 from medra.release import ReleaseMissing, Releases, notes_image
+from medra.providers.fallback import Restart, route_for
 from medra.providers.base import Message, ModelProvider
 from medra.providers.openai_compatible import provider_for
 from medra.overrides import OverrideError, Overrides
@@ -371,7 +372,7 @@ def create_app(
     outside = McpServer(settings, apps, devices, library_reader(settings), set(tools)) if settings.apps_enabled else None
     running = 0
     last_app_refresh: dict[str, float] = {}
-    forecast = forecast or forecaster(settings.tool_timeout_seconds, naming=settings.weather_place, language=settings.language or settings.app_default_language)
+    forecast = forecast or forecaster(settings.tool_timeout_seconds, naming=settings.weather_place, language=settings.language or settings.app_default_language, days=settings.weather_app.days)
     live = LiveApps(
         settings,
         apps,
@@ -627,11 +628,11 @@ def create_app(
         for row in apps.listing() if settings.apps_enabled else []:
             if row.get("template") == "weather" and row.get("state") == "active":
                 try:
-                    place = apps.get(str(row["id"])).get("params", {}).get("place")
+                    saved = saved_places(apps.get(str(row["id"])).get("params", {}).get("place"))
                 except Exception:
                     continue
-                if place:
-                    return str(place)
+                if saved:
+                    return saved[0]
         return None
 
     def learned_home_place() -> str | None:
@@ -701,6 +702,28 @@ def create_app(
 
     # A filled app that shows the weather first (Tu día) reads it for the same place (apps/day_weather.py).
     live.place = weather_place
+
+    # Tiempo (apps/tiempo.py): where the person is first, the phone's calendar, and the cheap model for its one line.
+    def tiempo_here() -> str | None:
+        found = resolve(
+            settings.weather_app.here_sources,
+            {"setting": lambda: settings.morning.place, "home": learned_home_place, "last_location": last_location_place},
+        )
+        return found[0] if found else None
+
+    async def weather_line(prompt: str) -> str | None:
+        route = route_for(settings, provider_of, "weather_line", settings.weather_app.line_model)
+        text = ""
+        async for item in route.stream([{"role": "user", "content": prompt}], model=route.ref.model, temperature=route.ref.temperature):
+            if isinstance(item, str):
+                text += item
+            elif isinstance(item, Restart):
+                text = ""
+        return text
+
+    live.here = tiempo_here
+    live.calendar = lambda first, last: learner.calendar(first, last)
+    live.line_writer = weather_line if settings.weather_app.line_model in settings.models else None
 
     async def weather_here() -> list[str]:
         return await weather_facts(weather_place(), forecast)
@@ -1737,7 +1760,8 @@ def create_app(
             raise HTTPException(403, {"permission": permission.value, "tool": wanted, "title": title, "effect": effect_of(asked).value, "detail": detail[1] if detail else None, "asks": asks_of(entry, asked, args, language) if permission is Permission.ASK else None})
         result = await entry.run(args)
         try:
-            now = apps.get(app_id)
+            # Read through the live apps, so a change that asks for a new read (Tiempo's places) shows it at once.
+            now = await live.get(app_id)
         except AppsError as error:
             raise app_failed(error) from error
         return {"result": str(result), "app": now}

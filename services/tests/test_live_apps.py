@@ -207,8 +207,9 @@ def test_the_spanish_name_of_a_weather_app_is_its_own():
     template = book.template("weather")
     from medra.apps.template import title_of
 
-    assert title_of(template, {"place": "Vigo", "units": "celsius"}, "es") == "Tiempo en Vigo"
-    assert title_of(template, {"place": "Vigo", "units": "celsius"}, "en") == "Weather in Vigo"
+    # Tiempo holds several places, so its name is the app's own, not one place's.
+    assert title_of(template, {"place": "Vigo", "units": "celsius"}, "es") == "Tiempo"
+    assert title_of(template, {"place": "Vigo", "units": "celsius"}, "en") == "Weather"
 
 
 # --- the live run: made, kept, stale, forced, failed -----------------------------------------------------------
@@ -330,20 +331,20 @@ async def test_the_weather_is_read_on_open_kept_for_its_interval_and_failure_kee
     weather = FakeWeather(forecast(), RuntimeError("down"), forecast(code=0))
     _, book, live, clock = live_apps(tmp_path, Scripted(), weather, app_weather_refresh_minutes=30)
     made = book.create("weather", {"place": "vigo"}, widget=True, lang="es")
-    assert made["name"] == "Tiempo en Vigo" and made["note"] == "" and made["template_kind"] == "live"
+    assert made["name"] == "Tiempo" and made["note"] == "" and made["template_kind"] == "live"
     first = await live.get(made["id"])
-    assert weather.calls == [("Vigo", "celsius")] and first["icon"] == "cloud-rain" and "Lluvia" in first["program"]
+    assert weather.calls == [("Vigo", "celsius")] and first["icon"] == "cloud-rain" and first["data"]["summary"]["places"][0]["condition_text"] == "Lluvia" and "Sandbox" in first["program"]
     assert first["live"]["source"] == "weather" and first["live"]["every_minutes"] == 30
     clock.now = NOW + timedelta(minutes=29)
     await live.get(made["id"])
     assert len(weather.calls) == 1
     clock.now = NOW + timedelta(minutes=31)
     kept = await live.get(made["id"])
-    assert kept["program"].count("Lluvia") == first["program"].count("Lluvia") and kept["live"]["failed"] is True
+    assert kept["data"]["summary"]["places"][0]["condition_text"] == "Lluvia" and kept["live"]["failed"] is True
     assert kept["live"]["error"] == "RuntimeError" and kept["live"]["updated_text"] == "Actualizado a las 09:00"
     clock.now = NOW + timedelta(minutes=40)
     again = await live.refresh(made["id"], force=True)
-    assert "Despejado" in again["program"] and again["live"]["failed"] is False
+    assert again["data"]["summary"]["places"][0]["condition_text"] == "Despejado" and again["live"]["failed"] is False
 
 
 @pytest.mark.anyio
@@ -410,7 +411,7 @@ def test_the_endpoints_make_refresh_and_refuse_entries_for_a_live_app(tmp_path):
     refused = api.post(f"/apps/{made['id']}/entries", json={"values": {"value": 1}})
     assert refused.status_code == 409 and "no entries" in refused.json()["detail"]
     forced = api.post(f"/apps/{made['id']}/refresh")
-    assert forced.status_code == 200 and "Despejado" in forced.json()["program"]
+    assert forced.status_code == 200 and forced.json()["data"]["summary"]["places"][0]["condition_text"] == "Despejado"
     soon = api.post(f"/apps/{made['id']}/refresh")
     assert soon.status_code == 429 and int(soon.headers["Retry-After"]) > 0
     listed = api.get("/apps").json()
@@ -460,13 +461,13 @@ async def test_app_make_for_a_live_screen_needs_its_instruction_and_says_it_keep
     made = await tools["app_make"].run({"template": "live", "params": {"what": "Precio del bitcoin", "instruction": "el precio del bitcoin en euros"}, "language": "es", "widget": True})
     assert "keeps no note" in made and "every 60 minutes" in made and "widget" in made
     weather = await tools["app_make"].run({"template": "weather", "params": {"place": "Santiago de Compostela"}, "language": "es"})
-    assert "Tiempo en Santiago de Compostela" in weather and "every 30 minutes" in weather
+    assert "Made the app Tiempo" in weather and "every 30 minutes" in weather
 
 
 def test_the_question_card_of_a_weather_app_is_in_the_persons_words(tmp_path):
     _, tools = app_tools(tmp_path)
     title, detail = question_for(tools["app_make"], json.dumps({"template": "weather", "params": {"place": "Vigo"}, "language": "es"}), Settings())
-    assert title == "Medra quiere crear la app Tiempo en Vigo" and detail == "Plantilla: Tiempo\nSitio: Vigo"
+    assert title == "Medra quiere crear la app Tiempo" and detail == "Plantilla: Tiempo\nSitios: Vigo"
 
 
 def test_the_general_agent_knows_an_app_can_be_made_of_almost_anything_and_hands_it_to_make_app():

@@ -1,0 +1,411 @@
+<!--
+Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
+Tiempo (apps/weather.json, apps/tiempo.py; docs/DECISIONS.md "Tiempo is an app of its own, apart from Tu día";
+docs/mockups/interactions/tiempo-y-tu-dia.html, "Tiempo · la app"). Samsung One UI's weather app is the reference, more
+colourful than Medra's sober default: the sky of the moment behind each place (data.summary.places[].sky, a condition and
+day or night), colour Meteocons for the sky now and the days, solid Phosphor icons that stand still for the clothes and
+the four cards. The same pieces in the same order at any hour, top to bottom: the place with when it was read and an add
+button, dots for the places, the temperature with its icon, high, low and feels-like, what to wear in the next three
+parts of the day, the next hours from now as a temperature line with rain bars, four cards (rain, wind, UV, humidity,
+each with its five-step bar), one line from Medra only when the weather meets the calendar, and the next days. The
+places are swiped between sideways: where the person is first, then the saved ones. The add button opens, in place, the
+saved places with a way to take each away and a field to add one (medra.setParams, the app's `place`). Every number the
+server gives is shown. With less motion nothing moves.
+-->
+<style>
+  html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: #2a74c9; }
+  * { box-sizing: border-box; }
+  .pages { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .pages::-webkit-scrollbar { display: none; }
+  .page { flex: none; width: 100vw; height: 100%; overflow-y: auto; scroll-snap-align: start; color: #fff; scrollbar-width: none; }
+  .page::-webkit-scrollbar { display: none; }
+  .wx { padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+  /* The sky of the moment: one gradient per condition, by day and by night. */
+  .sky-clear-day, .sky-partly-day { background: linear-gradient(180deg, #2a74c9 0%, #3f8fdc 50%, #5aa2e4 100%); }
+  .sky-cloudy-day, .sky-fog-day { background: linear-gradient(180deg, #5b7391 0%, #7189a6 55%, #8aa0b8 100%); }
+  .sky-rain-day { background: linear-gradient(180deg, #3d5675 0%, #4f6a8c 50%, #6781a0 100%); }
+  .sky-snow-day { background: linear-gradient(180deg, #7d93ad 0%, #9db0c6 60%, #b7c6d6 100%); }
+  .sky-clear-night, .sky-partly-night { background: linear-gradient(180deg, #0d1530 0%, #1a2550 50%, #2c3a6c 100%); }
+  .sky-cloudy-night, .sky-fog-night, .sky-snow-night { background: linear-gradient(180deg, #161c2b 0%, #252d42 50%, #39425a 100%); }
+  .sky-rain-night { background: linear-gradient(180deg, #121a33 0%, #1f2b4f 45%, #33406a 100%); }
+  svg { display: block; flex: none; }
+  svg.i { width: 20px; height: 20px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .place { display: flex; align-items: center; gap: 6px; font-size: 18px; line-height: 22px; font-weight: 600; min-width: 0; }
+  .place .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .place small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; opacity: .8; }
+  .add { width: 40px; height: 40px; border-radius: 20px; border: 0; background: transparent; color: #fff; display: grid; place-items: center; padding: 0; }
+  .add:active { background: rgba(255,255,255,.16); }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: -6px; min-height: 6px; }
+  .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); transition: width .3s var(--ease, ease); }
+  .dots i.on { background: #fff; width: 16px; }
+  .hero { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px 0; }
+  .hero .t { font-size: 92px; font-weight: 250; letter-spacing: -4px; line-height: .95; font-variant-numeric: tabular-nums; }
+  .hero .c { font-size: 17px; line-height: 22px; font-weight: 500; }
+  .hero .hl { font-size: 14px; line-height: 20px; opacity: .85; font-variant-numeric: tabular-nums; }
+  .hero .feel { font-size: 13px; line-height: 18px; opacity: .75; }
+  .glass { background: rgba(255,255,255,.16); border-radius: 22px; padding: 12px 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .night .glass { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .ttl { font-size: 12px; line-height: 16px; opacity: .85; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .ttl svg { width: 16px; height: 16px; }
+  .wear { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .wear > div { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; line-height: 16px; min-width: 0; }
+  .wear .ic { display: flex; height: 34px; align-items: center; gap: 2px; }
+  .wear .ic svg { width: 32px; height: 32px; }
+  .wear b { font-size: 13px; line-height: 18px; font-weight: 600; }
+  .wear .o { opacity: .8; }
+  .tee { color: #ffd36b; } .hoodie { color: #ff9a6b; } .jacket { color: #5fd39d; }
+  .chart { width: 100%; height: 128px; overflow: visible; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 10px; }
+  .tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tile .ttl { margin-bottom: 0; }
+  .tile .v { font-size: 26px; font-weight: 400; white-space: nowrap; line-height: 30px; }
+  .tile .s { font-size: 12px; line-height: 16px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lv { display: flex; gap: 3px; } .lv i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); } .lv i.on { background: #fff; }
+  .c-rain, .c-humidity { color: #7cc4ff; } .c-wind { color: #e6edf7; } .c-uv { color: #ffd36b; }
+  .medra { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 18px; }
+  .medra svg { width: 18px; height: 18px; margin-top: 0; }
+  .days .r { display: grid; grid-template-columns: 52px 30px 40px 34px 1fr 34px; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; padding: 5px 0; }
+  .days .r + .r { border-top: 1px solid rgba(255,255,255,.12); }
+  .days .r svg { width: 30px; height: 30px; }
+  .days .p { font-size: 11px; color: #bfe3ff; font-weight: 600; text-align: right; }
+  .days .lo { opacity: .75; text-align: right; font-variant-numeric: tabular-nums; }
+  .days .hi { text-align: right; font-variant-numeric: tabular-nums; }
+  .range { height: 5px; border-radius: 4px; background: rgba(255,255,255,.18); position: relative; }
+  .range span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #6fc3ff, #ffd36b, #ff9a5a); }
+  /* Adding a place opens in place, under the bar. */
+  .edit { display: none; flex-direction: column; gap: 8px; }
+  .editing .edit { display: flex; }
+  .saved { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; line-height: 20px; min-height: 40px; }
+  .saved button { width: 40px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: #fff; display: grid; place-items: center; padding: 0; }
+  .field { display: flex; gap: 8px; }
+  .field input { flex: 1; min-width: 0; height: 44px; border: 0; border-radius: 14px; padding: 0 12px; font: inherit; font-size: 15px; color: #fff; background: rgba(0,0,0,.18); }
+  .field input::placeholder { color: rgba(255,255,255,.7); }
+  .field button { height: 44px; border: 0; border-radius: 14px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; background: #fff; color: #1d2f4f; }
+  .hint { font-size: 12px; line-height: 16px; opacity: .8; }
+  .empty { display: flex; flex-direction: column; gap: 12px; padding: 40px 20px; text-align: center; color: #fff; }
+  .empty b { font-size: 20px; font-weight: 600; }
+</style>
+<!-- icons:start -->
+<svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<!-- Icons from Iconify, written by scripts/weather-icons.py: Meteocons by Bas Milius, MIT; Phosphor Icons (fill), MIT; MingCute coat-fill, Apache-2.0; Lucide, ISC. -->
+<symbol id="w-clear-day-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-clear-day-fill-SVGeq4GoeLw" x1="150" x2="234" y1="119.2" y2="264.8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><symbol id="w-clear-day-fill-SVG0a04Kbxn" viewBox="0 0 384 384"><circle cx="192" cy="192" r="84" fill="url(#w-clear-day-fill-SVGeq4GoeLw)" stroke="#f8af18" stroke-miterlimit="10" stroke-width="6"/><path fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M192 61.7V12m0 360v-49.7m92.2-222.5l35-35M64.8 319.2l35.1-35.1m0-184.4l-35-35m254.5 254.5l-35.1-35.1M61.7 192H12m360 0h-49.7"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 192 192; 45 192 192"/></path></symbol></defs><use width="384" height="384" href="#w-clear-day-fill-SVG0a04Kbxn" transform="translate(64 64)"/></symbol>
+<symbol id="w-clear-night-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-clear-night-fill-SVGpS2jccQh" x1="54.3" x2="187.2" y1="29" y2="259.1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient><symbol id="w-clear-night-fill-SVG7sC0PeQg" viewBox="0 0 270 270"><path fill="url(#w-clear-night-fill-SVGpS2jccQh)" stroke="#72b9d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M252.3 168.6A133.4 133.4 0 0 1 118 36.2A130.5 130.5 0 0 1 122.5 3A133 133 0 0 0 3 134.6C3 207.7 63 267 137.2 267c62.5 0 114.8-42.2 129.8-99.2a135.6 135.6 0 0 1-14.8.8Z"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="-15 135 135; 9 135 135; -15 135 135"/></path></symbol></defs><use width="270" height="270" href="#w-clear-night-fill-SVG7sC0PeQg" transform="translate(121 121)"/></symbol>
+<symbol id="w-partly-cloudy-day-fill" viewBox="0 0 512 512"><defs><symbol id="w-partly-cloudy-day-fill-SVGnoI23bPp" viewBox="0 0 196 196"><circle cx="98" cy="98" r="40" fill="url(#w-partly-cloudy-day-fill-SVG9IEgDxri)" stroke="#f8af18" stroke-miterlimit="10" stroke-width="4"/><path fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-miterlimit="10" stroke-width="12" d="M98 31.4V6m0 184v-25.4M145.1 51l18-17.9M33 163l18-17.9M51 51L33 33m130.1 130.1l-18-18M6 98h25.4M190 98h-25.4"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 98 98; 45 98 98"/></path></symbol><symbol id="w-partly-cloudy-day-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-partly-cloudy-day-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-partly-cloudy-day-fill-SVGpSsklbqg" viewBox="0 0 363 258"><use width="196" height="196" href="#w-partly-cloudy-day-fill-SVGnoI23bPp"/><use width="350" height="222" href="#w-partly-cloudy-day-fill-SVGMnBDAb4I" transform="translate(13 36)"/></symbol><linearGradient id="w-partly-cloudy-day-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-partly-cloudy-day-fill-SVG9IEgDxri" x1="78" x2="118" y1="63.4" y2="132.7" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><use width="363" height="258" href="#w-partly-cloudy-day-fill-SVGpSsklbqg" transform="translate(68 109)"/></symbol>
+<symbol id="w-partly-cloudy-night-fill" viewBox="0 0 512 512"><defs><symbol id="w-partly-cloudy-night-fill-SVGsJRxDb0X" viewBox="0 0 172 172"><path fill="url(#w-partly-cloudy-night-fill-SVGZtvutewA)" stroke="#72b9d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M160.6 107.4a84.8 84.8 0 0 1-85.4-84.3A83.3 83.3 0 0 1 78 2A84.7 84.7 0 0 0 2 85.7A84.8 84.8 0 0 0 87.4 170a85.2 85.2 0 0 0 82.6-63.1a88 88 0 0 1-9.4.5Z"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="-15 86 86; 9 86 86; -15 86 86"/></path></symbol><symbol id="w-partly-cloudy-night-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-partly-cloudy-night-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-partly-cloudy-night-fill-SVG28kZBITK" viewBox="0 0 351 246"><use width="172" height="172" href="#w-partly-cloudy-night-fill-SVGsJRxDb0X"/><use width="350" height="222" href="#w-partly-cloudy-night-fill-SVGMnBDAb4I" transform="translate(1 24)"/></symbol><linearGradient id="w-partly-cloudy-night-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-partly-cloudy-night-fill-SVGZtvutewA" x1="34.7" x2="119.2" y1="18.6" y2="165" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient></defs><use width="351" height="246" href="#w-partly-cloudy-night-fill-SVG28kZBITK" transform="translate(80 121)"/></symbol>
+<symbol id="w-cloudy-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-cloudy-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><symbol id="w-cloudy-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-cloudy-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol></defs><use width="350" height="222" href="#w-cloudy-fill-SVGMnBDAb4I" transform="translate(81 145)"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="translate" values="-18 0; 18 0; -18 0"/></use></symbol>
+<symbol id="w-fog-day-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-fog-day-fill-SVGfYL9ge7l" x1="96" x2="168" y1="-2.4" y2="122.3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d4d7dd"/><stop offset=".5" stop-color="#d4d7dd"/><stop offset="1" stop-color="#bec1c6"/></linearGradient><linearGradient id="w-fog-day-fill-SVGE7Tzucao" x2="168" y1="-50.4" y2="74.3" href="#w-fog-day-fill-SVGfYL9ge7l"/><linearGradient id="w-fog-day-fill-SVGeq4GoeLw" x1="150" x2="234" y1="119.2" y2="264.8" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><symbol id="w-fog-day-fill-SVG0a04Kbxn" viewBox="0 0 384 384"><circle cx="192" cy="192" r="84" fill="url(#w-fog-day-fill-SVGeq4GoeLw)" stroke="#f8af18" stroke-miterlimit="10" stroke-width="6"/><path fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M192 61.7V12m0 360v-49.7m92.2-222.5l35-35M64.8 319.2l35.1-35.1m0-184.4l-35-35m254.5 254.5l-35.1-35.1M61.7 192H12m360 0h-49.7"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 192 192; 45 192 192"/></path></symbol><symbol id="w-fog-day-fill-SVGeMndHdqM" viewBox="0 0 264 72"><path fill="none" stroke="url(#w-fog-day-fill-SVGfYL9ge7l)" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M12 60h240"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="translate" values="-24 0; 24 0; -24 0"/></path><path fill="none" stroke="url(#w-fog-day-fill-SVGE7Tzucao)" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M12 12h240"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="translate" values="24 0; -24 0; 24 0"/></path></symbol><clipPath id="w-fog-day-fill-SVGWfBvnzCF"><path fill="none" d="M0 0h512v306H0z"/></clipPath></defs><g clip-path="url(#w-fog-day-fill-SVGWfBvnzCF)"><use width="384" height="384" href="#w-fog-day-fill-SVG0a04Kbxn" transform="translate(64 100)"/></g><use width="264" height="72" href="#w-fog-day-fill-SVGeMndHdqM" transform="translate(124 336)"/></symbol>
+<symbol id="w-fog-night-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-fog-night-fill-SVGfYL9ge7l" x1="96" x2="168" y1="-2.4" y2="122.3" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#d4d7dd"/><stop offset=".5" stop-color="#d4d7dd"/><stop offset="1" stop-color="#bec1c6"/></linearGradient><linearGradient id="w-fog-night-fill-SVGE7Tzucao" x2="168" y1="-50.4" y2="74.3" href="#w-fog-night-fill-SVGfYL9ge7l"/><linearGradient id="w-fog-night-fill-SVGpS2jccQh" x1="54.3" x2="187.2" y1="29" y2="259.1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient><symbol id="w-fog-night-fill-SVG7sC0PeQg" viewBox="0 0 270 270"><path fill="url(#w-fog-night-fill-SVGpS2jccQh)" stroke="#72b9d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M252.3 168.6A133.4 133.4 0 0 1 118 36.2A130.5 130.5 0 0 1 122.5 3A133 133 0 0 0 3 134.6C3 207.7 63 267 137.2 267c62.5 0 114.8-42.2 129.8-99.2a135.6 135.6 0 0 1-14.8.8Z"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="-15 135 135; 9 135 135; -15 135 135"/></path></symbol><symbol id="w-fog-night-fill-SVGeMndHdqM" viewBox="0 0 264 72"><path fill="none" stroke="url(#w-fog-night-fill-SVGfYL9ge7l)" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M12 60h240"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="translate" values="-24 0; 24 0; -24 0"/></path><path fill="none" stroke="url(#w-fog-night-fill-SVGE7Tzucao)" stroke-linecap="round" stroke-miterlimit="10" stroke-width="24" d="M12 12h240"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="translate" values="24 0; -24 0; 24 0"/></path></symbol><clipPath id="w-fog-night-fill-SVGWfBvnzCF"><path fill="none" d="M0 0h512v306H0z"/></clipPath></defs><g clip-path="url(#w-fog-night-fill-SVGWfBvnzCF)"><use width="270" height="270" href="#w-fog-night-fill-SVG7sC0PeQg" transform="translate(121 121)"/></g><use width="264" height="72" href="#w-fog-night-fill-SVGeMndHdqM" transform="translate(124 336)"/></symbol>
+<symbol id="w-drizzle-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-drizzle-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-drizzle-fill-SVGkdbZBcmN" x1="1314.8" x2="1324.2" y1="-739.9" y2="-715.3" gradientTransform="rotate(-9 7682.04 6929.539)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0b65ed"/><stop offset=".5" stop-color="#0a5ad4"/><stop offset="1" stop-color="#0950bc"/></linearGradient><linearGradient id="w-drizzle-fill-SVG82D6SbBC" x1="1370.1" x2="1379.5" y1="-731.1" y2="-706.5" href="#w-drizzle-fill-SVGkdbZBcmN"/><linearGradient id="w-drizzle-fill-SVGjJK6Mdkz" x1="1425.4" x2="1434.9" y1="-722.4" y2="-697.8" href="#w-drizzle-fill-SVGkdbZBcmN"/><symbol id="w-drizzle-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-drizzle-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol></defs><use width="350" height="222" href="#w-drizzle-fill-SVGMnBDAb4I" transform="translate(81 145)"/><path fill="url(#w-drizzle-fill-SVGkdbZBcmN)" stroke="#0a5ad4" stroke-miterlimit="10" d="M200 376a8 8 0 0 1-8-8v-12a8 8 0 0 1 16 0v12a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-drizzle-fill-SVGrlcZbNlx" additive="sum" attributeName="transform" begin="0s; w-drizzle-fill-SVGrlcZbNlx.end+1s" dur="1s" keyTimes="0; .25; 1" type="translate" values="0 -32; 0 -32; 0 120;"/><animate id="w-drizzle-fill-SVGDBsQHdnN" attributeName="opacity" begin="0s; w-drizzle-fill-SVGDBsQHdnN.end+1s" dur="1s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-drizzle-fill-SVG82D6SbBC)" stroke="#0a5ad4" stroke-miterlimit="10" d="M256 376a8 8 0 0 1-8-8v-12a8 8 0 0 1 16 0v12a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-drizzle-fill-SVGEVn9QcNq" additive="sum" attributeName="transform" begin="1.34s; w-drizzle-fill-SVGEVn9QcNq.end+1s" dur="1s" keyTimes="0; .25; 1" type="translate" values="0 -32; 0 -32; 0 120;"/><animate id="w-drizzle-fill-SVGRCC8vSuH" attributeName="opacity" begin="1.34s; w-drizzle-fill-SVGRCC8vSuH.end+1s" dur="1s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-drizzle-fill-SVGjJK6Mdkz)" stroke="#0a5ad4" stroke-miterlimit="10" d="M312 376a8 8 0 0 1-8-8v-12a8 8 0 0 1 16 0v12a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-drizzle-fill-SVGrt4lBeZs" additive="sum" attributeName="transform" begin=".67s; w-drizzle-fill-SVGrt4lBeZs.end+1s" dur="1s" keyTimes="0; .25; 1" type="translate" values="0 -32; 0 -32; 0 120;"/><animate id="w-drizzle-fill-SVG7zB4JYvE" attributeName="opacity" begin=".67s; w-drizzle-fill-SVG7zB4JYvE.end+1s" dur="1s" keyTimes="0; .25; 1" values="0; 1; 0"/></path></symbol>
+<symbol id="w-rain-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-rain-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-rain-fill-SVGOUYaMden" x1="1381.3" x2="1399.5" y1="-1144.7" y2="-1097.4" gradientTransform="rotate(-9 8002.567 8233.063)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0b65ed"/><stop offset=".5" stop-color="#0a5ad4"/><stop offset="1" stop-color="#0950bc"/></linearGradient><linearGradient id="w-rain-fill-SVGnYYdJbFG" x1="1436.7" x2="1454.9" y1="-1137" y2="-1089.7" gradientTransform="rotate(-9 8009.537 8233.037)" href="#w-rain-fill-SVGOUYaMden"/><linearGradient id="w-rain-fill-SVGFxZAUheB" x1="1492.1" x2="1510.3" y1="-1129.3" y2="-1082.1" gradientTransform="rotate(-9 8016.566 8233.078)" href="#w-rain-fill-SVGOUYaMden"/><symbol id="w-rain-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-rain-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-rain-fill-SVGcjmqMeGn" viewBox="0 0 129 57"><path fill="url(#w-rain-fill-SVGOUYaMden)" stroke="#0a5ad4" stroke-miterlimit="10" d="M8.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-rain-fill-SVGCFxShKvC" additive="sum" attributeName="transform" begin="0s; w-rain-fill-SVGCFxShKvC.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-rain-fill-SVGSmLlNdMf" attributeName="opacity" begin="0s; w-rain-fill-SVGSmLlNdMf.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-rain-fill-SVGnYYdJbFG)" stroke="#0a5ad4" stroke-miterlimit="10" d="M64.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-rain-fill-SVGwqEgsd0M" additive="sum" attributeName="transform" begin=".33s; w-rain-fill-SVGwqEgsd0M.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-rain-fill-SVG0HsVRbPu" attributeName="opacity" begin=".33s; w-rain-fill-SVG0HsVRbPu.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-rain-fill-SVGFxZAUheB)" stroke="#0a5ad4" stroke-miterlimit="10" d="M120.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-rain-fill-SVG2d2hbc3a" additive="sum" attributeName="transform" begin="-.33s; w-rain-fill-SVG2d2hbc3a.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-rain-fill-SVGL0RBhe2i" attributeName="opacity" begin="-.33s; w-rain-fill-SVGL0RBhe2i.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path></symbol></defs><use width="350" height="222" href="#w-rain-fill-SVGMnBDAb4I" transform="translate(81 145)"/><use width="129" height="57" href="#w-rain-fill-SVGcjmqMeGn" transform="translate(191.5 343.5)"/></symbol>
+<symbol id="w-partly-cloudy-day-rain-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-partly-cloudy-day-rain-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-partly-cloudy-day-rain-fill-SVGOUYaMden" x1="1381.3" x2="1399.5" y1="-1144.7" y2="-1097.4" gradientTransform="rotate(-9 8002.567 8233.063)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0b65ed"/><stop offset=".5" stop-color="#0a5ad4"/><stop offset="1" stop-color="#0950bc"/></linearGradient><linearGradient id="w-partly-cloudy-day-rain-fill-SVGnYYdJbFG" x1="1436.7" x2="1454.9" y1="-1137" y2="-1089.7" gradientTransform="rotate(-9 8009.537 8233.037)" href="#w-partly-cloudy-day-rain-fill-SVGOUYaMden"/><linearGradient id="w-partly-cloudy-day-rain-fill-SVGFxZAUheB" x1="1492.1" x2="1510.3" y1="-1129.3" y2="-1082.1" gradientTransform="rotate(-9 8016.566 8233.078)" href="#w-partly-cloudy-day-rain-fill-SVGOUYaMden"/><linearGradient id="w-partly-cloudy-day-rain-fill-SVG9IEgDxri" x1="78" x2="118" y1="63.4" y2="132.7" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><symbol id="w-partly-cloudy-day-rain-fill-SVGnoI23bPp" viewBox="0 0 196 196"><circle cx="98" cy="98" r="40" fill="url(#w-partly-cloudy-day-rain-fill-SVG9IEgDxri)" stroke="#f8af18" stroke-miterlimit="10" stroke-width="4"/><path fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-miterlimit="10" stroke-width="12" d="M98 31.4V6m0 184v-25.4M145.1 51l18-17.9M33 163l18-17.9M51 51L33 33m130.1 130.1l-18-18M6 98h25.4M190 98h-25.4"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 98 98; 45 98 98"/></path></symbol><symbol id="w-partly-cloudy-day-rain-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-partly-cloudy-day-rain-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-partly-cloudy-day-rain-fill-SVGpSsklbqg" viewBox="0 0 363 258"><use width="196" height="196" href="#w-partly-cloudy-day-rain-fill-SVGnoI23bPp"/><use width="350" height="222" href="#w-partly-cloudy-day-rain-fill-SVGMnBDAb4I" transform="translate(13 36)"/></symbol><symbol id="w-partly-cloudy-day-rain-fill-SVGI4rDeMDH" viewBox="0 0 129 57"><path fill="url(#w-partly-cloudy-day-rain-fill-SVGOUYaMden)" stroke="#0a5ad4" stroke-miterlimit="10" d="M8.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-day-rain-fill-SVGCFxShKvC" additive="sum" attributeName="transform" begin="0s; w-partly-cloudy-day-rain-fill-SVGCFxShKvC.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-day-rain-fill-SVGSmLlNdMf" attributeName="opacity" begin="0s; w-partly-cloudy-day-rain-fill-SVGSmLlNdMf.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-partly-cloudy-day-rain-fill-SVGnYYdJbFG)" stroke="#0a5ad4" stroke-miterlimit="10" d="M64.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-day-rain-fill-SVGwqEgsd0M" additive="sum" attributeName="transform" begin=".33s; w-partly-cloudy-day-rain-fill-SVGwqEgsd0M.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-day-rain-fill-SVG0HsVRbPu" attributeName="opacity" begin=".33s; w-partly-cloudy-day-rain-fill-SVG0HsVRbPu.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-partly-cloudy-day-rain-fill-SVGFxZAUheB)" stroke="#0a5ad4" stroke-miterlimit="10" d="M120.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-day-rain-fill-SVG2d2hbc3a" additive="sum" attributeName="transform" begin="-.33s; w-partly-cloudy-day-rain-fill-SVG2d2hbc3a.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-day-rain-fill-SVGL0RBhe2i" attributeName="opacity" begin="-.33s; w-partly-cloudy-day-rain-fill-SVGL0RBhe2i.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path></symbol></defs><use width="363" height="258" href="#w-partly-cloudy-day-rain-fill-SVGpSsklbqg" transform="translate(68 109)"/><use width="129" height="57" href="#w-partly-cloudy-day-rain-fill-SVGI4rDeMDH" transform="translate(191.5 343.5)"/></symbol>
+<symbol id="w-partly-cloudy-night-rain-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-partly-cloudy-night-rain-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-partly-cloudy-night-rain-fill-SVGZtvutewA" x1="34.7" x2="119.2" y1="18.6" y2="165" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient><linearGradient id="w-partly-cloudy-night-rain-fill-SVGOUYaMden" x1="1381.3" x2="1399.5" y1="-1144.7" y2="-1097.4" gradientTransform="rotate(-9 8002.567 8233.063)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0b65ed"/><stop offset=".5" stop-color="#0a5ad4"/><stop offset="1" stop-color="#0950bc"/></linearGradient><linearGradient id="w-partly-cloudy-night-rain-fill-SVGnYYdJbFG" x1="1436.7" x2="1454.9" y1="-1137" y2="-1089.7" gradientTransform="rotate(-9 8009.537 8233.037)" href="#w-partly-cloudy-night-rain-fill-SVGOUYaMden"/><linearGradient id="w-partly-cloudy-night-rain-fill-SVGFxZAUheB" x1="1492.1" x2="1510.3" y1="-1129.3" y2="-1082.1" gradientTransform="rotate(-9 8016.566 8233.078)" href="#w-partly-cloudy-night-rain-fill-SVGOUYaMden"/><symbol id="w-partly-cloudy-night-rain-fill-SVGsJRxDb0X" viewBox="0 0 172 172"><path fill="url(#w-partly-cloudy-night-rain-fill-SVGZtvutewA)" stroke="#72b9d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M160.6 107.4a84.8 84.8 0 0 1-85.4-84.3A83.3 83.3 0 0 1 78 2A84.7 84.7 0 0 0 2 85.7A84.8 84.8 0 0 0 87.4 170a85.2 85.2 0 0 0 82.6-63.1a88 88 0 0 1-9.4.5Z"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="-15 86 86; 9 86 86; -15 86 86"/></path></symbol><symbol id="w-partly-cloudy-night-rain-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-partly-cloudy-night-rain-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-partly-cloudy-night-rain-fill-SVG28kZBITK" viewBox="0 0 351 246"><use width="172" height="172" href="#w-partly-cloudy-night-rain-fill-SVGsJRxDb0X"/><use width="350" height="222" href="#w-partly-cloudy-night-rain-fill-SVGMnBDAb4I" transform="translate(1 24)"/></symbol><symbol id="w-partly-cloudy-night-rain-fill-SVGRSRy7KIo" viewBox="0 0 129 57"><path fill="url(#w-partly-cloudy-night-rain-fill-SVGOUYaMden)" stroke="#0a5ad4" stroke-miterlimit="10" d="M8.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-night-rain-fill-SVGCFxShKvC" additive="sum" attributeName="transform" begin="0s; w-partly-cloudy-night-rain-fill-SVGCFxShKvC.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-night-rain-fill-SVGSmLlNdMf" attributeName="opacity" begin="0s; w-partly-cloudy-night-rain-fill-SVGSmLlNdMf.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-partly-cloudy-night-rain-fill-SVGnYYdJbFG)" stroke="#0a5ad4" stroke-miterlimit="10" d="M64.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-night-rain-fill-SVGwqEgsd0M" additive="sum" attributeName="transform" begin=".33s; w-partly-cloudy-night-rain-fill-SVGwqEgsd0M.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-night-rain-fill-SVG0HsVRbPu" attributeName="opacity" begin=".33s; w-partly-cloudy-night-rain-fill-SVG0HsVRbPu.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path><path fill="url(#w-partly-cloudy-night-rain-fill-SVGFxZAUheB)" stroke="#0a5ad4" stroke-miterlimit="10" d="M120.5 56.5a8 8 0 0 1-8-8v-40a8 8 0 0 1 16 0v40a8 8 0 0 1-8 8Z" opacity="0"><animateTransform id="w-partly-cloudy-night-rain-fill-SVG2d2hbc3a" additive="sum" attributeName="transform" begin="-.33s; w-partly-cloudy-night-rain-fill-SVG2d2hbc3a.end+.33s" dur=".67s" type="translate" values="0 -60; 0 60"/><animate id="w-partly-cloudy-night-rain-fill-SVGL0RBhe2i" attributeName="opacity" begin="-.33s; w-partly-cloudy-night-rain-fill-SVGL0RBhe2i.end+.33s" dur=".67s" keyTimes="0; .25; 1" values="0; 1; 0"/></path></symbol></defs><use width="351" height="246" href="#w-partly-cloudy-night-rain-fill-SVG28kZBITK" transform="translate(80 121)"/><use width="129" height="57" href="#w-partly-cloudy-night-rain-fill-SVGRSRy7KIo" transform="translate(191.5 343.5)"/></symbol>
+<symbol id="w-snow-fill" viewBox="0 0 512 512"><defs><linearGradient id="w-snow-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-snow-fill-SVGHakO1cdU" x1="11.4" x2="32.8" y1="5.9" y2="43.1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient><linearGradient id="w-snow-fill-SVGkrkRYmMF" x1="67.4" x2="88.8" y1="5.9" y2="43.1" href="#w-snow-fill-SVGHakO1cdU"/><linearGradient id="w-snow-fill-SVGS0exAdfk" x1="123.4" x2="144.8" y1="5.9" y2="43.1" href="#w-snow-fill-SVGHakO1cdU"/><symbol id="w-snow-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-snow-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-snow-fill-SVGrLXbQbMG" viewBox="0 0 156.2 49"><g><path fill="url(#w-snow-fill-SVGHakO1cdU)" stroke="#86c3db" stroke-miterlimit="10" d="m41.7 31l-5.8-3.3a13.7 13.7 0 0 0 0-6.5l5.8-3.2a4 4 0 0 0 1.5-5.5a4 4 0 0 0-5.6-1.5l-5.8 3.3a13.6 13.6 0 0 0-2.6-2a13.8 13.8 0 0 0-3-1.3V4.5a4 4 0 0 0-8.1 0v6.6a14.3 14.3 0 0 0-5.7 3.2L6.6 11A4 4 0 0 0 1 12.5A4 4 0 0 0 2.5 18l5.8 3.3a13.7 13.7 0 0 0 0 6.5L2.5 31A4 4 0 0 0 1 36.5a4 4 0 0 0 3.5 2a4 4 0 0 0 2-.5l5.8-3.3a13.6 13.6 0 0 0 2.6 2a13.8 13.8 0 0 0 3 1.2v6.6a4 4 0 0 0 8.2 0v-6.6a14.2 14.2 0 0 0 5.6-3.2l6 3.3a4 4 0 0 0 2 .5a4 4 0 0 0 3.4-2a4 4 0 0 0-1.4-5.5ZM19 29.7a6 6 0 0 1-2.3-8.2a6.1 6.1 0 0 1 5.3-3a6.2 6.2 0 0 1 3 .8a6 6 0 0 1 2.2 8.2a6.1 6.1 0 0 1-8.2 2.2Z" opacity="0"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 24 24; 360 24 24"/><animate id="w-snow-fill-SVGifbapeDh" attributeName="opacity" begin="0s; t1.end+1s" dur="2s" keyTimes="0; .17; .83; 1" values="0; 1; 1; 0"/></path><animateTransform id="w-snow-fill-SVGd5cUtb9b" additive="sum" attributeName="transform" begin="0s; s1.end+1s" dur="2s" type="translate" values="0 -36; 0 92;"/></g><g><path fill="url(#w-snow-fill-SVGkrkRYmMF)" stroke="#86c3db" stroke-miterlimit="10" d="m97.7 31l-5.8-3.3a13.7 13.7 0 0 0 0-6.5l5.8-3.2a4 4 0 0 0 1.5-5.5a4 4 0 0 0-5.6-1.5l-5.8 3.3a13.6 13.6 0 0 0-2.6-2a13.8 13.8 0 0 0-3-1.3V4.5a4 4 0 0 0-8.1 0v6.6a14.3 14.3 0 0 0-5.7 3.2L62.6 11a4 4 0 0 0-5.6 1.5a4 4 0 0 0 1.5 5.5l5.8 3.3a13.7 13.7 0 0 0 0 6.5L58.5 31a4 4 0 0 0-1.5 5.5a4 4 0 0 0 3.5 2a4 4 0 0 0 2-.5l5.8-3.3a13.6 13.6 0 0 0 2.7 2a13.8 13.8 0 0 0 3 1.2v6.6a4 4 0 0 0 8 0v-6.6a14.2 14.2 0 0 0 5.7-3.2l6 3.3a4 4 0 0 0 2 .5a4 4 0 0 0 3.4-2a4 4 0 0 0-1.4-5.5ZM75 29.7a6 6 0 0 1-2.3-8.2a6.1 6.1 0 0 1 5.3-3a6.2 6.2 0 0 1 3 .8a6 6 0 0 1 2.2 8.2a6.1 6.1 0 0 1-8.2 2.2Z" opacity="0"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 80 24; 360 80 24"/><animate id="w-snow-fill-SVGs0wz2HfD" attributeName="opacity" begin="-.83s; t2.end+1s" dur="2s" keyTimes="0; .17; .83; 1" values="0; 1; 1; 0"/></path><animateTransform id="w-snow-fill-SVGiZIbbC1N" additive="sum" attributeName="transform" begin="-.83s; s2.end+1s" dur="2s" type="translate" values="0 -36; 0 92;"/></g><g><path fill="url(#w-snow-fill-SVGS0exAdfk)" stroke="#86c3db" stroke-miterlimit="10" d="m153.7 31l-5.8-3.3a13.7 13.7 0 0 0 0-6.5l5.8-3.2a4 4 0 0 0 1.5-5.5a4 4 0 0 0-5.6-1.5l-5.8 3.3a13.6 13.6 0 0 0-2.6-2a13.8 13.8 0 0 0-3-1.3V4.5a4 4 0 0 0-8.1 0v6.6a14.3 14.3 0 0 0-5.7 3.2l-5.8-3.3a4 4 0 0 0-5.6 1.5a4 4 0 0 0 1.5 5.5l5.8 3.3a13.7 13.7 0 0 0 0 6.5l-5.8 3.2a4 4 0 0 0-1.5 5.5a4 4 0 0 0 3.5 2a4 4 0 0 0 2-.5l5.8-3.3a13.6 13.6 0 0 0 2.7 2a13.8 13.8 0 0 0 3 1.2v6.6a4 4 0 0 0 8 0v-6.6a14.2 14.2 0 0 0 5.7-3.2l5.8 3.3a4 4 0 0 0 2 .5a4 4 0 0 0 3.5-2a4 4 0 0 0-1.3-5.5ZM131 29.7a6 6 0 0 1-2.3-8.2a6.1 6.1 0 0 1 5.3-3a6.2 6.2 0 0 1 3 .8a6 6 0 0 1 2.2 8.2a6.1 6.1 0 0 1-8.2 2.2Z" opacity="0"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 136 24; 360 136 24"/><animate id="w-snow-fill-SVGI61N2d1g" attributeName="opacity" begin=".83s; t3.end+1s" dur="2s" keyTimes="0; .17; .83; 1" values="0; 1; 1; 0"/></path><animateTransform id="w-snow-fill-SVGM9wm8dfc" additive="sum" attributeName="transform" begin=".83s; s3.end+1s" dur="2s" type="translate" values="0 -36; 0 92;"/></g></symbol></defs><use width="350" height="222" href="#w-snow-fill-SVGMnBDAb4I" transform="translate(81 145)"/><use width="156.2" height="49" href="#w-snow-fill-SVGrLXbQbMG" transform="translate(177.9 337.5)"/></symbol>
+<symbol id="w-thunderstorms-day-fill" viewBox="0 0 512 512"><defs><symbol id="w-thunderstorms-day-fill-SVGnoI23bPp" viewBox="0 0 196 196"><circle cx="98" cy="98" r="40" fill="url(#w-thunderstorms-day-fill-SVG9IEgDxri)" stroke="#f8af18" stroke-miterlimit="10" stroke-width="4"/><path fill="none" stroke="#fbbf24" stroke-linecap="round" stroke-miterlimit="10" stroke-width="12" d="M98 31.4V6m0 184v-25.4M145.1 51l18-17.9M33 163l18-17.9M51 51L33 33m130.1 130.1l-18-18M6 98h25.4M190 98h-25.4"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="0 98 98; 45 98 98"/></path></symbol><symbol id="w-thunderstorms-day-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-thunderstorms-day-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-thunderstorms-day-fill-SVGpSsklbqg" viewBox="0 0 363 258"><use width="196" height="196" href="#w-thunderstorms-day-fill-SVGnoI23bPp"/><use width="350" height="222" href="#w-thunderstorms-day-fill-SVGMnBDAb4I" transform="translate(13 36)"/></symbol><symbol id="w-thunderstorms-day-fill-SVGD00Kwd0A" viewBox="0 0 102.7 186.8"><path fill="url(#w-thunderstorms-day-fill-SVGvnYDXzed)" stroke="#f6a823" stroke-miterlimit="10" stroke-width="4" d="m34.8 2l-32 96h32l-16 80l80-112h-48l32-64h-48z"><animate id="w-thunderstorms-day-fill-SVGbxDaaeoE" attributeName="opacity" begin="0s; w-thunderstorms-day-fill-SVGbxDaaeoE.end+.67s" dur="1.33s" keyTimes="0; .38; .5; .63; .75; .86; .94; 1" values="1; 1; 0; 1; 0; 1; 0; 1"/></path></symbol><linearGradient id="w-thunderstorms-day-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-thunderstorms-day-fill-SVGvnYDXzed" x1="8.7" x2="80.9" y1="17.1" y2="142.1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f7b23b"/><stop offset=".5" stop-color="#f7b23b"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><linearGradient id="w-thunderstorms-day-fill-SVG9IEgDxri" x1="78" x2="118" y1="63.4" y2="132.7" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fbbf24"/><stop offset=".5" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><use width="363" height="258" href="#w-thunderstorms-day-fill-SVGpSsklbqg" transform="translate(68 109)"/><use width="102.7" height="186.7" href="#w-thunderstorms-day-fill-SVGD00Kwd0A" transform="translate(205.23 291)"/></symbol>
+<symbol id="w-thunderstorms-night-fill" viewBox="0 0 512 512"><defs><symbol id="w-thunderstorms-night-fill-SVGsJRxDb0X" viewBox="0 0 172 172"><path fill="url(#w-thunderstorms-night-fill-SVGZtvutewA)" stroke="#72b9d5" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M160.6 107.4a84.8 84.8 0 0 1-85.4-84.3A83.3 83.3 0 0 1 78 2A84.7 84.7 0 0 0 2 85.7A84.8 84.8 0 0 0 87.4 170a85.2 85.2 0 0 0 82.6-63.1a88 88 0 0 1-9.4.5Z"><animateTransform additive="sum" attributeName="transform" dur="6s" repeatCount="indefinite" type="rotate" values="-15 86 86; 9 86 86; -15 86 86"/></path></symbol><symbol id="w-thunderstorms-night-fill-SVGMnBDAb4I" viewBox="0 0 350 222"><path fill="url(#w-thunderstorms-night-fill-SVGMeEfudbH)" stroke="#e6effc" stroke-miterlimit="10" stroke-width="6" d="m291 107l-2.5.1A83.9 83.9 0 0 0 135.6 43A56 56 0 0 0 51 91a56.6 56.6 0 0 0 .8 9A60 60 0 0 0 63 219l4-.2v.2h224a56 56 0 0 0 0-112Z"/></symbol><symbol id="w-thunderstorms-night-fill-SVG28kZBITK" viewBox="0 0 351 246"><use width="172" height="172" href="#w-thunderstorms-night-fill-SVGsJRxDb0X"/><use width="350" height="222" href="#w-thunderstorms-night-fill-SVGMnBDAb4I" transform="translate(1 24)"/></symbol><symbol id="w-thunderstorms-night-fill-SVGD00Kwd0A" viewBox="0 0 102.7 186.8"><path fill="url(#w-thunderstorms-night-fill-SVGvnYDXzed)" stroke="#f6a823" stroke-miterlimit="10" stroke-width="4" d="m34.8 2l-32 96h32l-16 80l80-112h-48l32-64h-48z"><animate id="w-thunderstorms-night-fill-SVGbxDaaeoE" attributeName="opacity" begin="0s; w-thunderstorms-night-fill-SVGbxDaaeoE.end+.67s" dur="1.33s" keyTimes="0; .38; .5; .63; .75; .86; .94; 1" values="1; 1; 0; 1; 0; 1; 0; 1"/></path></symbol><linearGradient id="w-thunderstorms-night-fill-SVGMeEfudbH" x1="99.5" x2="232.6" y1="30.7" y2="261.4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f3f7fe"/><stop offset=".5" stop-color="#f3f7fe"/><stop offset="1" stop-color="#deeafb"/></linearGradient><linearGradient id="w-thunderstorms-night-fill-SVGvnYDXzed" x1="8.7" x2="80.9" y1="17.1" y2="142.1" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f7b23b"/><stop offset=".5" stop-color="#f7b23b"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><linearGradient id="w-thunderstorms-night-fill-SVGZtvutewA" x1="34.7" x2="119.2" y1="18.6" y2="165" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#86c3db"/><stop offset=".5" stop-color="#86c3db"/><stop offset="1" stop-color="#5eafcf"/></linearGradient></defs><use width="351" height="246" href="#w-thunderstorms-night-fill-SVG28kZBITK" transform="translate(80 121)"/><use width="102.7" height="186.7" href="#w-thunderstorms-night-fill-SVGD00Kwd0A" transform="translate(205.23 291)"/></symbol>
+<symbol id="p-t-shirt-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M247.59 61.22L195.83 33a8 8 0 0 0-3.83-1h-32a8 8 0 0 0-8 8a24 24 0 0 1-48 0a8 8 0 0 0-8-8H64a8 8 0 0 0-3.84 1L8.41 61.22a15.76 15.76 0 0 0-6.59 21.26l19.27 36.81A16.37 16.37 0 0 0 35.67 128H56v80a16 16 0 0 0 16 16h112a16 16 0 0 0 16-16v-80h20.34a16.37 16.37 0 0 0 14.58-8.71l19.27-36.81a15.76 15.76 0 0 0-6.6-21.26M35.67 112a.62.62 0 0 1-.41-.13L16.09 75.26L56 53.48V112Zm185.07-.14a.55.55 0 0 1-.41.14H200V53.48l39.92 21.78Z"/></symbol>
+<symbol id="p-hoodie-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M237.31 120.53L183 39.12A16 16 0 0 0 169.73 32H86.27A16 16 0 0 0 73 39.12l-54.31 81.41a16 16 0 0 0-2.13 13.09L38 212.21A16 16 0 0 0 53.43 224H80a16 16 0 0 0 16-16v-16h64v16a16 16 0 0 0 16 16h26.57A16 16 0 0 0 218 212.21l21.44-78.59a16 16 0 0 0-2.13-13.09M80 208H53.43L32 129.41l32-48V176a16 16 0 0 0 16 16Zm40-72a8 8 0 0 1-16 0V97.14a8 8 0 1 1 16 0Zm32-8a8 8 0 0 1-16 0V97.14a8 8 0 1 1 16 0Zm-24-49.29L83.35 52.39L86.27 48h83.46l2.92 4.39ZM202.57 208H176v-16a16 16 0 0 0 16-16V81.41l32 48Z"/></symbol>
+<symbol id="p-drop-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M174 47.75a254.2 254.2 0 0 0-41.45-38.3a8 8 0 0 0-9.18 0A254.2 254.2 0 0 0 82 47.75C54.51 79.32 40 112.6 40 144a88 88 0 0 0 176 0c0-31.4-14.51-64.68-42-96.25m9.85 105.59a57.6 57.6 0 0 1-46.56 46.55a9 9 0 0 1-1.29.11a8 8 0 0 1-1.32-15.89c16.57-2.79 30.63-16.85 33.44-33.45a8 8 0 0 1 15.78 2.68Z"/></symbol>
+<symbol id="p-drop-half-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M174 47.75a254.2 254.2 0 0 0-41.45-38.3a8 8 0 0 0-9.18 0A254.2 254.2 0 0 0 82 47.75C54.51 79.32 40 112.6 40 144a88 88 0 0 0 176 0c0-31.4-14.51-64.68-42-96.25M56 144c0-57.23 55.47-105 72-118v190a72.08 72.08 0 0 1-72-72"/></symbol>
+<symbol id="p-wind-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M120 104H24a8 8 0 0 1-8-8.53A8.17 8.17 0 0 1 24.27 88H112a8 8 0 0 0 8-8.53a8.17 8.17 0 0 0-8.27-7.47H92.29a4 4 0 0 1-4-4.58A32 32 0 1 1 120 104m119.92-2.29a32 32 0 0 0-63.59-2.29a4 4 0 0 0 4 4.58h19.44a8.17 8.17 0 0 1 8.25 7.47a8 8 0 0 1-8 8.53H32.27a8.17 8.17 0 0 0-8.27 7.47a8 8 0 0 0 8 8.53h176a32 32 0 0 0 31.92-34.29M152 152H40.27a8.17 8.17 0 0 0-8.27 7.47a8 8 0 0 0 8 8.53h103.73a8.17 8.17 0 0 1 8.25 7.47a8 8 0 0 1-8 8.53h-19.69a4 4 0 0 0-4 4.58A32 32 0 1 0 152 152"/></symbol>
+<symbol id="p-sun-fill" viewBox="0 0 256 256"><path fill="currentColor" d="M120 40V16a8 8 0 0 1 16 0v24a8 8 0 0 1-16 0m8 24a64 64 0 1 0 64 64a64.07 64.07 0 0 0-64-64m-69.66 5.66a8 8 0 0 0 11.32-11.32l-16-16a8 8 0 0 0-11.32 11.32Zm0 116.68l-16 16a8 8 0 0 0 11.32 11.32l16-16a8 8 0 0 0-11.32-11.32M192 72a8 8 0 0 0 5.66-2.34l16-16a8 8 0 0 0-11.32-11.32l-16 16A8 8 0 0 0 192 72m5.66 114.34a8 8 0 0 0-11.32 11.32l16 16a8 8 0 0 0 11.32-11.32ZM48 128a8 8 0 0 0-8-8H16a8 8 0 0 0 0 16h24a8 8 0 0 0 8-8m80 80a8 8 0 0 0-8 8v24a8 8 0 0 0 16 0v-24a8 8 0 0 0-8-8m112-88h-24a8 8 0 0 0 0 16h24a8 8 0 0 0 0-16"/></symbol>
+<symbol id="c-coat-fill" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M6.268 18.752L6 17l-.49.549a1 1 0 0 1-1.193.227l-1.012-.505a2 2 0 0 1-1.021-2.364l2.262-7.539a5 5 0 0 1 2.553-3.035L9.13 3.317A3 3 0 0 1 10.472 3h3.056a3 3 0 0 1 1.342.317l2.03 1.016a5 5 0 0 1 2.553 3.035l2.262 7.539a2 2 0 0 1-1.021 2.364l-1.012.505a1 1 0 0 1-1.192-.227L18 17l-.268 1.752A3 3 0 0 1 14.826 21H9.174a3 3 0 0 1-2.906-2.248m3.757-13.646A1 1 0 0 1 10.472 5h3.056a1 1 0 0 1 .447.106l.96.48L12 10.15L9.065 5.585z" clip-rule="evenodd"/></symbol>
+<symbol id="l-map-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></g></symbol>
+<symbol id="l-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7v14"/></symbol>
+<symbol id="l-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></symbol>
+<symbol id="l-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></g></symbol>
+</defs></svg>
+<!-- icons:end -->
+<div class="pages" id="pages"></div>
+<script>
+  var NS = "http://www.w3.org/2000/svg";
+  // The Meteocons drawing of each condition, by day and by night.
+  var SKY = {
+    clear: ["clear-day-fill", "clear-night-fill"], partly: ["partly-cloudy-day-fill", "partly-cloudy-night-fill"],
+    cloudy: ["cloudy-fill", "cloudy-fill"], fog: ["fog-day-fill", "fog-night-fill"], drizzle: ["drizzle-fill", "drizzle-fill"],
+    rain: ["rain-fill", "partly-cloudy-night-rain-fill"], showers: ["partly-cloudy-day-rain-fill", "partly-cloudy-night-rain-fill"],
+    snow: ["snow-fill", "snow-fill"], storm: ["thunderstorms-day-fill", "thunderstorms-night-fill"]
+  };
+  var CLOTHES = { tee: "p-t-shirt-fill", hoodie: "p-hoodie-fill", jacket: "c-coat-fill" };
+  var CARDS = { rain: "p-drop-fill", wind: "p-wind-fill", uv: "p-sun-fill", humidity: "p-drop-half-fill" };
+  var ctx = null, shown = 0, editing = false;
+
+  // A still copy of each weather drawing (its animation taken out), for the days and for less motion.
+  (function still() {
+    var defs = document.querySelector("#sprite defs");
+    Array.prototype.slice.call(defs.querySelectorAll(":scope > symbol[id^='w-']")).forEach(function (s) {
+      var copy = s.cloneNode(true);
+      copy.id = s.id + "-still";
+      copy.querySelectorAll("[id]").forEach(function (e) { e.id = e.id + "-still"; });
+      copy.innerHTML = copy.innerHTML.replace(/(url\(#|href="#)([^)"]+)/g, "$1$2-still");
+      copy.querySelectorAll("animate, animateTransform, animateMotion, set").forEach(function (a) { a.remove(); });
+      copy.querySelectorAll("[opacity='0']").forEach(function (e) { e.setAttribute("opacity", "1"); });
+      defs.appendChild(copy);
+    });
+  })();
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null && text !== "") e.textContent = text; return e; }
+  function use(id, size, cls) {
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("width", size); s.setAttribute("height", size); s.setAttribute("aria-hidden", "true");
+    if (cls) s.setAttribute("class", cls);
+    var u = document.createElementNS(NS, "use");
+    u.setAttribute("href", "#" + id);
+    s.appendChild(u);
+    return s;
+  }
+  function moves() { return !(ctx && ctx.reducedMotion); }
+  function weather(cond, night, size, still) {
+    var pair = SKY[cond] || SKY.cloudy;
+    return use("w-" + pair[night ? 1 : 0] + (still || !moves() ? "-still" : ""), size);
+  }
+  function w(key) { return (ctx && ctx.words && ctx.words[key]) || ""; }
+  function hl(p) { return p.high_text || p.low_text ? "↑" + p.high_text + " ↓" + p.low_text : ""; }
+  function levels(n) { var l = el("div", "lv"); for (var i = 0; i < 5; i++) l.appendChild(el("i", i < n ? "on" : "")); return l; }
+
+  function chart(hours, width) {
+    var h = 128, top = 18, low = 64, pad = 8, base = h - 18;
+    var temps = hours.map(function (x) { return x.temp; });
+    var max = Math.max.apply(null, temps), min = Math.min.apply(null, temps);
+    var span = Math.max(max - min, 4);
+    var step = hours.length > 1 ? (width - pad * 2) / (hours.length - 1) : 0;
+    function x(i) { return pad + i * step; }
+    function y(t) { return top + (max - t) / span * (low - top); }
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("class", "chart"); s.setAttribute("viewBox", "0 0 " + width + " " + h); s.setAttribute("role", "img");
+    s.setAttribute("aria-label", hours.map(function (x) { return x.label + " " + x.temp_text + (x.bar ? " " + x.rain + " %" : ""); }).join(", "));
+    var bw = Math.max(Math.min(step * 0.62, 10), 3);
+    hours.forEach(function (x0, i) {
+      if (!x0.bar) return;
+      var bh = Math.max(x0.rain / 100 * 30, 2);
+      var r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", x(i) - bw / 2); r.setAttribute("y", base - bh); r.setAttribute("width", bw); r.setAttribute("height", bh);
+      r.setAttribute("rx", 2); r.setAttribute("fill", "#bfe3ff"); r.setAttribute("opacity", ".85");
+      s.appendChild(r);
+    });
+    var line = document.createElementNS(NS, "polyline");
+    line.setAttribute("points", hours.map(function (x0, i) { return x(i).toFixed(1) + "," + y(x0.temp).toFixed(1); }).join(" "));
+    line.setAttribute("fill", "none"); line.setAttribute("stroke", "#fff"); line.setAttribute("stroke-width", "2.4");
+    line.setAttribute("stroke-linejoin", "round"); line.setAttribute("stroke-linecap", "round");
+    s.appendChild(line);
+    var dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", x(0)); dot.setAttribute("cy", y(hours[0].temp)); dot.setAttribute("r", 3.5); dot.setAttribute("fill", "#fff");
+    s.appendChild(dot);
+    hours.forEach(function (x0, i) {
+      if (!x0.show_temp) return;
+      var t = document.createElementNS(NS, "text");
+      t.setAttribute("x", Math.min(Math.max(x(i), 10), width - 10)); t.setAttribute("y", y(x0.temp) - 7);
+      t.setAttribute("font-size", "11"); t.setAttribute("fill", "#fff"); t.setAttribute("text-anchor", "middle");
+      t.textContent = x0.temp_text;
+      s.appendChild(t);
+      if (x0.bar) {
+        var p = document.createElementNS(NS, "text");
+        p.setAttribute("x", Math.min(Math.max(x(i), 12), width - 12)); p.setAttribute("y", base - 34);
+        p.setAttribute("font-size", "10"); p.setAttribute("fill", "#bfe3ff"); p.setAttribute("font-weight", "600"); p.setAttribute("text-anchor", "middle");
+        p.textContent = x0.rain + "%";
+        s.appendChild(p);
+      }
+    });
+    // The hours named under the line, each under its own point.
+    hours.forEach(function (x0, i) {
+      if (!x0.axis) return;
+      var a = document.createElementNS(NS, "text");
+      a.setAttribute("x", Math.min(Math.max(x(i), 14), width - 14)); a.setAttribute("y", h - 2);
+      a.setAttribute("font-size", "11"); a.setAttribute("fill", "#fff"); a.setAttribute("opacity", ".8"); a.setAttribute("text-anchor", "middle");
+      a.textContent = x0.label;
+      s.appendChild(a);
+    });
+    return s;
+  }
+
+  function editor(places) {
+    var box = el("div", "glass edit");
+    var saved = places.filter(function (p) { return p.saved; }).map(function (p) { return p.asked || p.place; });
+    var kept = ((ctx.params || {}).place || "").split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var names = kept.length ? kept : saved;
+    box.appendChild(el("div", "ttl", w("places_title")));
+    names.forEach(function (name) {
+      var row = el("div", "saved");
+      row.appendChild(el("span", "", name));
+      var b = el("button");
+      b.setAttribute("aria-label", w("remove_place").replace("{place}", name));
+      b.appendChild(use("l-x", 18));
+      b.addEventListener("click", function () { save(names.filter(function (n) { return n !== name; })); });
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+    var field = el("form", "field");
+    var input = el("input"); input.name = "place"; input.placeholder = w("place_field"); input.setAttribute("aria-label", w("place_field")); input.setAttribute("enterkeyhint", "done");
+    var go = el("button", "", w("add_place")); go.type = "submit";
+    field.appendChild(input); field.appendChild(go);
+    field.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = input.value.trim();
+      if (name && names.map(function (n) { return n.toLowerCase(); }).indexOf(name.toLowerCase()) < 0) save(names.concat([name]));
+    });
+    box.appendChild(field);
+    box.appendChild(el("div", "hint", w("places_hint")));
+    return box;
+  }
+
+  function save(names) {
+    editing = false;
+    // The place typed is saved now: its draft goes, so the field is empty the next time.
+    document.querySelectorAll("input[name=place]").forEach(function (i) { i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); });
+    medra.setParams({ place: names.join(", ") }).catch(function () {});
+    draw();
+  }
+
+  function page(p, i, places) {
+    var night = !!p.night;
+    var pg = el("section", "page sky-" + (p.sky || "cloudy-day") + (night ? " night" : ""));
+    pg.setAttribute("aria-label", p.place);
+    var wx = el("div", "wx" + (editing ? " editing" : ""));
+    var bar = el("div", "bar");
+    var place = el("div", "place");
+    place.appendChild(use("l-map-pin", 20, "i"));
+    var name = el("div", "");
+    name.appendChild(el("div", "name", p.place));
+    name.appendChild(el("small", "", p.updated_text));
+    place.appendChild(name);
+    bar.appendChild(place);
+    var add = el("button", "add");
+    add.setAttribute("aria-label", w("add_place"));
+    add.setAttribute("aria-expanded", editing ? "true" : "false");
+    add.appendChild(use(editing ? "l-x" : "l-plus", 22));
+    add.addEventListener("click", function () { editing = !editing; draw(); });
+    bar.appendChild(add);
+    wx.appendChild(bar);
+    var dots = el("div", "dots");
+    if (places.length > 1) places.forEach(function (_, n) { dots.appendChild(el("i", n === i ? "on" : "")); });
+    wx.appendChild(dots);
+    wx.appendChild(editor(places));
+
+    var hero = el("div", "hero");
+    var words = el("div", "");
+    words.appendChild(el("div", "t", p.now_text));
+    words.appendChild(el("div", "c", p.condition_text));
+    words.appendChild(el("div", "hl", hl(p)));
+    words.appendChild(el("div", "feel", p.feels_text));
+    hero.appendChild(words);
+    hero.appendChild(weather(p.cond, night, 104, false));
+    wx.appendChild(hero);
+
+    if ((p.wear || []).length) {
+      var wear = el("div", "glass");
+      var t = el("div", "ttl"); t.appendChild(use("p-t-shirt-fill", 14)); t.appendChild(document.createTextNode(w("wear_title"))); wear.appendChild(t);
+      var grid = el("div", "wear");
+      p.wear.forEach(function (x) {
+        var col = el("div", "");
+        var ic = el("span", "ic");
+        x.items.forEach(function (item) { ic.appendChild(use(CLOTHES[item], 32, item)); });
+        col.appendChild(ic);
+        col.appendChild(el("b", "", x.label));
+        col.appendChild(el("span", "o", x.period_text + " · " + x.why));
+        grid.appendChild(col);
+      });
+      wear.appendChild(grid);
+      wx.appendChild(wear);
+    }
+
+    if ((p.hours || []).length > 1) {
+      var next = el("div", "glass");
+      var t2 = el("div", "ttl"); t2.appendChild(use("l-clock", 14)); t2.appendChild(document.createTextNode(w("hours_title").replace("{hours}", String(p.hours.length))));
+      next.appendChild(t2);
+      next.dataset.chart = String(i);
+      wx.appendChild(next);
+    }
+
+    var tiles = el("div", "tiles");
+    ["rain", "wind", "uv", "humidity"].forEach(function (key) {
+      var c = (p.cards || {})[key];
+      if (!c || !c.value) return;
+      var tile = el("div", "glass tile");
+      var t3 = el("div", "ttl"); t3.appendChild(use(CARDS[key], 16, "c-" + key)); t3.appendChild(document.createTextNode(c.title)); tile.appendChild(t3);
+      tile.appendChild(el("div", "v", c.value));
+      tile.appendChild(levels(c.level));
+      tile.appendChild(el("div", "s", c.note));
+      tiles.appendChild(tile);
+    });
+    if (tiles.children.length) wx.appendChild(tiles);
+
+    if (p.line) {
+      var m = el("div", "glass medra");
+      var face = document.createElementNS(NS, "svg");
+      face.setAttribute("viewBox", "0 0 32 32"); face.setAttribute("aria-hidden", "true");
+      face.innerHTML = '<path d="M15 4c6.6 0 11 4.6 11 11s-4.4 12-11 12S4 21.6 4 15 8.4 4 15 4z" fill="#7c5cf0"/><circle cx="25" cy="24" r="4.5" fill="#c4b5fa"/><circle cx="11.5" cy="15" r="1.5" fill="#0b0c0f"/><circle cx="18" cy="15" r="1.5" fill="#0b0c0f"/>';
+      m.appendChild(face);
+      m.appendChild(el("span", "", p.line));
+      wx.appendChild(m);
+    }
+
+    if ((p.days || []).length) {
+      var days = el("div", "glass days");
+      days.appendChild(el("div", "ttl", w("days_title")));
+      var lows = p.days.map(function (d) { return d.low; }).filter(function (v) { return v != null; });
+      var highs = p.days.map(function (d) { return d.high; }).filter(function (v) { return v != null; });
+      var lo = Math.min.apply(null, lows), hi = Math.max.apply(null, highs), span = Math.max(hi - lo, 1);
+      p.days.forEach(function (d) {
+        var r = el("div", "r");
+        r.appendChild(el("span", "", d.label));
+        r.appendChild(weather(d.cond, false, 30, true));
+        r.appendChild(el("span", "p", d.rain));
+        r.appendChild(el("span", "lo", d.low_text));
+        var range = el("div", "range"), fill = el("span");
+        if (d.low != null && d.high != null) { fill.style.left = ((d.low - lo) / span * 100) + "%"; fill.style.right = ((hi - d.high) / span * 100) + "%"; }
+        range.appendChild(fill); r.appendChild(range);
+        r.appendChild(el("span", "hi", d.high_text));
+        days.appendChild(r);
+      });
+      wx.appendChild(days);
+    }
+    pg.appendChild(wx);
+    return pg;
+  }
+
+  function draw() {
+    var root = document.getElementById("pages");
+    var places = ((ctx && ctx.data && ctx.data.summary) || {}).places || [];
+    var keep = root.scrollLeft;
+    root.innerHTML = "";
+    if (!places.length) {
+      var empty = el("section", "page sky-cloudy-day");
+      var box = el("div", "empty");
+      box.appendChild(el("b", "", w("no_place_title")));
+      box.appendChild(el("span", "", w("no_place")));
+      empty.appendChild(box);
+      var wx = el("div", "wx editing"); wx.appendChild(editor([])); empty.appendChild(wx);
+      root.appendChild(empty);
+      return;
+    }
+    places.forEach(function (p, i) { root.appendChild(page(p, i, places)); });
+    // The charts are drawn at the width they have, so their words keep their size.
+    root.querySelectorAll("[data-chart]").forEach(function (box) {
+      var p = places[Number(box.dataset.chart)];
+      box.appendChild(chart(p.hours, box.clientWidth - 28));
+    });
+    root.scrollLeft = keep;
+    if (shown) root.scrollTo({ left: shown * root.clientWidth, behavior: "instant" });
+  }
+
+  document.getElementById("pages").addEventListener("scroll", function (e) {
+    var root = e.currentTarget, n = Math.round(root.scrollLeft / Math.max(root.clientWidth, 1));
+    if (n === shown) return;
+    shown = n;
+    root.querySelectorAll(".page").forEach(function (pg) {
+      pg.querySelectorAll(".dots i").forEach(function (d, k) { d.className = k === n ? "on" : ""; });
+    });
+  }, { passive: true });
+  medra.onBack && medra.onBack(function () { if (!editing) return false; editing = false; draw(); return true; });
+  function show(c) { ctx = c; draw(); }
+  medra.ready.then(show);
+  medra.on("change", show);
+  // Only a new width draws again (the charts follow it): the keyboard coming up changes the height, and drawing then would
+  // take the field being typed in away.
+  var drawnWidth = window.innerWidth;
+  window.addEventListener("resize", function () {
+    if (!ctx || window.innerWidth === drawnWidth) return;
+    drawnWidth = window.innerWidth;
+    draw();
+  });
+</script>

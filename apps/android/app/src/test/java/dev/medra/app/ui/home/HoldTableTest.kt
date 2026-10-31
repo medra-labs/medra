@@ -63,6 +63,10 @@ class HoldTableTest {
     assertEquals(listOf(HoldAction.PinToPhone), holdOf(HoldKind.Widget, HoldFacts(pinnable = true)).rows)
     assertFalse(holdOf(HoldKind.Block, HoldFacts(resizable = false)).handles)
     assertEquals(HoldAction.RotateOff, holdOf(HoldKind.Stack, HoldFacts(rotating = true)).rows.first())
+    // One of Medra's widgets offers the other of background or none (the weather's sky), once its list is read.
+    assertEquals(listOf(HoldAction.ChangeByTalking, HoldAction.BackgroundOn), holdOf(HoldKind.Piece, HoldFacts(background = false)).rows)
+    assertEquals(listOf(HoldAction.ChangeByTalking, HoldAction.BackgroundOff), holdOf(HoldKind.Piece, HoldFacts(background = true)).rows)
+    for (kind in HoldKind.entries - HoldKind.Piece) assertFalse(kind.name, holdOf(kind, HoldFacts(background = true)).rows.any { it == HoldAction.BackgroundOn || it == HoldAction.BackgroundOff })
     // A system app is not offered for uninstalling.
     assertFalse(HoldAction.Uninstall in holdOf(HoldKind.App, HoldFacts(removable = false)).buttons)
   }

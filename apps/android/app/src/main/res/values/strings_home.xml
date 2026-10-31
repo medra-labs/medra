@@ -3,6 +3,9 @@
     <!-- The home's free grid: the zoomed-out pages, the popups, the widget picker, folders, stacks, blocks. -->
     <string name="hold_select">Select</string>
     <string name="hold_widget_settings">Widget settings</string>
+    <!-- One of Medra's widgets with a background or none: the weather's is its sky. -->
+    <string name="hold_background_on">With background</string>
+    <string name="hold_background_off">No background</string>
     <string name="hold_remove">Remove</string>
     <string name="widgets_title">Widgets</string>
     <string name="widgets_search">Search widgets</string>

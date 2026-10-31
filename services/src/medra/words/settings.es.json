@@ -4870,5 +4870,121 @@
   "alarm_clock.words": {
     "title": "Textos",
     "description": "Lo que dicen las alarmas por código de idioma: el nombre y las normas con que se pasa el Despertador de antes, y los nombres de lo que puede pasar al sonar. El inglés es el de reserva."
+  },
+  "weather_app": {
+    "title": "App Tiempo",
+    "description": "La app Tiempo: dónde estás y tus sitios guardados, los niveles de las tarjetas, qué ponerte y la línea de Medra."
+  },
+  "weather_app.here_sources": {
+    "title": "De dónde sale dónde estás",
+    "description": "De dónde sale el primer sitio, el de donde estás, en orden: la última ubicación del móvil, la casa que aprendió Medra, morning.place. Vacío, la app muestra solo tus sitios guardados."
+  },
+  "weather_app.max_places": {
+    "title": "Sitios guardados como mucho",
+    "description": "Cuántos sitios guardados lee como mucho una app Tiempo, además de donde estás."
+  },
+  "weather_app.days": {
+    "title": "Días de previsión",
+    "description": "Cuántos días lee la previsión, empezando por hoy; la app los lista bajo las tarjetas."
+  },
+  "weather_app.hours": {
+    "title": "Horas de la línea",
+    "description": "Cuántas horas cubre la línea de las próximas horas, desde la actual."
+  },
+  "weather_app.hour_label_step": {
+    "title": "Cada cuántas horas una temperatura",
+    "description": "La línea de las próximas horas escribe una temperatura cada tantas horas."
+  },
+  "weather_app.axis_step": {
+    "title": "Cada cuántas horas una hora",
+    "description": "La línea de las próximas horas nombra una hora debajo cada tantas horas."
+  },
+  "weather_app.rain_percent": {
+    "title": "Probabilidad de lluvia que se muestra",
+    "description": "Desde esta probabilidad de lluvia, una hora de la línea lleva su barra y un día dice su probabilidad."
+  },
+  "weather_app.rain_mm": {
+    "title": "Lluvia que cuenta",
+    "description": "Desde esta lluvia en una hora (mm), esa hora cuenta como lluvia: la tarjeta de lluvia dice desde cuándo o hasta cuándo."
+  },
+  "weather_app.rain_levels_mm": {
+    "title": "Niveles de la lluvia",
+    "description": "La lluvia de las próximas horas (mm) desde la que la barra de la tarjeta enciende 1, 2, 3, 4 y 5 de sus cinco pasos."
+  },
+  "weather_app.wind_levels_kmh": {
+    "title": "Niveles del viento",
+    "description": "El viento (km/h) desde el que la barra enciende 1 a 5 pasos: muy flojo, flojo, moderado, fresco y fuerte (Beaufort 2 a 6)."
+  },
+  "weather_app.gust_show_kmh": {
+    "title": "Rachas que se dicen",
+    "description": "Desde estas rachas (km/h) la tarjeta del viento las dice."
+  },
+  "weather_app.uv_levels": {
+    "title": "Niveles del UV",
+    "description": "El índice UV desde el que la barra enciende 1 a 5 pasos: bajo, moderado, alto, muy alto y extremo (OMS)."
+  },
+  "weather_app.humidity_levels": {
+    "title": "Niveles de la humedad",
+    "description": "La humedad (%) desde la que la barra enciende 1 a 5 pasos."
+  },
+  "weather_app.periods": {
+    "title": "Partes del día",
+    "description": "Las partes del día de las que habla qué ponerte, en orden, cada una de una hora a otra (24 es medianoche). Una parte ya pasada es la del día siguiente."
+  },
+  "weather_app.wear": {
+    "title": "Qué ponerte",
+    "description": "Qué ponerte: los umbrales de la regla."
+  },
+  "weather_app.wear.tee_from": {
+    "title": "Camiseta desde",
+    "description": "Desde esta sensación térmica (°C) basta una camiseta; por debajo, una sudadera."
+  },
+  "weather_app.wear.jacket_below": {
+    "title": "Chaqueta por debajo de",
+    "description": "Por debajo de esta sensación térmica (°C) va una chaqueta encima."
+  },
+  "weather_app.wear.rain_percent": {
+    "title": "Chaqueta con probabilidad de lluvia",
+    "description": "Desde esta probabilidad de lluvia en una parte del día, va una chaqueta encima."
+  },
+  "weather_app.wear.rain_mm": {
+    "title": "Chaqueta con lluvia",
+    "description": "Desde esta lluvia en una hora de una parte del día (mm), va una chaqueta encima."
+  },
+  "weather_app.wear.wind_kmh": {
+    "title": "Chaqueta con viento",
+    "description": "Desde este viento en una parte del día (km/h), va una chaqueta encima."
+  },
+  "weather_app.line": {
+    "title": "Línea de Medra",
+    "description": "Si la app dice una línea de Medra cuando el tiempo coincide con algo del calendario (lluvia, viento o frío a la hora de un evento). Apagada, no se llama a ningún modelo."
+  },
+  "weather_app.line_model": {
+    "title": "Modelo de la línea",
+    "description": "El modelo que escribe esa línea, por su nombre en models. El default que trae es el más barato configurado."
+  },
+  "weather_app.line_hours": {
+    "title": "Horas de calendario",
+    "description": "Hasta cuántas horas por delante se lee el calendario buscando un evento con el que coincida el tiempo."
+  },
+  "weather_app.line_before_minutes": {
+    "title": "Minutos antes del evento",
+    "description": "Un evento coincide con el tiempo de las horas desde tantos minutos antes de empezar hasta que acaba (el camino)."
+  },
+  "weather_app.line_cold_below": {
+    "title": "Frío que cuenta",
+    "description": "Una sensación térmica (°C) por debajo de esta a la hora de un evento cuenta como coincidencia."
+  },
+  "weather_app.line_max_chars": {
+    "title": "Largo de la línea",
+    "description": "Lo más larga que puede ser la línea, en caracteres; una respuesta más larga se corta en su última palabra entera."
+  },
+  "weather_app.line_timeout_seconds": {
+    "title": "Tiempo para la línea",
+    "description": "Cuánto puede tardar en escribirse la línea antes de que la app siga sin ella."
+  },
+  "weather_app.line_prompt": {
+    "title": "Lo que se pide a la línea",
+    "description": "Lo que se pide al modelo de la línea, con {language} y {facts} (el evento y el tiempo a su hora)."
   }
 }

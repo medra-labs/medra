@@ -3,17 +3,21 @@
   "name": "Weather",
   "icon": "sun",
   "kind": "live",
-  "description": "The weather in a place: now, the day's temperature, today and tomorrow with their rain, and whether it will rain. It reads the forecast by itself and keeps no note.",
-  "fits": ["weather"],
+  "description": "The weather where the person is and in the places they save, as a phone's weather app shows it: the sky now, what to wear, the next hours, rain, wind, UV, humidity and the next days, and one line when the weather meets their calendar. It reads the forecast by itself and keeps no note.",
+  "fits": [
+    "weather"
+  ],
   "view": "weather",
-  "title": "Weather in {place}",
+  "title": "Weather",
   "params": [
     {
       "name": "place",
-      "label": "Place",
+      "label": "Places",
       "kind": "text",
-      "default": "Madrid",
-      "hint": "the city or town, as the person named it: Vigo, Santiago de Compostela"
+      "default": "",
+      "allow_empty": true,
+      "is_list": true,
+      "hint": "the places the person saves besides where they are, as they named them, with commas: Vigo, Santiago de Compostela. Leave it empty for only where they are"
     },
     {
       "name": "units",
@@ -39,20 +43,102 @@
     "Nothing of yours"
   ],
   "unlocks": [
-    "The weather now",
-    "Today and tomorrow, with the rain",
-    "Whether to take an umbrella"
+    "The weather where you are and in your places",
+    "What to wear this morning, afternoon and evening",
+    "The next hours, rain, wind, UV and the next days"
   ],
   "conditions": [
-    {"key": "clear", "codes": [0], "meaning": "clear", "night_meaning": "clear_night"},
-    {"key": "partly", "codes": [1, 2], "meaning": "partly_cloudy", "night_meaning": "partly_cloudy_night"},
-    {"key": "cloudy", "codes": [3], "meaning": "cloudy"},
-    {"key": "fog", "codes": [45, 48], "meaning": "fog"},
-    {"key": "drizzle", "codes": [51, 53, 55, 56, 57], "meaning": "drizzle", "dry_meaning": "cloudy", "scene": "rain"},
-    {"key": "rain", "codes": [61, 63, 65, 66, 67], "meaning": "rain", "dry_meaning": "cloudy", "scene": "rain"},
-    {"key": "showers", "codes": [80, 81, 82], "meaning": "showers", "dry_meaning": "partly_cloudy", "scene": "rain"},
-    {"key": "snow", "codes": [71, 73, 75, 77, 85, 86], "meaning": "snow"},
-    {"key": "storm", "codes": [95, 96, 99], "meaning": "storm", "scene": "rain"}
+    {
+      "key": "clear",
+      "codes": [
+        0
+      ],
+      "meaning": "clear",
+      "night_meaning": "clear_night"
+    },
+    {
+      "key": "partly",
+      "codes": [
+        1,
+        2
+      ],
+      "meaning": "partly_cloudy",
+      "night_meaning": "partly_cloudy_night"
+    },
+    {
+      "key": "cloudy",
+      "codes": [
+        3
+      ],
+      "meaning": "cloudy"
+    },
+    {
+      "key": "fog",
+      "codes": [
+        45,
+        48
+      ],
+      "meaning": "fog"
+    },
+    {
+      "key": "drizzle",
+      "codes": [
+        51,
+        53,
+        55,
+        56,
+        57
+      ],
+      "meaning": "drizzle",
+      "dry_meaning": "cloudy",
+      "scene": "rain"
+    },
+    {
+      "key": "rain",
+      "codes": [
+        61,
+        63,
+        65,
+        66,
+        67
+      ],
+      "meaning": "rain",
+      "dry_meaning": "cloudy",
+      "scene": "rain"
+    },
+    {
+      "key": "showers",
+      "codes": [
+        80,
+        81,
+        82
+      ],
+      "meaning": "showers",
+      "dry_meaning": "partly_cloudy",
+      "scene": "rain"
+    },
+    {
+      "key": "snow",
+      "codes": [
+        71,
+        73,
+        75,
+        77,
+        85,
+        86
+      ],
+      "meaning": "snow"
+    },
+    {
+      "key": "storm",
+      "codes": [
+        95,
+        96,
+        99
+      ],
+      "meaning": "storm",
+      "scene": "rain"
+    }
   ],
   "texts": {
     "en": {
@@ -76,7 +162,44 @@
       "cond_rain": "Rain",
       "cond_showers": "Showers",
       "cond_snow": "Snow",
-      "cond_storm": "Thunderstorm"
+      "cond_storm": "Thunderstorm",
+      "part_title": "The weather in your places",
+      "now": "now",
+      "feels": "Feels like {temp}",
+      "updated": "Updated {time}",
+      "updated_day": "Updated {date} {time}",
+      "wear_title": "What to wear",
+      "wear_tee": "T-shirt",
+      "wear_hoodie": "Sweatshirt",
+      "wear_jacket": "+ jacket",
+      "why_rain": "rain",
+      "why_wind": "wind",
+      "period_morning": "morning",
+      "period_afternoon": "afternoon",
+      "period_evening": "evening",
+      "hours_title": "Next {hours} hours",
+      "days_title": "Next days",
+      "card_rain": "Rain",
+      "card_wind": "Wind",
+      "card_uv": "UV",
+      "card_uv_tomorrow": "UV tomorrow",
+      "card_humidity": "Humidity",
+      "rain_none": "no rain",
+      "rain_from": "from {time}",
+      "rain_until": "until {time}",
+      "rain_all": "all the next hours",
+      "wind_levels": "very light,light,moderate,fresh,strong",
+      "gusts": "gusts {speed}",
+      "uv_levels": "low,moderate,high,very high,extreme",
+      "dew": "dew point {temp}",
+      "weekdays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+      "places_title": "Your places",
+      "add_place": "Add",
+      "place_field": "A town or a city",
+      "remove_place": "Remove {place}",
+      "places_hint": "Where you are comes first, from your phone's location.",
+      "no_place_title": "No place yet",
+      "no_place": "Add a place, or let Medra know where you are."
     },
     "es": {
       "today": "Hoy",
@@ -99,13 +222,50 @@
       "cond_rain": "Lluvia",
       "cond_showers": "Chubascos",
       "cond_snow": "Nieve",
-      "cond_storm": "Tormenta"
+      "cond_storm": "Tormenta",
+      "part_title": "El tiempo en tus sitios",
+      "now": "ahora",
+      "feels": "Sensación de {temp}",
+      "updated": "Actualizado {time}",
+      "updated_day": "Actualizado {date} {time}",
+      "wear_title": "Qué ponerte",
+      "wear_tee": "Camiseta",
+      "wear_hoodie": "Sudadera",
+      "wear_jacket": "+ chaqueta",
+      "why_rain": "lluvia",
+      "why_wind": "viento",
+      "period_morning": "mañana",
+      "period_afternoon": "tarde",
+      "period_evening": "noche",
+      "hours_title": "Próximas {hours} horas",
+      "days_title": "Próximos días",
+      "card_rain": "Lluvia",
+      "card_wind": "Viento",
+      "card_uv": "UV",
+      "card_uv_tomorrow": "UV mañana",
+      "card_humidity": "Humedad",
+      "rain_none": "sin lluvia",
+      "rain_from": "desde las {time}",
+      "rain_until": "hasta las {time}",
+      "rain_all": "todas las próximas horas",
+      "wind_levels": "muy flojo,flojo,moderado,fresco,fuerte",
+      "gusts": "rachas {speed}",
+      "uv_levels": "bajo,moderado,alto,muy alto,extremo",
+      "dew": "rocío {temp}",
+      "weekdays": "lun,mar,mié,jue,vie,sáb,dom",
+      "places_title": "Tus sitios",
+      "add_place": "Añadir",
+      "place_field": "Un pueblo o una ciudad",
+      "remove_place": "Quitar {place}",
+      "places_hint": "Donde estás va primero, con la ubicación del móvil.",
+      "no_place_title": "Aún no hay sitio",
+      "no_place": "Añade un sitio, o deja que Medra sepa dónde estás."
     }
   },
   "locales": {
     "es": {
       "name": "Tiempo",
-      "title": "Tiempo en {place}",
+      "title": "Tiempo",
       "reads": [
         "La previsión (Open-Meteo)"
       ],
@@ -113,12 +273,12 @@
         "Nada tuyo"
       ],
       "unlocks": [
-        "El tiempo ahora",
-        "Hoy y mañana, con la lluvia",
-        "Si hace falta paraguas"
+        "El tiempo donde estás y en tus sitios",
+        "Qué ponerte por la mañana, la tarde y la noche",
+        "Las próximas horas, la lluvia, el viento, el UV y los próximos días"
       ],
       "params": {
-        "place": "Sitio",
+        "place": "Sitios",
         "units": "Unidades"
       },
       "options": {
@@ -130,18 +290,12 @@
     }
   },
   "screen": [
-    "root = Reply([hero, temps, today, tomorrow, verdict])",
-    "hero = Hero({{data.icon}}, {{data.condition_text}}, {{data.hero_text}}, {{data.scene}})",
-    "temps = Line({{data.hours}}, {{text.temp_today}}, {{data.hour_labels}}, {{data.unit}})",
-    "today = Row({{text.today}}, null, {{data.today_text}}, {{data.today_meta}}, {{data.today_tone}}, null, {{data.today_icon}})",
-    "tomorrow = Row({{text.tomorrow}}, null, {{data.tomorrow_text}}, {{data.tomorrow_meta}}, {{data.tomorrow_tone}}, null, {{data.tomorrow_icon}})",
-    "verdict = Text({{data.verdict}})"
+    "root = Reply([app])",
+    "app = Sandbox({{part.app}}, {{text.part_title}}, null, \"full\")"
   ],
   "widget": [
-    "root = Reply([hero, now, rain])",
-    "hero = Hero({{data.icon}}, {{data.now_text}}, {{data.place}})",
-    "now = Stat({{data.place}}, {{data.now_text}}, {{data.range_text}})",
-    "rain = Stat({{text.rain_label}}, {{data.rain_text}})"
+    "root = Reply([widget])",
+    "widget = Sandbox({{part.widget}}, {{app.name}}, null, \"full\")"
   ],
   "variants": {
     "unavailable": {
@@ -154,5 +308,10 @@
         "now = Stat({{app.name}}, \"-\", {{data.status_text}})"
       ]
     }
-  }
+  },
+  "parts": {
+    "app": "weather-app.html",
+    "widget": "weather-widget.html"
+  },
+  "widget_background": false
 }

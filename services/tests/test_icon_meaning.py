@@ -156,7 +156,7 @@ def test_the_filled_weather_screen_has_no_icon_fault_for_any_sky(lang):
             for chance in (0, 80):
                 data = weather_summary(forecast(code=condition.codes[0], is_day=is_day, rain_today=(chance, chance), rain_tomorrow=chance), TEMPLATE, context(lang), NOW, 50, 3)
                 for program in (TEMPLATE.screen, TEMPLATE.widget):
-                    filled = fill(program, params={"place": "Vigo"}, data=data, words=context(lang).words, app={"id": "a", "name": "Tiempo"})
+                    filled = fill(program, params={"place": "Vigo"}, data=data, words=context(lang).words, app={"id": "a", "name": "Tiempo"}, parts=TEMPLATE.part_html)
                     verdict = READER(filled)
                     assert verdict and faults_in(verdict) == [], (condition.key, filled)
                     assert icon_faults(verdict["tree"], MEANINGS, allowed=drawable()) == [], (condition.key, is_day, chance)
