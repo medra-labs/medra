@@ -184,7 +184,7 @@ private fun NightLine(ring: Long?, now: Long, sleepMinutes: Int?, alarm: Alarm?,
       val words = stringResource(R.string.alarms_rings_in, until)
       Text(words, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
       // How long the person would sleep if they went to bed now: only while the ring is within a night.
-      (sleepMinutes ?: ((ring - now) / 60).toInt()).takeIf { it > 0 && it <= settings.sleepShownHours * 60 }?.let { Text(stringResource(R.string.alarms_would_sleep, hoursText(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      (sleepMinutes ?: ((ring - now) / 60).toInt()).takeIf { it >= settings.sleepShownMinMinutes && it <= settings.sleepShownHours * 60 }?.let { Text(stringResource(R.string.alarms_would_sleep, hoursText(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     val hour = 3600L
     val from = (now / hour - 1) * hour

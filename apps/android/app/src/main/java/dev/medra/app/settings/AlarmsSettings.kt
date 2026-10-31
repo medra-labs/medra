@@ -18,6 +18,8 @@ data class AlarmsSettings(
   val nightTicksMax: Int = 5,
   /** "dormirías…" shows only while the next ring is at most this many hours away. */
   val sleepShownHours: Int = 14,
+  /** …and at least this many minutes away: "dormirías 0 h 02" says nothing. */
+  val sleepShownMinMinutes: Int = 60,
   /** The offsets offered for something that happens when the alarm rings, in minutes from the alarm time. */
   val offsets: List<Int> = listOf(-60, -45, -30, -20, -15, -10, -5, 0, 5, 10),
   /** How many lines of norms an alarm card shows under its time. */
