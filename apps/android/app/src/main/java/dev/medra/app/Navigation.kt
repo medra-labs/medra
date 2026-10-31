@@ -407,8 +407,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     mutableStateOf(dev.medra.app.ui.home.OpenState(dismissed = dev.medra.app.ui.home.OpenAppsMemory.load(context, System.currentTimeMillis(), homeSettings.openApps.lookBackHours)))
   }
   LaunchedEffect(openState.dismissed) { dev.medra.app.ui.home.OpenAppsMemory.save(context, openState.dismissed) }
-  // The All apps button (the dock's, the bar's, an app's bar) opens the drawer ready to type, as the settings say.
-  val openDrawer = { drawer.open(search = homeSettings.drawer.searchOnButton) }
+  // The All apps button (the dock's, the bar's) opens the drawer; the sheet itself opens its search, as for every way in.
+  val openDrawer = { drawer.open() }
   // A Medra app opens as an app does: in its own task, growing out of whatever was tapped (its icon on the home, a row of
   // Agents & apps, the line a conversation left when it was made), or with the system's app-open motion.
   val rootView = LocalView.current
@@ -425,7 +425,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       // The chat over an app's own task, expanded: the same conversation, full screen, over whatever Medra had open.
       is WidgetLaunch.Conversation -> { drawer.close(); openAppsShown = false; talk = null; if ((backStack.lastOrNull() as? Chat)?.id != target.id) backStack.add(Chat(target.id)) }
       WidgetLaunch.Today -> { drawer.close(); homeModel.setEditing(false); while (backStack.pop()) Unit; homeModel.showToday() }
-      WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open(search = homeSettings.drawer.searchOnButton) }
+      WidgetLaunch.Drawer -> { homeModel.setEditing(false); while (backStack.pop()) Unit; drawer.open() }
       WidgetLaunch.Conversations -> { drawer.close(); if (backStack.lastOrNull() !is Conversations) backStack.add(Conversations) }
       WidgetLaunch.Agents -> { drawer.close(); if (backStack.lastOrNull() !is Agents) backStack.add(Agents) }
       WidgetLaunch.Settings -> openSettings()
