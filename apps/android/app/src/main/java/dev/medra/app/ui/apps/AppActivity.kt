@@ -11,6 +11,17 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import dev.medra.app.theme.LocalTheme
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -185,6 +196,9 @@ class AppActivity : ComponentActivity() {
     val barShown = barOn && !(keyboardUp && bar.hideWithKeyboard)
     // The app's header draws its icon in the look chosen in Personalizar, kept with the home's look.
     val iconLook = remember { runCatching { dev.medra.app.ui.home.JsonHomeStore(context.applicationContext).load()?.look?.appIcons }.getOrNull() ?: dev.medra.app.ui.home.AppIconLook.Neutral }
+    // Whether the screen reads light or dark under the status bar and just above the buttons, read from the window while
+    // it is in front, so their icons, the floating face and "…" stay readable over a full-screen app.
+    val tone = rememberScreenTone(apps, enabled = apps.fullBleed, bottomFromEdge = with(density) { ((if (barShown) bar.heightDp else 0) + apps.barScrimRiseDp).dp.roundToPx() }, barShown = barShown)
     CompositionLocalProvider(LocalToasts provides toasts, LocalAppsSettings provides apps, LocalAppIconLook provides iconLook) {
       // The line that says the server cannot be reached sits under the status bar, as on every Medra screen, and the page
       // moves down by its height while it shows.
@@ -194,25 +208,75 @@ class AppActivity : ComponentActivity() {
           onConnectAgain = { toMedra(null) },
           modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
         )
-        Column(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
-          val sides = if (barShown) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-          // The Despertador is drawn by the phone itself (ui/alarms): its rings, its music apps and its files are the phone's.
-          if (isAlarmsApp(app)) dev.medra.app.ui.alarms.AlarmsHost(onBack = { dispatcher?.onBackPressed() ?: finish() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
-          else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+        // How the page sits in the window, by the one rule for every kind of app page (appPageFrame).
+        // The page says how it is framed once its screen is known (a whole part or pieces); the Despertador is the phone's.
+        var pageFrame by remember { mutableStateOf<AppPageFrame?>(null) }
+        val frame = if (isAlarmsApp(app)) appPageFrame(AppPageKind.PhoneDrawn, apps) else pageFrame ?: appPageFrame(AppPageKind.Loading, apps)
+        if (!frame.barOverContent) {
+          Column(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
+            val sides = if (barShown) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
+            // The Despertador is drawn by the phone itself (ui/alarms): its rings, its music apps and its files are the phone's.
+            if (isAlarmsApp(app)) dev.medra.app.ui.alarms.AlarmsHost(onBack = { dispatcher?.onBackPressed() ?: finish() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+            else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+            if (barShown) {
+              MedraBar(
+                bar, canGoBack = true,
+                onBack = { dispatcher?.onBackPressed() },
+                onHome = { toMedra(null) },
+                onAllApps = { toMedra("medra://drawer") },
+                onOpenApps = { toMedra("medra://open-apps") },
+                // The chat opens over this app, as it does over any screen of Medra's (docs/DECISIONS.md).
+                onTalk = { talk = dev.medra.app.ui.home.TalkRequest() },
+                onConversations = { toMedra("medra://conversations") },
+                onAgents = { toMedra("medra://agents") },
+                onSettings = { toMedra("medra://settings") },
+              )
+              Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+            }
+          }
+        } else {
+          // Full screen: the page fills the window and the buttons sit over it with no band. The page hears what the
+          // status bar (and the line under it) and the buttons cover, and pads what must stay in reach.
+          val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + with(density) { lineHeight.toDp() }
+          val nav = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+          // With the keyboard up and the buttons put away for it, the page ends at the keyboard, as before.
+          val keyboardEnds = keyboardUp && !barShown
+          val bottom = if (keyboardEnds) 0.dp else nav + (if (barShown) bar.heightDp.dp else 0.dp)
+          val bleed = PaddingValues(top = top, bottom = bottom)
+          val page = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .then(if (keyboardEnds) Modifier.windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)) else Modifier)
+          if (isAlarmsApp(app)) dev.medra.app.ui.alarms.AlarmsHost(onBack = { dispatcher?.onBackPressed() ?: finish() }, modifier = page.padding(bleed))
+          else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = page, bleed = if (frame.contentUnderBars) bleed else PaddingValues(0.dp), topLight = tone.top, onFrame = { if (it != pageFrame) pageFrame = it })
           if (barShown) {
-            MedraBar(
-              bar, canGoBack = true,
-              onBack = { dispatcher?.onBackPressed() },
-              onHome = { toMedra(null) },
-              onAllApps = { toMedra("medra://drawer") },
-              onOpenApps = { toMedra("medra://open-apps") },
-              // The chat opens over this app, as it does over any screen of Medra's (docs/DECISIONS.md).
-              onTalk = { talk = dev.medra.app.ui.home.TalkRequest() },
-              onConversations = { toMedra("medra://conversations") },
-              onAgents = { toMedra("medra://agents") },
-              onSettings = { toMedra("medra://settings") },
-            )
-            Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+            // The buttons' ink follows how light the screen is just above them, with a soft gradient of the other tone
+            // under them so they read over anything that scrolls by.
+            val light = tone.bottom ?: !LocalTheme.current.dark
+            val ink = if (light) Color(0xFF1C1B1F) else Color.White
+            val scrim = if (frame.scrimInTheme) MaterialTheme.colorScheme.background.copy(alpha = apps.barScrimThemeAlpha)
+              else (if (light) Color.White else Color.Black).copy(alpha = apps.barScrimAlpha)
+            val rise = apps.barScrimRiseDp.dp
+            Column(
+              Modifier.align(Alignment.BottomCenter).fillMaxWidth().drawBehind {
+                val r = rise.toPx()
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to scrim, startY = -r, endY = size.height), topLeft = Offset(0f, -r), size = Size(size.width, size.height + r))
+              },
+            ) {
+              MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurfaceVariant = ink)) {
+                MedraBar(
+                  bar, canGoBack = true,
+                  onBack = { dispatcher?.onBackPressed() },
+                  onHome = { toMedra(null) },
+                  onAllApps = { toMedra("medra://drawer") },
+                  onOpenApps = { toMedra("medra://open-apps") },
+                  // The chat opens over this app, as it does over any screen of Medra's (docs/DECISIONS.md).
+                  onTalk = { talk = dev.medra.app.ui.home.TalkRequest() },
+                  onConversations = { toMedra("medra://conversations") },
+                  onAgents = { toMedra("medra://agents") },
+                  onSettings = { toMedra("medra://settings") },
+                )
+              }
+              Box(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+            }
           }
         }
         // Talking to Medra from here stays on this app: the chat over the screen, and its expand button opens the same
@@ -228,6 +292,69 @@ class AppActivity : ComponentActivity() {
       }
     }
   }
+}
+
+/** How light the screen reads at its top and just above the buttons; null where it has not been read. */
+data class ScreenTone(val top: Boolean? = null, val bottom: Boolean? = null)
+
+/**
+ * Reads, every [AppsSettings.toneSampleMillis] while the window is in front, a thin strip of what it shows under the
+ * status bar and one just above the gradient under the buttons ([bottomFromEdge] pixels over the bottom inset), and says
+ * whether each is light ([stripIsLight]). The status bar's own icons follow the top. Off, nothing is read.
+ */
+@Composable
+private fun rememberScreenTone(apps: AppsSettings, enabled: Boolean, bottomFromEdge: Int, barShown: Boolean): ScreenTone {
+  val view = androidx.compose.ui.platform.LocalView.current
+  val dark = LocalTheme.current.dark
+  var tone by remember { mutableStateOf(ScreenTone()) }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  val edge by androidx.compose.runtime.rememberUpdatedState(bottomFromEdge)
+  val withBar by androidx.compose.runtime.rememberUpdatedState(barShown)
+  LaunchedEffect(enabled, view) {
+    if (!enabled) return@LaunchedEffect
+    val activity = view.context as? android.app.Activity ?: return@LaunchedEffect
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+      while (true) {
+        val window = activity.window
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+        val types = androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        val bars = insets?.getInsets(types)
+        val w = view.width
+        val h = view.height
+        val strip = (view.resources.displayMetrics.density * 4).toInt().coerceAtLeast(1)
+        if (w > 0 && h > 0 && bars != null) {
+          val top = if (bars.top > 0) sampleStrip(window, android.graphics.Rect(0, 0, w, bars.top)) else null
+          val bottomAt = h - bars.bottom - edge
+          val bottom = if (withBar && bottomAt - strip > 0) sampleStrip(window, android.graphics.Rect(0, bottomAt - strip, w, bottomAt)) else null
+          tone = ScreenTone(top?.let { stripIsLight(it, apps) }, bottom?.let { stripIsLight(it, apps) })
+        }
+        delay(apps.toneSampleMillis)
+      }
+    }
+  }
+  // The status bar's icons: dark over a light top, light over a dark one; the theme's until the top is read.
+  val lightTop = if (enabled) tone.top ?: !dark else !dark
+  androidx.compose.runtime.SideEffect {
+    (view.context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = lightTop }
+  }
+  return tone
+}
+
+/** The pixels of [rect] of [window], copied small: a few dozen are enough to tell light from dark. Null when the copy fails. */
+private suspend fun sampleStrip(window: android.view.Window, rect: android.graphics.Rect): IntArray? {
+  val cols = 48
+  val rows = 2
+  val bitmap = android.graphics.Bitmap.createBitmap(cols, rows, android.graphics.Bitmap.Config.ARGB_8888)
+  val ok = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { done ->
+    runCatching {
+      android.view.PixelCopy.request(window, rect, bitmap, { result -> if (done.isActive) done.resumeWith(Result.success(result == android.view.PixelCopy.SUCCESS)) }, android.os.Handler(android.os.Looper.getMainLooper()))
+    }.onFailure { if (done.isActive) done.resumeWith(Result.success(false)) }
+  }
+  if (!ok) { bitmap.recycle(); return null }
+  val pixels = IntArray(cols * rows)
+  bitmap.getPixels(pixels, 0, cols, 0, 0, cols, rows)
+  bitmap.recycle()
+  return pixels
 }
 
 /** Whether [app] is the Despertador, which opens on the phone's own alarm screens instead of its template's page. */

@@ -50,7 +50,7 @@ function page() {
   }
   const document = {
     readyState: "complete",
-    documentElement: { setAttribute() {}, hasAttribute: () => false, querySelectorAll: (s) => all.filter((el) => matches(el, s)) },
+    documentElement: { style: { props: {}, setProperty(k, v) { this.props[k] = v; } }, setAttribute() {}, hasAttribute: () => false, querySelectorAll: (s) => all.filter((el) => matches(el, s)) },
     querySelector: (s) => all.find((el) => matches(el, s)) ?? null,
     querySelectorAll: (s) => all.filter((el) => matches(el, s)),
     addEventListener: (type, f) => { (listeners[type] ||= []).push(f); },
@@ -69,6 +69,19 @@ function page() {
   const type = (el, value) => { el.value = value; el.dispatchEvent(new Event("input")); };
   return { context, posted, add, type, answer, back: () => context.__medraBack(), medra: context.medra };
 }
+
+test("what the page covers of a full-screen part reaches it as CSS variables, 0 when nothing is covered", () => {
+  const p = page();
+  const props = p.context.document.documentElement.style.props;
+  assert.equal(props["--medra-inset-top"], "0px");
+  assert.equal(props["--medra-controls-end"], "0px");
+  p.context.__medraReceive(JSON.stringify({ event: "context", context: { theme: "dark", insets: { top: 32, bottom: 72.5, controlsEnd: 104, controlsHeight: 56, controlsStart: -3 } } }));
+  assert.equal(props["--medra-inset-top"], "32px");
+  assert.equal(props["--medra-inset-bottom"], "72.5px");
+  assert.equal(props["--medra-controls-end"], "104px");
+  assert.equal(props["--medra-controls-height"], "56px");
+  assert.equal(props["--medra-controls-start"], "0px");
+});
 
 test("back with nothing open lets the system go back", () => {
   const p = page();

@@ -20,7 +20,11 @@ uses the copy built into the APK until it has one. The builder's renders draw wi
   the stylesheet then stops animations. A part may override any of it.
 - **`window.medra`.**
   - `medra.ready` (a promise, or a call that returns one) gives the context: `{ app, params, data: { summary,
-    entries }, words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang }`.
+    entries }, words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang, insets }`. `insets` says what
+    of a part that is the whole screen the page covers, in CSS pixels: the status bar (`top`), the buttons
+    (`bottom`) and the corner of the floating face and "…" (`controlsStart` or `controlsEnd`, and `controlsHeight`).
+    The bridge sets the same as `--medra-inset-top`, `--medra-inset-bottom` and `--medra-controls-*`, 0 for any
+    other part, so a part paints its background under them and keeps its content clear.
   - `medra.on("change", cb)` is called with the new context when the data, the screen's variables or the theme change.
   - `medra.tools.list()` and `medra.tools.call(name, args)` reach the backend's tool registry, the same one agents use.
   - Shorthands for the app's own data: `medra.add(values)`, `medra.undo()`, `medra.setParams(params)`,

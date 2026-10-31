@@ -58,4 +58,31 @@ data class AppsSettings(
    * Off, it takes the system's own app-open transition. With less motion it appears at once either way.
    */
   val openGrowsFromIcon: Boolean = true,
+  /**
+   * Every app's page is full screen (decided 2026-10-31): no header bar, its screen drawn edge to edge under the status bar
+   * and under Medra's three buttons, which sit over it with no band, and the agent's face and "…" floating in a corner
+   * ([appPageFrame]). Off, the page has its header and the buttons their own strip, as before.
+   */
+  val fullBleed: Boolean = true,
+  /** The top corner the agent's face and "…" float in: the end (right in a left-to-right language) or the start. */
+  val floatingAtStart: Boolean = false,
+  /** How far below the status bar, and in from the side, the floating face and "…" sit, in dp. */
+  val floatingTopDp: Int = 4,
+  val floatingSideDp: Int = 8,
+  /** The soft halo behind each floating button, so it reads on any screen: its strength at the centre and how far it reaches past the button, in dp. */
+  val floatingHaloAlpha: Float = 0.3f,
+  val floatingHaloDp: Int = 6,
+  /** The soft gradient under the three buttons over a full-screen app: its strength at the bottom edge and how tall it is over the buttons, in dp. */
+  val barScrimAlpha: Float = 0.28f,
+  /** Over a page of pieces, the gradient is the page's own tone, this strong at the bottom edge, so what scrolls under fades out. */
+  val barScrimThemeAlpha: Float = 0.92f,
+  val barScrimRiseDp: Int = 24,
+  /**
+   * How the page reads whether its screen is light or dark where the status bar and the buttons sit, so their icons stay
+   * readable: how often, in milliseconds, and the relative luminance (0 to 1) above which a strip counts as light. 0.18 is
+   * where dark icons start to contrast more than white ones; a little above it keeps white on a mid blue sky, as people
+   * expect, and the soft gradient under the buttons makes up the difference.
+   */
+  val toneSampleMillis: Long = 1200,
+  val toneLightAbove: Float = 0.3f,
 )

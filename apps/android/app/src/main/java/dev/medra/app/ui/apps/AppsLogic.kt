@@ -112,3 +112,67 @@ fun appRows(apps: List<MedraApp>, details: Map<String, MedraAppDetail>, settings
 /** The list after one app changed in its page (paused, resumed, a new entry), without reading the whole list again. */
 fun rowsAfter(rows: List<AppRow>, detail: MedraAppDetail, settings: AppsSettings = AppsSettings()): List<AppRow> =
   rows.map { if (it.app.id == detail.app.id) AppRow(detail.app, rowLine(detail, null, settings)) else it }
+
+/**
+ * Every kind of page an app opens on. [WholePart] is a screen that is one full part (Tiempo's sky, a feed, a game);
+ * [Pieces] a screen of catalogue pieces that scrolls (a note template, a live screen, a canvas); [Loading], [Gone] and
+ * [Unreachable] are the page before or without a screen; [PhoneDrawn] is an app the phone draws itself (the Despertador).
+ */
+enum class AppPageKind { WholePart, Pieces, Loading, Gone, Unreachable, PhoneDrawn }
+
+/**
+ * How an app's page sits in the window. [header] is the old bar with the icon, the name, the face and "…";
+ * [floatingActions] puts the face and "…" as two small buttons over the screen's top corner instead. [contentUnderBars]
+ * lets the screen draw under the status bar and the three buttons, padded so nothing of it is out of reach; [barOverContent]
+ * draws the three buttons over the screen with no band of their own. [scrimInTheme] says the gradient under them is the
+ * page's own tone, nearly solid at the edge, so pieces that scroll by fade out under the buttons; otherwise it is a light
+ * veil of black or white over a screen the app paints itself (a sky), which stays in sight. [restsBelowControls] says
+ * that at scroll position 0 nothing of the screen sits under the floating face and "…": a page of pieces starts below
+ * them, and a part that is the whole screen is told the corner they take (`--medra-controls-*`) to keep its content out
+ * of it or beside it. [haloOverContent] keeps their soft halo, so they read over whatever scrolls under them.
+ */
+data class AppPageFrame(
+  val header: Boolean,
+  val floatingActions: Boolean,
+  val contentUnderBars: Boolean,
+  val barOverContent: Boolean,
+  val scrimInTheme: Boolean = false,
+  val restsBelowControls: Boolean = false,
+  val haloOverContent: Boolean = false,
+)
+
+/**
+ * The one rule for how every kind of app page is framed (docs/DECISIONS.md, "Every app is full screen"). With
+ * [AppsSettings.fullBleed] on, no page has a header: the face and "…" float in a corner, the screen goes edge to edge and
+ * the buttons sit over it. A page the phone draws keeps its own top and so its room, though the buttons still have no band.
+ * Off, every page has its header and the buttons their strip.
+ */
+fun appPageFrame(kind: AppPageKind, settings: AppsSettings = AppsSettings()): AppPageFrame {
+  if (!settings.fullBleed) return AppPageFrame(header = kind != AppPageKind.PhoneDrawn, floatingActions = false, contentUnderBars = false, barOverContent = false)
+  return when (kind) {
+    AppPageKind.PhoneDrawn -> AppPageFrame(header = false, floatingActions = false, contentUnderBars = false, barOverContent = true)
+    AppPageKind.WholePart -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, restsBelowControls = true, haloOverContent = true)
+    else -> AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true, restsBelowControls = true, haloOverContent = true)
+  }
+}
+
+/** The kind of page an app's state shows now, for [appPageFrame]. */
+fun appPageKind(phoneDrawn: Boolean, wholePart: Boolean, hasScreen: Boolean, gone: Boolean, unreachable: Boolean): AppPageKind = when {
+  phoneDrawn -> AppPageKind.PhoneDrawn
+  gone -> AppPageKind.Gone
+  wholePart -> AppPageKind.WholePart
+  hasScreen -> AppPageKind.Pieces
+  unreachable -> AppPageKind.Unreachable
+  else -> AppPageKind.Loading
+}
+
+/**
+ * Whether a strip of the screen reads as light, from its pixels (ARGB): the median of their luminance against
+ * [AppsSettings.toneLightAbove], so a few icons drawn over the strip do not sway it. Null with no pixels.
+ */
+fun stripIsLight(pixels: IntArray, settings: AppsSettings = AppsSettings()): Boolean? {
+  if (pixels.isEmpty()) return null
+  fun channel(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+  val lum = pixels.map { p -> 0.2126 * channel((p shr 16) and 0xFF) + 0.7152 * channel((p shr 8) and 0xFF) + 0.0722 * channel(p and 0xFF) }.sorted()
+  return lum[lum.size / 2] > settings.toneLightAbove
+}

@@ -26,7 +26,10 @@ CSS variables, light and dark (`<html data-theme="light|dark">`):
 ## window.medra
 
 - `medra.ready`: a promise (or a call that returns one) with the context `{ app, params, data: { summary, entries },
-  words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang }`.
+  words, vars, reminder, grants, theme, reducedMotion, sound, locale, lang, insets }`. `insets` is what of a part that
+  is the whole screen the page covers, in CSS pixels (`top`, `bottom`, `controlsStart`, `controlsEnd`,
+  `controlsHeight`), also set as `--medra-inset-top`, `--medra-inset-bottom`, `--medra-controls-start`,
+  `--medra-controls-end` and `--medra-controls-height`; all 0 for any other part.
 - `medra.on("change", cb)`: called with the new context when the data, the screen's variables or the theme change.
 - `medra.add(values)`, `medra.undo()`, `medra.setParams(params)`, `medra.setReminder({ on, at } | { on, every, start,
   end })`: the app's own data, through the `app_data` tool.
