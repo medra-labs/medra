@@ -107,6 +107,34 @@ class AlarmsTest {
   }
 
   @Test
+  fun the_night_line_labels_never_overlap_at_any_span_or_width() {
+    val from = ZonedDateTime.of(2026, 10, 29, 21, 0, 0, 0, zone).toEpochSecond()
+    val label = 40f
+    // (hours of span, width in dp) -> the step in hours, and the first labels when it matters
+    val table = listOf(
+      Triple(13, 360f, 2), // a night on a phone: every two hours
+      Triple(13, 700f, 1),
+      Triple(4, 360f, 1),
+      Triple(43, 360f, 6), // two days ahead, the strip of s1h.png
+      Triple(43, 200f, 12),
+      Triple(48, 120f, 24),
+    )
+    for ((hours, width, step) in table) {
+      val ticks = nightTicks(from, from + hours * 3600L, width, label, zone)
+      val gaps = ticks.zipWithNext { a, b -> (b.first - a.first) / 3600 }.distinct()
+      assertEquals("$hours h at $width dp", listOf(step.toLong()), gaps.ifEmpty { listOf(step.toLong()) })
+      // Labels apart by at least their own width plus the gap, on the line's own scale.
+      val dpPerSecond = width / (hours * 3600f)
+      ticks.zipWithNext { a, b -> assertTrue("$hours h at $width dp overlap", (b.first - a.first) * dpPerSecond >= label) }
+      assertTrue(ticks.isNotEmpty())
+    }
+    assertEquals(listOf("21:00", "23:00", "01:00", "03:00", "05:00", "07:00", "09:00"), nightTicks(from, from + 13 * 3600L, 360f, label, zone).map { it.second })
+    // No room for a single step: no labels rather than a strip.
+    assertEquals(emptyList<Pair<Long, String>>(), nightTicks(from, from + 400 * 3600L, 100f, label, zone))
+    assertEquals(emptyList<Pair<Long, String>>(), nightTicks(from, from, 360f, label, zone))
+  }
+
+  @Test
   fun the_words_of_a_dismissed_alarm_are_played_said_or_left_to_the_tv() {
     val table = listOf(
       null to SpeakHow.Nothing,

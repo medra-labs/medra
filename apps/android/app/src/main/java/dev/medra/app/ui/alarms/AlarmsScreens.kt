@@ -189,13 +189,11 @@ private fun NightLine(ring: Long?, now: Long, sleepMinutes: Int?, alarm: Alarm?,
     val hour = 3600L
     val from = (now / hour - 1) * hour
     val to = maxOf(ring + 2 * hour, from + settings.nightTrackHoursBefore * hour)
-    // Ticks every few hours, never more than the line holds: a ring two days away spreads them out.
-    val tick = settings.nightTickHours.coerceAtLeast(1)
-    val span = ((to - from) / hour).toInt()
-    val perStep = (span + settings.nightTicksMax.coerceAtLeast(1) - 1) / settings.nightTicksMax.coerceAtLeast(1)
-    val step = maxOf(tick, (perStep + tick - 1) / tick * tick) * hour
-    val ticks = generateSequence(((from + step - 1) / step) * step) { it + step }.takeWhile { it <= to }.map { it to "%02d:00".format(zoned(it).hour) }.toList()
-    NightTrack(from, to, now, ring, byAgent(alarm?.next), ticks, Modifier.padding(top = 10.dp))
+    // Hour labels that never overlap at the width the line has (nightTicks).
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+      val ticks = dev.medra.app.alarm.nightTicks(from, to, maxWidth.value, settings.nightLabelDp, java.time.ZoneId.systemDefault(), settings.nightLabelGapDp)
+      NightTrack(from, to, now, ring, byAgent(alarm?.next), ticks, Modifier.padding(top = 10.dp), labelWidth = settings.nightLabelDp.dp)
+    }
   }
 }
 
@@ -225,11 +223,13 @@ private fun AlarmCard(a: Alarm, decideAt: String, settings: AlarmsSettings, onCl
       val meta = if (!whenDay.isNullOrEmpty()) stringResource(R.string.alarms_name_when, a.name, whenDay) else a.name
       FadingLines(meta, 1, Modifier.weight(1f).padding(end = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       when {
-        time == null -> Text(stringResource(R.string.alarms_decided_at, a.next?.decidesAt ?: decideAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        time == null -> Unit
         a.days.isEmpty() -> Text(stringResource(R.string.alarms_once), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else -> DayLetters(a.days, dayLetters)
       }
     }
+    // While the agent has not decided, when it will goes on a line of its own, so nothing is cut against the name.
+    if (time == null) FadingLines(stringResource(R.string.alarms_decided_at, a.next?.decidesAt ?: decideAt), 1, Modifier.dimmed(off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (a.mode == "shadow") a.shadow?.let { Text(stringResource(R.string.alarms_shadow_count, it.evenings, it.needed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     val rule = a.next?.why ?: a.normLines.take(settings.cardRuleLines).joinToString(" ").takeIf { a.hasNorms }
     if (!rule.isNullOrBlank()) {

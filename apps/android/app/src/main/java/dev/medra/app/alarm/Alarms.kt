@@ -355,6 +355,22 @@ fun changed(before: Alarm?, now: Alarm): Boolean = before == null || before.toIn
 /** The night line: where on the track (0..1) [epoch] falls between [from] and [to]. */
 fun trackShare(from: Long, to: Long, epoch: Long): Float = if (to <= from) 0f else ((epoch - from).toFloat() / (to - from)).coerceIn(0f, 1f)
 
+/** The steps in hours the night line's labels may take, smallest first. */
+val NIGHT_STEPS = listOf(1, 2, 3, 4, 6, 8, 12, 24)
+
+/**
+ * The one rule for the night line's hour labels: the smallest step of [steps] hours whose labels, each [labelDp] wide with
+ * [gapDp] between them, never overlap on a line [widthDp] wide from [fromEpoch] to [toEpoch]. They fall on whole hours
+ * from the first one at or after [fromEpoch], each as "HH:00" in [zone]. A line with no room or no span has none.
+ */
+fun nightTicks(fromEpoch: Long, toEpoch: Long, widthDp: Float, labelDp: Float, zone: ZoneId, gapDp: Float = 8f, steps: List<Int> = NIGHT_STEPS): List<Pair<Long, String>> {
+  if (toEpoch <= fromEpoch || widthDp <= 0f || labelDp <= 0f) return emptyList()
+  val dpPerHour = widthDp * 3600f / (toEpoch - fromEpoch)
+  val step = steps.firstOrNull { it * dpPerHour >= labelDp + gapDp } ?: return emptyList()
+  val first = (fromEpoch + 3599) / 3600 * 3600
+  return generateSequence(first) { it + step * 3600L }.takeWhile { it <= toEpoch }.map { it to "%02d:00".format(zoned(it, zone).hour) }.toList()
+}
+
 /** A music app as the picker offers it, from the phone. */
 data class MusicApp(val packageName: String, val name: String)
 

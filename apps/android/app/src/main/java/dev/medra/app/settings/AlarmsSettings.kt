@@ -13,9 +13,10 @@ data class AlarmsSettings(
   val localDaysAhead: Int = 8,
   /** The night line: how many hours before and after the next ring its track shows. */
   val nightTrackHoursBefore: Int = 12,
-  /** The night line's ticks: one every this many hours, or a multiple of it so there are at most [nightTicksMax]. */
-  val nightTickHours: Int = 3,
-  val nightTicksMax: Int = 5,
+  /** The room one hour label of the night line takes, in dp: labels closer than this are left out. */
+  val nightLabelDp: Float = 40f,
+  /** The least room between two hour labels, in dp, so a night reads as the mockup: 22:00 01:00 04:00 07:00 10:00. */
+  val nightLabelGapDp: Float = 20f,
   /** "dormirías…" shows only while the next ring is at most this many hours away. */
   val sleepShownHours: Int = 14,
   /** …and at least this many minutes away: "dormirías 0 h 02" says nothing. */

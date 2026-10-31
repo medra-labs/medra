@@ -70,26 +70,18 @@ fun Icn(name: String, size: Dp = 20.dp, tint: Color = MaterialTheme.colorScheme.
 }
 
 /**
- * A clock face at [time] (HH:MM): ticks, the hour and minute hands, and, from [dawnMinutes] before it, the arc of the light
- * coming up, in amber. Named for TalkBack by [description].
+ * A clock face at [time] (HH:MM), as minimal as Jose asked: a thin ring, the hour and minute hands and, from [dawnMinutes]
+ * before it, the small amber arc of the light coming up. No tick marks, nothing else. Named for TalkBack by [description].
  */
 @Composable
 fun ClockDial(time: String?, size: Dp, description: String, modifier: Modifier = Modifier, dawnMinutes: Int = 0) {
   val ink = MaterialTheme.colorScheme.onSurface
-  val tick = MaterialTheme.colorScheme.onSurfaceVariant
+  val ring = MaterialTheme.colorScheme.onSurfaceVariant
   val t = clockOf(time)
   Canvas(modifier.size(size).semantics { contentDescription = description }) {
     val r = this.size.minDimension / 2f
     val c = Offset(r, r)
-    drawCircle(tick.copy(alpha = 0.35f), r - 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
-    for (i in 0 until 60) {
-      if (i % 5 != 0) continue
-      val a = i / 60f * 2 * PI - PI / 2
-      val long = i % 15 == 0
-      val inner = r - (if (long) 9.dp else 6.dp).toPx()
-      val outer = r - 3.dp.toPx()
-      drawLine(tick.copy(alpha = if (long) 0.9f else 0.6f), Offset(c.x + cos(a).toFloat() * inner, c.y + sin(a).toFloat() * inner), Offset(c.x + cos(a).toFloat() * outer, c.y + sin(a).toFloat() * outer), 1.2.dp.toPx(), StrokeCap.Round)
-    }
+    drawCircle(ring.copy(alpha = 0.4f), r - 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
     if (t != null) {
       val minutes = t.hour % 12 * 60 + t.minute
       if (dawnMinutes > 0) {
@@ -101,17 +93,16 @@ fun ClockDial(time: String?, size: Dp, description: String, modifier: Modifier =
       val minA = t.minute / 60.0 * 2 * PI - PI / 2
       drawLine(ink, c, Offset(c.x + cos(hourA).toFloat() * r * 0.5f, c.y + sin(hourA).toFloat() * r * 0.5f), 2.6.dp.toPx(), StrokeCap.Round)
       drawLine(ink, c, Offset(c.x + cos(minA).toFloat() * r * 0.78f, c.y + sin(minA).toFloat() * r * 0.78f), 1.8.dp.toPx(), StrokeCap.Round)
-      drawCircle(ink, 2.dp.toPx(), c)
     }
   }
 }
 
 /**
  * The night: a track from [fromEpoch] to [toEpoch] with the sleep it leaves between now and the next ring, a dot for now
- * and one for the ring (lavender when the agent set it), and the hours under it every [tickHours].
+ * and one for the ring (lavender when the agent set it), and the hour labels under it ([ticks], from nightTicks).
  */
 @Composable
-fun NightTrack(fromEpoch: Long, toEpoch: Long, nowEpoch: Long, ringEpoch: Long, agent: Boolean, ticks: List<Pair<Long, String>>, modifier: Modifier = Modifier) {
+fun NightTrack(fromEpoch: Long, toEpoch: Long, nowEpoch: Long, ringEpoch: Long, agent: Boolean, ticks: List<Pair<Long, String>>, modifier: Modifier = Modifier, labelWidth: Dp = 40.dp) {
   val base = MaterialTheme.colorScheme.surface
   val ring = MaterialTheme.colorScheme.onSurfaceVariant
   val lav = agentTint()
@@ -136,7 +127,7 @@ fun NightTrack(fromEpoch: Long, toEpoch: Long, nowEpoch: Long, ringEpoch: Long, 
       val w = maxWidth
       ticks.forEach { (epoch, label) ->
         val x = w * trackShare(fromEpoch, toEpoch, epoch)
-        Text(label, Modifier.offset(x = (x - 16.dp).coerceIn(0.dp, w - 32.dp)).width(32.dp), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(label, Modifier.offset(x = (x - labelWidth / 2).coerceIn(0.dp, w - labelWidth)).width(labelWidth), style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
       }
     }
   }
