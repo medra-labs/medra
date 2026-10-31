@@ -46,9 +46,12 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .range { height: 5px; border-radius: 4px; background: rgba(255,255,255,.18); position: relative; }
 .range span { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #6fc3ff, #ffd36b, #ff9a5a); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tile { min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; }
+.tile { min-height: 132px; display: flex; flex-direction: column; justify-content: space-between; }
 .tile .v { font-size: 24px; font-weight: 500; }
-.tile .s { font-size: 12px; opacity: .8; }
+.tile .s { font-size: 11px; opacity: .7; }
+.tile .s2 { font-size: 13px; line-height: 1.3; }
+.scale { height: 5px; border-radius: 4px; background: linear-gradient(90deg, #7fd49a, #ffd36b, #ff9a5a, #ff6b6b); position: relative; margin: 6px 0 2px; }
+.scale i { position: absolute; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
 .uvbar { height: 5px; border-radius: 4px; background: linear-gradient(90deg, #7fd49a, #ffd36b, #ff9a5a, #ff6b6b, #b48cff); position: relative; margin-top: 4px; }
 .uvbar i { position: absolute; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.2); }
 .sunarc { width: 100%; height: 44px; }
@@ -147,7 +150,7 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
     <div class="screen sky-day">
       <div class="wx">
         <div class="bar"><div class="place"><svg class="i"><use href="#pin"/></svg><div>Redondela<small>Actualizado 10:42</small></div></div><div style="display:flex;gap:14px"><svg class="i"><use href="#plus"/></svg><svg class="i"><use href="#dots"/></svg></div></div>
-        <div class="pdots"><i class="on"></i><i></i><i></i></div><div class="hero"><div><div class="t">17°</div><div class="c">Parcialmente nublado</div><div class="hl">↑19° ↓10°</div><div class="feel">Sensación de 16°</div></div><svg width="120" height="120"><use href="#partly"/></svg></div>
+        <div class="pdots"><i class="on"></i><i></i><i></i></div><div class="hero"><div><div class="t">17°</div><div class="c">Parcialmente nublado</div><div class="hl">↑19° ↓10°</div><div class="feel">Agradable: con sudadera vas bien</div></div><svg width="120" height="120"><use href="#partly"/></svg></div>
         <div class="glass">
           <div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#clockl"/></svg>Por horas</div>
           <div class="hours">
@@ -172,16 +175,16 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 
   <div class="opt">
     <h3>2 · De noche, con lluvia</h3>
-    <p class="d">El cielo cambia con la hora y con el tiempo. Al bajar salen las tarjetas de detalle: lluvia, viento, índice UV, humedad, salida y puesta del sol. Al final, una línea de Medra si hay algo que te afecta.</p>
+    <p class="d">El cielo cambia con la hora y con el tiempo. Al bajar salen las tarjetas de detalle. Cada una dice primero en palabras qué es y qué significa para ti («Flojo: lo notas en la cara; el paraguas aguanta»), luego una escala de suave a fuerte y, al final y en pequeño, el número. Al final, una línea de Medra si hay algo que te afecta.</p>
     <div class="screen sky-night-rain dark">
       <div class="wx">
         <div class="bar"><div class="place"><svg class="i"><use href="#pin"/></svg><div>Vigo<small>Actualizado 22:10</small></div></div><div style="display:flex;gap:14px"><svg class="i"><use href="#plus"/></svg><svg class="i"><use href="#dots"/></svg></div></div>
-        <div class="pdots"><i></i><i class="on"></i><i></i></div><div class="hero"><div><div class="t">12°</div><div class="c">Lluvia débil</div><div class="hl">↑16° ↓9°</div></div><svg width="110" height="110"><use href="#moonrain"/></svg></div>
+        <div class="pdots"><i></i><i class="on"></i><i></i></div><div class="hero"><div><div class="t">12°</div><div class="c">Lluvia débil</div><div class="hl">↑16° ↓9°</div><div class="feel">Fresco y húmedo: chaqueta</div></div><svg width="110" height="110"><use href="#moonrain"/></svg></div>
         <div class="tiles">
-          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#drop"/></svg>Lluvia</div><div class="v">4 mm</div><div class="s">hasta las 03:00, luego para</div></div>
-          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#wind"/></svg>Viento</div><div class="v">18 km/h</div><div class="s">del suroeste, rachas de 35</div></div>
-          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#sunl"/></svg>UV mañana</div><div class="v">3 · moderado</div><div class="uvbar"><i style="left:28%"></i></div></div>
-          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#drop"/></svg>Humedad</div><div class="v">88 %</div><div class="s">punto de rocío 10°</div></div>
+          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#drop"/></svg>Lluvia</div><div class="v">Débil</div><div class="s2">con capucha vale; no hacen falta botas</div><div class="scale"><i style="left:22%"></i></div><div class="s">4 mm hasta las 03:00</div></div>
+          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#wind"/></svg>Viento</div><div class="v">Flojo</div><div class="s2">lo notas en la cara, mueve las hojas; el paraguas aguanta</div><div class="scale"><i style="left:30%"></i></div><div class="s">18 km/h, rachas de 35</div></div>
+          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#sunl"/></svg>Sol mañana</div><div class="v">Moderado</div><div class="s2">crema solo si vas a estar más de 1 h fuera</div><div class="scale"><i style="left:35%"></i></div><div class="s">UV 3</div></div>
+          <div class="glass tile"><div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#drop"/></svg>Humedad</div><div class="v">Muy húmedo</div><div class="s2">el frío se nota más de lo que marca</div><div class="scale"><i style="left:80%"></i></div><div class="s">88 %</div></div>
         </div>
         <div class="glass">
           <div class="ttl"><svg class="i" style="width:14px;height:14px"><use href="#sunl"/></svg>Sol</div>
