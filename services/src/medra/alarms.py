@@ -733,7 +733,10 @@ class Alarms:
         now = self.now()
         a = self.settings.alarm_clock
         state = self.state()
-        deciding = [x for x in self.book.all() if x.norms and x.on and x.mode != "off"]
+        every = self.book.all()
+        if not any(x.on and x.mode != "off" for x in every):
+            return  # nothing to plan or do, and nothing is written
+        deciding = [x for x in every if x.norms and x.on and x.mode != "off"]
         for moment, at_, key in (("evening", a.at, "alarms_evening"), ("morning", a.after_sleep.plan_at, "alarms_morning")):
             slot = latest_slot(now, at_, state.get(key))
             if slot is None:
