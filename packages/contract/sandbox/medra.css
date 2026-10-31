@@ -20,6 +20,8 @@
   --radius: 20px; --radius-s: 12px;
   /* The one curve: quick to start, a long soft landing, no bounce. Open in about 0.5 s, close in about 0.3 s. */
   --ease: cubic-bezier(0.32, 0.72, 0, 1); --open: 500ms; --close: 300ms;
+  /* What the page's frame covers of a part that is the whole screen; the bridge sets them, 0 elsewhere. */
+  --medra-inset-top: 0px; --medra-inset-bottom: 0px; --medra-controls-start: 0px; --medra-controls-end: 0px; --medra-controls-height: 0px;
   color-scheme: light;
 }
 :where(:root[data-theme="dark"]) {

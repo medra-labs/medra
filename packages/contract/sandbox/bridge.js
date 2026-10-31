@@ -34,6 +34,16 @@
     document.documentElement.setAttribute("data-theme", next.theme === "dark" ? "dark" : "light");
     document.documentElement.setAttribute("data-motion", next.reducedMotion ? "reduced" : "full");
     if (next.lang) document.documentElement.lang = next.lang;
+    // What of the screen the page's frame covers (the status bar, the three buttons, the floating face and "…"), in CSS
+    // pixels, so a part that is the whole screen draws its background under them and keeps its content clear.
+    var style = document.documentElement.style;
+    if (style && typeof style.setProperty === "function") {
+      var inset = next.insets || {};
+      [["top", "--medra-inset-top"], ["bottom", "--medra-inset-bottom"], ["controlsStart", "--medra-controls-start"], ["controlsEnd", "--medra-controls-end"], ["controlsHeight", "--medra-controls-height"]].forEach(function (pair) {
+        var v = Number(inset[pair[0]]);
+        style.setProperty(pair[1], (isFinite(v) && v > 0 ? v : 0) + "px");
+      });
+    }
     if (Array.isArray(next.backWords)) backWords = next.backWords.map(function (w) { return String(w).trim().toLowerCase(); });
   }
 

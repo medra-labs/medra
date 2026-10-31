@@ -107,6 +107,22 @@ data class SandboxLook(
 val LocalSandboxLook = staticCompositionLocalOf { SandboxLook() }
 
 /**
+ * What of a part that is the whole screen the page's frame covers, in dp (CSS pixels): the status bar on top, the three
+ * buttons at the bottom, and the corner where the agent's face and "…" float, as wide and tall as they are. The part
+ * hears it in its context (`insets`) and as CSS variables (`--medra-inset-top`, `--medra-inset-bottom`,
+ * `--medra-controls-start`, `--medra-controls-end`, `--medra-controls-height`), so it paints its background edge to edge
+ * and keeps what is read or tapped clear of them. Zero everywhere else.
+ */
+data class SandboxInsets(val top: Float = 0f, val bottom: Float = 0f, val controlsStart: Float = 0f, val controlsEnd: Float = 0f, val controlsHeight: Float = 0f) {
+  fun json(): JsonObject = JsonObject(mapOf(
+    "top" to JsonPrimitive(top), "bottom" to JsonPrimitive(bottom),
+    "controlsStart" to JsonPrimitive(controlsStart), "controlsEnd" to JsonPrimitive(controlsEnd), "controlsHeight" to JsonPrimitive(controlsHeight),
+  ))
+}
+
+val LocalSandboxInsets = androidx.compose.runtime.compositionLocalOf { SandboxInsets() }
+
+/**
  * The shared shell and bridge, read once from the app's assets (packages/contract/sandbox), and the stylesheet: the one the
  * server gave ([dev.medra.app.data.Stylesheet]), or the built-in copy when there is none.
  */
@@ -170,7 +186,9 @@ fun PieceSandbox(
   val version = live?.version ?: 0
   // The words of a button that goes back or cancels, in the person's language, for the system's back (bridge.js).
   val backWords = (stringArrayResource(R.array.sandbox_back_words) + stringArrayResource(R.array.sandbox_back_words_english)).distinct()
-  val ctx = JsonObject(BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag()) + ("backWords" to JsonArray(backWords.map { JsonPrimitive(it) })))
+  // Only a part that is the whole screen sits under the page's frame; any other is laid out clear of it.
+  val insets = if (fill) LocalSandboxInsets.current else SandboxInsets()
+  val ctx = JsonObject(BridgeProtocol.context(host.context(), live?.variables().orEmpty(), dark, reduced, soundAllowed(context), Locale.getDefault().toLanguageTag()) + ("backWords" to JsonArray(backWords.map { JsonPrimitive(it) })) + ("insets" to insets.json()))
   val drafts = remember { SandboxDrafts(context.applicationContext, look.maxDraftChars) }
   val current = rememberUpdatedState(ctx)
   val hostNow = rememberUpdatedState(host)
@@ -264,7 +282,7 @@ fun PieceSandbox(
     // The part is the whole app: the view fills its room, and a question sits over its bottom edge.
     Box(Modifier.fillMaxSize()) {
       dev.medra.app.ui.render.HostedView(webView, Modifier.fillMaxSize().semantics { p.title?.let { contentDescription = it } })
-      card(Modifier.align(Alignment.BottomCenter).padding(16.dp))
+      card(Modifier.align(Alignment.BottomCenter).padding(bottom = insets.bottom.dp).padding(16.dp))
     }
     return
   }
