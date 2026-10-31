@@ -65,4 +65,6 @@ async def test_the_alarm_widget_fits_every_size_in_light_and_dark(tmp_path, stat
         assert w.get("cut") == [], (where, w)
         assert [c for part in parts for c in (part.get("measure") or {}).get("cut") or []] == [], where
         assert [o for part in parts for o in (part.get("measure") or {}).get("overlap") or []] == [], where
+        # A row that does not fit drops whole items (the 4 by 1 keeps the moon and the lamp): nothing is clipped at its edge.
+        assert [x for part in parts for k in ("clipped", "wide") for x in (part.get("measure") or {}).get(k) or []] == [], where
         assert [f for part in parts for f in part.get("faults") or []] == [], where

@@ -32,7 +32,7 @@ Sizes: 2 by 1 the clock and the time; 4 by 1 the clock, the time and the row; 2 
   .chip svg { color: var(--fg2); }
   .day { color: var(--fg2); }
   .none { display: flex; align-items: center; gap: 10px; font-size: var(--t16); line-height: 22px; }
-  .none span { white-space: nowrap; overflow: hidden; }
+  .none span { overflow-wrap: anywhere; }
   /* One row: the clock, the time and the row beside them (4 by 1). */
   @media (max-height: {widget_short}px) {
     .w { flex-direction: row; align-items: center; justify-content: flex-start; padding: 6px 12px; gap: 14px; }
@@ -130,7 +130,7 @@ Sizes: 2 by 1 the clock and the time; 4 by 1 the clock, the time and the row; 2 
     });
     if (row.childNodes.length) w.appendChild(row);
     // A row longer than the widget loses whole chips from its end, never half of one.
-    while (row.childNodes.length > 1 && (row.scrollWidth > row.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1)) row.removeChild(row.lastChild);
+    while (row.childNodes.length > 1 && (row.scrollWidth > row.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1 || w.scrollWidth > w.clientWidth + 1 || row.getBoundingClientRect().right > w.getBoundingClientRect().right)) row.removeChild(row.lastChild);
   }
   var last = null;
   function show(c) { last = c; draw(c); }
