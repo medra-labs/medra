@@ -294,7 +294,6 @@
     "app = Sandbox({{part.app}}, {{text.part_title}}, null, \"full\")"
   ],
   "widget": [
-    "$style = \"{widget_style}\"",
     "root = Reply([widget])",
     "widget = Sandbox({{part.widget}}, {{app.name}}, null, \"full\")"
   ],

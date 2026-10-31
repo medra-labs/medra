@@ -43,9 +43,8 @@ dark. Lay it out with media queries on the part's own width and height, as the t
 tall it is tall. A size in between takes the layout of the nearest of those, so it never breaks.
 
 Each widget has a background or none, and the person picks it per widget. A part that draws both looks reads which one
-this widget is from a screen variable: the widget's program says `$style = "..."` with the `widget_style` placeholder (the
-name in curly braces) as its value, the server writes `sky` (with a background) or `bare` (none) there for each widget,
-and the part reads `vars.style` from its context, as the weather's widget does (apps/parts/weather-widget.html): over the wallpaper with a halo, or its own sky behind.
+this widget is from its context: `widget.background` is true with a background and false with none, and a change
+comes as a `change` like any other, as the weather's widget does (apps/parts/weather-widget.html): over the wallpaper with a halo, or its own sky behind.
 
 - One row (4 by 1, 2 by 1) is its own layout, not the big one shrunk: one line, one figure, or a small picture and a
   name. A quote, a poster's shade or a list does not belong there.

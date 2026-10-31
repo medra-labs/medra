@@ -46,7 +46,6 @@ from medra.apps.words import app_words, short_date
 from medra.apps.widgets import MAIN, WIDGET_ID, ExtraWidget, WidgetLook
 from medra.apps.pieces import piece_summary
 from medra.apps.widgets import row as widget_row
-from medra.apps.widgets import styled
 from medra.maker.widget_templates import fill as widget_fill
 from medra.settings import Settings
 from medra.tools.notes import NAME
@@ -343,8 +342,7 @@ class AppBook:
         """The app as every reader gets it (GET /apps/{id}, the tools, the widgets), with its widgets (`shown_widgets`)."""
         shown = self._get(app_id)
         app = self._instance(app_id)
-        # The first widget's program as its row has it, with its own style (widgets.styled).
-        return {**shown, "widget_program": styled(shown.get("widget_program"), app.look.background), "widgets": self.shown_widgets(app, shown)}
+        return {**shown, "widgets": self.shown_widgets(app, shown)}
 
     def shown_widgets(self, app: Instance, shown: dict[str, Any]) -> list[dict[str, Any]]:
         """The one list of an app's widgets, as the phone draws them: its first (when it is on) and every other, each

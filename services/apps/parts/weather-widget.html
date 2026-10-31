@@ -2,8 +2,8 @@
 Design brief: a base Medra ships, drawn from what the server gives in data.summary; the maker changes it freely and keeps its states.
 Tiempo's widget (apps/weather.json; docs/DECISIONS.md "Tiempo is an app of its own, apart from Tu día";
 docs/mockups/interactions/tiempo-y-tu-dia.html, "Tiempo · widgets"): the first place of data.summary.places, where the
-person is. Two styles, chosen per widget (its background, which the server writes into the program's $style and the
-part reads as vars.style): `bare`, no
+person is. Two styles, chosen per widget (its background, which the home gives the part as widget.background in its
+context): `bare`, no
 background, words over the wallpaper in the theme's tones with a soft halo of the opposite tone, as Tu día's widget;
 `sky`, the sky of the moment behind it with white words. Colour Meteocons, still. Sizes: 4 by 2 the icon, temperature,
 sky, high and low, the place and when, and the next five hours every three with their chance of rain when it matters;
@@ -118,8 +118,8 @@ the icon, temperature and place; 4 by 3 and up adds the next days. With no forec
     rain: ["rain-fill", "partly-cloudy-night-rain-fill"], showers: ["partly-cloudy-day-rain-fill", "partly-cloudy-night-rain-fill"],
     snow: ["snow-fill", "snow-fill"], storm: ["thunderstorms-day-fill", "thunderstorms-night-fill"]
   };
-  // The widget's style: the program's $style, written by the server for each widget (apps/widgets.py, `styled`); anything
-  // else is the default, no background. It comes with the context, so a new style never makes the part again.
+  // The widget's style: its background, as the home gives it in the context (widget.background); with none, as on a page
+  // or before the home says, no background. It comes with the context, so a new style never makes the part again.
   var STYLE = "bare";
   // A widget stands still: the drawings' animations are taken out.
   document.querySelectorAll("#sprite animate, #sprite animateTransform, #sprite animateMotion, #sprite set").forEach(function (a) { a.remove(); });
@@ -137,7 +137,7 @@ the icon, temperature and place; 4 by 3 and up adds the next days. With no forec
   var last = null;
   function draw(c) {
     last = c;
-    STYLE = (c.vars && c.vars.style) === "sky" ? "sky" : "bare";
+    STYLE = c.widget && c.widget.background ? "sky" : "bare";
     document.documentElement.dataset.style = STYLE;
     var s = (c.data && c.data.summary) || {};
     var p = (s.places || [])[0];

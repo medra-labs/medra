@@ -268,16 +268,15 @@ async def test_each_widget_has_its_own_style_written_into_its_part(tmp_path):
     book, live, app = tiempo(tmp_path)
     shown = await live.get(app)
     assert shown["widgets"][0]["background"] is False and shown["widget_written"]
-    assert shown["widgets"][0]["program"].startswith('$style = "bare"')
     sky = book.change_widget(app, "main", {"background": True})
-    assert sky["widgets"][0]["program"].startswith('$style = "sky"') and sky["widget_program"].startswith('$style = "sky"')
-    # The part is the same for both: a new style never makes the part again on the home.
-    assert sky["widgets"][0]["program"].split("\n", 1)[1] == shown["widgets"][0]["program"].split("\n", 1)[1]
+    # The program is the same for both: the style comes from the home with the part's context, so it never makes the part again.
+    assert sky["widgets"][0]["background"] is True and sky["widgets"][0]["program"] == shown["widgets"][0]["program"]
 
 
 @pytest.mark.parametrize("background", [False, True])
-def test_every_kind_of_widget_gets_its_style_through_one_rule(tmp_path, background):
-    """A Tiempo widget, a filled app's (Tu día) and one with no app of its own: each row goes through widgets.styled."""
+def test_every_kind_of_widget_keeps_its_own_background(tmp_path, background):
+    """A Tiempo widget, a filled app's (Tu día) and one with no app of its own, each with a second widget: the person's
+    choice for one widget is that widget's only, and the home hands it to the part as widget.background."""
     s = Settings(apps_dir=tmp_path / "apps", agents_dir=tmp_path / "agents")
     book = AppBook(s)
     ids = [
@@ -286,11 +285,10 @@ def test_every_kind_of_widget_gets_its_style_through_one_rule(tmp_path, backgrou
         book.make_widget("greeting", "Saludo", "es")["id"],
     ]
     for app in ids:
+        book.add_widget(app, 'root = Reply([t])\nt = Text("x")')
         book.change_widget(app, "main", {"background": background})
-        extra = book.add_widget(app, '$style = "{widget_style}"\nroot = Reply([t])\nt = Text("x")')
-        for row in book.get(app)["widgets"]:
-            assert "{widget_style}" not in (row["program"] or "")
-        assert any(r["program"].startswith(f'$style = "{"sky" if r["background"] else "bare"}"') for r in extra["widgets"][1:])
+        rows = book.get(app)["widgets"]
+        assert rows[0]["background"] is background and rows[1]["background"] is True, app
 
 
 @needs_reader
@@ -302,8 +300,8 @@ async def test_the_widget_fits_every_size_in_both_styles(tmp_path, style, now):
     await live.get(app)
     shown = book.change_widget(app, "main", {"background": style == "sky"})
     program = shown["widgets"][0]["program"]
-    context = {"app": {"id": app, "name": shown["name"]}, "data": shown["data"], "words": shown["words"], "vars": {}}
-    settings = Settings(app_maker_widget_sizes=SIZES)
+    context = {"app": {"id": app, "name": shown["name"]}, "data": shown["data"], "words": shown["words"], "vars": {}, "widget": {"background": style == "sky"}}
+    settings = Settings(app_maker_widget_sizes=SIZES, app_maker_render_parallel=1)
     folder = tmp_path / "shots"
     folder.mkdir(parents=True, exist_ok=True)
     renderer = Renderer(settings, folder, pictures=FakePictures())
@@ -329,7 +327,7 @@ async def test_the_widget_fits_every_size_in_both_styles(tmp_path, style, now):
 async def test_the_app_draws_its_screen_with_no_fault(tmp_path):
     book, live, app = tiempo(tmp_path / "book", NIGHT)
     shown = await live.get(app)
-    settings = Settings()
+    settings = Settings(app_maker_render_parallel=1)
     folder = tmp_path / "shots"
     folder.mkdir(parents=True, exist_ok=True)
     renderer = Renderer(settings, folder, pictures=FakePictures())
