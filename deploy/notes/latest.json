@@ -1,21 +1,21 @@
 {
-  "title": "Apps a pantalla completa",
+  "title": "Apps como en el iPhone",
   "items": [
     {
-      "icon": "maximize",
-      "text": "Las apps ocupan toda la pantalla: sin barra arriba, y los botones de abajo van encima, sin franja."
+      "icon": "minus",
+      "text": "Dentro de una app solo queda una línea abajo: deslízala hacia arriba para volver al inicio, o mantenla para ver todas las apps."
     },
     {
-      "icon": "cloud-sun",
-      "text": "Tiempo es una app propia: tus sitios, qué ponerte, las próximas 24 horas y los próximos días."
+      "icon": "smile",
+      "text": "Arriba solo está la cara de Medra, sin sombra; lo que había en «…» sale al mantener pulsado el icono de la app."
     },
     {
-      "icon": "alarm-clock",
-      "text": "Cada alarma puede tener hora, normas escritas o las dos; con normas, su agente decide la hora cada día."
+      "icon": "search",
+      "text": "Abras como abras todas las apps, la búsqueda sale lista para escribir."
     },
     {
-      "icon": "lamp",
-      "text": "Al sonar puede encender la luz, la tele, poner música o darte los buenos días, y si la casa no responde suena el móvil."
+      "icon": "layout-grid",
+      "text": "El inicio ya no se mueve al volver de una app ni mientras carga."
     }
   ]
 }
