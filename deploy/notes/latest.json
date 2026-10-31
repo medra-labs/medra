@@ -1,11 +1,9 @@
 {
-  "title": "Un inicio hecho de widgets",
+  "title": "El Despertador nuevo",
   "items": [
-    {"icon": "panel-bottom", "text": "Abajo hay tres botones, y si mantienes pulsado el de inicio hablas con Medra encima de lo que tengas en pantalla."},
-    {"icon": "layers", "text": "Una app que deslizas en Apps abiertas se cierra de verdad, y «Cerrar todo» las cierra todas."},
-    {"icon": "text-select", "text": "Al seleccionar texto aparece «Explicar», que te dice en una frase qué significa."},
-    {"icon": "layout-grid", "text": "El inicio se edita como en One UI, y puedes arrastrar a él cualquier app del móvil desde el cajón."},
-    {"icon": "layout-dashboard", "text": "Todo lo que hay en el inicio es un widget, Tu día también, y las apps de Medra traen los suyos en varios tamaños."}
-  ],
-  "images": []
+    {"icon": "alarm-clock", "text": "Cada alarma puede tener hora, normas escritas o las dos; con normas, su agente decide la hora cada día."},
+    {"icon": "message-circle", "text": "Las normas se cambian escribiéndolas o pidiéndoselo; el cambio solo se guarda al tocar Aplicar."},
+    {"icon": "lamp", "text": "Al sonar puede encender la luz, la tele, poner música o darte los buenos días, y si la casa no responde suena el móvil."},
+    {"icon": "download", "text": "Si la descarga de una actualización se corta, sigue sola."}
+  ]
 }
