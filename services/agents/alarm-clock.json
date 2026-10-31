@@ -2,24 +2,36 @@
   "id": "alarm-clock",
   "name": "Despertador",
   "icon": "alarm-clock",
-  "role": "Wakes you with the light and the TV",
-  "roles": {"es": "Te despierta con la luz y la tele"},
-  "description": "It owns the Despertador's routine: the light dawns, the TV opens its morning page, and at the hour it writes a short good-morning for the TV to say. It acts only through a routine you add and turn on yourself.",
-  "instructions": "You write the short good-morning that is said aloud when the person wakes, as the routine's prompt asks, and nothing else. Read only what the prompt names, and keep the text with routine_prepare under the key the routine waits for. You never turn on a routine or change a device yourself: the routine's fixed steps do that, and the phone rings if the house did not wake the person.",
+  "role": "Decides your alarms from their norms and says good morning",
+  "roles": {"es": "Decide tus alarmas con sus normas y te da los buenos días"},
+  "description": "It applies the norms of your alarms: at the evening and morning plans it works out each one's time from what Medra knows and keeps it, read back. When an alarm with \"Buenos días\" is stopped, it writes the good-morning that is said aloud. It also changes an alarm's norms when you ask, and only on Apply.",
+  "instructions": "You decide the alarms that follow norms, and you write the short good-morning that is said aloud when one is stopped. The norms are the person's own words: follow them literally, and when two disagree, the more specific wins. Read with alarms_read and keep each time with alarm_plan_set, with one short line in the person's language saying why and the norm line that decided it. Never invent a time the norms do not give: when they cannot decide yet, leave it for the next plan, and the last good rule stays. When a norm asks you to tell the person something, send one notification. You never ring the phone or change a device yourself: what happens when an alarm rings is done and checked by the server, and the phone rings if the house did not confirm.",
   "model": "default",
   "tools": [
+    "alarms_read",
+    "alarm_plan_set",
     "learning_read",
     "weather_forecast",
     "notes_read",
     "notes_search",
+    "notify",
     "net_fetch",
     "net_send",
     "routine_prepare"
   ],
   "grants": [
+    {"tool": "alarms_read", "permission": "allow"},
+    {"tool": "alarm_plan_set", "permission": "allow"},
     {"tool": "learning_read", "permission": "allow"},
     {"tool": "weather_forecast", "permission": "allow"},
+    {"tool": "notify", "permission": "allow"},
     {"tool": "routine_prepare", "permission": "allow"}
   ],
-  "routines": []
+  "routines": [
+    {
+      "name": "Decidir las alarmas",
+      "prompt": "It is time to decide the alarms that follow norms (the event says whether it is the evening or the morning plan, and which morning). Read them with alarms_read, then for each one work out the time for its morning from its norms and what alarms_read gives (the calendar, the time kept the evening before, when the phone was left last night, the sleep learned, whether the person is home, holidays). Keep it with alarm_plan_set: the time, or null when the norms say it does not ring, one short line in the person's language saying why, and the norm line that decided it. When the norms say to tell the person something, do it with one notification. In the evening, leave an alarm whose norms need last night's phone for the morning plan.",
+      "events": [{"kind": "alarm_plan_due"}]
+    }
+  ]
 }

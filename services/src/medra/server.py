@@ -48,7 +48,8 @@ from medra.harness.steering import clean_line
 from medra.harness.manifest import NETWORK, AgentState, Grant, Permission, decide, decide_call, effect_of, network_tool, tool_meta
 from medra.harness.manifest import Runs as ToolRuns
 from medra.harness.loop import Check, run_turn, step_line
-from medra.net_rule import HostBook, grant_moves, same_place, shown_place
+from medra.net_rule import HostBook, Net, grant_moves, same_place, shown_place
+from medra.connector_auth import Vault as AlarmVault
 from medra.wake.plan import plan_of
 from medra.wake.propose import propose_tools
 from medra.wake.repeats import RepeatDetector
@@ -93,7 +94,8 @@ from medra.roles import ModelRoles
 from medra.search.embed import local_embedder
 from medra.sycophancy import Answerer, SycophancyCheck, add_sycophancy_routes
 from medra.talk_notes import notes_prompt
-from medra.alarm_clock import AlarmClock, add_alarm_clock_routes, alarm_clock_tools
+from medra.alarm_clock import AlarmClock, add_alarm_clock_routes, alarm_clock_tools, wake_events
+from medra.alarms import Alarms, add_alarm_routes, alarm_tools
 from medra.backup import Backups, add_data_routes, data_epoch
 from medra.settings import Settings, auth_token, load_settings, provider_secrets
 from medra.tools.catalogue import build_tools
@@ -869,7 +871,60 @@ def create_app(
     alarm_clock.on_change = lambda: pusher.ping(notices.endpoints())
     # The Despertador app reads the plan through its view (apps/alarm.py) and changes the next morning with alarm_clock_set.
     apps.sources["alarm_clock"] = alarm_clock.app_view
+    apps.sources["alarms"] = lambda: alarms.listing()
     tools.update({e.tool.name: e for e in alarm_clock_tools(alarm_clock)})
+    # The person's alarms (medra/alarms.py) over the old Despertador: a time, norms or both, decided by its agent.
+    alarms = Alarms(settings, alarm_clock, learner.store.language, waker.now)
+    alarm_clock.after_tick = alarms.tick
+    alarms.emit = signals.emit
+    tools.update({e.tool.name: e for e in alarm_tools(alarms)})
+
+    async def alarm_agent_says(prompt: str) -> str | None:
+        """The Despertador's agent, asked once with its own instructions and model: norms by talking, the good-morning."""
+        found = sycophancy_answerer(settings.alarm_clock.agent)
+        if found is None:
+            return None
+        return await sycophancy.ask(found.provider, found.model, [{"role": "system", "content": found.instructions}, {"role": "user", "content": prompt}])
+
+    alarms.ask = alarm_agent_says
+
+    async def alarm_knows() -> dict[str, Any]:
+        """What the good-morning is written from: the day, last night's sleep, the weather, today's calendar without the
+        events that are wake times, and the notes the speech names."""
+        now = waker.now()
+        today = now.date()
+        events = [e for e in learner.calendar(today, today) if e not in wake_events(learner.calendar(today, today), today, settings.alarm_clock.calendar_names)]
+        try:
+            weather = await weather_here()
+        except Exception:
+            weather = []
+        notes = {}
+        for name in settings.alarm_clock.speech.notes:
+            try:
+                text = memory.read(name)
+            except Exception:
+                continue
+            notes[name] = text[-settings.alarm_clock.speech.note_chars :] if settings.alarm_clock.speech.note_chars else ""
+        return {
+            "now": now.isoformat(timespec="minutes"),
+            "weekday": now.strftime("%A"),
+            "sleep": alarm_clock.sleep(),
+            "weather": weather,
+            "calendar": [{k: e.get(k) for k in ("title", "start", "end", "all_day")} for e in events],
+            "notes": notes,
+        }
+
+    alarms.knows = alarm_knows
+
+    def alarm_presence() -> dict[str, Any]:
+        """Whether the person is home, as far as Medra knows: the home it learned against the last place the phone was."""
+        try:
+            home_place, last = learned_home_place(), last_location_place()
+        except Exception:
+            return {"at_home": None}
+        return {"at_home": (home_place == last) if home_place and last else None, "home_known": home_place is not None, "last_place_known": last is not None}
+
+    alarms.presence = alarm_presence
     # A copy of the data folder each night, kept on the server (medra/backup.py).
     backups = Backups(settings, waker.now)
 
@@ -1045,6 +1100,7 @@ def create_app(
     add_learning_routes(app, learner, offer_world, authorize, overrides)
     add_sycophancy_routes(app, sycophancy, authorize)
     add_alarm_clock_routes(app, alarm_clock, authorize)
+    add_alarm_routes(app, alarms, authorize)
     add_data_routes(app, settings, backups, authorize)
     add_form_compare_routes(app, learner.form_compare, authorize)
     add_notify_routes(app, notices, book, routines, waker, apps, authorize)
@@ -1052,6 +1108,15 @@ def create_app(
     add_connector_routes(app, connectors, book, authorize)
     add_network_routes(app, settings, authorize)
     home = Home(settings)
+    alarms.home = home
+    alarm_net = Net(settings.tool_timeout_seconds, settings.sandbox_fetch_max_bytes, settings.net_send_max_body_bytes, settings.net_mask_min_chars, hosts=HostBook(settings.connectors_dir), vault=AlarmVault(settings).host_headers)
+
+    async def alarm_send(method: str, url: str, body: Any) -> tuple[int | None, str]:
+        """An alarm's call to a host of the person's (the TV bridge), through the one network rule."""
+        reply = await alarm_net.exchange(method, url, body)
+        return reply.status, str(reply.text)
+
+    alarms.send = alarm_send
     add_home_assistant_routes(app, home, authorize, connectors)
 
     def template_context() -> dict[str, Any]:

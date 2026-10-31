@@ -101,6 +101,7 @@ private fun keptName(rule: EventRule): String {
   val name = when (rule.kind) {
     "notification" -> stringResource(if (rule.routed) R.string.routine_event_notification_routed else R.string.routine_event_notification)
     "visit_ended" -> stringResource(R.string.routine_event_visit_ended)
+    "alarm_plan_due" -> stringResource(R.string.routine_event_alarm_plan_due)
     else -> WakeEvent.of(rule.kind)?.let { eventName(it) } ?: rule.kind
   }
   return name + (rule.match.values.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")") ?: "")

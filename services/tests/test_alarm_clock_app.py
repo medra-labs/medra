@@ -112,7 +112,8 @@ def test_the_next_morning_why_the_steps_and_the_week_in_the_persons_language(tmp
     assert all(d["ahead"] for d in s["week"][1:])  # worked out now from the calendar, not kept yet
     assert [m["title"] for m in s["made"]] == ["Por la tarde"]
     widget = book.get(app)["widget_program"]
-    assert "06:40" in widget and "Despertar a las 06:40" in widget
+    # The widget is the alarms' own part (alarm-clock-widget.html), fed by every alarm (tests/test_alarm_widget_looks.py).
+    assert "alarm-clock-widget" not in widget and "Sandbox(" in widget and "data.summary.next" in widget
 
 
 @pytest.mark.parametrize(

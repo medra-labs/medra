@@ -129,3 +129,6 @@ data class GeneratedPage(
 
 /** Acerca de → Privacidad: what stays on the phone, what goes to the server and to the model's provider. */
 @Serializable data object Privacy : NavKey
+
+/** The Despertador's alarms (ui/alarms), from medra://alarms; [open] is one alarm to show. */
+@Serializable data class Alarms(val open: String? = null) : NavKey

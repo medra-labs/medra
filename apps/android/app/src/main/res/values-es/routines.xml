@@ -97,6 +97,7 @@
     <string name="routine_event_notification">Te llega una notificación al móvil</string>
     <string name="routine_event_notification_routed">Te llega una notificación que es para este agente</string>
     <string name="routine_event_visit_ended">Te vas de un sitio</string>
+    <string name="routine_event_alarm_plan_due">Toca decidir las alarmas con normas</string>
     <string name="wake_by_notification">Una notificación de %1$s</string>
     <string name="wake_correct_not_for">No era para este agente</string>
     <string name="wake_correct_send">Mándalo a…</string>

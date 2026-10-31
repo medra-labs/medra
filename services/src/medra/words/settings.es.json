@@ -3773,7 +3773,7 @@
   },
   "alarm_clock.mode": {
     "title": "Modo",
-    "description": "off: no calcula nada. shadow: cada noche apunta la hora de mañana y por qué, y no enciende nada. active: aún no está hecho; se rechaza y funciona como shadow."
+    "description": "off: no calcula nada. shadow: cada noche apunta la hora de mañana y por qué, y no enciende nada. active: hace lo de casa y lo comprueba. Es el modo con que se pasa el Despertador de antes a sus alarmas; luego cada alarma tiene el suyo."
   },
   "alarm_clock.days": {
     "title": "Días",
@@ -4754,5 +4754,121 @@
   "weather_place.user_agent": {
     "title": "Cómo se presenta el servidor",
     "description": "Cómo se nombra el servidor ante el servicio que pone nombre al sitio, que lo pide."
+  },
+  "alarm_clock.agent": {
+    "title": "Agente de las alarmas",
+    "description": "El agente que aplica las normas de las alarmas (medra/alarms.py): se despierta en el plan de la noche y en el de la mañana y guarda la hora de cada alarma con alarm_plan_set."
+  },
+  "alarm_clock.speech": {
+    "title": "Buenos días",
+    "description": "\"Buenos días\": el saludo que se dice en voz alta al parar una alarma que lo tiene, y sus voces."
+  },
+  "alarm_clock.speech.voices": {
+    "title": "Voces",
+    "description": "Las voces que se prueban por orden; habla la primera que da audio. phone: la voz del propio móvil, que siempre funciona."
+  },
+  "alarm_clock.speech.elevenlabs_key_env": {
+    "title": "Variable de la clave de ElevenLabs",
+    "description": "La variable de entorno con la clave de ElevenLabs. Sin ella, se salta ElevenLabs."
+  },
+  "alarm_clock.speech.elevenlabs_url": {
+    "title": "Dirección de ElevenLabs",
+    "description": "La dirección de texto a voz de ElevenLabs; {voice} es el id de la voz."
+  },
+  "alarm_clock.speech.elevenlabs_voice": {
+    "title": "Voz de ElevenLabs",
+    "description": "El id de la voz de ElevenLabs. Vacío, se salta ElevenLabs."
+  },
+  "alarm_clock.speech.elevenlabs_model": {
+    "title": "Modelo de ElevenLabs",
+    "description": "El modelo de ElevenLabs con el que se hace el audio."
+  },
+  "alarm_clock.speech.edge_voices": {
+    "title": "Voces de edge-tts",
+    "description": "La voz de edge-tts por código de idioma. Necesita el paquete edge-tts en el servidor; sin él, se salta edge."
+  },
+  "alarm_clock.speech.timeout_seconds": {
+    "title": "Tiempo máximo",
+    "description": "Cuánto pueden tardar escribir el saludo o hacer el audio de una voz antes de probar el siguiente paso de la cadena, en segundos."
+  },
+  "alarm_clock.speech.max_chars": {
+    "title": "Largo máximo",
+    "description": "Lo más largo que puede ser el texto dicho, en caracteres."
+  },
+  "alarm_clock.speech.norms": {
+    "title": "Normas de partida",
+    "description": "Las normas con las que empieza un \"Buenos días\" nuevo, por código de idioma. Las de cada alarma se editan en su acción."
+  },
+  "alarm_clock.speech.prompt": {
+    "title": "Instrucción del saludo",
+    "description": "Lo que se le dice al agente del Despertador para escribir el saludo; se rellenan {name}, {norms}, {facts} y {language}."
+  },
+  "alarm_clock.speech.notes": {
+    "title": "Notas que lee",
+    "description": "Notas de la persona que se leen para el saludo, por su nombre (sus objetivos, su diario), dadas al agente como contexto."
+  },
+  "alarm_clock.speech.note_chars": {
+    "title": "Cuánto de cada nota",
+    "description": "Cuánto de cada nota de `notes` se da, desde su final, en caracteres."
+  },
+  "alarm_clock.speech.keep": {
+    "title": "Saludos guardados",
+    "description": "Cuántos saludos dichos se guardan, con su audio."
+  },
+  "alarm_clock.tv_open_path": {
+    "title": "Ruta para abrir la página en la tele",
+    "description": "Dónde una acción de página en la tele pide al puente de la tele que abra una página, tras su dirección; {device} es la tele. Se envía {\"type\": \"webview.navigate\", \"path\": page}."
+  },
+  "alarm_clock.tv_speech_path": {
+    "title": "Ruta del saludo en la tele",
+    "description": "Dónde el puente de la tele recibe el saludo para decirlo en la página de la tele, tras su dirección. Se envía {\"device\", \"text\", \"audio_url\"}."
+  },
+  "alarm_clock.talk_prompt": {
+    "title": "Instrucción para cambiar normas hablando",
+    "description": "Lo que se le pide al agente del Despertador para cambiar las normas de una alarma hablando; se rellenan {name}, {norms}, {time}, {days} y {ask}. Responde con las normas tras el cambio y una frase."
+  },
+  "alarm_clock.talk_timeout_seconds": {
+    "title": "Tiempo máximo al hablar",
+    "description": "Cuánto puede tardar un cambio de normas hablando antes de darlo por perdido, en segundos."
+  },
+  "alarm_clock.talk_keep": {
+    "title": "Propuestas guardadas",
+    "description": "Cuántos cambios de normas propuestos se guardan esperando a Aplicar."
+  },
+  "alarm_clock.max_alarms": {
+    "title": "Máximo de alarmas",
+    "description": "Cuántas alarmas puede tener una persona como mucho."
+  },
+  "alarm_clock.max_actions": {
+    "title": "Máximo de cosas al sonar",
+    "description": "Cuántas cosas pueden pasar como mucho cuando suena una alarma, contando el sonido del móvil."
+  },
+  "alarm_clock.norms_max_chars": {
+    "title": "Largo máximo de las normas",
+    "description": "Lo más largas que pueden ser las normas de una alarma, en caracteres."
+  },
+  "alarm_clock.name_max_chars": {
+    "title": "Largo máximo del nombre",
+    "description": "Lo más largo que puede ser el nombre de una alarma, en caracteres."
+  },
+  "alarm_clock.ring_grace_minutes": {
+    "title": "Margen antes de sonar",
+    "description": "Una alarma que suena salvo que la casa confirme suena estos minutos después de su hora cuando nada confirmó (GET /alarms/rings)."
+  },
+  "alarm_clock.check_seconds": {
+    "title": "Tiempo para confirmar",
+    "description": "Cuánto se relee algo hecho en casa antes de darlo por no confirmado, en segundos."
+  },
+  "alarm_clock.check_every_seconds": {
+    "title": "Cada cuánto se relee",
+    "description": "Cada cuánto se relee algo hecho en casa mientras se comprueba, en segundos."
+  },
+  "alarm_clock.fire_catch_up_minutes": {
+    "title": "Margen para recuperar lo de casa",
+    "description": "Lo que una alarma activa hace en casa aún se hace si el servidor vuelve como mucho estos minutos tarde; después, se salta y suena el móvil."
+  },
+  "alarm_clock.words": {
+    "title": "Textos",
+    "description": "Lo que dicen las alarmas por código de idioma: el nombre y las normas con que se pasa el Despertador de antes, y los nombres de lo que puede pasar al sonar. El inglés es el de reserva."
   }
 }

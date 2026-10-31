@@ -432,6 +432,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       WidgetLaunch.Connections -> { drawer.close(); if (backStack.lastOrNull() !is Connections) backStack.add(Connections()) }
       WidgetLaunch.OpenApps -> { drawer.close(); talk = null; openAppsShown = true }
       WidgetLaunch.Talk -> { drawer.close(); openAppsShown = false; talk = TalkRequest() }
+      WidgetLaunch.Alarms -> { drawer.close(); talk = null; if (backStack.lastOrNull() !is Alarms) backStack.add(Alarms()) }
       is WidgetLaunch.App -> AppLaunch.open(context, target.id, reduced = motion.reduced)
       is WidgetLaunch.Pair -> { drawer.close(); backStack.add(Connect(target.invite.url, target.invite.code)) }
     }
@@ -984,6 +985,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   },
                 )
               }
+              entry<Alarms> { key -> dev.medra.app.ui.alarms.AlarmsHost(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), open = key.open) }
               entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Offers> { dev.medra.app.ui.learning.OffersScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<WhatIKnow> {

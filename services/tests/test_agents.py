@@ -116,7 +116,8 @@ def test_a_phase_6_agent_names_tools_that_exist_and_grants_only_those(tmp_path, 
     from medra.tools.catalogue import build_tools
 
     agent = load_templates()[template]
-    known = set(build_tools(Settings(agents_dir=tmp_path / "a", notes_dir=tmp_path / "n", apps_dir=tmp_path / "p"))) | {"learning_read", "delegate"}
+    # learning_read, delegate and the alarms' tools are the server's own, added beside the catalogue (medra/server.py).
+    known = set(build_tools(Settings(agents_dir=tmp_path / "a", notes_dir=tmp_path / "n", apps_dir=tmp_path / "p"))) | {"learning_read", "delegate", "alarms_read", "alarm_plan_set"}
     assert set(agent.tools) <= known, set(agent.tools) - known
     assert {g.tool for g in agent.grants} <= set(agent.tools)
 
@@ -128,10 +129,10 @@ def test_the_diary_writes_only_its_note_and_the_reflection_only_proposes():
     assert set(templates["reflection"].tools) <= {"learning_read", "notes_list", "notes_read", "notes_search", "notes_add", "notify"}
 
 
-def test_the_alarm_clock_agent_comes_with_no_routine_and_no_write_granted():
-    """Its routine is a template the person fills and adds by hand (alarm_clock.routine); writing to a host asks first."""
+def test_the_alarm_clock_agent_comes_with_its_plan_routine_and_no_write_to_hosts_granted():
+    """It wakes only when the alarms with norms are due to be decided (medra/alarms.py); writing to a host asks first."""
     agent = load_templates()["alarm-clock"]
-    assert agent.routines == []
+    assert [[e["kind"] for e in r["events"]] for r in agent.routines] == [["alarm_plan_due"]]
     assert not [g for g in agent.grants if g.tool in ("net_send", "net_fetch")]
 
 

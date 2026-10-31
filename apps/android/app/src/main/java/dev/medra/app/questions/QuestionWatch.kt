@@ -343,6 +343,7 @@ class QuestionWorker(context: Context, params: WorkerParameters) : CoroutineWork
     runCatching { notices.check() }
     // Without a push, tonight's alarm is read with the background passes.
     runCatching { dev.medra.app.alarm.AlarmFallback.refresh(applicationContext) }
+    runCatching { dev.medra.app.alarm.AlarmRings.refresh(applicationContext) }
     // Without a push, a routine's steps that wait for the phone are fetched with the background passes too.
     runCatching { dev.medra.app.routines.PhoneStepRunner.check(applicationContext) }
     val watch = QuestionWatch.start(applicationContext)

@@ -136,7 +136,7 @@ WIDGET_PIECES = {
     "weather": ["Hero", "Stat", "Stat"],
     "live": ["Stat"],
     "canvas": ["Stat", "Text"],
-    "alarm-clock": ["Stat", "Text"],
+    "alarm-clock": ["Sandbox"],
     "sleep": ["Stat", "Bars"],
     "workouts": ["Stat", "Bars"],
     "code": ["Stat", "Bars"],

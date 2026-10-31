@@ -50,6 +50,7 @@ class MedraPushService : PushService() {
     AgentNotices.checkSoon(applicationContext)
     // The push carries no words: tonight's alarm may have changed (a new evening, a check marking it), so it is read again.
     dev.medra.app.alarm.AlarmFallback.refreshSoon(applicationContext)
+    dev.medra.app.alarm.AlarmRings.refreshSoon(applicationContext)
     // The server pushes when what the routines ask the phone to watch changed.
     dev.medra.app.routines.RoutineWatch.refreshSoon(applicationContext)
     // A routine's step may wait for the phone (routines/PhoneStepRunner.kt).

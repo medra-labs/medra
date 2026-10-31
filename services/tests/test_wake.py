@@ -300,6 +300,8 @@ ROUTES = [
     (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.bank"}), {"bank"}),
     (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.chat"}, routed=["study"]), set()),
     (Event(kind=EventKind.NOTIFICATION, detail={"app": "com.example.chat"}, routed=["general"]), {"routed"}),
+    # The alarms being due to be decided wakes only the routine that listens to it (the Despertador agent's), none here.
+    (Event(kind=EventKind.ALARM_PLAN_DUE, detail={"moment": "evening", "morning": "2026-10-31"}), set()),
     # What a routine's own run causes wakes nobody, so no routine can wake itself in a loop.
     (Event(kind=EventKind.NOTE_WRITTEN, detail={"note": "Compra"}, by="shopping"), set()),
     (Event(kind=EventKind.APP_ENTRY, detail={"app": "agua"}, by="any_note"), set()),
