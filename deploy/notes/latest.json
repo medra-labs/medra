@@ -1,9 +1,21 @@
 {
-  "title": "El Despertador nuevo",
+  "title": "Tiempo y un Despertador nuevo",
   "items": [
-    {"icon": "alarm-clock", "text": "Cada alarma puede tener hora, normas escritas o las dos; con normas, su agente decide la hora cada día."},
-    {"icon": "message-circle", "text": "Las normas se cambian escribiéndolas o pidiéndoselo; el cambio solo se guarda al tocar Aplicar."},
-    {"icon": "lamp", "text": "Al sonar puede encender la luz, la tele, poner música o darte los buenos días, y si la casa no responde suena el móvil."},
-    {"icon": "download", "text": "Si la descarga de una actualización se corta, sigue sola."}
+    {
+      "icon": "cloud-sun",
+      "text": "Tiempo es una app propia: tus sitios, qué ponerte, las próximas 24 horas y los próximos días."
+    },
+    {
+      "icon": "alarm-clock",
+      "text": "Cada alarma puede tener hora, normas escritas o las dos; con normas, su agente decide la hora cada día."
+    },
+    {
+      "icon": "lamp",
+      "text": "Al sonar puede encender la luz, la tele, poner música o darte los buenos días, y si la casa no responde suena el móvil."
+    },
+    {
+      "icon": "layout-grid",
+      "text": "Manteniendo pulsado un widget eliges si lleva fondo o no."
+    }
   ]
 }
