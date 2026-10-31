@@ -250,6 +250,8 @@ class AppBook:
             "store": app.store,
             "created": app.created.isoformat(),
             "standalone": app.standalone,
+            # Whether the person answered something for its parts (a host, a tool): its icon's menu offers to forget it.
+            "has_grants": bool(app.grants),
         }
 
     def find(self, template_id: str, params: dict[str, Any]) -> Instance | None:
