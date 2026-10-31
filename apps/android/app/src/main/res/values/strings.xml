@@ -91,6 +91,7 @@
     <string name="offer_runs_backend">On your Medra</string>
     <string name="offer_runs_phone">On your phone</string>
     <string name="source_notes">your notes</string>
+    <string name="source_alarms">your alarms</string>
     <string name="source_weather">the weather</string>
     <string name="source_web">the web</string>
     <string name="source_learning">what Medra knows about you</string>

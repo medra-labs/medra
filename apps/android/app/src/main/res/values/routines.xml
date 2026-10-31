@@ -101,6 +101,7 @@
     <string name="routine_event_notification">A notification reaches your phone</string>
     <string name="routine_event_notification_routed">A notification for this agent reaches your phone</string>
     <string name="routine_event_visit_ended">You leave a place</string>
+    <string name="routine_event_alarm_plan_due">The alarms with norms are due to be decided</string>
     <string name="wake_by_notification">A notification from %1$s</string>
     <string name="wake_correct_not_for">Not for this agent</string>
     <string name="wake_correct_send">Send to…</string>

@@ -22,7 +22,8 @@ import kotlinx.serialization.json.intOrNull
  * from the alarm time. The rules here have no Android in them and are tested on the JVM (AlarmsTest).
  */
 
-val alarmsJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+// A null where the phone keeps a default (a speech with no text yet) reads as that default.
+val alarmsJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
 
 /** One thing that happens when an alarm rings. [offsetMinutes] is from the alarm time; negative is before it. */
 @Serializable

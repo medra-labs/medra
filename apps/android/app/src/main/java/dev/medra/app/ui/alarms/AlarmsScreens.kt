@@ -91,6 +91,7 @@ import dev.medra.app.ui.actions.ButtonVariant
 import dev.medra.app.ui.actions.EditorHeader
 import dev.medra.app.ui.actions.MedraButton
 import dev.medra.app.ui.agents.AgentAvatar
+import dev.medra.app.ui.components.FadingLines
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -132,7 +133,7 @@ private fun letters(text: String) = text.split(",").map { it.trim() }
 private fun Header(title: String, onBack: (() -> Unit)?, backIcon: String = "chevron-left", actions: @Composable () -> Unit = {}) {
   Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 4.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
     if (onBack != null) MedraButton(onClick = onBack, icon = backIcon, description = stringResource(R.string.alarms_back), variant = ButtonVariant.Ghost, size = ButtonSize.Icon)
-    Text(title, Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    FadingLines(title, 1, Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 4.dp), style = MaterialTheme.typography.titleMedium)
     actions()
   }
 }
@@ -182,12 +183,17 @@ private fun NightLine(ring: Long?, now: Long, sleepMinutes: Int?, alarm: Alarm?,
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
       val words = stringResource(R.string.alarms_rings_in, until)
       Text(words, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), fontWeight = FontWeight.SemiBold)
-      (sleepMinutes ?: ((ring - now) / 60).toInt()).takeIf { it > 0 }?.let { Text(stringResource(R.string.alarms_would_sleep, hoursText(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      // How long the person would sleep if they went to bed now: only while the ring is within a night.
+      (sleepMinutes ?: ((ring - now) / 60).toInt()).takeIf { it > 0 && it <= settings.sleepShownHours * 60 }?.let { Text(stringResource(R.string.alarms_would_sleep, hoursText(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     val hour = 3600L
     val from = (now / hour - 1) * hour
     val to = maxOf(ring + 2 * hour, from + settings.nightTrackHoursBefore * hour)
-    val step = settings.nightTickHours.coerceAtLeast(1) * hour
+    // Ticks every few hours, never more than the line holds: a ring two days away spreads them out.
+    val tick = settings.nightTickHours.coerceAtLeast(1)
+    val span = ((to - from) / hour).toInt()
+    val perStep = (span + settings.nightTicksMax.coerceAtLeast(1) - 1) / settings.nightTicksMax.coerceAtLeast(1)
+    val step = maxOf(tick, (perStep + tick - 1) / tick * tick) * hour
     val ticks = generateSequence(((from + step - 1) / step) * step) { it + step }.takeWhile { it <= to }.map { it to "%02d:00".format(zoned(it).hour) }.toList()
     NightTrack(from, to, now, ring, byAgent(alarm?.next), ticks, Modifier.padding(top = 10.dp))
   }
@@ -217,7 +223,7 @@ private fun AlarmCard(a: Alarm, decideAt: String, settings: AlarmsSettings, onCl
     Row(Modifier.fillMaxWidth().dimmed(off), verticalAlignment = Alignment.CenterVertically) {
       val whenDay = a.next?.forDay?.let { whenText(it) }?.lowercase()
       val meta = if (!whenDay.isNullOrEmpty()) stringResource(R.string.alarms_name_when, a.name, whenDay) else a.name
-      Text(meta, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      FadingLines(meta, 1, Modifier.weight(1f).padding(end = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       when {
         time == null -> Text(stringResource(R.string.alarms_decided_at, a.next?.decidesAt ?: decideAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         a.days.isEmpty() -> Text(stringResource(R.string.alarms_once), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -230,7 +236,7 @@ private fun AlarmCard(a: Alarm, decideAt: String, settings: AlarmsSettings, onCl
       Spacer(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
       Row(Modifier.dimmed(off), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AgentAvatar("alarm-clock", "alarm-clock", AvatarState.Idle, 18.dp, Modifier.padding(top = 1.dp))
-        Text(rule, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FadingLines(rule, 2, Modifier, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
   }
@@ -303,7 +309,7 @@ private fun AlarmDetail(a: Alarm, state: AlarmsState, model: AlarmsModel, onBack
           }
         }
         val skipped = a.next?.by == "skipped"
-        MedraButton(onClick = { model.skip(a, undo = skipped) }, label = stringResource(if (skipped) R.string.alarms_unskip else R.string.alarms_skip), icon = "chevrons-right", variant = ButtonVariant.Tonal, modifier = Modifier.fillMaxWidth().testTag("alarm-skip"))
+        MedraButton(onClick = { model.skip(a, undo = skipped) }, label = stringResource(if (skipped) R.string.alarms_unskip else if (daysFrom(LocalDate.now(), a.next?.forDay) == 1L) R.string.alarms_skip else R.string.alarms_skip_next), icon = "chevrons-right", variant = ButtonVariant.Tonal, modifier = Modifier.fillMaxWidth().testTag("alarm-skip"))
         state.failed?.let { FailedLine(it) }
       }
     }
@@ -323,8 +329,8 @@ private fun ActionRow(action: AlarmAction, alarm: Alarm, at: String?, agent: Boo
   Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Icn(rule.icon, 20.dp)
     Column(Modifier.weight(1f)) {
-      Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      FadingLines(label, 1, Modifier, style = MaterialTheme.typography.bodyMedium)
+      if (detail.isNotBlank()) FadingLines(detail, 2, Modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (trailing != null) trailing()
     else {
@@ -433,7 +439,7 @@ private fun AlarmEditor(original: Alarm?, state: AlarmsState, model: AlarmsModel
   val dayNames = letters(stringResource(R.string.alarms_day_names))
   Column(Modifier.fillMaxSize()) {
     Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-      EditorHeader(changed = canSave(draft) && changed(original, draft), onSave = { model.save(draft)?.let { onClose(); true } ?: false }, onClose = onClose, title = null, tag = "alarm-editor")
+      EditorHeader(changed = canSave(draft) && changed(original?.let { it.copy(actions = orderedActions(it.actions)) }, draft), onSave = { model.save(draft)?.let { onClose(); true } ?: false }, onClose = onClose, title = null, tag = "alarm-editor")
       Row(Modifier.padding(start = 52.dp, end = 52.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(draft.name, { draft = draft.copy(name = it) }, Modifier.weight(1f).testTag("alarm-name"), singleLine = true, textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface))
       }
@@ -586,7 +592,7 @@ private fun ActionPicker(state: AlarmsState, onBack: () -> Unit, onPick: (Action
               Icn(ruleOf(item.kind).icon)
               Column(Modifier.weight(1f)) {
                 Text(item.label.ifBlank { defaultLabel(item.kind) }, style = MaterialTheme.typography.bodyMedium)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (detail.isNotBlank()) FadingLines(detail, 2, Modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
               Icn("plus", 18.dp)
             }
@@ -674,7 +680,7 @@ private fun SpeechScreen(action: AlarmAction, alarm: Alarm, state: AlarmsState, 
           trying = true
           scope.launch {
             val got = model.trySpeech(alarm)
-            heard = got?.text
+            heard = got?.text?.takeIf { it.isNotBlank() } ?: context.getString(R.string.alarms_speech_none)
             got?.let { MorningSpeech.say(context.applicationContext, it.copy(spokenOn = "phone")) }
             trying = false
           }

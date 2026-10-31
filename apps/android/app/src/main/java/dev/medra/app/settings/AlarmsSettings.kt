@@ -13,8 +13,11 @@ data class AlarmsSettings(
   val localDaysAhead: Int = 8,
   /** The night line: how many hours before and after the next ring its track shows. */
   val nightTrackHoursBefore: Int = 12,
-  /** The night line's ticks: one every this many hours. */
+  /** The night line's ticks: one every this many hours, or a multiple of it so there are at most [nightTicksMax]. */
   val nightTickHours: Int = 3,
+  val nightTicksMax: Int = 5,
+  /** "dormirías…" shows only while the next ring is at most this many hours away. */
+  val sleepShownHours: Int = 14,
   /** The offsets offered for something that happens when the alarm rings, in minutes from the alarm time. */
   val offsets: List<Int> = listOf(-60, -45, -30, -20, -15, -10, -5, 0, 5, 10),
   /** How many lines of norms an alarm card shows under its time. */

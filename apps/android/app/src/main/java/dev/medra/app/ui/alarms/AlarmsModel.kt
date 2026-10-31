@@ -45,7 +45,8 @@ class AlarmsModel(private val app: Context, private val client: AlarmsClient = A
     viewModelScope.launch {
       val got = runCatching { client.list() }.getOrNull()
       _state.update { it.copy(list = got ?: it.list, loading = false) }
-      got?.let { AlarmRings.keepAlarms(app, it.alarms) }
+      // The phone keeps the alarms for its fixed-time rings, and sets the rings again as the server has them now.
+      got?.let { AlarmRings.keepAlarms(app, it.alarms); AlarmRings.refreshSoon(app) }
     }
   }
 

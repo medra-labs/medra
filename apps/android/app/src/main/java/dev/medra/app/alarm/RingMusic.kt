@@ -33,7 +33,8 @@ object RingMusicIntent {
     val pm = context.packageManager
     val search = runCatching { pm.queryIntentActivities(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH), 0) }.getOrDefault(emptyList()).map { it.activityInfo.packageName }
     val browsers = runCatching { pm.queryIntentServices(Intent(BROWSER), 0) }.getOrDefault(emptyList()).map { it.serviceInfo.packageName }
-    return (search + browsers).distinct().filter { it != context.packageName }.map { MusicApp(it, label(pm, it)) }.sortedBy { it.name.lowercase() }
+    // Only apps the person opens themselves: the system's own media services (Bluetooth audio) have no launcher.
+    return (search + browsers).distinct().filter { it != context.packageName && pm.getLaunchIntentForPackage(it) != null }.map { MusicApp(it, label(pm, it)) }.sortedBy { it.name.lowercase() }
   }
 
   private fun label(pm: PackageManager, pkg: String): String = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)

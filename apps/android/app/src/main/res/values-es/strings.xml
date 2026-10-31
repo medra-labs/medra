@@ -56,6 +56,7 @@
     <string name="offer_runs_backend">En tu Medra</string>
     <string name="offer_runs_phone">En tu móvil</string>
     <string name="source_notes">tus notas</string>
+    <string name="source_alarms">tus alarmas</string>
     <string name="source_weather">el tiempo</string>
     <string name="source_web">la web</string>
     <string name="source_learning">lo que Medra sabe de ti</string>

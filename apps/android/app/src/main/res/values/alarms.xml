@@ -17,7 +17,7 @@
     <string name="alarms_when">%1$s, %2$s</string>
     <string name="alarms_name_when">%1$s · %2$s</string>
     <string name="alarms_from">from %1$s</string>
-    <string name="alarms_shadow_count">In trial: %1$d of %2$d evenings</string>
+    <string name="alarms_shadow_count">In trial: evening %1$d of %2$d</string>
     <string name="alarms_skipped">Skipped</string>
     <string name="alarms_norms">Norms</string>
     <string name="alarms_on_ring">When it rings</string>
@@ -92,4 +92,5 @@
     <string name="alarms_speech_try">Try it</string>
     <string name="alarms_speech_trying">Writing it…</string>
     <string name="alarms_speech_save_first">Save the alarm first to try it.</string>
+    <string name="alarms_speech_none">Nothing could be written now.</string>
 </resources>
