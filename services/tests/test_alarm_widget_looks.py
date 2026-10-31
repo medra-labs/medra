@@ -35,14 +35,17 @@ def listing(state: str) -> dict[str, Any]:
 
 @needs_reader
 @pytest.mark.anyio
+@pytest.mark.parametrize("background", [False, True])
 @pytest.mark.parametrize("state", ["agent", "pending", "none"])
-async def test_the_alarm_widget_fits_every_size_in_light_and_dark(tmp_path, state):
+async def test_the_alarm_widget_fits_every_size_in_light_and_dark(tmp_path, state, background):
     b = AppBook(Settings(apps_dir=tmp_path / "apps", agents_dir=tmp_path / "agents"))
     b.sources = {"alarms": lambda: listing(state)}
     app = b.create("alarm-clock", {}, widget=True, lang="es")["id"]
     got = b.get(app)
     program = got["widgets"][0]["program"]
-    context = {"app": {"id": app, "name": got["name"]}, "data": dict(got["data"]), "vars": {}}
+    context = {"app": {"id": app, "name": got["name"]}, "data": dict(got["data"]), "vars": {}, "widget": {"background": background}}
+    chips = context["data"]["summary"]["next"].get("chips") or []
+    assert all(len(c["text"]) <= 6 for c in chips)  # figures and short labels, never sentences
     assert context["data"]["summary"]["next"]["state"] == {"agent": "on", "pending": "pending", "none": "none"}[state]
     folder = tmp_path / "shots"
     folder.mkdir()
@@ -62,4 +65,6 @@ async def test_the_alarm_widget_fits_every_size_in_light_and_dark(tmp_path, stat
         assert w.get("cut") == [], (where, w)
         assert [c for part in parts for c in (part.get("measure") or {}).get("cut") or []] == [], where
         assert [o for part in parts for o in (part.get("measure") or {}).get("overlap") or []] == [], where
+        # A row that does not fit drops whole items (the 4 by 1 keeps the moon and the lamp): nothing is clipped at its edge.
+        assert [x for part in parts for k in ("clipped", "wide") for x in (part.get("measure") or {}).get(k) or []] == [], where
         assert [f for part in parts for f in part.get("faults") or []] == [], where
