@@ -4,10 +4,10 @@ maker changes it freely and keeps its states.
 The Despertador's widgets, in Tu día's family (docs/mockups/interactions/despertador.html, "Widgets"; filled-weather.html):
 no card behind them, words over the wallpaper in the theme's tones with a soft halo of the opposite tone, Lucide line icons,
 the time large and thin with its words beside it and, after a hairline, the agent's line. A time the agent set is in its
-lavender; the stretch in which the light is already dawning is amber on the clock's dial. With no time yet (an alarm with
+lavender; the clock is hands only, with an amber dot on the rim where it rings. With no time yet (an alarm with
 norms only), when it is decided takes the time's place; with no alarm on, one quiet line.
 Sizes: 2 by 1 the bell, the time and the day; 4 by 1 a small dial, the time, the name and day, and when with the light;
-2 by 2 the dial with the amber stretch, the name, the time, the day and when, and the light; 4 by 2 the bell, the time,
+2 by 2 the time with the dial beside it, the name, the time, the day and when, and the light; 4 by 2 the bell, the time,
 the name, the day and when, how long you would sleep, the morning step by step and the agent's line; taller adds room.
 -->
 <style>
@@ -54,14 +54,15 @@ the name, the day and when, how long you would sleep, the morning step by step a
     .bell { display: block; }
     .what .day { display: block; }
   }
-  /* Two cells across, two rows: the dial with its amber stretch beside the name, the time, the day and the light. */
+  /* Two cells across, two rows: the time with the dial beside it at the digits' height, then the name, the day and the light. */
   @media (max-width: {widget_narrow}px) and (min-height: {widget_taller}px) {
     .w { gap: 6px; justify-content: center; }
     .top { flex-direction: column; align-items: flex-start; gap: 6px; }
     .bell, .side, .steps, .line, .fill { display: none; }
-    .dial.big { display: block; width: 64px; height: 64px; }
+    .dial.big { display: block; order: 2; }
+    .big-col { order: 1; }
     .now { flex-wrap: wrap; row-gap: 4px; }
-    .what { flex-basis: 100%; }
+    .what { flex-basis: 100%; order: 3; }
     .time { font-size: 34px; }
   }
   @media (min-width: {widget_wide}px) and (min-height: {widget_tall}px) {
@@ -88,19 +89,15 @@ the name, the day and when, how long you would sleep, the morning step by step a
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
-  // A minimal clock face: a thin ring, the two hands at the alarm's time and, in amber, the small arc from when the light starts.
+  // The clock with hands only: no ring, the two hands at the alarm's time, a tiny centre and an amber dot on the rim where it rings.
   function dial(d, size, cls) {
     var s = svg("svg", { width: size, height: size, viewBox: "0 0 100 100", "class": "dial " + cls, "aria-hidden": "true" });
-    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 46, fill: "none", stroke: "currentColor", "stroke-opacity": 0.4, "stroke-width": 1.5 }));
     function at(minutes) { return (minutes % 720) / 720 * 2 * Math.PI; }
-    if (d.light != null && d.light !== d.minutes) {
-      var a0 = at(d.light), a1 = at(d.minutes), large = ((d.minutes - d.light + 1440) % 720) > 360 ? 1 : 0;
-      s.appendChild(svg("path", { d: "M " + (50 + 46 * Math.sin(a0)) + " " + (50 - 46 * Math.cos(a0)) + " A 46 46 0 " + large + " 1 " + (50 + 46 * Math.sin(a1)) + " " + (50 - 46 * Math.cos(a1)),
-                                   fill: "none", stroke: "var(--warn)", "stroke-width": 3, "stroke-linecap": "round" }));
-    }
     var h = at(d.minutes), m = (d.minutes % 60) / 60 * 2 * Math.PI;
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 3, "stroke-linecap": "round" }));
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 36 * Math.sin(m), y2: 50 - 36 * Math.cos(m), stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 4, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 36 * Math.sin(m), y2: 50 - 36 * Math.cos(m), stroke: "currentColor", "stroke-width": 2.4, "stroke-linecap": "round" }));
+    s.appendChild(svg("circle", { cx: 50 + 42 * Math.sin(h), cy: 50 - 42 * Math.cos(h), r: 3, fill: "var(--warn)" }));
+    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 2, fill: "currentColor" }));
     return s;
   }
   function draw(c) {
@@ -118,7 +115,7 @@ the name, the day and when, how long you would sleep, the morning step by step a
     }
     w.className = "w" + (n.agent ? " ag" : "") + (n.state === "pending" ? " pend" : "");
     var top = el("div", "top"), now = el("div", "now");
-    if (n.dial) { now.appendChild(dial(n.dial, 40, "small")); now.appendChild(dial(n.dial, 92, "big")); }
+    if (n.dial) { now.appendChild(dial(n.dial, 44, "small")); now.appendChild(dial(n.dial, 48, "big")); }
     var bell = icon(n.alarm_icon, 36, 1.6);
     if (bell) { bell.setAttribute("class", "bell"); now.appendChild(bell); }
     var col = el("div", "big-col");
