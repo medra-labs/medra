@@ -39,6 +39,13 @@ class HomeStaysStillTest {
     assertFalse(homePressGoesFirst(alreadyOnHome = false))
   }
 
+  @Test fun theHomeAppearsOnceWhole() {
+    // Nothing is drawn from an empty stand-in while the saved home is read; once read, or failed, it shows.
+    assertFalse(homeShows(HomeUiState.Loading))
+    assertTrue(homeShows(HomeUiState.Ready(emptyList(), HomeModel(HomeLayout(), emptyMap()))))
+    assertTrue(homeShows(HomeUiState.Error(RuntimeException())))
+  }
+
   @Test fun theConnectionLineDoesNotPushTheHome() {
     val status = 63
     val withLine = 63 + 48

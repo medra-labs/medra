@@ -532,6 +532,12 @@ data class HomeModel(val layout: HomeLayout, val entries: Map<String, AppEntry>)
   fun dock(): List<AppEntry> = layout.dock.mapNotNull { entries[it] }
 }
 
+/**
+ * Whether the home is drawn yet: once its saved layout is read (or could not be, which shows what there is), never while it
+ * is loading, so it never shows an empty stand-in that then fills in.
+ */
+fun homeShows(state: HomeUiState): Boolean = state !is HomeUiState.Loading
+
 sealed interface HomeUiState {
   data object Loading : HomeUiState
 

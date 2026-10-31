@@ -228,6 +228,7 @@ import dev.medra.app.ui.home.Dock
 import dev.medra.app.ui.home.DockMode
 import dev.medra.app.ui.home.HomeScreen
 import dev.medra.app.ui.home.HomeUiState
+import dev.medra.app.ui.home.homeShows
 import dev.medra.app.ui.home.HomeViewModel
 import dev.medra.app.ui.home.Place
 import dev.medra.app.ui.home.dockModeFor
@@ -861,7 +862,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, homeSettings.wallpapers, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
   // Drags that cross between the drawer, the dock and the pages are followed over all of them.
   val dragSlop = with(density) { homeSettings.drawer.pullSlopDp.dp.toPx() }
-  Box(Modifier.fillMaxSize().padding(top = with(density) { topRoom.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
+  // Until the saved home is read, nothing of it is drawn: an empty stand-in (a dock with only All apps, fewer page dots)
+  // would show first and then fill in, which reads as the home moving. It appears once, whole (homeDrawn).
+  val homeDrawn = homeShows(state)
+  Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (homeDrawn) 1f else 0f }.padding(top = with(density) { topRoom.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
     // The Medra page has no dock: it fades as the page comes in and is back whole on the home, while the page's own tone
