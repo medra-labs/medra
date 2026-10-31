@@ -128,6 +128,8 @@ data class PlannedRing(
   val sound: JsonObject? = null,
   val vibrate: Boolean = true,
   val music: JsonObject? = null,
+  /** Whether its alarm says "Buenos días" when it is dismissed: the phone then asks the server for the words. */
+  val speech: Boolean = false,
 )
 
 @Serializable
@@ -151,15 +153,49 @@ data class ActionIn(val kind: String, @SerialName("offset_minutes") val offsetMi
 fun Alarm.toIn(): AlarmIn =
   AlarmIn(name.trim(), on, time, norms?.trim()?.takeIf { it.isNotEmpty() }, days.sorted().distinct(), mode, actions.map { ActionIn(it.kind, it.offsetMinutes, it.args) })
 
+/** The words said when an alarm is dismissed ("Buenos días"), as the server wrote them, and where they are said. */
+@Serializable
+data class SpeechReply(
+  val text: String = "",
+  @SerialName("audio_url") val audioUrl: String? = null,
+  val voice: String = "",
+  @SerialName("spoken_on") val spokenOn: String = "phone",
+)
+
+/** The voices "Buenos días" may be said with, in the order they are tried, and which can be used now. */
+@Serializable
+data class SpeechVoices(val chain: List<String> = emptyList(), val available: Map<String, Boolean> = emptyMap())
+
+/** What the phone does with the words: plays the audio the server made, says the text itself, or leaves it to the TV. */
+enum class SpeakHow { Audio, PhoneVoice, Tv, Nothing }
+
+/** The one rule for the words of a dismissed alarm. */
+fun speakHow(reply: SpeechReply?): SpeakHow =
+  when {
+    reply == null -> SpeakHow.Nothing
+    reply.spokenOn == "tv" -> SpeakHow.Tv
+    !reply.audioUrl.isNullOrBlank() -> SpeakHow.Audio
+    reply.text.isNotBlank() -> SpeakHow.PhoneVoice
+    else -> SpeakHow.Nothing
+  }
+
+/** The speech action's norms, as its screen edits them. */
+fun speechNorms(action: AlarmAction): String = action.arg("norms").orEmpty()
+
+/** The speech action with [norms] and [voice] as its args, everything else kept. */
+fun withSpeech(action: AlarmAction, norms: String, voice: String?): AlarmAction =
+  action.copy(args = JsonObject((action.args - "voice") + mapOf("norms" to JsonPrimitive(norms.trim())) + (voice?.let { mapOf("voice" to JsonPrimitive(it)) } ?: emptyMap())))
+
 // --- where each kind of action runs ------------------------------------------------------------------------------------
 
 /** Where a part of an alarm happens: on the phone when it rings, or on the server (the house, Medra's words). */
 enum class ActionPlace { Phone, Server }
 
 /** What the phone itself does for a part when the alarm rings. */
-enum class PhoneDoes { Sound, Vibrate, MusicApp, MusicFile, Ring, Nothing }
+enum class PhoneDoes { Sound, Vibrate, MusicApp, MusicFile, Ring, Speak, Nothing }
 
-data class ActionRule(val place: ActionPlace, val does: PhoneDoes, val icon: String, val group: String, val confirms: Boolean)
+/** [onDismiss]: it happens when the ring is dismissed, not at an offset from the time (it has no "when" to choose). */
+data class ActionRule(val place: ActionPlace, val does: PhoneDoes, val icon: String, val group: String, val confirms: Boolean, val onDismiss: Boolean = false)
 
 /**
  * The one rule over every kind of action (AlarmsTest walks the whole table): where it runs, what the phone does for it,
@@ -178,12 +214,16 @@ val ACTION_RULES: Map<String, ActionRule> =
     "words" to ActionRule(ActionPlace.Server, PhoneDoes.Nothing, "message-circle", "medra", false),
     "music_app" to ActionRule(ActionPlace.Phone, PhoneDoes.MusicApp, "music", "music", false),
     "music_file" to ActionRule(ActionPlace.Phone, PhoneDoes.MusicFile, "file-music", "music", false),
+    // "Buenos días": written by the agent and said when the alarm is dismissed (on the phone or the TV), not at a time.
+    "speech" to ActionRule(ActionPlace.Server, PhoneDoes.Speak, "message-circle", "medra", false, onDismiss = true),
+    // The TV's own morning page (a connector of the person's): the server opens it and hands it the words.
+    "tv_page" to ActionRule(ActionPlace.Server, PhoneDoes.Nothing, "monitor", "tv", true),
   )
 
 fun ruleOf(kind: String): ActionRule = ACTION_RULES[kind] ?: ActionRule(ActionPlace.Server, PhoneDoes.Nothing, "circle", "medra", false)
 
 /** The groups of the picker, in the order the mockup shows them. */
-val GROUP_ORDER = listOf("phone", "home_assistant", "medra", "music")
+val GROUP_ORDER = listOf("phone", "home_assistant", "tv", "medra", "music")
 
 /** The ring at the alarm time can never be taken away, whatever the server sent. */
 fun canRemove(action: AlarmAction): Boolean = action.kind != "ring" && action.removable
@@ -247,7 +287,7 @@ fun nextLocalRing(time: String?, days: List<Int>, now: ZonedDateTime, daysAhead:
 /** The rings the phone can set by itself from the alarms it keeps, when the server cannot be reached: time-only alarms that are on and active. */
 fun localRings(alarms: List<Alarm>, now: ZonedDateTime, daysAhead: Int): List<PlannedRing> =
   alarms.filter { it.on && it.mode == "active" && it.time != null && !it.hasNorms && ringKindOf(it.ring) == RingKind.Always }.mapNotNull { a ->
-    nextLocalRing(a.time, a.days, now, daysAhead)?.let { PlannedRing(a.id, a.name, "${a.id}@${it.toLocalDate()}T${a.time}", it.toEpochSecond(), "armed", "always", vibrate = a.actions.any { x -> x.kind == "vibrate" }) }
+    nextLocalRing(a.time, a.days, now, daysAhead)?.let { PlannedRing(a.id, a.name, "${a.id}@${it.toLocalDate()}T${a.time}", it.toEpochSecond(), "armed", "always", vibrate = a.actions.any { x -> x.kind == "vibrate" }, speech = a.actions.any { x -> x.kind == "speech" }) }
   }
 
 // --- what the screens say --------------------------------------------------------------------------------------------

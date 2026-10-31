@@ -159,6 +159,12 @@ class AlarmRingService : Service() {
         end()
         night?.let { AlarmFallback.snooze(this, it) }
       }
+      AlarmRing.ACTION_STOP -> {
+        val night = AlarmRing.ringing.value
+        end()
+        // Parar on one of the Despertador's alarms: its "Buenos días", when it has one, is asked for and said.
+        night?.let { MorningSpeech.dismissed(applicationContext, it) }
+      }
       else -> end()
     }
     return START_NOT_STICKY

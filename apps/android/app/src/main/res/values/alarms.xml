@@ -79,4 +79,17 @@
     <string name="alarms_ring_title">Alarm</string>
     <string name="alarms_ring_text">Time to get up</string>
     <string name="alarms_dial">Clock showing %1$s</string>
+    <string name="alarms_on_dismiss">when turned off</string>
+    <string name="alarms_sound">Sound</string>
+    <string name="alarms_vibrate">Vibration</string>
+    <string name="alarms_speech_title">Good morning</string>
+    <string name="alarms_group_tv">TV</string>
+    <string name="alarms_speech_about">A few words the agent writes when you turn the alarm off, from how you slept, the weather and your day. They are said on the phone, or on the TV when its page is open.</string>
+    <string name="alarms_speech_norms_hint">One per line: greet me by name, three or four sentences, sleep as a plain fact…</string>
+    <string name="alarms_voice">Voice</string>
+    <string name="alarms_voice_phone">The phone\'s voice</string>
+    <string name="alarms_voice_edge">Edge voice</string>
+    <string name="alarms_speech_try">Try it</string>
+    <string name="alarms_speech_trying">Writing it…</string>
+    <string name="alarms_speech_save_first">Save the alarm first to try it.</string>
 </resources>

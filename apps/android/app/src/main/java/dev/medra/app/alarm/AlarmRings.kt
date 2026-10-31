@@ -26,6 +26,7 @@ object AlarmRings {
   private const val KEY_RINGS = "rings"
   private const val KEY_ALARMS = "alarms"
   private const val KEY_GRACE = "grace"
+  private const val KEY_FIRED = "fired"
   const val ACTION_FIRE = "dev.medra.app.alarm.ALARM_FIRE"
   const val EXTRA_NIGHT = "night"
   /** A ring's night as the ring service knows it, apart from the fallback's and a routine's. */
@@ -90,6 +91,10 @@ object AlarmRings {
     }
   }
 
+  /** The ring that fired last, kept for what happens when it is dismissed. */
+  fun lastFired(context: Context): PlannedRing? =
+    prefs(context).getString(KEY_FIRED, null)?.let { runCatching { alarmsJson.decodeFromString(PlannedRing.serializer(), it) }.getOrNull() }
+
   private fun cancel(context: Context, night: String) = AlarmFallback.cancelAt(context, code(night), ACTION_FIRE, AlarmRingsReceiver::class.java)
 
   /** One request code per night, so each ring is its own alarm. */
@@ -97,7 +102,9 @@ object AlarmRings {
 
   /** A planned ring fired: it rings, unless it waits for the house and the server says the house confirmed. */
   suspend fun fired(context: Context, night: String) {
-    val ring = kept(context).firstOrNull { it.nightId == night }
+    val ring = kept(context).firstOrNull { it.nightId == night } ?: localRings(keptAlarms(context), ZonedDateTime.now().minusMinutes(2), settings.localDaysAhead).firstOrNull { it.nightId == night }
+    // Kept until the next ring fires: Parar asks for its "Buenos días" after the rings were read again.
+    ring?.let { prefs(context).edit().putString(KEY_FIRED, alarmsJson.encodeToString(PlannedRing.serializer(), it)).apply() }
     val kind = ringKindOf(ring?.ring ?: "always")
     val answer = if (kind == RingKind.UnlessConfirmed) ask(settings.pollTimeoutSeconds)?.let { l -> RingAnswer.Got(l.rings.firstOrNull { it.nightId == night }?.state) } ?: RingAnswer.NoAnswer else RingAnswer.NoAnswer
     if (fireOf(kind, answer) == Fire.Ring) {

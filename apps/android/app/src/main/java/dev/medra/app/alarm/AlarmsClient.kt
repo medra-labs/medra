@@ -39,6 +39,20 @@ class AlarmsClient(private val connection: Connection = Connection.shared()) {
 
   suspend fun apply(id: String, proposal: String): AlarmAnswer<Alarm> = answer(connection.request("POST", "$PATH/$id/talk/$proposal/apply")) { parseAlarm(it) }
 
+  /** The voices "Buenos días" is said with, in the order they are tried. */
+  suspend fun voices(): SpeechVoices? =
+    connection.request("GET", "$PATH/speech/voices")?.takeIf { it.code == 200 && it.keptAt == null }?.let { runCatching { alarmsJson.decodeFromString(SpeechVoices.serializer(), it.body) }.getOrNull() }
+
+  /** "Buenos días" written now, to hear it: the same words a dismissed alarm gets, without a night. */
+  suspend fun trySpeech(id: String): AlarmAnswer<SpeechReply> =
+    answer(connection.request("POST", "$PATH/$id/speech/try", "{}", readTimeoutMillis = 90_000)) { alarmsJson.decodeFromString(SpeechReply.serializer(), it) }
+
+  /** The alarm's ring was dismissed on this phone: the server writes "Buenos días" and says where it is said. */
+  suspend fun dismissed(id: String, night: String): AlarmAnswer<SpeechReply> {
+    val body = JsonObject(mapOf("night_id" to JsonPrimitive(night), "where" to JsonPrimitive("phone"))).toString()
+    return answer(connection.request("POST", "$PATH/$id/dismissed", body, readTimeoutMillis = 90_000)) { alarmsJson.decodeFromString(SpeechReply.serializer(), it) }
+  }
+
   companion object {
     const val PATH = "/alarms"
 

@@ -196,7 +196,9 @@ class AppActivity : ComponentActivity() {
         )
         Column(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() })) {
           val sides = if (barShown) WindowInsetsSides.Horizontal + WindowInsetsSides.Top else WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical
-          MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+          // The Despertador is drawn by the phone itself (ui/alarms): its rings, its music apps and its files are the phone's.
+          if (isAlarmsApp(app)) dev.medra.app.ui.alarms.AlarmsHost(onBack = { dispatcher?.onBackPressed() ?: finish() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+          else MedraAppPage(model, onHome = onHome, home = home, onDeleted = { finishAndRemoveTask() }, modifier = Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
           if (barShown) {
             MedraBar(
               bar, canGoBack = true,
@@ -227,3 +229,9 @@ class AppActivity : ComponentActivity() {
     }
   }
 }
+
+/** Whether [app] is the Despertador, which opens on the phone's own alarm screens instead of its template's page. */
+fun isAlarmsApp(app: dev.medra.app.data.MedraApp?): Boolean = app?.template == ALARMS_TEMPLATE
+
+/** The template of the Despertador's app on the server (services/apps/alarm-clock.json). */
+const val ALARMS_TEMPLATE = "alarm-clock"

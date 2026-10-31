@@ -76,4 +76,17 @@
     <string name="alarms_ring_title">Alarma</string>
     <string name="alarms_ring_text">Hora de levantarse</string>
     <string name="alarms_dial">Reloj que marca las %1$s</string>
+    <string name="alarms_on_dismiss">al apagarla</string>
+    <string name="alarms_sound">Sonido</string>
+    <string name="alarms_vibrate">Vibración</string>
+    <string name="alarms_speech_title">Buenos días</string>
+    <string name="alarms_group_tv">Tele</string>
+    <string name="alarms_speech_about">Unas palabras que escribe el agente cuando apagas la alarma, según cómo has dormido, el tiempo y tu día. Se dicen en el móvil, o en la tele si su página está abierta.</string>
+    <string name="alarms_speech_norms_hint">Una por línea: salúdame por mi nombre, tres o cuatro frases, el sueño como un dato…</string>
+    <string name="alarms_voice">Voz</string>
+    <string name="alarms_voice_phone">La voz del móvil</string>
+    <string name="alarms_voice_edge">Voz de Edge</string>
+    <string name="alarms_speech_try">Probar</string>
+    <string name="alarms_speech_trying">Escribiéndolo…</string>
+    <string name="alarms_speech_save_first">Guarda la alarma para probarlo.</string>
 </resources>

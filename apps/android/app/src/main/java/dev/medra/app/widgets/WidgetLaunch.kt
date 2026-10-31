@@ -33,6 +33,9 @@ sealed interface WidgetLaunch {
   /** Connections, where the page after a connector's sign-in sends the phone back (medra://connections). */
   data object Connections : WidgetLaunch
 
+  /** The Despertador's alarms (medra://alarms). */
+  data object Alarms : WidgetLaunch
+
   /** The server's pairing QR, read by the phone's camera: the pairing screen opens filled in. */
   data class Pair(val invite: dev.medra.app.data.PairInvite) : WidgetLaunch
 }
@@ -60,6 +63,7 @@ fun parseLaunch(link: String?): WidgetLaunch? {
     "connections" -> WidgetLaunch.Connections
     "open-apps" -> WidgetLaunch.OpenApps
     "talk" -> WidgetLaunch.Talk
+    "alarms" -> WidgetLaunch.Alarms
     "pair" -> dev.medra.app.data.Pairing.invite(link)?.let { WidgetLaunch.Pair(it) }
     "app" -> uri.rawPath?.trim('/')?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf(::validAppId)?.let { WidgetLaunch.App(it) }
     else -> null
