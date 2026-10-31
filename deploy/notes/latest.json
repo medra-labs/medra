@@ -1,6 +1,10 @@
 {
-  "title": "Tiempo y un Despertador nuevo",
+  "title": "Apps a pantalla completa",
   "items": [
+    {
+      "icon": "maximize",
+      "text": "Las apps ocupan toda la pantalla: sin barra arriba, y los botones de abajo van encima, sin franja."
+    },
     {
       "icon": "cloud-sun",
       "text": "Tiempo es una app propia: tus sitios, qué ponerte, las próximas 24 horas y los próximos días."
@@ -12,10 +16,6 @@
     {
       "icon": "lamp",
       "text": "Al sonar puede encender la luz, la tele, poner música o darte los buenos días, y si la casa no responde suena el móvil."
-    },
-    {
-      "icon": "layout-grid",
-      "text": "Manteniendo pulsado un widget eliges si lleva fondo o no."
     }
   ]
 }
