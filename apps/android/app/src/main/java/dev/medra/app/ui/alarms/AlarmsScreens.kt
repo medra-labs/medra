@@ -263,21 +263,25 @@ private fun AlarmDetail(a: Alarm, state: AlarmsState, model: AlarmsModel, onBack
           }
         }
       }
-      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(whenText(a.next?.forDay), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(time ?: stringResource(R.string.alarms_no_time), style = MaterialTheme.typography.displayLarge.copy(fontSize = if (time != null) 76.sp else 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp), color = if (agent) agentTint() else if (time == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-            val from = a.next?.base?.takeIf { it != time }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-              if (from != null) { Text(stringResource(R.string.alarms_from, "").trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Was(from) }
-              if (time == null) Text(stringResource(R.string.alarms_decided_at, a.next?.decidesAt ?: state.list?.decideAt.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              val days = if (a.days.isEmpty()) stringResource(R.string.alarms_once) else (1..7).filter { it in a.days }.joinToString(" ") { dayLetters.getOrElse(it - 1) { "" } }
-              Text((if (from != null || time == null) "· " else "") + days, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      // The detail on a 4/8 dp grid (docs/DESIGN.md; NN/g, visual hierarchy and balance): 16 dp side margins shared with the
+      // cards below, the big time first, and the dial second, as tall as the digits' capitals and centred on the time and
+      // its days, so the page reads top to bottom with no heavy side.
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(whenText(a.next?.forDay), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(time ?: stringResource(R.string.alarms_no_time), style = MaterialTheme.typography.displayLarge.copy(fontSize = if (time != null) 76.sp else 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-3).sp), color = if (agent) agentTint() else if (time == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+              val from = a.next?.base?.takeIf { it != time }
+              Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (from != null) { Text(stringResource(R.string.alarms_from, "").trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Was(from) }
+                if (time == null) Text(stringResource(R.string.alarms_decided_at, a.next?.decidesAt ?: state.list?.decideAt.orEmpty()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val days = if (a.days.isEmpty()) stringResource(R.string.alarms_once) else (1..7).filter { it in a.days }.joinToString(" ") { dayLetters.getOrElse(it - 1) { "" } }
+                Text((if (from != null || time == null) "· " else "") + days, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
+            ClockDial(time, 56.dp, stringResource(R.string.alarms_dial, time ?: "—"))
           }
-          val dawn = a.actions.filter { it.kind in setOf("ha_light", "ha_script") && it.offsetMinutes < 0 }.minOfOrNull { it.offsetMinutes }?.let { -it } ?: 0
-          ClockDial(time, 84.dp, stringResource(R.string.alarms_dial, time ?: "—"), dawnMinutes = dawn)
         }
         a.next?.why?.takeIf { it.isNotBlank() }?.let { why ->
           Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

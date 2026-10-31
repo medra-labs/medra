@@ -61,8 +61,9 @@ import kotlin.math.sin
 @Composable
 fun agentTint(): Color = MaterialTheme.colorScheme.secondary
 
-/** The amber of the light dawning, on the dial: a data colour that says when the light is coming up. */
-val Dawn = Color(0xFFE8A13A)
+/** The warning tone (`--warn` of packages/contract/sandbox/medra.css): the dot on the dial where the alarm rings. */
+@Composable
+fun ringDot(): Color = if (dev.medra.app.theme.LocalTheme.current.dark) Color(0xFFE0A640) else Color(0xFFC98A1B)
 
 @Composable
 fun Icn(name: String, size: Dp = 20.dp, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, modifier: Modifier = Modifier) {
@@ -70,30 +71,27 @@ fun Icn(name: String, size: Dp = 20.dp, tint: Color = MaterialTheme.colorScheme.
 }
 
 /**
- * A clock face at [time] (HH:MM), as minimal as Jose asked: a thin ring, the hour and minute hands and, from [dawnMinutes]
- * before it, the small amber arc of the light coming up. No tick marks, nothing else. Named for TalkBack by [description].
+ * A clock at [time] (HH:MM) with hands only (option A of the dial studies, as the widgets draw it): no ring, no ticks, the
+ * hour hand (24 of a 100 box, stroke 4) and the minute hand (36, stroke 2.4) with round caps, a tiny centre (r 2), and a
+ * small dot in the warning tone on the rim (radius 42, r 3) where the hour hand points: where it rings. Named for
+ * TalkBack by [description].
  */
 @Composable
-fun ClockDial(time: String?, size: Dp, description: String, modifier: Modifier = Modifier, dawnMinutes: Int = 0) {
+fun ClockDial(time: String?, size: Dp, description: String, modifier: Modifier = Modifier) {
   val ink = MaterialTheme.colorScheme.onSurface
-  val ring = MaterialTheme.colorScheme.onSurfaceVariant
+  val dot = ringDot()
   val t = clockOf(time)
   Canvas(modifier.size(size).semantics { contentDescription = description }) {
-    val r = this.size.minDimension / 2f
-    val c = Offset(r, r)
-    drawCircle(ring.copy(alpha = 0.4f), r - 1.dp.toPx(), c, style = Stroke(1.dp.toPx()))
-    if (t != null) {
-      val minutes = t.hour % 12 * 60 + t.minute
-      if (dawnMinutes > 0) {
-        val start = (minutes - dawnMinutes) / 720f * 360f - 90f
-        val inset = 5.dp.toPx()
-        drawArc(Dawn, start, dawnMinutes / 720f * 360f, false, Offset(inset, inset), androidx.compose.ui.geometry.Size(2 * (r - inset), 2 * (r - inset)), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-      }
-      val hourA = minutes / 720.0 * 2 * PI - PI / 2
-      val minA = t.minute / 60.0 * 2 * PI - PI / 2
-      drawLine(ink, c, Offset(c.x + cos(hourA).toFloat() * r * 0.5f, c.y + sin(hourA).toFloat() * r * 0.5f), 2.6.dp.toPx(), StrokeCap.Round)
-      drawLine(ink, c, Offset(c.x + cos(minA).toFloat() * r * 0.78f, c.y + sin(minA).toFloat() * r * 0.78f), 1.8.dp.toPx(), StrokeCap.Round)
-    }
+    val u = this.size.minDimension / 100f
+    val c = Offset(50 * u, 50 * u)
+    if (t == null) return@Canvas
+    val hourA = (t.hour % 12 * 60 + t.minute) / 720.0 * 2 * PI - PI / 2
+    val minA = t.minute / 60.0 * 2 * PI - PI / 2
+    fun at(a: Double, r: Float) = Offset(c.x + cos(a).toFloat() * r * u, c.y + sin(a).toFloat() * r * u)
+    drawLine(ink, c, at(hourA, 24f), 4 * u, StrokeCap.Round)
+    drawLine(ink, c, at(minA, 36f), 2.4f * u, StrokeCap.Round)
+    drawCircle(ink, 2 * u, c)
+    drawCircle(dot, 3 * u, at(hourA, 42f))
   }
 }
 
