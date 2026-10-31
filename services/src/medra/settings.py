@@ -2893,6 +2893,9 @@ def _alarm_words() -> dict[str, dict[str, str]]:
             "ring_detail_unconfirmed": "only if the house does not confirm",
             "pending": "It is decided at {at}",
             "talk_said": "{change}",
+            "talk_none": "The Despertador did not propose a change this time. Try saying it another way.",
+            "talk_unreachable": "The Despertador cannot be asked right now.",
+            "talk_changed": "The norms changed since this was proposed. Ask again.",
         },
         "es": {
             "name": "Despertador",
@@ -2935,6 +2938,9 @@ def _alarm_words() -> dict[str, dict[str, str]]:
             "ring_detail_unconfirmed": "solo si la casa no confirma",
             "pending": "Se decide a las {at}",
             "talk_said": "{change}",
+            "talk_none": "Esta vez el Despertador no ha propuesto ningún cambio. Prueba a decirlo de otra forma.",
+            "talk_unreachable": "Ahora mismo no se puede preguntar al Despertador.",
+            "talk_changed": "Las normas cambiaron después de esta propuesta. Vuelve a pedirlo.",
         },
     }
 

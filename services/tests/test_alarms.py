@@ -240,6 +240,37 @@ def test_a_change_by_talking_is_a_diff_and_is_kept_only_on_apply(tmp_path):
     assert norm_diff("a\nb", "a")[1] == {"op": "remove", "text": "b"}
 
 
+def test_a_talk_that_fails_says_why_in_the_persons_language(tmp_path):
+    alarms, _ = made(tmp_path)
+    view = alarms.create(AlarmIn(name="Clase", time="07:00", norms="Una."))
+    with pytest.raises(RuntimeError, match="no se puede preguntar"):
+        asyncio.run(alarms.talk(view["id"], "algo"))
+
+    async def nothing(prompt: str) -> str:
+        return "no sé"
+
+    alarms.ask = nothing
+    with pytest.raises(RuntimeError, match="no ha propuesto"):
+        asyncio.run(alarms.talk(view["id"], "algo"))
+
+
+def test_the_tv_group_is_connected_only_with_a_bridge_among_the_persons_hosts(tmp_path):
+    from medra.alarms import catalogue
+    from medra.net_rule import Connection, HostBook
+
+    alarms, _ = made(tmp_path)
+    alarms.settings.connectors_dir = tmp_path / "hosts"
+
+    def tv() -> bool:
+        return {g["key"]: g for g in asyncio.run(catalogue(alarms))["groups"]}["tv"]["connected"]
+
+    assert tv() is False  # no TV page anywhere
+    alarms.create(AlarmIn(name="Despertar", time="08:00", actions=[AlarmAction(kind="tv_page", args={"bridge": "http://tv.local:8080", "device": "d", "page": "/p"})]))
+    assert tv() is False  # a bridge that is not one of the person's hosts
+    HostBook(alarms.settings.connectors_dir).add(Connection(name="tv", scheme="http", host="tv.local", port=8080, private=True, path_prefixes=["/api/"]))
+    assert tv() is True
+
+
 # --- Buenos días ------------------------------------------------------------------------------------------------------
 
 

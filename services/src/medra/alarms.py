@@ -875,7 +875,7 @@ class Alarms:
         if alarm is None:
             raise KeyError(alarm_id)
         if self.ask is None:
-            raise RuntimeError("the Despertador's agent cannot be asked here")
+            raise RuntimeError(words(self.settings, self.language())["talk_unreachable"])
         a = self.settings.alarm_clock
         prompt = a.talk_prompt.format(name=alarm.name, norms=alarm.norms or "", time=alarm.time or "-", days=",".join(map(str, alarm.days)) or "once", ask=ask[:1000])
         try:
@@ -886,7 +886,7 @@ class Alarms:
         found = parse_json(said or "")
         after = str(found.get("norms") or "").strip()
         if not after:
-            raise RuntimeError("the agent did not propose norms")
+            raise RuntimeError(words(self.settings, self.language())["talk_none"])
         proposal = {
             "id": secrets.token_hex(5), "alarm": alarm.id, "said": str(found.get("said") or "")[:400], "before": alarm.norms or "", "after": after,
             "lines": norm_diff(alarm.norms or "", after), "agent": {"id": a.agent, "name": words(self.settings, self.language())["name"]},
@@ -901,7 +901,7 @@ class Alarms:
         if proposal is None or alarm is None:
             raise KeyError(proposal_id)
         if (alarm.norms or "") != proposal["before"]:
-            raise ValueError("the norms changed since this was proposed")
+            raise ValueError(words(self.settings, self.language())["talk_changed"])
         given = AlarmIn(**{**alarm.model_dump(exclude={"id", "legacy"}), "norms": proposal["after"]})
         out = self.update(alarm_id, given)
         self.write_state(proposals=[p for p in self.state().get("proposals") or [] if p.get("id") != proposal_id])
@@ -1103,7 +1103,7 @@ async def catalogue(alarms: Alarms) -> dict[str, Any]:
             if kind:
                 items.append({"kind": kind, "label": e["name"], "detail": w.get(f"{kind}_detail", ""), "args": {"entity": e["entity_id"], "name": e["name"]}})
     groups.append({"key": "home_assistant", "label": w["group_home_assistant"], "connected": connected, "items": items})
-    groups.append({"key": "tv", "label": w["group_tv"], "connected": True, "items": [{"kind": "tv_page", "label": w["tv_page"], "detail": w["tv_page_detail"], "args": {}}]})
+    groups.append({"key": "tv", "label": w["group_tv"], "connected": tv_connected(settings, alarms.book.all()), "items": [{"kind": "tv_page", "label": w["tv_page"], "detail": w["tv_page_detail"], "args": {}}]})
     lang = (alarms.language() or "en").split("-")[0]
     norms = settings.alarm_clock.speech.norms
     groups.append({"key": "medra", "label": w["group_medra"], "connected": True, "items": [
@@ -1112,6 +1112,16 @@ async def catalogue(alarms: Alarms) -> dict[str, Any]:
     ]})
     groups.append({"key": "music", "label": w["group_music"], "connected": True, "items": [{"kind": k, "label": w[k], "detail": w[f"{k}_detail"], "args": {}} for k in ("music_app", "music_file")]})
     return {"groups": groups}
+
+
+def tv_connected(settings: Settings, every: list[Alarm]) -> bool:
+    """Whether a TV bridge is really reachable from here: a TV page of some alarm names a bridge that is one of the
+    person's hosts. With none, the group says it is not connected."""
+    from medra.net_rule import HostBook, same_place
+
+    bridges = [str(x.args.get("bridge") or "") for a in every for x in a.actions if x.kind == "tv_page"]
+    hosts = HostBook(settings.connectors_dir).all()
+    return any(same_place(h, b) for b in bridges if b for h in hosts)
 
 
 # --- the agent's tools ------------------------------------------------------------------------------------------------
