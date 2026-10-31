@@ -102,6 +102,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.LifecycleEventObserver
 import dev.medra.app.data.Reach
 import dev.medra.app.ui.connection.ConnectionLine
+import dev.medra.app.ui.connection.connectionRoom
 import dev.medra.app.ui.connection.UpdateNotice
 import dev.medra.app.ui.connection.PairScreen
 import dev.medra.app.ui.connection.WhatsNewScreen
@@ -231,7 +232,11 @@ import dev.medra.app.ui.home.HomeViewModel
 import dev.medra.app.ui.home.Place
 import dev.medra.app.ui.home.dockModeFor
 import dev.medra.app.ui.home.hasHandle
+import dev.medra.app.ui.home.HomePress
+import dev.medra.app.ui.home.homePressGoesFirst
 import dev.medra.app.ui.home.screensHeight
+import dev.medra.app.ui.home.homeRoom
+import dev.medra.app.ui.home.keepHeight
 import dev.medra.app.ui.home.isOpen
 import dev.medra.app.ui.motion.DockHandle
 import dev.medra.app.ui.motion.LocalMotion
@@ -298,7 +303,7 @@ private fun NavKey?.place() =
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePressed: Long = 0L, question: Pair<String, Long>? = null) {
+fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePressed: HomePress? = null, question: Pair<String, Long>? = null) {
   val backStack = rememberNavBackStack(Home)
   val context = LocalContext.current
   val motion = LocalMotion.current
@@ -517,6 +522,9 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
   val keyboardUp = WindowInsets.ime.getBottom(density) > 0
   var reserved by remember { mutableIntStateOf(0) }
+  // The dock's whole height, however folded, and the height the home's pages keep while the dock and the bar settle.
+  var dockFull by remember { mutableIntStateOf(0) }
+  var homeHeight by remember { mutableIntStateOf(0) }
   // A keyboard raised by anything over the home (the drawer, the chat over the screen, a glance, Open apps, a folder) is that
   // layer's: the bar, the dock and the screens behind keep their room and nothing on them moves (KeyboardRoom).
   val overHome = remember { OverHome() }
@@ -531,8 +539,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val barHeightPx = with(density) { barSettings.heightDp.dp.roundToPx() }
   // Home, from Medra's bar or the system's button (the system sends Medra its home intent again), closes what is open and
   // goes back to Today.
-  val goHome = { menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); homeModel.stopSelecting(); homeModel.select(null); while (backStack.pop()) Unit; medraPage.hide(); homeModel.showToday() }
-  LaunchedEffect(homePressed) { if (homePressed != 0L) goHome() }
+  // Coming back from another app with the home gesture closes what is open and leaves the page where it was, as a launcher
+  // does; only Home pressed on the home itself goes to the first page (homePressGoesFirst).
+  val goHome: (Boolean) -> Unit = { toFirst -> menus.dismiss(); drawer.close(); openAppsShown = false; talk = null; glance = null; homeModel.setEditing(false); homeModel.stopSelecting(); homeModel.select(null); while (backStack.pop()) Unit; if (toFirst) { medraPage.hide(); homeModel.showToday() } }
+  LaunchedEffect(homePressed) { homePressed?.let { goHome(homePressGoesFirst(it.alreadyOnHome)) } }
   // Uninstalling goes through the system, which asks the person and answers here.
   var uninstalling by remember { mutableStateOf<AppEntry?>(null) }
   val uninstaller = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -827,7 +837,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   var lineHeight by remember { mutableIntStateOf(0) }
   // The first open after an update shows, once, what it brought.
   LaunchedEffect(Unit) { Updater.shared()?.notesAfterUpdate()?.let { backStack.add(WhatsNewPage(it)) } }
+  // On the home the line floats over the pages and takes no room, so the home never moves when the server comes and goes;
+  // over any other screen it pushes it down, so its header stays in sight. Before the line is measured the room is the
+  // status bar's, read from the insets, so the first frame is already where the home stays.
+  val homeInFront = backStack.lastOrNull() is Home
+  val statusTop = WindowInsets.safeDrawing.getTop(density)
+  val topRoom = connectionRoom(lineHeight, statusTop, homeInFront)
   ConnectionLine(
+    floating = homeInFront,
     onConnectAgain = { if (backStack.lastOrNull() !is Connect) backStack.add(Connect()) },
     // The surface's box passes its full size down as a minimum: the line takes only its own height.
     modifier = Modifier.zIndex(1f).wrapContentHeight(Alignment.Top).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).onSizeChanged { lineHeight = it.height },
@@ -844,7 +861,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   if (wallpaperShown > 0f) HomeWallpaper(homeLayout.layout.look, homeSettings.wallpapers, Modifier.fillMaxSize().graphicsLayer { alpha = wallpaperShown })
   // Drags that cross between the drawer, the dock and the pages are followed over all of them.
   val dragSlop = with(density) { homeSettings.drawer.pullSlopDp.dp.toPx() }
-  Box(Modifier.fillMaxSize().padding(top = with(density) { lineHeight.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
+  Box(Modifier.fillMaxSize().padding(top = with(density) { topRoom.toDp() }).followHomeDrags(homeDrags, dragSlop) { menus.dismiss(); drawer.close() }) {
     // The dock and the screens above it are laid out together, in one measure pass: the screens get what the dock leaves, so a
     // dock that is still folding out never leaves them a stale height (a row of the grid under the dock, drawn over its apps).
     // The Medra page has no dock: it fades as the page comes in and is back whole on the home, while the page's own tone
@@ -858,6 +875,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         Column(
           Modifier.fillMaxWidth().layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
+            // Its whole height, however folded, is the room the home's pages keep for it (homeRoom).
+            dockFull = placeable.height
             layout(placeable.width, (placeable.height * fold.value).roundToInt()) { placeable.place(0, 0) }
           },
         ) {
@@ -923,7 +942,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 ) {
                 androidx.compose.runtime.CompositionLocalProvider(dev.medra.app.ui.home.LocalOpener provides openFromHome, dev.medra.app.ui.home.LocalMedraPage provides medraPage.takeIf { medraPageOn }) { HomeScreen(
                   model = homeLayout, editing = editing, selected = selected, settings = homeSettings, actions = actions, revealPage = homeModel.revealPage,
-                  modifier = Modifier.windowInsetsPadding(behindInsets), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
+                  modifier = Modifier.keepHeight { homeHeight }.windowInsetsPadding(behindInsets), feed = feed, minis = ready?.minis.orEmpty(), drawer = drawer,
                   widgets = widgetList,
                   widgetOffers = widgetOffers(context, widgetSettings, ready?.minis.orEmpty(), widgetList, place = widgetPlacer::place),
                   otherWidgets = {
@@ -1098,7 +1117,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           MedraBar(
             barSettings, canGoBack = canGoBack,
             onBack = { dispatcher?.onBackPressed() },
-            onHome = goHome,
+            onHome = { goHome(true) },
             onAllApps = openDrawer,
             modifier = Modifier.graphicsLayer { alpha = barFraction },
             onOpenApps = {
@@ -1123,6 +1142,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       val barH = ((barPlaceable?.height ?: 0) * barFraction).roundToInt()
       val dockPlaceable = measurables[0].measure(loose)
       reserved = dockPlaceable.height + barH
+      // Zoomed out, the pages take the dock's room on purpose, as on One UI.
+      homeHeight = if (editing) 0 else homeRoom(constraints.maxHeight, dockFull, if (barShown) barPlaceable?.height ?: 0 else 0, keyboardShapes) ?: 0
       val h = screensHeight(constraints.maxHeight, reserved)
       val screens = measurables[1].measure(constraints.copy(minHeight = h, maxHeight = h))
       layout(constraints.maxWidth, constraints.maxHeight) {
@@ -1179,7 +1200,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         },
         onDismiss = { card -> dismissCards(listOf(card)) },
         // Close all takes every card away, seen or not, and goes back to the home, as the S21 does.
-        onDismissAll = { all -> dismissCards(all); goHome() },
+        onDismissAll = { all -> dismissCards(all); goHome(true) },
         onClose = { openAppsShown = false },
         onAllowRecent = if (usageAllowed) null else ({
           (dev.medra.app.learning.Permissions.next(context, dev.medra.app.learning.PhonePermission.UsageAccess) as? dev.medra.app.learning.Ask.Screen)?.let { ask ->

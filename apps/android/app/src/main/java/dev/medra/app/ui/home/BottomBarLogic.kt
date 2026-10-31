@@ -25,6 +25,19 @@ fun homeButtonState(agents: List<Agent>?, away: List<AwayEntry> = emptyList()): 
   }
 }
 
+/**
+ * The system's home intent reached Medra: when ([at], to tell one press from the next) and whether Medra's home was
+ * already in front then ([alreadyOnHome]), or the person came back to it from another app.
+ */
+data class HomePress(val at: Long, val alreadyOnHome: Boolean)
+
+/**
+ * Whether a home press takes the home to its first page. Pressed on the home itself it does, as on any launcher; coming
+ * back from another app (the home line inside an app, the system's gesture) it closes what was open but leaves the page
+ * where the person left it, so the home does not slide across its pages as it comes back.
+ */
+fun homePressGoesFirst(alreadyOnHome: Boolean): Boolean = alreadyOnHome
+
 /** What a touch on the home button was. */
 enum class HomeGesture { Tap, Hold, SwipeUp }
 

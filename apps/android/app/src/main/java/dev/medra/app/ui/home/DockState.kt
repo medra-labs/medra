@@ -31,6 +31,19 @@ fun splitDock(apps: List<AppEntry>, size: Int): Pair<List<AppEntry>, List<AppEnt
 fun screensHeight(total: Int, dock: Int): Int = (total - dock).coerceAtLeast(0)
 
 /**
+ * The height the home's pages are laid out in: what the window leaves once the dock and the bar have their whole room,
+ * however folded they are now. The dock folds away on other screens and unfolds as the home comes back, and the bar steps
+ * aside for a keyboard; the screens above the home follow that, but the home keeps one height, so nothing on it moves
+ * while they settle. Null while a keyboard shapes the screens (the home then follows the room it has).
+ */
+fun homeRoom(total: Int, dockFull: Int, barFull: Int, keyboardShapes: Boolean): Int? =
+  if (keyboardShapes) null else screensHeight(total, dockFull + barFull)
+
+/** Where an item at grid cell [col], [row] (fractions while it slides) sits, in pixels, for cells of the size they are now. */
+fun gridSlot(col: Float, row: Float, cellW: Float, cellH: Float): androidx.compose.ui.unit.IntOffset =
+  androidx.compose.ui.unit.IntOffset(kotlin.math.round(cellW * col).toInt(), kotlin.math.round(cellH * row).toInt())
+
+/**
  * What can be shown over the home and the screens and raise a keyboard of its own: the drawer's search, the chat over the
  * screen, the glance at a selection, Open apps and a folder's name. Each tells [OverHome] while it shows.
  */

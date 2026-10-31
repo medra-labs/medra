@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -186,6 +187,17 @@ class HomeActions(
 
 /** The panels the zoomed-out view's buttons open over the home: wallpapers, and the home's own settings. */
 enum class HomePanel { Wallpapers, Settings }
+
+/**
+ * Lays the home out at the height [height] gives (homeRoom), top first, whatever room it has now, so the pages do not
+ * squeeze and stretch while the dock and the bar fold and unfold around it. Zero follows the room it has.
+ */
+fun Modifier.keepHeight(height: () -> Int): Modifier = layout { measurable, constraints ->
+  val kept = height()
+  val inner = if (kept > 0 && constraints.hasBoundedHeight) constraints.copy(minHeight = kept, maxHeight = kept) else constraints
+  val placeable = measurable.measure(inner)
+  layout(constraints.maxWidth.takeIf { constraints.hasBoundedWidth } ?: placeable.width, if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height) { placeable.place(0, 0) }
+}
 
 /**
  * The home: pages of a free grid you swipe through, with dots under them. Anything sits at any cell (apps, folders, widgets,
@@ -1043,10 +1055,16 @@ private fun ItemFrame(
   val colors = MaterialTheme.colorScheme
   // The place and size a handle is showing while it is dragged, before it is let go.
   var preview by remember(p.row, p.col, p.width, p.height) { mutableStateOf(Span(p.row, p.col, p.width, p.height)) }
-  val spec = motion.tweenOrSnap<IntOffset>(settings.reflowMillis, easing = MedraEase)
-  val offset by animateIntOffsetAsState(with(density) { IntOffset((cellW * preview.col).roundToPx(), (cellH * preview.row).roundToPx()) }, spec, label = "slot")
-  val w by animateDpAsState(cellW * preview.width, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "width")
-  val h by animateDpAsState(cellH * preview.height, motion.tweenOrSnap(settings.reflowMillis, easing = MedraEase), label = "height")
+  // The item moves and resizes in grid cells, so only a change of its place or span slides; a cell that changes size (the
+  // room the home gets) applies at once, and nothing on the home drifts while that room settles (gridSlot).
+  val reflow = motion.tweenOrSnap<Float>(settings.reflowMillis, easing = MedraEase)
+  val col by animateFloatAsState(preview.col.toFloat(), reflow, label = "col")
+  val row by animateFloatAsState(preview.row.toFloat(), reflow, label = "row")
+  val spanW by animateFloatAsState(preview.width.toFloat(), reflow, label = "width")
+  val spanH by animateFloatAsState(preview.height.toFloat(), reflow, label = "height")
+  val offset = with(density) { gridSlot(col, row, cellW.toPx(), cellH.toPx()) }
+  val w = cellW * spanW
+  val h = cellH * spanH
   val toneAlpha by animateFloatAsState(
     when { mergeTarget -> 0.16f; chosen == true -> 0.12f; else -> 0f },
     motion.tweenOrSnap(motion.pressMillis, easing = MedraEase), label = "tone",

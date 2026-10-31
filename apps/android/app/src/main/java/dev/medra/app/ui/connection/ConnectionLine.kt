@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -125,11 +126,19 @@ object UpdateNoticeStore {
 private val noUpdates = MutableStateFlow<UpdateState>(UpdateState.Idle)
 
 /**
+ * The room, in pixels, the screens keep at the top for the status bar and the connection line: the line's whole height
+ * ([lineHeight], status bar included) over a screen, so its header stays in sight; on the home only the status bar's
+ * ([statusTop]), with the line floating over the pages, so the home never moves as the server comes and goes. Before the
+ * line is measured it is the status bar's, so the first frame is already in place.
+ */
+fun connectionRoom(lineHeight: Int, statusTop: Int, homeInFront: Boolean): Int = if (homeInFront) statusTop else maxOf(lineHeight, statusTop)
+
+/**
  * The one quiet line that says the server cannot be reached and why, in the same place on every screen. A status line in
  * the Medra look: grey words and one text action, no box and no red.
  */
 @Composable
-fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier) {
+fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier, floating: Boolean = false) {
   val connection = remember { Connection.shared() }
   val reach by connection.state.collectAsStateWithLifecycle()
   var retrying by remember { mutableStateOf(false) }
@@ -150,7 +159,8 @@ fun ConnectionLine(onConnectAgain: () -> Unit, modifier: Modifier = Modifier) {
   Box(modifier) {
   AnimatedVisibility(line != null, enter = disclosureIn(), exit = disclosureOut()) {
     val l = shown ?: return@AnimatedVisibility
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Floating over the home, it sits on the page's tone so it reads over whatever is under it.
+    Row(Modifier.fillMaxWidth().then(if (floating) Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = connection.settings.lineOverHomeAlpha)) else Modifier).padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       lucide(l.icon)?.let { Icon(it, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
       StatusText(stringResource(l.text), Modifier.weight(1f), working = l.working, style = MaterialTheme.typography.labelMedium)
       if (l.action != null && l.actionLabel != null) {
