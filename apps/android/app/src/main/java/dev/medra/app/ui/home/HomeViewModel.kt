@@ -464,6 +464,19 @@ class HomeViewModel(
     reveal(piece.id)
   }
 
+  /**
+   * Gives one of Medra's widgets a background or none, each widget its own (the weather's background is its sky), then
+   * reads the widgets again, so what shows is what the server keeps: the widget's part hears it with its context.
+   */
+  fun setPieceBackground(piece: HomeItem.Piece, on: Boolean) {
+    val source = pieces ?: return
+    scope.launch {
+      val done = withContext(io) { runCatching { source.setBackground(piece.app, piece.widget, on) }.getOrDefault(false) }
+      if (!done) return@launch
+      refreshPieces()
+    }
+  }
+
   /** The widgets of Medra's [app] that are on the home now, by their keys. */
   fun piecesOf(app: String): List<HomeItem.Piece> = layout?.pieces()?.filter { it.app == app }.orEmpty()
 }

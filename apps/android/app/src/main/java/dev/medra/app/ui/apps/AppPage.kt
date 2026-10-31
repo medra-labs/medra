@@ -342,8 +342,9 @@ internal fun ProvideAppScreen(
 }
 
 /** What the app's free-form parts reach: this app's context and its tools, through the page's view model. */
-internal fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel): SandboxHost = object : SandboxHost {
-  private val context = detail.sandboxContext()
+internal fun appSandboxHost(detail: MedraAppDetail, viewModel: AppViewModel, extra: kotlinx.serialization.json.JsonObject? = null): SandboxHost = object : SandboxHost {
+  // [extra] is what the place drawing it adds: a widget on the home its look (`widget`, [widgetContext]).
+  private val context = extra?.let { kotlinx.serialization.json.JsonObject(detail.sandboxContext() + it) } ?: detail.sandboxContext()
   override fun context() = context
   override val app: String = detail.app.id
   override suspend fun tools(): kotlinx.serialization.json.JsonElement = context["grants"] ?: kotlinx.serialization.json.JsonArray(emptyList())

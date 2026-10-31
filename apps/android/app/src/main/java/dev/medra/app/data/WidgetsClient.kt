@@ -53,6 +53,9 @@ data class WidgetsList(val widgets: List<MedraWidget> = emptyList(), val home: L
 fun interface WidgetsSource {
   /** The list as the server has it now (or as kept while it cannot be reached); null when there is none at all. */
   suspend fun list(): WidgetsList?
+
+  /** Gives one of Medra's widgets a background or none, on the server; whether it took. */
+  suspend fun setBackground(app: String, widget: String, on: Boolean): Boolean = false
 }
 
 /** Medra's widgets on the server (services/README.md, "Widgets"), through the one connection. */
@@ -61,6 +64,10 @@ class WidgetsClient(private val connection: Connection = Connection.shared()) : 
 
   /** Takes one widget away on the server; a standalone widget's `main` takes its app with it. */
   suspend fun remove(app: String, widget: String): Boolean = connection.request("DELETE", "/apps/$app/widgets/$widget")?.code in 200..299
+
+  /** A background for one widget, or none (the weather draws its sky as its background), read back from the server. */
+  override suspend fun setBackground(app: String, widget: String, on: Boolean): Boolean =
+    connection.request("POST", "/apps/$app/widgets/$widget", "{\"background\":$on}")?.code in 200..299
 
   companion object {
     fun list(text: String): WidgetsList? = runCatching {

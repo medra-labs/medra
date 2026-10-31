@@ -616,6 +616,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onTakeOutOfStack = homeModel::takeOutOfStack,
       onShowInStack = homeModel::showInStack,
       onRotate = homeModel::setRotate,
+      onPieceBackground = homeModel::setPieceBackground,
       onRenameFolder = homeModel::renameFolder,
       onAddBlock = homeModel::addBlock,
       onAddPiece = homeModel::addPiece,

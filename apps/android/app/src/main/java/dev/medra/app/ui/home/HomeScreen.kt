@@ -158,6 +158,8 @@ class HomeActions(
   val onTakeOutOfStack: (stack: String, widget: String) -> Unit,
   val onShowInStack: (stack: String, index: Int) -> Unit,
   val onRotate: (stack: String, on: Boolean) -> Unit,
+  /** One of Medra's widgets gets a background or none. */
+  val onPieceBackground: (HomeItem.Piece, on: Boolean) -> Unit = { _, _ -> },
   val onRenameFolder: (folder: String, name: String) -> Unit,
   val onAddBlock: (BlockKind, page: Int) -> Unit,
   /** One of Medra's widgets picked in the widget picker, for [page] first. */
@@ -356,6 +358,7 @@ fun HomeScreen(
         pinnable = widget != null && a.onPinToLauncher != null && widget.provider.startsWith("$packageName/"),
         resizable = item.resizable && (sizes.minColumns < sizes.maxColumns || sizes.minRows < sizes.maxRows),
         rotating = (item as? HomeItem.Stack)?.rotate == true,
+        background = (item as? HomeItem.Piece)?.let { widgets?.of(it.key)?.background },
       ),
     )
     a.onSelect(if (hold.handles) p.id else null)
@@ -371,6 +374,7 @@ fun HomeScreen(
           HoldAction.RotateOff -> a.onRotate(p.id, false)
           HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
           HoldAction.ChangeByTalking -> (item as? HomeItem.Piece)?.let { piece -> opener?.invoke(OpenRequest.Chat(app = piece.app)) }
+          HoldAction.BackgroundOn, HoldAction.BackgroundOff -> (item as? HomeItem.Piece)?.let { piece -> a.onPieceBackground(piece, action == HoldAction.BackgroundOn) }
           else -> Unit
         }
       }),

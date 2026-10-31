@@ -131,7 +131,7 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: St
     ScreenPictures.copy(activity, pictureKey, rect, 1f, 85)
   }
   Box(Modifier.fillMaxSize().clip(shape).then(if (background) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier).onGloballyPositioned { bounds = it.boundsInWindow() }) {
-    if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape, tap)
+    if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape, tap, background)
     val shown by animateFloatAsState(if (revealed) 0f else 1f, if (motion.reduced) snap() else tween(motion.openMillis, easing = MedraEase), label = "stand-in")
     if (shown > 0f) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.testTag("widget-stand-in")) {
@@ -144,9 +144,10 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: St
 }
 
 @Composable
-private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.app.data.MedraAppDetail, piece: dev.medra.app.contract.Piece, live: dev.medra.app.data.LiveHandle?, settings: WidgetSettings, shape: RoundedCornerShape, tap: (() -> Unit)?) {
+private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.app.data.MedraAppDetail, piece: dev.medra.app.contract.Piece, live: dev.medra.app.data.LiveHandle?, settings: WidgetSettings, shape: RoundedCornerShape, tap: (() -> Unit)?, background: Boolean) {
   val context = LocalContext.current
-  val host = remember(detail) { appSandboxHost(detail, viewModel) }
+  // The part hears its widget's look with its context, so a new background changes it in place, never making it again.
+  val host = remember(detail, background) { appSandboxHost(detail, viewModel, widgetContext(background)) }
   val motion = LocalMotion.current
   val stagger = remember { Stagger(motion.staggerMillis) }
   val open: (() -> Unit)? = if (tap === DefaultTap) ({ AppLaunch.open(context, app, reduced = motion.reduced) }) else tap
@@ -163,3 +164,8 @@ private fun LiveWidget(app: String, viewModel: AppViewModel, detail: dev.medra.a
     }
   }
 }
+
+/** What a widget's part is told of how it sits on the home: `widget.background`, whether it has a background (the weather
+ * draws its sky then, and words over the wallpaper without). */
+internal fun widgetContext(background: Boolean): kotlinx.serialization.json.JsonObject =
+  kotlinx.serialization.json.JsonObject(mapOf("widget" to kotlinx.serialization.json.JsonObject(mapOf("background" to kotlinx.serialization.json.JsonPrimitive(background)))))

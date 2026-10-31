@@ -2,6 +2,8 @@
 <resources>
     <string name="hold_select">Seleccionar</string>
     <string name="hold_widget_settings">Ajustes del widget</string>
+    <string name="hold_background_on">Con fondo</string>
+    <string name="hold_background_off">Sin fondo</string>
     <string name="hold_remove">Quitar</string>
     <string name="widgets_title">Widgets</string>
     <string name="widgets_search">Buscar widgets</string>

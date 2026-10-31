@@ -29,6 +29,8 @@ enum class HoldAction(val label: Int, val icon: String) {
   TakeOutOfStack(R.string.take_out_of_stack, "layers"),
   Remove(R.string.hold_remove, "circle-minus"),
   ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
+  BackgroundOn(R.string.hold_background_on, "square"),
+  BackgroundOff(R.string.hold_background_off, "square-dashed"),
 }
 
 /** The zoomed-out pages, or a popup by the thing. */
@@ -64,6 +66,8 @@ data class HoldFacts(
   val rotating: Boolean = false,
   /** For a Medra app: whether it has widgets that are not on the home, which its popup offers first (as an app's shortcuts). */
   val widgets: Boolean = false,
+  /** For one of Medra's widgets: whether it has a background now (the weather's is its sky); null while unknown. */
+  val background: Boolean? = null,
 )
 
 /** The kind of a home item, for [holdOf]; null is the empty background. */
@@ -124,9 +128,15 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
     drags = true,
   )
   HoldKind.Block -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
-  // One of Medra's widgets: Remove takes it off the home (it stays in the widget picker), and the person changes it by
-  // talking, in the chat over the screen with its app in context.
-  HoldKind.Piece -> Hold(HoldOpens.Popup, rows = listOf(HoldAction.ChangeByTalking), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
+  // One of Medra's widgets: Remove takes it off the home (it stays in the widget picker), the person changes it by
+  // talking, in the chat over the screen with its app in context, and gives it a background or none, each widget its own.
+  HoldKind.Piece -> Hold(
+    HoldOpens.Popup,
+    rows = listOfNotNull(HoldAction.ChangeByTalking, facts.background?.let { if (it) HoldAction.BackgroundOff else HoldAction.BackgroundOn }),
+    buttons = listOf(HoldAction.Remove),
+    handles = facts.resizable,
+    drags = true,
+  )
 }
 
 /**
