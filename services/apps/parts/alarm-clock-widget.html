@@ -88,24 +88,19 @@ the name, the day and when, how long you would sleep, the morning step by step a
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
-  // A clock face: twelve ticks, the hands at the alarm's time and, in amber, the stretch from when the light starts.
+  // A minimal clock face: a thin ring, the two hands at the alarm's time and, in amber, the small arc from when the light starts.
   function dial(d, size, cls) {
     var s = svg("svg", { width: size, height: size, viewBox: "0 0 100 100", "class": "dial " + cls, "aria-hidden": "true" });
-    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 46, fill: "none", stroke: "currentColor", "stroke-opacity": 0.35, "stroke-width": 2 }));
-    for (var i = 0; i < 12; i++) {
-      var a = i * Math.PI / 6;
-      s.appendChild(svg("line", { x1: 50 + 40 * Math.sin(a), y1: 50 - 40 * Math.cos(a), x2: 50 + 44 * Math.sin(a), y2: 50 - 44 * Math.cos(a), stroke: "currentColor", "stroke-opacity": 0.5, "stroke-width": i % 3 ? 1.5 : 2.5 }));
-    }
+    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 46, fill: "none", stroke: "currentColor", "stroke-opacity": 0.4, "stroke-width": 1.5 }));
     function at(minutes) { return (minutes % 720) / 720 * 2 * Math.PI; }
     if (d.light != null && d.light !== d.minutes) {
       var a0 = at(d.light), a1 = at(d.minutes), large = ((d.minutes - d.light + 1440) % 720) > 360 ? 1 : 0;
-      s.appendChild(svg("path", { d: "M " + (50 + 44 * Math.sin(a0)) + " " + (50 - 44 * Math.cos(a0)) + " A 44 44 0 " + large + " 1 " + (50 + 44 * Math.sin(a1)) + " " + (50 - 44 * Math.cos(a1)),
-                                   fill: "none", stroke: "var(--warn)", "stroke-width": 4, "stroke-linecap": "round" }));
+      s.appendChild(svg("path", { d: "M " + (50 + 46 * Math.sin(a0)) + " " + (50 - 46 * Math.cos(a0)) + " A 46 46 0 " + large + " 1 " + (50 + 46 * Math.sin(a1)) + " " + (50 - 46 * Math.cos(a1)),
+                                   fill: "none", stroke: "var(--warn)", "stroke-width": 3, "stroke-linecap": "round" }));
     }
     var h = at(d.minutes), m = (d.minutes % 60) / 60 * 2 * Math.PI;
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 4, "stroke-linecap": "round" }));
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 36 * Math.sin(m), y2: 50 - 36 * Math.cos(m), stroke: "currentColor", "stroke-width": 2.5, "stroke-linecap": "round" }));
-    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 3, fill: "currentColor" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 3, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 36 * Math.sin(m), y2: 50 - 36 * Math.cos(m), stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round" }));
     return s;
   }
   function draw(c) {
