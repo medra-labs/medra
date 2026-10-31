@@ -55,8 +55,16 @@ def tap_of(standalone: bool, look: WidgetLook) -> dict[str, str]:
     return {"kind": tap, **({"said": look.said.strip()} if tap == "said" else {})}
 
 
+def styled(program: str | None, background: bool) -> str | None:
+    """[program] with `{widget_style}` written in for one widget: `sky` when it has a background (the person chose it for
+    that widget), `bare` when it has none. A program that draws both looks (the weather's) keeps it in a screen
+    variable (`$style = "{widget_style}"`), which its part reads as `vars.style`, so changing it never makes the part again."""
+    return program.replace("{widget_style}", "sky" if background else "bare") if program else program
+
+
 def row(app: dict[str, Any], widget_id: str, look: WidgetLook, program: str | None, written: bool, standalone: bool) -> dict[str, Any]:
-    """One widget as the phone draws it."""
+    """One widget as the phone draws it: every kind of widget goes through here, so each gets its own style."""
+    program = styled(program, look.background)
     return {
         "id": widget_id,
         "key": f"{app['id']}/{widget_id}",

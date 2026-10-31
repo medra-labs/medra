@@ -1379,6 +1379,77 @@ class WeatherPlace(Strict):
     user_agent: str = Field(default="Medra (self-hosted personal server)", description="How the server names itself to the naming service, which asks for it.")
 
 
+def _rising(value: list[float], count: int, name: str) -> list[float]:
+    if len(value) != count or any(b <= a for a, b in zip(value, value[1:], strict=False)):
+        raise ValueError(f"{name} takes {count} rising values")
+    return value
+
+
+class Wear(Strict):
+    """What to wear in the Tiempo app (apps/tiempo.py, `wear_of`): a t-shirt or a sweatshirt by how warm it feels, and a
+    jacket over it when it feels cold, rains or blows. One rule for every part of the day."""
+
+    tee_from: float = Field(default=19, description="From this feels-like temperature (°C) a t-shirt is enough; under it, a sweatshirt.")
+    jacket_below: float = Field(default=12, description="Under this feels-like temperature (°C) a jacket goes over it.")
+    rain_percent: float = Field(default=50, ge=0, le=100, description="From this chance of rain in a part of the day, a jacket goes over it.")
+    rain_mm: float = Field(default=0.3, ge=0, description="From this much rain in one hour of a part of the day (mm), a jacket goes over it.")
+    wind_kmh: float = Field(default=30, ge=0, description="From this wind in a part of the day (km/h), a jacket goes over it.")
+
+
+class WeatherApp(Strict):
+    """The Tiempo app (services/apps/weather.json, apps/tiempo.py; docs/DECISIONS.md "Tiempo is an app of its own, apart
+    from Tu día"): where the phone is and the saved places, what each card measures against, what to wear and the line
+    from Medra when the weather meets the calendar."""
+
+    here_sources: list[Literal["setting", "home", "last_location"]] = Field(
+        default_factory=lambda: ["last_location", "home"],
+        description="Where the first place, the one where the person is, comes from, in order (medra/weather_place.py): the phone's last reported location, the home Medra learned, `morning.place`. Empty, the app shows only the saved places.",
+    )
+    max_places: int = Field(default=8, ge=1, le=20, description="The most saved places one Tiempo app reads, besides where the person is.")
+    days: int = Field(default=10, ge=2, le=16, description="How many days the forecast reads, today first; the app lists them under the cards.")
+    hours: int = Field(default=24, ge=6, le=48, description="How many hours the line of the next hours covers, from the current one.")
+    hour_label_step: int = Field(default=3, ge=1, le=12, description="The line of the next hours writes a temperature every this many hours.")
+    axis_step: int = Field(default=6, ge=1, le=12, description="The line of the next hours names an hour under it every this many hours.")
+    rain_percent: float = Field(default=30, ge=0, le=100, description="From this chance of rain, an hour of the line gets its rain bar and a day says its chance.")
+    rain_mm: float = Field(default=0.2, ge=0, description="From this much rain in an hour (mm), that hour counts as rain: the rain card says from when, or until when.")
+    rain_levels_mm: list[float] = Field(default_factory=lambda: [0.1, 2, 6, 15, 30], description="The rain of the next hours (mm) from which the rain card's bar lights 1, 2, 3, 4 and 5 of its five steps.")
+    wind_levels_kmh: list[float] = Field(default_factory=lambda: [0, 12, 20, 29, 39], description="The wind (km/h) from which the wind card's bar lights 1 to 5 of its five steps: very light, light, moderate, fresh and strong (Beaufort 2 to 6).")
+    gust_show_kmh: float = Field(default=25, ge=0, description="From these gusts (km/h) the wind card says them.")
+    uv_levels: list[float] = Field(default_factory=lambda: [0, 3, 6, 8, 11], description="The UV index from which the UV card's bar lights 1 to 5 of its five steps: low, moderate, high, very high and extreme (WHO).")
+    humidity_levels: list[float] = Field(default_factory=lambda: [20, 40, 60, 80, 100], description="The humidity (%) from which the humidity card's bar lights 1 to 5 of its five steps.")
+    periods: dict[str, list[int]] = Field(
+        default_factory=lambda: {"morning": [7, 13], "afternoon": [13, 20], "evening": [20, 24]},
+        description="The parts of the day what to wear speaks of, in order, each from an hour to an hour (24 is midnight). A part already over is the next day's.",
+    )
+    wear: Wear = Field(default_factory=Wear, description="What to wear: the rule's thresholds.")
+    line: bool = Field(default=True, description="Whether the app says one line from Medra when the weather meets something in the calendar (rain, wind or cold at an event's time). Off, no model is called.")
+    line_model: str = Field(default="default", description="The model that writes that line, by its name in `models`. The shipped `default` is the cheapest model configured.")
+    line_hours: float = Field(default=24, gt=0, le=72, description="How far ahead, in hours, the calendar is read for an event the weather meets.")
+    line_before_minutes: int = Field(default=60, ge=0, le=240, description="An event meets the weather of the hours from this many minutes before it starts until it ends (going there).")
+    line_cold_below: float = Field(default=5, description="A feels-like temperature (°C) under this at an event's time counts as meeting it.")
+    line_max_chars: int = Field(default=160, ge=40, le=400, description="The longest the line may be, in characters; a longer answer is cut at its last whole word.")
+    line_timeout_seconds: float = Field(default=20, gt=0, description="How long writing the line may take before the app goes on without it.")
+    line_prompt: str = Field(
+        default=(
+            "Write one short sentence for a weather app in the language with the code {language}, under 25 words, plain and kind, no greeting and no emoji. "
+            "Say when the weather changes and how it meets the person's plan, with the times as given. Facts:\n{facts}"
+        ),
+        description="What the line's model is asked, with {language} and {facts} (the event and the weather at its time).",
+    )
+
+    @field_validator("rain_levels_mm", "wind_levels_kmh", "uv_levels", "humidity_levels")
+    @classmethod
+    def _four_steps(cls, value: list[float]) -> list[float]:
+        return _rising(value, 5, "a card's levels")
+
+    @field_validator("periods")
+    @classmethod
+    def _spans(cls, value: dict[str, list[int]]) -> dict[str, list[int]]:
+        if not value or any(len(v) != 2 or not 0 <= v[0] < v[1] <= 24 for v in value.values()):
+            raise ValueError("each part of the day goes from an hour to a later one, 0 to 24")
+        return value
+
+
 Who = Literal["fixed", "propose", "adapt"]
 
 
@@ -4027,6 +4098,7 @@ class Settings(Strict):
     adapting: Adapting = Field(default_factory=Adapting)
     morning: Morning = Field(default_factory=Morning)
     weather_place: WeatherPlace = Field(default_factory=WeatherPlace, description="Where the weather is looked up for the routines and Tu día: from the setting, the learned home, the last location or a weather app.")
+    weather_app: WeatherApp = Field(default_factory=WeatherApp, description="The Tiempo app: where the person is and the saved places, the cards' levels, what to wear and the line from Medra.")
     learning: Learning = Field(default_factory=Learning)
     offers: Offers = Field(default_factory=Offers)
     gate: Gate = Field(default_factory=Gate)

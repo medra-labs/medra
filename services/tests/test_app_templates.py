@@ -133,7 +133,7 @@ WIDGET_PIECES = {
     "tracker": ["Ring", "Text", "Line"],
     "countdown": ["Ring", "Stat", "Text"],
     "checklist": ["Ring", "Checklist"],
-    "weather": ["Hero", "Stat", "Stat"],
+    "weather": ["Sandbox"],
     "live": ["Stat"],
     "canvas": ["Stat", "Text"],
     "alarm-clock": ["Stat", "Text"],
@@ -147,7 +147,8 @@ WIDGET_PIECES = {
 
 def test_every_widget_program_carries_what_its_sector_template_draws():
     for template in load_templates().values():
-        root, *lines = template.widget.splitlines()
+        # A program's $variables (the weather's $style) come before its root.
+        root, *lines = [line for line in template.widget.splitlines() if not line.startswith("$")]
         names = re.findall(r"\w+", root.split("Reply", 1)[1])
         kinds = {line.split(" = ", 1)[0]: line.split(" = ", 1)[1].split("(", 1)[0] for line in lines}
         assert [kinds[n] for n in names] == WIDGET_PIECES[template.id], template.id

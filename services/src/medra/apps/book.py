@@ -38,12 +38,15 @@ from medra.apps.views import VIEWS as NOTE_VIEWS
 from medra.apps.views import Context
 from medra.apps.day_weather import day_weather
 from medra.apps.weather import weather_summary
+from medra.apps.tiempo import tiempo_places
+from medra.weather_place import saved_places
 from medra.apps.panel import summary as panel_summary
 from medra.settings import PANEL_VIEWS
 from medra.apps.words import app_words, short_date
 from medra.apps.widgets import MAIN, WIDGET_ID, ExtraWidget, WidgetLook
 from medra.apps.pieces import piece_summary
 from medra.apps.widgets import row as widget_row
+from medra.apps.widgets import styled
 from medra.maker.widget_templates import fill as widget_fill
 from medra.settings import Settings
 from medra.tools.notes import NAME
@@ -312,10 +315,10 @@ class AppBook:
             n += 1
             app_id = f"{base}-{n}"
         if template.kind == "live":
-            self._save(Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today()))
+            self._save(Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), look=WidgetLook(background=template.widget_background)))
             self._version(app_id, None, app_words(self.settings, language).version_made)
             return self.get(app_id)
-        app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), store=self.new_store_key(app_id))
+        app = Instance(id=app_id, template=template.id, name=title, icon=template.icon, params=resolved, widget=widget, lang=language, created=self._today(), store=self.new_store_key(app_id), look=WidgetLook(background=template.widget_background))
         ctx = self._context(app, template)
         self.store.create(app.store, self.fields_of(app, template), VIEWS[template.view].seed(resolved, ctx), ctx.max_text)
         try:
@@ -340,7 +343,8 @@ class AppBook:
         """The app as every reader gets it (GET /apps/{id}, the tools, the widgets), with its widgets (`shown_widgets`)."""
         shown = self._get(app_id)
         app = self._instance(app_id)
-        return {**shown, "widgets": self.shown_widgets(app, shown)}
+        # The first widget's program as its row has it, with its own style (widgets.styled).
+        return {**shown, "widget_program": styled(shown.get("widget_program"), app.look.background), "widgets": self.shown_widgets(app, shown)}
 
     def shown_widgets(self, app: Instance, shown: dict[str, Any]) -> list[dict[str, Any]]:
         """The one list of an app's widgets, as the phone draws them: its first (when it is on) and every other, each
@@ -351,11 +355,14 @@ class AppBook:
             out.append(widget_row(shown, MAIN, app.look, shown["widget_program"], bool(shown.get("widget_written")), app.standalone))
         if app.widgets and template is not None:
             words = shown.get("words") or template.words(app.lang)
-            part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
-            parts = {"params": app.params, "data": (shown.get("data") or {}).get("summary") or {}, "words": words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+            parts = {"params": app.params, "data": (shown.get("data") or {}).get("summary") or {}, "words": words, "app": {"id": app.id, "name": app.name}}
             for extra in app.widgets:
-                out.append(widget_row(shown, extra.id, extra, fill(extra.program, **parts), True, app.standalone))
+                out.append(widget_row(shown, extra.id, extra, fill(extra.program, **parts, parts=self.parts_of(template)), True, app.standalone))
         return out
+
+    def parts_of(self, template: AppTemplate) -> dict[str, str]:
+        """A template's parts as its programs take them, with the widget sizes filled in."""
+        return {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
 
     def _widget_look(self, app: Instance, widget_id: str) -> WidgetLook:
         if widget_id == MAIN:
@@ -652,8 +659,10 @@ class AppBook:
         if color is not None:
             update["color"] = self.color_named(color)
         self._save(app.model_copy(update=update))
-        if template.kind == "live" and resolved != app.params:
+        if template.kind == "live" and resolved != app.params and template.view != "weather":
             self._live_file(app.id).unlink(missing_ok=True)  # another place or instruction: the last screen is not about it
+        # The weather keeps the places it read: the ones still wanted show at once, and the new ones are read on the next
+        # open (LiveApps.weather_moved).
         try:
             shown = self.get(app_id)
         except AppError:
@@ -1113,8 +1122,7 @@ class AppBook:
         """A widget with no app of its own (apps/widget.json) as GET /apps/{id} sends it: its source read now (apps/pieces.py)
         and drawn by its template's program for that source, or by the one the maker wrote for it."""
         summary = piece_summary(str(app.params.get("source") or "none"), ctx.words, self.sources, self.settings, app.params)
-        part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
-        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": self.parts_of(template)}
         programs = template.program(summary.get("variant"))
         return {
             **self._row(app),
@@ -1169,8 +1177,7 @@ class AppBook:
         """A filled app as GET /apps/{id} sends it: the template's screen (or the maker's) drawing what its routines wrote.
         Nothing is made here."""
         summary = self.filled_summary(app)
-        part_html = {name: widget_fill(html, self.settings) for name, html in template.part_html.items()}
-        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": part_html}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": self.parts_of(template)}
         programs = template.program(summary.get("variant"))
         screen = fill(self._shown(app, programs.screen), **parts)
         widget = fill(self._shown(app, programs.widget, widget=True), **parts)
@@ -1263,14 +1270,24 @@ class AppBook:
         panel = template.view in PANEL_VIEWS
         waiting = template.program("waiting" if panel else "unavailable")
         summary: dict[str, Any] = {"status_text": status, **({"candidates": []} if panel else {})}
-        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}}
+        parts = {"params": app.params, "data": summary, "words": ctx.words, "app": {"id": app.id, "name": app.name}, "parts": self.parts_of(template)}
         screen, widget = fill(waiting.screen, **parts), fill(waiting.widget, **parts)
         if template.view == "weather" and isinstance(snap.get("forecast"), dict):
             s = self.settings
             summary = weather_summary(snap["forecast"], template, ctx, now, s.app_weather_rain_percent, s.app_weather_hour_step, s.app_icon_meanings, s.app_weather_icon_fallback)
+            # Tiempo's pages, where the person is first (apps/tiempo.py); the keys above are the first place's.
+            # A saved place the person took away since the last read is not shown.
+            saved = {p.casefold() for p in saved_places(app.params.get("place"))}
+            shown = {**snap, "places": [p for p in snap.get("places") or [] if p.get("here") or str(p.get("asked") or "").casefold() in saved]} if "places" in snap else snap
+            summary["places"] = tiempo_places(shown, template, ctx, now, s.weather_app, made, lambda day: short_date(day, now.date(), ctx.shared))
             parts = {**parts, "data": summary}
             screen, widget = fill(template.screen, **parts), fill(template.widget, **parts)
             icon = summary["app_icon"]
+        elif template.view == "weather" and snap.get("places") == [] and made:
+            # No place yet (none saved and none known where the person is): the app's own page asks for one.
+            summary = {"variant": None, "places": [], "status_text": ctx.words.get("no_place", status)}
+            parts = {**parts, "data": summary}
+            screen, widget = fill(template.screen, **parts), fill(template.widget, **parts)
         elif panel and isinstance(snap.get("panel"), dict):
             summary = panel_summary(template.view, snap["panel"], app.params, ctx)
             parts = {**parts, "data": summary}
@@ -1293,8 +1310,11 @@ class AppBook:
             "inputs": [],
             "program": screen,
             "widget_program": widget if app.widget else None,
-            "widget_written": bool(app.widget_screen),
+            # The weather's widget is a free part, so Medra's home draws it live like one the maker wrote.
+            "widget_written": bool(app.widget_screen) or template.view == "weather",
             "data": {"entries": [], "ignored_lines": 0, "summary": summary},
+            # Its words, for a part that draws them (the weather's).
+            "words": ctx.words,
             "reads": self.reads_shown(app),
             "writes": self.reads_shown(app, write=True),
             "live": {

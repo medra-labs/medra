@@ -16,15 +16,18 @@ refresh makes one now. One run per app at a time, and a second request waits for
 """
 
 import asyncio
+import hashlib
 import logging
 import re
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime
 from typing import Any
 
 from medra.apps.book import AppBook, Instance, moment
 from medra.apps.panel import PANEL_VIEWS, PanelSources
 from medra.apps.template import AppError
+from medra.apps.tiempo import calendar_days, local_now, meets, tidy_line
+from medra.weather_place import saved_places
 from medra.harness.loop import Check
 from medra.harness.manifest import AgentManifest
 from medra.harness.quiet import QuietError, quiet_turn, read_only
@@ -125,13 +128,18 @@ class LiveApps:
         self.panel: PanelSources | None = None
         # The person's place for a filled app that shows the weather (Tu día): the one the routines' weather read uses.
         self.place: Callable[[], str | None] = lambda: None
+        # Where the person is, for the first page of Tiempo (`weather_app.here_sources`); the server gives it.
+        self.here: Callable[[], str | None] = lambda: None
+        # The phone's calendar between two days (learning/consolidate.py), and the cheap model that writes Tiempo's line.
+        self.calendar: Callable[[date, date], list[dict[str, Any]]] | None = None
+        self.line_writer: Callable[[str], Awaitable[str | None]] | None = None
         self.locks: dict[str, asyncio.Lock] = {}
 
     async def get(self, app_id: str) -> dict[str, Any]:
         """The app as GET /apps/{id} sends it, with a new result first when a live app's is missing or old."""
         app = self.book.instance(app_id)
         # An app with its own screen draws itself; asking its source for a new screen would only be thrown away.
-        if self.book.refreshes(app) and app.state == "active" and not app.screen and self.book.due(app):
+        if self.book.refreshes(app) and app.state == "active" and not app.screen and (self.book.due(app) or self.weather_moved(app)):
             await self.refresh(app_id)
         elif self.weather_due(app):
             await self.refresh_weather(app_id)
@@ -189,7 +197,7 @@ class LiveApps:
         lock = self.locks.setdefault(app_id, asyncio.Lock())
         async with lock:
             app = self.book.instance(app_id)
-            if force or self.book.due(app):
+            if force or self.book.due(app) or self.weather_moved(app):
                 await self._make(app)
         return self.book.get(app_id)
 
@@ -219,12 +227,91 @@ class LiveApps:
         log.warning("the app %s could not be refreshed: %s", app.id, error)
         self.book.save_snapshot(app.id, {**previous, "failed_at": now.isoformat(timespec="seconds"), "error": error, "error_key": key})
 
+    # --- Tiempo: where the person is and the saved places (apps/tiempo.py) ------------------------------------------
+
+    def weather_wanted(self, app: Instance) -> list[tuple[str, bool]]:
+        """The places a weather app reads, in order, each with whether it is where the person is: that place first, when
+        `weather_app.here_sources` knows it, then the saved ones (its `place`, at most `weather_app.max_places`)."""
+        here = self.here() if self.settings.weather_app.here_sources else None
+        saved = saved_places(app.params.get("place"), self.settings.weather_app.max_places)
+        return ([(here, True)] if here else []) + [(p, False) for p in saved]
+
+    def weather_moved(self, app: Instance) -> bool:
+        """Whether a weather app's places are not the ones it read last (the person added or took one away, or moved), and
+        it did not just fail."""
+        if self.book.template(app.template).view != "weather":
+            return False
+        snap = self.book.snapshot(app.id) or {}
+        asked = [(str(p.get("asked") or ""), bool(p.get("here"))) for p in snap.get("wanted") or []] if "wanted" in snap else None
+        return asked != [(a, h) for a, h in self.weather_wanted(app)] and not self._just_failed(snap)
+
     async def _weather(self, app: Instance) -> dict[str, Any]:
-        place = str(app.params.get("place") or "")
-        found = await self.forecast(place, str(app.params.get("units") or "celsius"))
-        if found is None:
-            raise LiveError(f"no place called {place}", "not_found")
-        return {"forecast": found}
+        """Every place's forecast, read one by one: one that fails keeps its last forecast and says when it failed; a saved
+        place with the same name as where the person is is left out. Medra's line is worked out for the first."""
+        wanted = self.weather_wanted(app)
+        units = str(app.params.get("units") or "celsius")
+        previous = self.book.snapshot(app.id) or {}
+        kept = {(str(p.get("asked") or ""), bool(p.get("here"))): p for p in previous.get("places") or [] if isinstance(p, dict)}
+        now = self.book.now().isoformat(timespec="seconds")
+        pages, missing = [], []
+        error: Exception | None = None
+        for asked, here in wanted:
+            try:
+                found = await self.forecast(asked, units)
+            except Exception as failed:
+                error = failed
+                log.warning("the weather of %s could not be read for %s", asked, app.id, exc_info=True)
+                found = None
+                old = kept.get((asked, here))
+                if old and isinstance(old.get("forecast"), dict):
+                    pages.append({**old, "failed_at": now})
+                continue
+            if found is None:
+                missing.append(asked)
+                continue
+            pages.append({"asked": asked, "here": here, "made_at": now, "forecast": found})
+        if pages and pages[0]["here"]:
+            name = str(pages[0]["forecast"].get("place") or "").casefold()
+            pages = pages[:1] + [p for p in pages[1:] if not name or str(p["forecast"].get("place") or "").casefold() != name]
+        wanted_rows = [{"asked": a, "here": h} for a, h in wanted]
+        if not wanted:
+            return {"forecast": None, "places": [], "wanted": wanted_rows, "line": None}
+        if pages and all(p.get("failed_at") == now for p in pages):
+            # Nothing could be read: the whole app keeps what it had and says when it failed, with the cause.
+            raise error if error is not None else LiveError("the forecast could not be read")
+        if not pages and error is not None and not missing:
+            raise error
+        if not pages:
+            raise LiveError(f"no place called {', '.join(missing)}" if missing else "the forecast could not be read", "not_found" if missing else "failed")
+        line = await self._line(app, pages[0]["forecast"], previous.get("line"))
+        return {"forecast": pages[0]["forecast"], "places": pages, "wanted": wanted_rows, "line": line}
+
+    async def _line(self, app: Instance, forecast: dict[str, Any], previous: Any) -> dict[str, Any] | None:
+        """Medra's line when the weather meets the calendar (apps/tiempo.py, `meets`), written by the cheap model only when
+        what it meets changed; None when it is off, nothing meets or the model does not answer in time."""
+        s = self.settings.weather_app
+        if not s.line or self.calendar is None or self.line_writer is None:
+            return None
+        now = self.book.now()
+        try:
+            events = self.calendar(*calendar_days(now, s))
+        except Exception:
+            log.warning("the calendar could not be read for the weather's line", exc_info=True)
+            return None
+        facts = meets(events, forecast, now, s)
+        if facts is None:
+            return None
+        key = hashlib.sha256(f"{app.lang}|{facts}".encode()).hexdigest()[:16]
+        if isinstance(previous, dict) and previous.get("key") == key and previous.get("text"):
+            return previous
+        prompt = s.line_prompt.replace("{language}", app.lang).replace("{facts}", f"{facts} Now it is {local_now(forecast, now).strftime('%H:%M')}.")
+        try:
+            text = await asyncio.wait_for(self.line_writer(prompt), s.line_timeout_seconds)
+        except Exception:
+            log.warning("the weather's line could not be written", exc_info=True)
+            return None
+        line = tidy_line(text or "", s.line_max_chars)
+        return {"key": key, "text": line, "made_at": now.isoformat(timespec="seconds")} if line else None
 
     async def _panel(self, app: Instance) -> dict[str, Any]:
         if self.panel is None:

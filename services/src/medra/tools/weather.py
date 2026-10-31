@@ -55,12 +55,18 @@ async def town_of(http: httpx.AsyncClient, lat: float, lon: float, naming: Weath
     return str(found.get("name") or "") if isinstance(found, dict) else ""
 
 
-def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None, naming: WeatherPlace | None = None, language: str = "en") -> Forecast:
+# What every read asks for: enough for the Tiempo app's cards (apps/tiempo.py), and what Tu día and the routines read.
+CURRENT = "temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,uv_index,precipitation"
+HOURLY = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,dew_point_2m"
+DAILY = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max"
+
+
+def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None = None, naming: WeatherPlace | None = None, language: str = "en", days: int = 2) -> Forecast:
     naming = naming or WeatherPlace()
     towns: dict[str, str] = {}  # the name of each rounded place, asked once
 
     async def fetch_forecast(place_name: str, units: str = "celsius") -> dict[str, Any] | None:
-        """Today and tomorrow in [place_name], a town or a geo URI (medra/weather_place.py): `{place, country, current,
+        """[days] days from today in [place_name], a town or a geo URI (medra/weather_place.py): `{place, country, current,
         daily, hourly}` as Open-Meteo names its fields. A geo URI is not geocoded; its town is named once, and stays
         empty when it cannot be."""
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as http:
@@ -83,12 +89,12 @@ def forecaster(timeout: float = 10.0, transport: httpx.AsyncBaseTransport | None
                 {
                     "latitude": place["latitude"],
                     "longitude": place["longitude"],
-                    "current": "temperature_2m,weather_code,is_day",
-                    "hourly": "temperature_2m,precipitation_probability,weather_code,is_day",
-                    "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
+                    "current": CURRENT,
+                    "hourly": HOURLY,
+                    "daily": DAILY,
                     "temperature_unit": "fahrenheit" if units == "fahrenheit" else "celsius",
                     "timezone": "auto",
-                    "forecast_days": 2,
+                    "forecast_days": days,
                 },
             )
             second.raise_for_status()

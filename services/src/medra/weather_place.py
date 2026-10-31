@@ -94,6 +94,17 @@ def learned_home(name_rows: Iterable[dict[str, Any]], place_rows: Iterable[dict[
     return geo(best[1], best[2], step) if best else None
 
 
+def saved_places(value: Any, limit: int | None = None) -> list[str]:
+    """The places a person saved in a weather app's `place`, as they wrote them ("Redondela, Vigo"): one per comma, semicolon
+    or line, each once whatever its case, at most [limit]."""
+    out: list[str] = []
+    for name in re.split(r"[,;\n]", str(value or "")):
+        name = name.strip()
+        if name and name.casefold() not in {o.casefold() for o in out}:
+            out.append(name)
+    return out[:limit] if limit else out
+
+
 def last_location(rows: Iterable[dict[str, Any]], now: datetime, hours: float, step: float) -> str | None:
     """The newest position among [rows] (points with `at`, or location visits with `end` that kept their coordinates),
     no older than [hours], as a rounded geo URI."""
