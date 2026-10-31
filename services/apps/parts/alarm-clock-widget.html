@@ -78,15 +78,16 @@ Sizes: 2 by 1 the clock and the time; 4 by 1 the clock, the time and the row; 2 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   // The clock with hands only: no ring, the hour hand short and strong, the minute hand longer and thinner so it never
-  // reads as a digit, a tiny centre and an amber dot on the rim where the hour hand points (where it rings).
+  // reads as a digit (with a short tail past the centre, so the two never meet in a corner), a small centre and an amber
+  // dot on the rim where the hour hand points (where it rings).
   function dial(d, size) {
     var s = svg("svg", { width: size, height: size, viewBox: "0 0 100 100", "class": "dial", "aria-hidden": "true" });
     function at(minutes) { return (minutes % 720) / 720 * 2 * Math.PI; }
     var h = at(d.minutes), m = (d.minutes % 60) / 60 * 2 * Math.PI;
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 4.5, "stroke-linecap": "round" }));
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 42 * Math.sin(m), y2: 50 - 42 * Math.cos(m), stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 22 * Math.sin(h), y2: 50 - 22 * Math.cos(h), stroke: "currentColor", "stroke-width": 6, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50 - 9 * Math.sin(m), y1: 50 + 9 * Math.cos(m), x2: 50 + 44 * Math.sin(m), y2: 50 - 44 * Math.cos(m), stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }));
     s.appendChild(svg("circle", { cx: 50 + 45 * Math.sin(h), cy: 50 - 45 * Math.cos(h), r: 4.2, fill: "var(--warn)" }));
-    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 2, fill: "currentColor" }));
+    s.appendChild(svg("circle", { cx: 50, cy: 50, r: 3.2, fill: "currentColor" }));
     return s;
   }
   // The clock is about as tall as the time and what sits under it: larger where there is room.
