@@ -1,73 +1,61 @@
 <!--
 Design brief: a base Medra ships, drawn from what the server gives in data.summary.next (apps/alarm.py, widget_of); the
 maker changes it freely and keeps its states.
-The Despertador's widgets, in Tu día's family (docs/mockups/interactions/despertador.html, "Widgets"; filled-weather.html):
-no card behind them, words over the wallpaper in the theme's tones with a soft halo of the opposite tone, Lucide line icons,
-the time large and thin with its words beside it and, after a hairline, the agent's line. A time the agent set is in its
-lavender; the clock is hands only, with an amber dot on the rim where it rings. With no time yet (an alarm with
-norms only), when it is decided takes the time's place; with no alarm on, one quiet line.
-Sizes: 2 by 1 the bell, the time and the day; 4 by 1 a small dial, the time, the name and day, and when with the light;
-2 by 2 the time with the dial beside it, the name, the time, the day and when, and the light; 4 by 2 the bell, the time,
-the name, the day and when, how long you would sleep, the morning step by step and the agent's line; taller adds room.
+The Despertador's widgets, in Tu día's family (docs/mockups/interactions/despertador.html, "Widgets"; filled-weather.html),
+made visual (Jose, 2026-10-31): the time and the clock lead, and what else there is goes in one short row of small Lucide
+icons with figures (the sleep it leaves, the light and the TV at their times, the weekday as one short label), never
+sentences. The clock is hands only: no ring, the minute hand longer and thinner than the hour hand so it never reads as a
+digit, a tiny centre and an amber dot on the rim where it rings. A time the agent set is in its violet. Two styles, chosen
+per widget (widget.background in the context, as Tiempo's): none, words over the wallpaper with a soft halo of the
+opposite tone; or on the background the home draws behind it, with no halo. With no time yet (norms only), a muted time and an hourglass with when it
+is decided; with no alarm on, the bell and one short label.
+Sizes: 2 by 1 the clock and the time; 4 by 1 the clock, the time and the row; 2 by 2 the clock and the time over the row;
+4 by 2 and up the clock and the time, the alarm's name small, and the row.
 -->
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: transparent; }
   :root { --halo: rgba(255, 255, 255, 0.75); }
   :root[data-theme="dark"] { --halo: rgba(0, 0, 0, 0.55); }
-  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+  .w { box-sizing: border-box; height: 100vh; height: 100dvh; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 10px;
        color: var(--fg); text-shadow: 0 1px 8px var(--halo), 0 0 2px var(--halo); }
+  :root[data-style="boxed"] .w { text-shadow: none; }
+  :root[data-style="boxed"] svg { filter: none; }
   svg { display: block; flex: none; filter: drop-shadow(0 1px 3px var(--halo)); }
-  .one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; min-width: 0; }
-  .now { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
-  .time { font-size: 42px; font-weight: 300; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lead { display: flex; align-items: center; gap: 12px; min-width: 0; flex: none; }
+  .time { font-size: 46px; font-weight: 300; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ag .time { color: var(--agent); }
   :root[data-theme="dark"] .ag .time { color: var(--agent-tint); }
-  .pend .time { font-size: var(--t16); line-height: 20px; color: var(--fg2); letter-spacing: 0; white-space: normal; }
-  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: var(--t14); line-height: 18px; }
-  .sub { color: var(--fg2); font-size: var(--t12); line-height: 16px; font-variant-numeric: tabular-nums; }
-  .side { flex: 0 1 auto; max-width: 34%; overflow: hidden; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; min-width: 0; }
-  .side b { font-size: var(--t14); line-height: 18px; font-weight: 500; }
-  .steps { display: flex; justify-content: space-around; flex: none; }
-  .step { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 44px; font-variant-numeric: tabular-nums; }
-  .step .l { font-size: 11px; line-height: 13px; color: var(--fg2); }
-  .step .t { font-size: 13px; line-height: 15px; }
-  .line { flex: none; display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid color-mix(in srgb, var(--fg) 22%, transparent); padding-top: 6px;
-          font-size: var(--t14); line-height: 18px; }
-  .line svg { color: var(--agent); margin-top: 1px; }
-  .fill { flex: 1; min-height: 0; }
-  .dial { display: none; }
-  .alone { justify-content: center; font-size: var(--t16); line-height: 22px; }
-  .what .day { display: none; }
-  /* One row: a small dial, the time, and what and when (4 by 1). */
+  .pend .time { color: var(--fg2); }
+  .name { font-size: var(--t12); line-height: 16px; margin-top: 2px; color: var(--fg2); white-space: nowrap; overflow: hidden; display: none; }
+  .row { display: flex; align-items: center; gap: 14px; flex: none; min-width: 0; overflow: hidden; font-size: var(--t14); line-height: 18px; font-variant-numeric: tabular-nums; }
+  .chip { display: flex; align-items: center; gap: 5px; flex: none; white-space: nowrap; }
+  .chip svg { color: var(--fg2); }
+  .day { color: var(--fg2); }
+  .none { display: flex; align-items: center; gap: 10px; font-size: var(--t16); line-height: 22px; }
+  .none span { white-space: nowrap; overflow: hidden; }
+  /* One row: the clock, the time and the row beside them (4 by 1). */
   @media (max-height: {widget_short}px) {
-    .w { padding: 6px 12px; gap: 4px; justify-content: center; }
-    .time { font-size: 34px; }
-    .bell, .side, .steps, .line, .fill { display: none; }
-    .dial.small { display: block; }
+    .w { flex-direction: row; align-items: center; justify-content: flex-start; padding: 6px 12px; gap: 14px; }
+    .time { font-size: 36px; }
+    .row { flex: 1 1 auto; }
   }
-  /* Two cells across, one row: the bell, the time and the day. */
+  /* Two cells across, one row: the clock and the time alone (2 by 1). */
   @media (max-height: {widget_short}px) and (max-width: {widget_narrow}px) {
-    .w { padding: 6px 10px; }
-    .time { font-size: 30px; }
-    .dial.small, .what .name, .what .sub { display: none; }
-    .bell { display: block; }
-    .what .day { display: block; }
+    .w { justify-content: center; }
+    .row { display: none; }
+    .time { font-size: 32px; }
   }
-  /* Two cells across, two rows: the time with the dial beside it at the digits' height, then the name, the day and the light. */
+  /* Two cells across, two rows: the clock and the time over the row (2 by 2). */
   @media (max-width: {widget_narrow}px) and (min-height: {widget_taller}px) {
-    .w { gap: 6px; justify-content: center; }
-    .top { flex-direction: column; align-items: flex-start; gap: 6px; }
-    .bell, .side, .steps, .line, .fill { display: none; }
-    .dial.big { display: block; order: 2; }
-    .big-col { order: 1; }
-    .now { flex-wrap: wrap; row-gap: 4px; }
-    .what { flex-basis: 100%; order: 3; }
-    .time { font-size: 34px; }
+    .time { font-size: 38px; }
+    .lead { gap: 8px; }
+    .row { gap: 10px; flex-wrap: wrap; row-gap: 6px; }
   }
-  @media (min-width: {widget_wide}px) and (min-height: {widget_tall}px) {
-    .w { padding: 14px 16px; gap: 14px; }
-    .time { font-size: 46px; }
+  /* Four cells across, two rows and up: the alarm's name small over the row. */
+  @media (min-width: {widget_wide}px) and (min-height: {widget_taller}px) {
+    .w { padding: 12px 16px; }
+    .time { font-size: 52px; }
+    .name { display: block; }
   }
 </style>
 <div class="w" id="w"></div>
@@ -89,82 +77,60 @@ the name, the day and when, how long you would sleep, the morning step by step a
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function svg(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
-  // The clock with hands only: no ring, the two hands at the alarm's time, a tiny centre and an amber dot on the rim where it rings.
-  function dial(d, size, cls) {
-    var s = svg("svg", { width: size, height: size, viewBox: "0 0 100 100", "class": "dial " + cls, "aria-hidden": "true" });
+  // The clock with hands only: no ring, the hour hand short and strong, the minute hand longer and thinner so it never
+  // reads as a digit, a tiny centre and an amber dot on the rim where the hour hand points (where it rings).
+  function dial(d, size) {
+    var s = svg("svg", { width: size, height: size, viewBox: "0 0 100 100", "class": "dial", "aria-hidden": "true" });
     function at(minutes) { return (minutes % 720) / 720 * 2 * Math.PI; }
     var h = at(d.minutes), m = (d.minutes % 60) / 60 * 2 * Math.PI;
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 4, "stroke-linecap": "round" }));
-    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 36 * Math.sin(m), y2: 50 - 36 * Math.cos(m), stroke: "currentColor", "stroke-width": 2.4, "stroke-linecap": "round" }));
-    s.appendChild(svg("circle", { cx: 50 + 42 * Math.sin(h), cy: 50 - 42 * Math.cos(h), r: 3, fill: "var(--warn)" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 24 * Math.sin(h), y2: 50 - 24 * Math.cos(h), stroke: "currentColor", "stroke-width": 4.5, "stroke-linecap": "round" }));
+    s.appendChild(svg("line", { x1: 50, y1: 50, x2: 50 + 42 * Math.sin(m), y2: 50 - 42 * Math.cos(m), stroke: "currentColor", "stroke-width": 1.6, "stroke-linecap": "round" }));
+    s.appendChild(svg("circle", { cx: 50 + 45 * Math.sin(h), cy: 50 - 45 * Math.cos(h), r: 4.2, fill: "var(--warn)" }));
     s.appendChild(svg("circle", { cx: 50, cy: 50, r: 2, fill: "currentColor" }));
     return s;
   }
+  // The clock is about as tall as the time and what sits under it: larger where there is room.
+  function dialSize() {
+    var h = window.innerHeight, w = window.innerWidth;
+    if (h <= {widget_short}) return w <= {widget_narrow} ? 44 : 56;
+    if (w <= {widget_narrow}) return 56;
+    return Math.min(96, Math.round(h * 0.5));
+  }
   function draw(c) {
     var n = (c.data && c.data.summary && c.data.summary.next) || {};
+    document.documentElement.dataset.style = c.widget && c.widget.background ? "boxed" : "bare";
     var w = document.getElementById("w");
     w.innerHTML = "";
     if (n.state !== "on" && n.state !== "pending") {
-      w.className = "w alone";
-      var face = el("div", "now");
-      var b = icon(n.alarm_icon, 20, 2);
-      if (b) face.appendChild(b);
-      face.appendChild(el("span", "one", n.line || ""));
-      w.appendChild(face);
+      w.className = "w";
+      var none = el("div", "none");
+      var b = icon(n.alarm_icon, 22, 2);
+      if (b) none.appendChild(b);
+      none.appendChild(el("span", "", n.line || ""));
+      w.appendChild(none);
       return;
     }
     w.className = "w" + (n.agent ? " ag" : "") + (n.state === "pending" ? " pend" : "");
-    var top = el("div", "top"), now = el("div", "now");
-    if (n.dial) { now.appendChild(dial(n.dial, 44, "small")); now.appendChild(dial(n.dial, 48, "big")); }
-    var bell = icon(n.alarm_icon, 36, 1.6);
-    if (bell) { bell.setAttribute("class", "bell"); now.appendChild(bell); }
-    var col = el("div", "big-col");
-    col.appendChild(el("span", "time", n.state === "pending" ? n.pending_text : n.time));
-    now.appendChild(col);
-    var what = el("div", "what");
-    what.appendChild(el("span", "name one", n.name));
-    what.appendChild(el("span", "day one", n.day));
-    var when = [n.day_long, n.in_text].filter(Boolean).join(" · ");
-    var under = el("span", "sub one", when);
-    what.appendChild(under);
-    if (n.light_text) what.appendChild(el("span", "sub one light", n.light_text));
-    now.appendChild(what);
-    top.appendChild(now);
-    if (n.sleep_text) {
-      var side = el("div", "side");
-      side.appendChild(el("b", "one", n.sleep_text));
-      side.appendChild(el("span", "sub one", n.sleep_sub));
-      top.appendChild(side);
-    }
-    w.appendChild(top);
-    if ((n.steps || []).length) {
-      var steps = el("div", "steps");
-      n.steps.forEach(function (s) {
-        var st = el("div", "step");
-        st.appendChild(el("span", "l", s.label));
-        var i = icon(s.icon, 18, 2);
-        if (i) st.appendChild(i);
-        st.appendChild(el("span", "t", s.at));
-        steps.appendChild(st);
-      });
-      w.appendChild(steps);
-    }
-    if (n.line) {
-      var l = el("div", "line");
-      var mark = icon(n.agent_icon, 16, 2);
-      if (mark && n.agent) l.appendChild(mark);
-      var text = el("span", "text", n.line);
-      l.appendChild(text);
-      w.appendChild(l);
-      var words = n.line.split(" ");
-      while (w.scrollHeight > w.clientHeight + 1 && words.length > 1) {
-        words.pop();
-        text.textContent = words.join(" ").replace(/[\s,.;:·-]+$/, "") + "…";
-      }
-      if (w.scrollHeight > w.clientHeight + 1) w.removeChild(l);
-    }
-    // Room left in a tall widget stays below, so everything sits together at the top.
-    w.appendChild(el("div", "fill"));
+    var lead = el("div", "lead");
+    if (n.dial) lead.appendChild(dial(n.dial, dialSize()));
+    else { var bell = icon(n.alarm_icon, 36, 1.6); if (bell) lead.appendChild(bell); }
+    var col = el("div", "");
+    col.appendChild(el("div", "time", n.state === "pending" ? "--:--" : n.time));
+    col.appendChild(el("div", "name", n.name || ""));
+    lead.appendChild(col);
+    w.appendChild(lead);
+    var row = el("div", "row");
+    (n.chips || []).forEach(function (x) {
+      var chip = el("span", "chip" + (x.icon && x.icon.length ? "" : " day"));
+      chip.setAttribute("aria-label", x.label || x.text);
+      var i = icon(x.icon, 16, 2);
+      if (i) chip.appendChild(i);
+      chip.appendChild(el("span", "", x.text));
+      row.appendChild(chip);
+    });
+    if (row.childNodes.length) w.appendChild(row);
+    // A row longer than the widget loses whole chips from its end, never half of one.
+    while (row.childNodes.length > 1 && (row.scrollWidth > row.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1)) row.removeChild(row.lastChild);
   }
   var last = null;
   function show(c) { last = c; draw(c); }

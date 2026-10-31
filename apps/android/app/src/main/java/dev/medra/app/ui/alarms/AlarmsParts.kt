@@ -72,8 +72,8 @@ fun Icn(name: String, size: Dp = 20.dp, tint: Color = MaterialTheme.colorScheme.
 
 /**
  * A clock at [time] (HH:MM) with hands only (option A of the dial studies, as the widgets draw it): no ring, no ticks, the
- * hour hand (24 of a 100 box, stroke 4) and the minute hand (36, stroke 2.4) with round caps, a tiny centre (r 2), and a
- * small dot in the warning tone on the rim (radius 42, r 3) where the hour hand points: where it rings. Named for
+ * hour hand (24 of a 100 box, stroke 4.5) and a longer, thinner minute hand (42, stroke 1.6), so they never read as a digit, round caps, a tiny centre (r 2), and a
+ * dot in the warning tone on the rim (radius 45, r 4.2) where the hour hand points: where it rings. Named for
  * TalkBack by [description].
  */
 @Composable
@@ -88,10 +88,10 @@ fun ClockDial(time: String?, size: Dp, description: String, modifier: Modifier =
     val hourA = (t.hour % 12 * 60 + t.minute) / 720.0 * 2 * PI - PI / 2
     val minA = t.minute / 60.0 * 2 * PI - PI / 2
     fun at(a: Double, r: Float) = Offset(c.x + cos(a).toFloat() * r * u, c.y + sin(a).toFloat() * r * u)
-    drawLine(ink, c, at(hourA, 24f), 4 * u, StrokeCap.Round)
-    drawLine(ink, c, at(minA, 36f), 2.4f * u, StrokeCap.Round)
+    drawLine(ink, c, at(hourA, 24f), 4.5f * u, StrokeCap.Round)
+    drawLine(ink, c, at(minA, 42f), 1.6f * u, StrokeCap.Round)
     drawCircle(ink, 2 * u, c)
-    drawCircle(dot, 3 * u, at(hourA, 42f))
+    drawCircle(dot, 4.2f * u, at(hourA, 45f))
   }
 }
 

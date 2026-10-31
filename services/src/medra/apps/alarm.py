@@ -265,7 +265,23 @@ def widget_of(ctx: Context) -> dict[str, Any]:
             light = starts[a["id"]]
     t = hm_minutes(n.get("time"))
     sleep = f"{round(minutes / 60)} h" if minutes is not None else ""
+    # The widgets' row: small icons with figures, never sentences. The sleep it leaves, the light and the TV at their
+    # times, and the weekday as one short label; while the time is still to be decided, when it is decided instead.
+    chips: list[dict[str, Any]] = []
+    if n.get("time"):
+        if sleep:
+            chips.append({"icon": paths("moon"), "text": sleep, "label": w["w_sleep"].format(hours=sleep)})
+        tv = next((s for a, s in ((a, starts.get(a["id"])) for a in first.get("actions") or []) if s and a["kind"] in ("ha_tv", "tv_page")), None)
+        if light:
+            chips.append({"icon": paths("lamp"), "text": light, "label": w["w_light_from"].format(at=light)})
+        if tv:
+            chips.append({"icon": paths("tv"), "text": tv, "label": f"{w.get('w_step_tv_page', 'TV')} {tv}"})
+    elif n.get("decides_at"):
+        chips.append({"icon": paths("hourglass"), "text": n["decides_at"], "label": w["w_pending"].format(at=n["decides_at"])})
+    if day_short:
+        chips.append({"icon": [], "text": day_short, "label": day_name(day, ctx) if day else day_short})
     return {
+        "chips": chips,
         **base,
         "state": "on" if n.get("time") else "pending",
         "time": n.get("time") or "",

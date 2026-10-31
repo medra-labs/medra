@@ -264,8 +264,8 @@ private fun AlarmDetail(a: Alarm, state: AlarmsState, model: AlarmsModel, onBack
         }
       }
       // The detail on a 4/8 dp grid (docs/DESIGN.md; NN/g, visual hierarchy and balance): 16 dp side margins shared with the
-      // cards below, the big time first, and the dial second, as tall as the digits' capitals and centred on the time and
-      // its days, so the page reads top to bottom with no heavy side.
+      // cards below, the big time first, and the dial second, about as tall as the time and its days and centred on them,
+      // so the page reads top to bottom with no heavy side.
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(whenText(a.next?.forDay), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -280,7 +280,7 @@ private fun AlarmDetail(a: Alarm, state: AlarmsState, model: AlarmsModel, onBack
                 Text((if (from != null || time == null) "· " else "") + days, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
             }
-            ClockDial(time, 56.dp, stringResource(R.string.alarms_dial, time ?: "—"))
+            ClockDial(time, 112.dp, stringResource(R.string.alarms_dial, time ?: "—"))
           }
         }
         a.next?.why?.takeIf { it.isNotBlank() }?.let { why ->
