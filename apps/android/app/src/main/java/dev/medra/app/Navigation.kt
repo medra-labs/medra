@@ -190,10 +190,16 @@ import dev.medra.app.widgets.rememberWidgetPlacer
 import dev.medra.app.widgets.spanFor
 import dev.medra.app.data.PackageManagerApps
 import dev.medra.app.ui.apps.AppChanges
-import dev.medra.app.ui.apps.AppHomeBridge
 import dev.medra.app.ui.apps.AppLaunch
+import dev.medra.app.ui.apps.AppAction
+import dev.medra.app.ui.apps.appActionOpensPage
+import dev.medra.app.ui.apps.appFactsOf
+import dev.medra.app.ui.home.appActionOf
+import dev.medra.app.ui.actions.Removals
+import dev.medra.app.ui.actions.removalPlan
+import dev.medra.app.settings.RemovalKind
+import androidx.compose.ui.graphics.toArgb
 import dev.medra.app.ui.apps.AppLocal
-import dev.medra.app.ui.apps.HomeAsk
 import dev.medra.app.ui.home.HideSystemNavigationBar
 import dev.medra.app.ui.home.miniApps
 import dev.medra.app.settings.AppsSettings
@@ -486,18 +492,6 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       else toasts.show(context.getString(R.string.wallpaper_not_read))
     }
   }
-  // What an app's own task asks of the home (put it there, take it off, add its widget), and which apps are on it, for its menu.
-  val addWidgetLatest by rememberUpdatedState(addAppWidget)
-  LaunchedEffect(homeModel) {
-    AppHomeBridge.serve { ask ->
-      when (ask) {
-        is HomeAsk.Add -> homeModel.addMiniApp(ask.app)
-        is HomeAsk.Remove -> homeModel.removeMiniApp(ask.id)
-        is HomeAsk.AddWidget -> addWidgetLatest(ask.app)
-      }
-    }
-  }
-  LaunchedEffect(ready?.home?.layout) { ready?.home?.layout?.let { l -> AppHomeBridge.publish(l.miniApps().mapTo(HashSet()) { it.app }) } }
 
   // The system's navigation bar is Medra's to replace only while Medra is in front: it goes when the window is up and comes
   // back when it is left.
@@ -556,9 +550,48 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   }
   val latestLayout by rememberUpdatedState(homeLayout.layout)
   val holdWords = HoldAction.entries.associateWith { stringResource(it.label) }
+  val iconTones = androidx.compose.material3.MaterialTheme.colorScheme
+  val appCommands = remember(context) { dev.medra.app.ui.apps.AppCommands.of(context, appsSettings) }
+  val canPinApps = remember(context) { !WidgetPin.medraIsHome(context) && dev.medra.app.ui.apps.AppShortcuts.canPin(context) }
+  /**
+   * Does one of an app's own actions, chosen on its icon's menu ([appActionsPlan]): refreshing it and its versions or a copy
+   * open its page to do it there; its widget and a shortcut on the phone's launcher are the home's; pausing, resuming and
+   * forgetting what was allowed are done here with a toast; deleting hides it at once with Undo and deletes it after.
+   */
+  val runAppAction: (MedraApp, AppAction, Rect) -> Unit = { app, action, anchor ->
+    if (appActionOpensPage(action)) {
+      AppLaunch.open(context, app.id, from = rootView, rect = anchor.takeIf { appsSettings.openGrowsFromIcon }, reduced = motion.reduced, action = action)
+    } else when (action) {
+      AppAction.AddWidget -> addAppWidget(app)
+      AppAction.PinToPhone -> {
+        val px = with(density) { 108.dp.roundToPx() }
+        val icon = dev.medra.app.ui.apps.AppIconBitmap.draw(context, app.icon, px, iconTones.surfaceVariant.toArgb(), iconTones.onSurface.toArgb(), appsSettings.glyphShare, adaptive = true)
+        toasts.show(context.getString(if (dev.medra.app.ui.apps.AppShortcuts.pin(context, app, icon)) R.string.widget_pin_asked else R.string.app_pin_unsupported))
+      }
+      AppAction.Pause, AppAction.Resume -> scope.launch {
+        val paused = action == AppAction.Pause
+        val done = appCommands.setPaused(app.id, paused).ok
+        toasts.show(context.getString(if (!done) R.string.app_unreachable else if (paused) R.string.app_paused_notice else R.string.app_resumed_notice))
+      }
+      AppAction.ForgetAnswers -> scope.launch {
+        toasts.show(context.getString(if (appCommands.forgetAnswers(app.id).ok) R.string.app_forgot_answers else R.string.app_unreachable))
+      }
+      AppAction.Delete -> {
+        val removal = removalPlan(RemovalKind.App)
+        Removals.shared.remove(
+          RemovalKind.App, context.getString(removal.words, app.name), removal.detail?.let(context::getString),
+          hide = { homeModel.hideApp(app.id, true) },
+          restore = { homeModel.hideApp(app.id, false) },
+          commit = { appCommands.delete(app.id) },
+        )
+      }
+      AppAction.Refresh, AppAction.Versions, AppAction.Duplicate -> Unit
+    }
+  }
   /**
    * Shows the popup by something held on a page, in the dock or in the drawer, as [holdOf] says for its kind and place: an
-   * installed app's own shortcuts first (holding one pins it on the home), then the system's actions.
+   * installed app's own shortcuts first (holding one pins it on the home), then the system's actions. A Medra app's own
+   * actions are there too, the same wherever it is held.
    */
   val showMenu: (AppEntry?, HomeItem, Rect, HoldPlace) -> Unit = { app, item, anchor, place ->
     val id = item.id
@@ -566,7 +599,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val miniApp = (item as? HomeItem.MiniApp)?.app
     val placedKeys = homeModel.piecesOf(miniApp.orEmpty()).mapTo(HashSet()) { it.key }
     val appWidgets = miniApp?.let { m -> widgetList?.widgets?.filter { it.app == m && it.written && it.key !in placedKeys } }.orEmpty()
-    val hold = holdOf(dev.medra.app.ui.home.holdKindOf(item), HoldFacts(place = place, onHome = homeModel.isOnHome(id), removable = app?.removable ?: false, widgets = appWidgets.isNotEmpty()))
+    // What the server's list says of it, for its own actions; its widget is offered by name above when it has some.
+    val medraApp = miniApp?.let { m -> (homeModel.uiState.value as? HomeUiState.Ready)?.minis?.firstOrNull { it.id == m } }
+    val facts = medraApp?.let { appFactsOf(it, canAddWidget = appWidgets.isEmpty(), canPinToPhone = canPinApps) }
+    val hold = holdOf(dev.medra.app.ui.home.holdKindOf(item), HoldFacts(place = place, onHome = homeModel.isOnHome(id), removable = app?.removable ?: false, widgets = appWidgets.isNotEmpty(), app = facts))
     val shortcuts = if (appWidgets.isNotEmpty()) {
       appWidgets.take(homeSettings.popupShortcuts).map { w ->
         MenuItem(context.getString(R.string.hold_add_widget, w.name.ifBlank { w.appName }), "layout-template") { drawer.close(); homeModel.addPiece(w); while (backStack.pop()) Unit }
@@ -595,7 +631,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           HoldAction.AppInfo -> app?.let { context.showInfo(it) }
           HoldAction.Uninstall -> app?.let(uninstall)
           HoldAction.Select -> homeModel.startSelecting(id)
-          else -> Unit
+          else -> {
+            val own = appActionOf(action)
+            // Pinning to the phone is a widget's too; held on a Medra app it pins the app.
+            if (own != null && medraApp != null) {
+              if (appActionOpensPage(own) || own == AppAction.AddWidget) drawer.close()
+              runAppAction(medraApp, own, anchor)
+            }
+          }
         }
       }),
     )

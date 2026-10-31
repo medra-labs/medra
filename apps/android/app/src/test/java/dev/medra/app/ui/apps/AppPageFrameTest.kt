@@ -12,11 +12,11 @@ class AppPageFrameTest {
   private val off = AppsSettings(fullBleed = false)
 
   @Test fun everyKindOfPageIsFramedByTheOneRule() {
-    // kind to its frame with full screen on, then off: header, floating, under the bars, buttons over the screen.
-    val bleed = AppPageFrame(header = false, floatingActions = true, contentUnderBars = true, barOverContent = true, scrimInTheme = true, restsBelowControls = true, haloOverContent = true)
-    val framed = AppPageFrame(header = true, floatingActions = false, contentUnderBars = false, barOverContent = false)
+    // kind to its frame with full screen on, then off: header, the face floating, under the bars, the home line over the screen.
+    val bleed = AppPageFrame(header = false, floatingFace = true, contentUnderBars = true, lineOverContent = true, topFade = true, restsBelowControls = true)
+    val framed = AppPageFrame(header = true, floatingFace = false, contentUnderBars = false, lineOverContent = false)
     val table = mapOf(
-      AppPageKind.WholePart to (bleed.copy(scrimInTheme = false) to framed),
+      AppPageKind.WholePart to (bleed.copy(topFade = false) to framed),
       AppPageKind.Pieces to (bleed to framed),
       AppPageKind.Loading to (bleed to framed),
       AppPageKind.Gone to (bleed to framed),
@@ -30,15 +30,33 @@ class AppPageFrameTest {
     }
   }
 
-  @Test fun nothingSitsUnderTheFloatingButtonsAtRestAndTheyKeepTheirHalo() {
-    // Every kind that floats the face and "…" starts its screen clear of them and keeps their halo for what scrolls under.
-    AppPageKind.entries.map { appPageFrame(it, on) }.filter { it.floatingActions }.also { assertTrue(it.isNotEmpty()) }.forEach {
-      assertTrue("$it rests below the controls", it.restsBelowControls)
-      assertTrue("$it keeps the halo", it.haloOverContent)
+  @Test fun nothingSitsUnderTheFloatingFaceAtRest() {
+    // Every kind that floats the face starts its screen clear of it, and is told the one corner it takes.
+    AppPageKind.entries.map { appPageFrame(it, on) }.filter { it.floatingFace }.also { assertTrue(it.isNotEmpty()) }.forEach {
+      assertTrue("$it rests below the face", it.restsBelowControls)
+      assertEquals(FaceCorner(end = 56f, height = 56f), faceCorner(it, on))
     }
     // Where nothing floats, nothing makes room for it.
-    AppPageKind.entries.map { appPageFrame(it, off) }.forEach { assertFalse(it.restsBelowControls) }
+    AppPageKind.entries.map { appPageFrame(it, off) }.forEach { assertFalse(it.restsBelowControls); assertEquals(FaceCorner(), faceCorner(it, off)) }
     assertFalse(appPageFrame(AppPageKind.PhoneDrawn, on).restsBelowControls)
+    assertEquals(FaceCorner(), faceCorner(appPageFrame(AppPageKind.PhoneDrawn, on), on))
+  }
+
+  @Test fun theFaceTakesOneCornerWhereTheSettingsPutIt() {
+    // One face, as wide as its button and its gap from the side, as tall as the button with its gap above and below.
+    val start = AppsSettings(floatingAtStart = true, floatingSideDp = 12, floatingTopDp = 6)
+    assertEquals(FaceCorner(start = 60f, height = 60f), faceCorner(appPageFrame(AppPageKind.WholePart, start), start))
+    assertEquals(FaceCorner(end = 56f, height = 56f), faceCorner(appPageFrame(AppPageKind.Pieces, on), on))
+  }
+
+  @Test fun everyPageHasTheHomeLineAndNoOtherBar() {
+    // Medra's chrome inside an app is the home line and the face: the line is over every full-screen page, the Despertador
+    // included, and in a strip of its own when full screen is off.
+    AppPageKind.entries.forEach { assertTrue("$it has the line over it", appPageFrame(it, on).lineOverContent) }
+    AppPageKind.entries.forEach { assertFalse("$it has the line in a strip", appPageFrame(it, off).lineOverContent) }
+    // The Despertador's own header holds its actions in that corner: no face floats over it.
+    assertFalse(appPageFrame(AppPageKind.PhoneDrawn, on).floatingFace)
+    assertFalse(appPageFrame(AppPageKind.PhoneDrawn, off).header)
   }
 
   @Test fun fullScreenIsTheDefault() {

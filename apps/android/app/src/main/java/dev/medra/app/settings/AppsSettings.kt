@@ -60,29 +60,62 @@ data class AppsSettings(
   val openGrowsFromIcon: Boolean = true,
   /**
    * Every app's page is full screen (decided 2026-10-31): no header bar, its screen drawn edge to edge under the status bar
-   * and under Medra's three buttons, which sit over it with no band, and the agent's face and "…" floating in a corner
-   * ([appPageFrame]). Off, the page has its header and the buttons their own strip, as before.
+   * and under the home line, which sits over it with no strip, and the agent's face floating in a corner ([appPageFrame]).
+   * Off, the page has its header and the home line its own strip, under the screen.
    */
   val fullBleed: Boolean = true,
-  /** The top corner the agent's face and "…" float in: the end (right in a left-to-right language) or the start. */
+  /** The top corner the agent's face floats in: the end (right in a left-to-right language) or the start. */
   val floatingAtStart: Boolean = false,
-  /** How far below the status bar, and in from the side, the floating face and "…" sit, in dp. */
+  /** How far below the status bar, and in from the side, the floating face sits, in dp. */
   val floatingTopDp: Int = 4,
   val floatingSideDp: Int = 8,
-  /** The soft halo behind each floating button, so it reads on any screen: its strength at the centre and how far it reaches past the button, in dp. */
-  val floatingHaloAlpha: Float = 0.3f,
-  val floatingHaloDp: Int = 6,
-  /** The soft gradient under the three buttons over a full-screen app: its strength at the bottom edge and how tall it is over the buttons, in dp. */
-  val barScrimAlpha: Float = 0.28f,
-  /** Over a page of pieces, the gradient is the page's own tone, this strong at the bottom edge, so what scrolls under fades out. */
-  val barScrimThemeAlpha: Float = 0.92f,
-  val barScrimRiseDp: Int = 24,
+  /** Over a page of pieces, what scrolls up fades out under the status bar and the face in the page's own tone, this strong at the top edge. */
+  val topFadeAlpha: Float = 0.92f,
+  /** The line at the bottom of every app, as on an iPhone, and what a swipe up from it does. */
+  val homeLine: HomeLineSettings = HomeLineSettings(),
   /**
-   * How the page reads whether its screen is light or dark where the status bar and the buttons sit, so their icons stay
-   * readable: how often, in milliseconds, and the relative luminance (0 to 1) above which a strip counts as light. 0.18 is
-   * where dark icons start to contrast more than white ones; a little above it keeps white on a mid blue sky, as people
-   * expect, and the soft gradient under the buttons makes up the difference.
+   * How the page reads whether its screen is light or dark under the status bar and just above the home line, so their
+   * icons and the line stay readable: how often, in milliseconds, and the relative luminance (0 to 1) above which a strip
+   * counts as light. 0.18 is where dark icons start to contrast more than white ones; a little above it keeps white on a
+   * mid blue sky, as people expect.
    */
   val toneSampleMillis: Long = 1200,
   val toneLightAbove: Float = 0.3f,
+)
+
+/**
+ * The home line inside an app (docs/DECISIONS.md, "Inside an app, Medra's chrome is the iPhone's"), sized and behaving as
+ * the iPhone's home indicator: a short rounded line centred at the bottom, dark over a light screen and light over a dark
+ * one. A swipe up from it goes to Medra's home; a swipe up that stops and holds, or goes on far up, opens all the apps.
+ */
+data class HomeLineSettings(
+  /** Off, the phone's own navigation shows inside apps instead. */
+  val enabled: Boolean = true,
+  /** The line's size and how far above the bottom edge it sits, in dp (the iPhone's is 134 by 5, 8 above the edge). */
+  val widthDp: Int = 134,
+  val heightDp: Float = 5f,
+  val bottomDp: Int = 8,
+  /** How much of the line's ink shows over the screen (0 to 1). */
+  val inkAlpha: Float = 0.9f,
+  /** The room kept at the bottom of a screen for the line, in dp, so nothing to read or tap rests under it. */
+  val reserveDp: Int = 24,
+  /** How tall the strip over the bottom edge is where a swipe up starts the gesture, in dp; a tap there still reaches the app. */
+  val touchDp: Int = 40,
+  /** How far, in dp, the finger goes up before the gesture is the line's and no longer the app's. */
+  val slopDp: Int = 8,
+  /** Let go after going up this far, in dp, it goes home. */
+  val homeSwipeDp: Int = 40,
+  /** A flick up faster than this, in dp per second, goes home however far it went (even with all the apps engaged). */
+  val flingDpPerSecond: Int = 700,
+  /** Stopped this long, in milliseconds, at least [holdMinDp] up, the swipe opens all the apps when it is let go. */
+  val holdMillis: Int = 280,
+  /** How far, in dp, the finger may drift and still count as stopped. */
+  val holdStillDp: Int = 10,
+  val holdMinDp: Int = 56,
+  /** Taken this far up, in dp, the swipe opens all the apps when it is let go, without stopping. */
+  val drawerDragDp: Int = 240,
+  /** How far, in dp, the line rises with the finger, so the person sees it is being moved. */
+  val followDp: Int = 24,
+  /** How long, in milliseconds, the line takes to settle back when let go. */
+  val settleMillis: Int = 300,
 )

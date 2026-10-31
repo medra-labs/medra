@@ -1,6 +1,9 @@
 package dev.medra.app.ui.home
 
 import dev.medra.app.R
+import dev.medra.app.ui.apps.AppAction
+import dev.medra.app.ui.apps.AppFacts
+import dev.medra.app.ui.apps.appActionsPlan
 
 /**
  * What holding something on the home does, as on One UI (Samsung's launcher, which the dock already follows): the empty
@@ -31,7 +34,32 @@ enum class HoldAction(val label: Int, val icon: String) {
   ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
   BackgroundOn(R.string.hold_background_on, "square"),
   BackgroundOff(R.string.hold_background_off, "square-dashed"),
+  // What can be done to one of the person's apps (appActionsPlan), each said and drawn as the app's action is.
+  AppRefresh(AppAction.Refresh.label, AppAction.Refresh.icon),
+  AppAddWidget(AppAction.AddWidget.label, AppAction.AddWidget.icon),
+  AppVersions(AppAction.Versions.label, AppAction.Versions.icon),
+  AppDuplicate(AppAction.Duplicate.label, AppAction.Duplicate.icon),
+  AppPause(AppAction.Pause.label, AppAction.Pause.icon),
+  AppResume(AppAction.Resume.label, AppAction.Resume.icon),
+  AppForgetAnswers(AppAction.ForgetAnswers.label, AppAction.ForgetAnswers.icon),
+  AppDelete(AppAction.Delete.label, AppAction.Delete.icon),
 }
+
+/** The hold's entry for an app's action: pinning to the phone is the one a widget offers too, the rest are the app's own. */
+fun holdActionOf(action: AppAction): HoldAction = when (action) {
+  AppAction.Refresh -> HoldAction.AppRefresh
+  AppAction.AddWidget -> HoldAction.AppAddWidget
+  AppAction.PinToPhone -> HoldAction.PinToPhone
+  AppAction.Versions -> HoldAction.AppVersions
+  AppAction.Duplicate -> HoldAction.AppDuplicate
+  AppAction.Pause -> HoldAction.AppPause
+  AppAction.Resume -> HoldAction.AppResume
+  AppAction.ForgetAnswers -> HoldAction.AppForgetAnswers
+  AppAction.Delete -> HoldAction.AppDelete
+}
+
+/** The app's action a hold's entry stands for, when it is one ([holdActionOf] the other way). */
+fun appActionOf(action: HoldAction): AppAction? = AppAction.entries.firstOrNull { holdActionOf(it) == action }
 
 /** The zoomed-out pages, or a popup by the thing. */
 enum class HoldOpens { Overview, Popup }
@@ -68,6 +96,8 @@ data class HoldFacts(
   val widgets: Boolean = false,
   /** For one of Medra's widgets: whether it has a background now (the weather's is its sky); null while unknown. */
   val background: Boolean? = null,
+  /** For a Medra app: what is known about it, for its own actions ([appActionsPlan]); null while the server's list is not read. */
+  val app: AppFacts? = null,
 )
 
 /** The kind of a home item, for [holdOf]; null is the empty background. */
@@ -87,13 +117,16 @@ fun holdKindOf(item: HomeItem?): HoldKind = when (item) {
  * The one rule for what holding does, for every kind of thing and every place it can be held. An installed app leads with
  * its shortcuts and offers Select (on a page), Remove from home (Take out of the dock in the dock, Add to home in the drawer
  * when it is not there), App info and Uninstall when the system lets it go. A Medra app has no shortcuts, system page or
- * uninstall; it leads with its widgets that are not on the home, when it has some. Widgets (the system's and Medra's),
- * stacks and blocks show their handles when they can take another size.
+ * uninstall; it leads with its widgets that are not on the home, when it has some, then everything that can be done to it
+ * (its menu, which lives on its icon and not in its page: [appActionsPlan]) as rows, and Delete with the buttons, where an
+ * installed app has Uninstall. The same list wherever it is held. Widgets (the system's and Medra's), stacks and blocks show
+ * their handles when they can take another size.
  */
 fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
   HoldKind.Background -> Hold(HoldOpens.Overview)
   HoldKind.App, HoldKind.MedraApp -> {
     val pkg = kind == HoldKind.App
+    val own = if (kind == HoldKind.MedraApp) facts.app?.let(::appActionsPlan).orEmpty().map(::holdActionOf) else emptyList()
     val buttons = buildList {
       when (facts.place) {
         HoldPlace.Page -> { add(HoldAction.Select); add(HoldAction.RemoveFromHome) }
@@ -104,8 +137,9 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
         add(HoldAction.AppInfo)
         if (facts.removable) add(HoldAction.Uninstall)
       }
+      if (HoldAction.AppDelete in own) add(HoldAction.AppDelete)
     }
-    Hold(HoldOpens.Popup, shortcuts = pkg || (kind == HoldKind.MedraApp && facts.widgets), buttons = buttons, drags = true)
+    Hold(HoldOpens.Popup, shortcuts = pkg || (kind == HoldKind.MedraApp && facts.widgets), rows = own - HoldAction.AppDelete, buttons = buttons, drags = true)
   }
   HoldKind.Shortcut -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), drags = true)
   HoldKind.Folder -> Hold(

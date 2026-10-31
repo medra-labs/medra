@@ -39,38 +39,6 @@ class AppsLogicTest {
     for ((app, said) in cases) assertEquals(app.toString(), said, kindLabel(app))
   }
 
-  @Test
-  fun `one function decides an app's header for every kind of app, with two actions in sight and the rest in the menu`() {
-    val bar = listOf(AppAction.Medra, AppAction.More)
-    val cases = listOf(
-      // A note template, on Medra's home, with a widget it can add.
-      AppHeaderFacts(loaded = true, onHome = true, canAddWidget = true) to
-        AppHeaderPlan(bar, listOf(AppAction.RemoveFromHome, AppAction.AddWidget, AppAction.Versions, AppAction.Duplicate, AppAction.Pause, AppAction.Delete)),
-      // A canvas, off the home, while Medra is not the launcher.
-      AppHeaderFacts(loaded = true, canPinToPhone = true, hasGrants = true) to
-        AppHeaderPlan(bar, listOf(AppAction.AddToHome, AppAction.PinToPhone, AppAction.Versions, AppAction.Duplicate, AppAction.Pause, AppAction.ForgetAnswers, AppAction.Delete)),
-      // A live screen: refreshing is the menu's first item, not a button in the header.
-      AppHeaderFacts(loaded = true, live = true) to
-        AppHeaderPlan(bar, listOf(AppAction.Refresh, AppAction.AddToHome, AppAction.Versions, AppAction.Duplicate, AppAction.Pause, AppAction.Delete)),
-      // Paused, live or not: its versions and a copy are still there.
-      AppHeaderFacts(loaded = true, live = true, paused = true) to
-        AppHeaderPlan(bar, listOf(AppAction.Refresh, AppAction.AddToHome, AppAction.Versions, AppAction.Duplicate, AppAction.Resume, AppAction.Delete)),
-      AppHeaderFacts(loaded = true, paused = true, onHome = true) to
-        AppHeaderPlan(bar, listOf(AppAction.RemoveFromHome, AppAction.Versions, AppAction.Duplicate, AppAction.Resume, AppAction.Delete)),
-      // Still being read, or deleted elsewhere: nothing to act on.
-      AppHeaderFacts(loaded = false, live = true) to AppHeaderPlan(emptyList(), emptyList()),
-      AppHeaderFacts(loaded = true, gone = true) to AppHeaderPlan(emptyList(), emptyList()),
-    )
-    for ((facts, plan) in cases) {
-      val made = appHeaderPlan(facts)
-      assertEquals(facts.toString(), plan, made)
-      // Whatever the kind, at most two actions sit in the header, and delete is the menu's last item.
-      assert(made.bar.size <= 2)
-      if (made.menu.isNotEmpty()) assertEquals(AppAction.Delete, made.menu.last())
-      // Every app that can be acted on lists its versions and can be copied.
-      if (made.menu.isNotEmpty()) assert(AppAction.Versions in made.menu && AppAction.Duplicate in made.menu)
-    }
-  }
 
   @Test
   fun `each template's line is made of its own figures`() {
