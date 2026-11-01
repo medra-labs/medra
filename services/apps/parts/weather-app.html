@@ -16,9 +16,10 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; background: #2a74c9; }
   * { box-sizing: border-box; }
-  .pages { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .pages::-webkit-scrollbar { display: none; }
-  .page { flex: none; width: 100vw; height: 100%; overflow-y: auto; scroll-snap-align: start; color: #fff; scrollbar-width: none; }
+  /* The places slide as the phone's own pager does: the browser scrolls and snaps them (Medra's .m-snap-x), so a page follows
+     the finger, carries on with its speed and settles on one place, with no script in the gesture. */
+  .pages { height: 100%; }
+  .page { width: 100vw; height: 100%; overflow-y: auto; overscroll-behavior-y: contain; color: #fff; scrollbar-width: none; }
   .page::-webkit-scrollbar { display: none; }
   .wx { padding: max(14px, var(--medra-inset-top, 0px)) 16px calc(28px + var(--medra-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
   /* The sky of the moment: one gradient per condition, by day and by night. */
@@ -37,9 +38,12 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
   .place small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; opacity: .8; }
   .add { width: 40px; height: 40px; border-radius: 20px; border: 0; background: transparent; color: #fff; display: grid; place-items: center; padding: 0; }
   .add:active { background: rgba(255,255,255,.16); }
-  .dots { display: flex; gap: 6px; justify-content: center; margin-top: -6px; min-height: 6px; }
-  .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); transition: width .3s var(--ease, ease); }
-  .dots i.on { background: #fff; width: 16px; }
+  /* Each page keeps the room of the dots; the one row of dots drawn over them follows the scroll itself. */
+  .dots { margin-top: -6px; min-height: 6px; }
+  #dots { position: fixed; left: 0; right: 0; height: 6px; pointer-events: none; z-index: 2; will-change: transform; }
+  #dots div { position: relative; display: flex; gap: 6px; width: max-content; margin: 0 auto; }
+  #dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.4); }
+  #dots b { position: absolute; top: 0; left: 0; width: 16px; height: 6px; border-radius: 3px; background: #fff; will-change: transform; }
   .hero { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px 0; }
   .hero .t { font-size: 92px; font-weight: 250; letter-spacing: -4px; line-height: .95; font-variant-numeric: tabular-nums; }
   .hero .c { font-size: 17px; line-height: 22px; font-weight: 500; }
@@ -117,7 +121,8 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
 <symbol id="l-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></g></symbol>
 </defs></svg>
 <!-- icons:end -->
-<div class="pages" id="pages"></div>
+<div class="pages m-snap-x" id="pages"></div>
+<div id="dots" aria-hidden="true"></div>
 <script>
   var NS = "http://www.w3.org/2000/svg";
   // The Meteocons drawing of each condition, by day and by night.
@@ -274,12 +279,10 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
     add.setAttribute("aria-label", w("add_place"));
     add.setAttribute("aria-expanded", editing ? "true" : "false");
     add.appendChild(use(editing ? "l-x" : "l-plus", 22));
-    add.addEventListener("click", function () { editing = !editing; draw(); });
+    add.addEventListener("click", function () { editing = !editing; drawn = ""; draw(); });
     bar.appendChild(add);
     wx.appendChild(bar);
-    var dots = el("div", "dots");
-    if (places.length > 1) places.forEach(function (_, n) { dots.appendChild(el("i", n === i ? "on" : "")); });
-    wx.appendChild(dots);
+    if (places.length > 1) wx.appendChild(el("div", "dots"));
     wx.appendChild(editor(places));
 
     var hero = el("div", "hero");
@@ -364,10 +367,15 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
     return pg;
   }
 
+  var drawn = "", touching = false, late = false;
+  // What the screen is drawn from: a push that says the same again (the server's refresh) draws nothing, so a page being
+  // swiped is never torn down under the finger.
+  function signature(c) { return JSON.stringify([c.data && c.data.summary, c.words, c.params, c.reducedMotion, editing]); }
+
   function draw() {
     var root = document.getElementById("pages");
     var places = ((ctx && ctx.data && ctx.data.summary) || {}).places || [];
-    var keep = root.scrollLeft;
+    var tops = Array.prototype.map.call(root.querySelectorAll(".page"), function (pg) { return pg.scrollTop; });
     root.innerHTML = "";
     if (!places.length) {
       var empty = el("section", "page sky-cloudy-day");
@@ -377,28 +385,63 @@ content keeps clear of them and of the floating face and "…" (--medra-inset-*,
       empty.appendChild(box);
       var wx = el("div", "wx editing"); wx.appendChild(editor([])); empty.appendChild(wx);
       root.appendChild(empty);
+      dotsFor(0);
       return;
     }
+    if (shown > places.length - 1) shown = places.length - 1;
     places.forEach(function (p, i) { root.appendChild(page(p, i, places)); });
     // The charts are drawn at the width they have, so their words keep their size.
     root.querySelectorAll("[data-chart]").forEach(function (box) {
       var p = places[Number(box.dataset.chart)];
       box.appendChild(chart(p.hours, box.clientWidth - 28));
     });
-    root.scrollLeft = keep;
-    if (shown) root.scrollTo({ left: shown * root.clientWidth, behavior: "instant" });
+    // Each page and the row stay where they were, at once.
+    root.querySelectorAll(".page").forEach(function (pg, k) { if (tops[k]) pg.scrollTop = tops[k]; });
+    root.scrollTo({ left: shown * root.clientWidth, behavior: "instant" });
+    dotsFor(places.length);
+    follow();
   }
 
-  document.getElementById("pages").addEventListener("scroll", function (e) {
-    var root = e.currentTarget, n = Math.round(root.scrollLeft / Math.max(root.clientWidth, 1));
-    if (n === shown) return;
-    shown = n;
-    root.querySelectorAll(".page").forEach(function (pg) {
-      pg.querySelectorAll(".dots i").forEach(function (d, k) { d.className = k === n ? "on" : ""; });
-    });
-  }, { passive: true });
+  // One row of dots over the pages: the dot of a place grows as the pages come to it, with the finger, and the row rises
+  // with the page's own vertical scroll.
+  function dotsFor(n) {
+    var row = document.getElementById("dots");
+    row.innerHTML = "";
+    if (n < 2) return;
+    var line = document.createElement("div");
+    for (var k = 0; k < n; k++) line.appendChild(document.createElement("i"));
+    // The lit dot is one pill that slides from dot to dot (a dot and a gap are 12 px), moved by the compositor alone.
+    line.appendChild(document.createElement("b"));
+    row.appendChild(line);
+    var slot = document.querySelector(".dots");
+    row.style.top = (slot ? slot.getBoundingClientRect().top + (slot.closest(".page").scrollTop || 0) : 0) + "px";
+    lift = null;
+  }
+  var lift = null;
+  function follow() {
+    var root = document.getElementById("pages"), row = document.getElementById("dots");
+    var at = root.scrollLeft / Math.max(root.clientWidth, 1);
+    shown = Math.round(at);
+    var pill = row.querySelector("b");
+    if (pill) pill.style.transform = "translateX(" + (at * 12 - 5).toFixed(2) + "px)";
+    var pg = root.children[shown], up = pg ? pg.scrollTop : 0;
+    if (up !== lift) { lift = up; row.style.transform = "translateY(" + (-up) + "px)"; }
+  }
+  document.getElementById("pages").addEventListener("scroll", follow, { passive: true, capture: true });
+  // A finger down holds a new picture back until it is up and the pages have settled.
+  document.addEventListener("touchstart", function () { touching = true; }, { passive: true });
+  function released() { touching = false; if (late && ctx) { late = false; show(ctx); } }
+  document.addEventListener("touchend", function () { setTimeout(released, 350); }, { passive: true });
+  document.addEventListener("touchcancel", function () { setTimeout(released, 350); }, { passive: true });
   medra.onBack && medra.onBack(function () { if (!editing) return false; editing = false; draw(); return true; });
-  function show(c) { ctx = c; draw(); }
+  function show(c) {
+    ctx = c;
+    if (touching) { late = true; return; }
+    var now = signature(c);
+    if (now === drawn) return;
+    drawn = now;
+    draw();
+  }
   medra.ready.then(show);
   medra.on("change", show);
   // Only a new width draws again (the charts follow it): the keyboard coming up changes the height, and drawing then would

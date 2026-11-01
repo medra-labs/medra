@@ -93,10 +93,10 @@ go on rejects with an `Error` whose `code` is one of:
 ```html
 <style>
   html, body { height: 100vh; height: 100dvh; margin: 0; overflow: hidden; }
-  .feed { height: 100vh; height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; }
-  .card { height: 100vh; height: 100dvh; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px 32px; box-sizing: border-box; }
+  .feed { height: 100vh; height: 100dvh; } /* with class "m-snap-y": Medra's snap rule, the browser scrolls and snaps */
+  .card { height: 100vh; height: 100dvh; display: flex; flex-direction: column; justify-content: flex-end; padding: 24px 20px 32px; box-sizing: border-box; }
 </style>
-<div class="feed" id="feed"></div>
+<div class="feed m-snap-y" id="feed"></div>
 <script>
   (async () => {
     const ctx = await medra.ready;

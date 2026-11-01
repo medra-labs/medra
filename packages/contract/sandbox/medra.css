@@ -43,6 +43,14 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .m-button { padding: 12px 20px; border-radius: 999px; background: var(--fill); color: var(--fill-ink); font-size: var(--t14); font-weight: 500; }
 .m-button.soft { background: var(--raised); color: var(--fg); }
 button:active { opacity: 0.86; }
+/* A row (or a column) of pages swiped one at a time: the browser scrolls and snaps them, so they follow the finger, carry on
+   with its speed and settle on one, and a fling never skips past the next. A part uses these instead of dragging pages with
+   script. The scroll stays inside, so Medra's own gestures are given the swipe only where the pages end. */
+.m-snap-x, .m-snap-y { display: flex; scrollbar-width: none; overscroll-behavior: contain; }
+.m-snap-x { flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+.m-snap-y { flex-direction: column; overflow-y: auto; overflow-x: hidden; scroll-snap-type: y mandatory; }
+.m-snap-x::-webkit-scrollbar, .m-snap-y::-webkit-scrollbar { display: none; }
+.m-snap-x > *, .m-snap-y > * { flex: none; scroll-snap-align: start; scroll-snap-stop: always; }
 :focus-visible { outline: 2px solid var(--fg2); outline-offset: 2px; }
 :root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after {
   animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
