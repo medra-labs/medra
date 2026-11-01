@@ -15,6 +15,8 @@
 | `assets` | The logo, and the brand explorations in `assets/identity`. |
 | `docs` | Vision, design, decisions, research notes and references. `docs/plans` holds the build plans. |
 | `docs/BUSINESS.md` | How Medra describes itself as a company: the short and long descriptions, what outside readers said, and what is still missing. |
+| `docs/MARKETING.md` | Ideas for making Medra known: what to show, free and paid channels, who it is for and what to measure. Nothing starts before it is mature. |
+| `docs/DISTRIBUTION.md` | How Medra reaches other people: hosted and self-hosted, GDPR, Google Play and taking the server to a person. |
 | `docs/mockups` | Five interactive scenes in the elastic-ui look. Open `index.html` in a browser, no install needed. |
 
 JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradle on its own.
