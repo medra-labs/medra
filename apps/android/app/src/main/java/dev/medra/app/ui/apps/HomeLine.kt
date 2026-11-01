@@ -81,6 +81,17 @@ fun homeLinePlan(mode: NavigationMode, settings: HomeLineSettings): HomeLinePlan
   else -> HomeLinePlan(shown = false, hideSystemBar = false, aboveSystemEdge = false)
 }
 
+/**
+ * Whether Medra hides the system's navigation bar where it puts its own controls at the bottom edge, in this navigation
+ * mode: the same answer [homeLinePlan] gives for the home line, so the home's bar and an app's line never disagree. With
+ * gestures the strip at the edge is the system's and the bar stays; the controls rest above it.
+ */
+fun hidesSystemBar(mode: NavigationMode, settings: HomeLineSettings): Boolean = homeLinePlan(mode, settings.copy(enabled = true)).hideSystemBar
+
+/** How the phone is navigated now, from `Settings.Secure.navigation_mode`; gestures when it cannot be read ([navigationModeOf]). */
+fun navigationModeNow(context: android.content.Context): NavigationMode =
+  navigationModeOf(android.provider.Settings.Secure.getInt(context.contentResolver, "navigation_mode", -1).takeIf { it >= 0 })
+
 /** Where a swipe up from the home line takes the person when it is let go. */
 enum class HomeLineGesture { Home, Drawer }
 

@@ -105,11 +105,28 @@ class HomePiecesTest {
   }
 
   @Test
-  fun `a widget the server no longer has leaves the home`() {
-    val l = HomeLayout(pages = listOf(HomePage(listOf(Placed(HomeItem.Piece("naruto"), 0, 0, 2, 2), Placed(HomeItem.Piece("gone", "quote"), 2, 0, 2, 2)))))
-    val kept = reconcile(l, emptyList(), pieces = setOf("naruto/main"))
-    assertEquals(listOf("piece:naruto/main"), kept.pages.single().items.map { it.id })
-    assertEquals(l, reconcile(l, emptyList(), pieces = null))
+  fun `a widget leaves the home only when it is known to be gone, for every case of what the server says`() {
+    fun w(app: String, id: String = "main") = dev.medra.app.data.MedraWidget(id, "$app/$id", app)
+    val home = listOf(HomeItem.Piece("naruto"), HomeItem.Piece("gone", "quote"), HomeItem.Piece("late"), HomeItem.Piece("dead"))
+    val l = HomeLayout(pages = listOf(HomePage(home.mapIndexed { i, p -> Placed(p, i, 0, 1, 1) }), HomePage(listOf(Placed(HomeItem.Piece("dead", "second"), 0, 0, 1, 1)))))
+    fun left(x: HomeLayout) = x.pieces().map { it.key }
+    val all = listOf("naruto/main", "gone/quote", "late/main", "dead/main", "dead/second")
+    // The server lists everything: nothing goes.
+    val full = dev.medra.app.data.WidgetsList(listOf(w("naruto"), w("gone", "quote"), w("late"), w("dead"), w("dead", "second")))
+    assertEquals(all, left(l.retirePieces(full)))
+    // An empty list, or one that has none of an app: those apps were not read, so their widgets wait.
+    assertEquals(l, l.retirePieces(dev.medra.app.data.WidgetsList()))
+    assertEquals(l, l.retirePieces(dev.medra.app.data.WidgetsList(listOf(w("naruto")))))
+    // The app was read and has other widgets but not this one: that widget was taken away, and an emptied page goes.
+    val taken = l.retirePieces(dev.medra.app.data.WidgetsList(listOf(w("naruto"), w("gone", "other"), w("late"), w("dead"))))
+    assertEquals(listOf("naruto/main", "late/main", "dead/main"), left(taken))
+    assertEquals(1, taken.pages.size)
+    // A deleted app's widgets go once the list no longer has them, and stay while it still does.
+    assertEquals(l, l.retirePieces(full, deleted = setOf("dead")))
+    assertEquals(listOf("naruto/main", "gone/quote", "late/main"), left(l.retirePieces(dev.medra.app.data.WidgetsList(listOf(w("naruto"), w("gone", "quote"), w("late"))), deleted = setOf("dead"))))
+    // The dock, the apps and an empty page the person left are never touched.
+    val withApp = l.copy(pages = l.pages + HomePage(), dock = listOf("a.b"))
+    assertEquals(withApp, withApp.retirePieces(dev.medra.app.data.WidgetsList()))
   }
 
   @Test

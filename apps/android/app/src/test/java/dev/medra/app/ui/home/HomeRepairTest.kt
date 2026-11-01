@@ -88,7 +88,7 @@ class HomeRepairTest {
       dock = jose1107.dock + "medra:naruto2",
       dockHeld = listOf(HomeItem.MiniApp("naruto2")),
     )
-    val read = l.movedToWidgets(defaults).keepPieces(defaults.mapTo(HashSet()) { "${it.app}/${it.widget}" })
+    val read = l.movedToWidgets(defaults).retirePieces(WidgetsList(defaults.map { MedraWidget(it.widget, "${it.app}/${it.widget}", it.app) } + MedraWidget("other", "gone/other", "gone")))
     assertEquals(l.dock, read.dock)
     assertEquals(l.dockHeld, read.dockHeld)
     assertEquals(l.known, read.known)

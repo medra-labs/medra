@@ -636,11 +636,18 @@ fun HomeLayout.movedToWidgets(defaults: List<HomeDefault>, removed: Set<String> 
 }
 
 /**
- * Takes off the home each of Medra's widgets the server no longer has ([keys], `GET /widgets`), and nothing else: the one
- * way a read of the widgets changes the home, so it never touches the dock or an app.
+ * Takes off the home a widget only when it is known to be gone, and nothing else: the one way a read of the widgets
+ * changes the home, so it never touches the dock or an app. A widget missing from [list] is not gone by that alone: the
+ * server leaves out an app it could not read at that moment, one that is paused or still being made, and a list can come
+ * back partial. So a widget goes when the server read its app and that app has other widgets but not this one (the widget
+ * was taken away), or when its app was deleted ([deleted]) and the list no longer has it. Any other widget stays and
+ * waits, as one does that is not made yet.
  */
-fun HomeLayout.keepPieces(keys: Set<String>): HomeLayout {
-  val next = copy(pages = pages.map { page -> HomePage(page.items.filter { p -> (p.item as? HomeItem.Piece)?.let { it.key in keys } ?: true }) })
+fun HomeLayout.retirePieces(list: dev.medra.app.data.WidgetsList, deleted: Set<String> = emptySet()): HomeLayout {
+  val keys = list.keys
+  val read = list.widgets.mapTo(HashSet()) { it.app }
+  fun gone(piece: HomeItem.Piece): Boolean = piece.key !in keys && (piece.app in read || piece.app in deleted)
+  val next = copy(pages = pages.map { page -> HomePage(page.items.filter { p -> (p.item as? HomeItem.Piece)?.let { !gone(it) } ?: true }) })
   return if (next == this) this else next.dropEmptyPages()
 }
 
@@ -650,10 +657,9 @@ fun HomeLayout.keepPieces(keys: Set<String>): HomeLayout {
  * backend has: one that was deleted leaves, and the others take its latest name and icon. Null (the backend was not reached)
  * keeps every Medra app as it is. A Medra app the home has not seen before is new: with [placeNewMinis] on it goes at the
  * end of the home ([placeAtEnd]); one the person took off stays off, as it stays among the seen. [widgets] are the ids the
- * system still has; null keeps every widget. [pieces] are the keys of Medra's widgets the server has (`GET /widgets`): one it
- * no longer has leaves; null keeps every one.
+ * system still has; null keeps every widget. Medra's own widgets are not decided here ([retirePieces]).
  */
-fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null, placeNewMinis: Boolean = true, pieces: Set<String>? = null): HomeLayout {
+fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraApp>? = null, widgets: Set<Int>? = null, placeNewMinis: Boolean = true): HomeLayout {
   val present = installed.mapTo(LinkedHashSet()) { it.packageName }
   val byId = minis?.associateBy { it.id }
   fun keepWidget(w: HomeItem.Widget): Boolean = (widgets == null || w.widgetId in widgets) && (w.app == null || byId == null || w.app in byId)
@@ -666,7 +672,7 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
       is HomeItem.Stack -> item.widgets.filter(::keepWidget).let { rest -> when (rest.size) { 0 -> null; 1 -> rest.single(); else -> item.copy(widgets = rest, current = item.current.coerceIn(0, rest.lastIndex)) } }
       is HomeItem.Shortcut -> item.takeIf { it.packageName in present }
       is HomeItem.Block -> item
-      is HomeItem.Piece -> item.takeIf { pieces == null || it.key in pieces }
+      is HomeItem.Piece -> item
     }
   val docked = layout.dockItems().mapNotNull(::keep).filter { it.dockable }
   var out = layout.copy(

@@ -108,13 +108,33 @@ fun Modifier.photoGlass(glass: PhotoGlass, corner: Dp, insetX: Dp = 0.dp, insetY
 fun Modifier.trayOrGlass(glass: PhotoGlass, tone: androidx.compose.ui.graphics.Color, corner: Dp): Modifier =
   if (glass.shows) photoGlass(glass, corner) else background(tone, androidx.compose.foundation.shape.RoundedCornerShape(corner))
 
-/** The photo at [path], read off the main thread, [sample] times smaller on each side (more than 1 for a swatch). */
+/**
+ * The photos already decoded, by file and sample, so coming back to the home does not read and decode the picture again.
+ * A new photo is a new file (its name has the time), so a path never holds two pictures. Sized in bytes, it holds the one
+ * in use and, briefly, the one being replaced.
+ */
+internal object WallpaperCache {
+  private val pictures = object : android.util.LruCache<String, ImageBitmap>(WALLPAPER_CACHE_BYTES) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+  }
+
+  fun key(path: String, sample: Int) = "$sample|$path"
+  fun get(path: String, sample: Int): ImageBitmap? = pictures.get(key(path, sample))
+  fun put(path: String, sample: Int, picture: ImageBitmap) { pictures.put(key(path, sample), picture) }
+}
+
+/** The room the decoded wallpapers may take together (64 MB: a screen-sized photo is about 12 MB). */
+private const val WALLPAPER_CACHE_BYTES = 64 * 1024 * 1024
+
+/** The photo at [path], read off the main thread the first time and kept after, [sample] times smaller on each side (more than 1 for a swatch). */
 @Composable
 internal fun rememberWallpaper(path: String?, sample: Int = 1): ImageBitmap? {
-  val state = remember(path, sample) { mutableStateOf<ImageBitmap?>(null) }
+  val state = remember(path, sample) { mutableStateOf(path?.let { WallpaperCache.get(it, sample) }) }
   LaunchedEffect(path, sample) {
-    if (path == null) return@LaunchedEffect
-    state.value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() }.getOrNull() }
+    if (path == null || state.value != null) return@LaunchedEffect
+    state.value = withContext(Dispatchers.IO) {
+      runCatching { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() }.getOrNull()
+    }?.also { WallpaperCache.put(path, sample, it) }
   }
   return state.value
 }

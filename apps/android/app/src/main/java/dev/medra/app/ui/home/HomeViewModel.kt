@@ -16,8 +16,11 @@ import dev.medra.app.data.AwayEntry
 import dev.medra.app.settings.HomeSettings
 import dev.medra.app.data.byLabel
 import dev.medra.app.ui.apps.AppChange
+import dev.medra.app.ui.apps.AppChangeKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -77,6 +80,8 @@ class HomeViewModel(
   private val pieces: WidgetsSource? = null,
   /** Which of Medra's widgets a system-hosted widget on the home now is, when Medra draws it itself (see [movedToWidgets]). */
   private val systemPiece: (HomeItem.Widget, WidgetsList) -> HomeItem.Piece? = { _, _ -> null },
+  /** Reads the dock's icons into memory while the installed apps are listed, so they are there when the home first draws. */
+  private val warm: suspend (HomeLayout) -> Unit = {},
 ) : ViewModel() {
   private val scope: CoroutineScope get() = ownScope ?: viewModelScope
 
@@ -136,6 +141,8 @@ class HomeViewModel(
   private var miniList: List<MedraApp>? = null
   /** The apps deleted from their icon's menu whose Undo is still offered: they are drawn nowhere until it is over. */
   private var going: Set<String> = emptySet()
+  /** Apps deleted since the phone started: their widgets go once the server's list no longer has them ([retirePieces]). */
+  private var deletedApps: Set<String> = emptySet()
 
   init {
     refresh()
@@ -153,7 +160,8 @@ class HomeViewModel(
    * the list of apps never decides about one.
    */
   fun follow(what: AppChange) {
-    if (what.deleted) { going = going - what.id; change { remove(miniHomeId(what.id)) } }
+    if (what.kind == AppChangeKind.Made) deletedApps = deletedApps - what.id
+    if (what.deleted) { going = going - what.id; deletedApps = deletedApps + what.id; change { remove(miniHomeId(what.id)) } }
     refreshMinis()
     refreshPieces()
   }
@@ -162,9 +170,15 @@ class HomeViewModel(
   fun refresh() {
     scope.launch {
       try {
-        val now = withContext(io) { apps.launchable() }
-        val saved = layout ?: withContext(io) { store.load() }
+        val stored = layout ?: withContext(io) { store.load() }
+        // The dock's icons are read in the time the list of apps takes (the slow part of a cold start), not after the home draws.
+        val now = coroutineScope {
+          val warmed = stored?.let { l -> async(io) { runCatching { warm(l) } } }
+          withContext(io) { apps.launchable() }.also { warmed?.await() }
+        }
         val alive = withContext(io) { widgets.alive() }
+        // Taken again after the waits: an edit the person made meanwhile is the home to bring up to date, never the copy from before it.
+        val saved = layout ?: stored
         val read = if (saved == null) firstRun(now, settings) else reconcile(saved.fitGrid(settings.appColumns, settings.pageRows), now, miniList, alive, settings.placeNewMedraApps)
         installed = now
         // Widgets already read (an earlier read that came before the home was laid out) are applied now, not left waiting.
@@ -191,8 +205,11 @@ class HomeViewModel(
     scope.launch {
       val fetched = withContext(io) { runCatching { source() }.getOrNull() } ?: return@launch
       miniList = fetched
+      if (layout == null) return@launch
+      val alive = withContext(io) { widgets.alive() }
+      // The layout as it is after that wait, so an edit made meanwhile is not undone by one built from the layout before it.
       val l = layout ?: return@launch
-      val next = reconcile(l, installed, fetched, withContext(io) { widgets.alive() }, settings.placeNewMedraApps)
+      val next = reconcile(l, installed, fetched, alive, settings.placeNewMedraApps)
       if (next != l) update(next) else publish()
     }
   }
@@ -458,8 +475,12 @@ class HomeViewModel(
     val source = pieces ?: return
     scope.launch {
       val list = withContext(io) { runCatching { source.list() }.getOrNull() } ?: return@launch
-      widgetListState.value = list
       change { withPieces(list) }
+      // A widget the home still holds that this read left out (its app could not be read just then) keeps the row it had, so
+      // its background and tap do not fall back to the defaults for a moment.
+      val held = layout?.pieces()?.mapTo(HashSet()) { it.key }.orEmpty()
+      val before = widgetListState.value?.widgets.orEmpty().filter { it.key in held && it.key !in list.keys }
+      widgetListState.value = if (before.isEmpty()) list else list.copy(widgets = list.widgets + before)
     }
   }
 
@@ -469,7 +490,7 @@ class HomeViewModel(
    * and never returns what the person took off.
    */
   private fun HomeLayout.withPieces(list: WidgetsList): HomeLayout =
-    movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }.keepPieces(list.keys)
+    movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }.retirePieces(list, deletedApps)
 
   /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
   fun addPiece(widget: MedraWidget, page: Int = 0) {

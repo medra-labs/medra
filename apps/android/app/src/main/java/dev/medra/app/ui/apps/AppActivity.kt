@@ -145,7 +145,7 @@ class AppActivity : ComponentActivity() {
     val line = apps.homeLine
     // How the line lives with the phone's navigation is one rule (homeLinePlan): the system's bar stays hidden only where
     // it has no gesture of its own at the bottom edge.
-    val plan = remember { homeLinePlan(navigationModeOf(android.provider.Settings.Secure.getInt(context.contentResolver, "navigation_mode", -1).takeIf { it >= 0 }), line) }
+    val plan = remember { homeLinePlan(navigationModeNow(context), line) }
     HideSystemNavigationBar(plan.hideSystemBar)
     val model: AppViewModel = viewModel { AppViewModel.create(context.applicationContext, id, apps, task = taskId) }
     val state by model.state.collectAsStateWithLifecycle()

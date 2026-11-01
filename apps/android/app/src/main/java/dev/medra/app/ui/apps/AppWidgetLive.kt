@@ -61,6 +61,20 @@ fun widgetStandIn(hasPicture: Boolean, settings: WidgetSettings): WidgetStandIn 
     WidgetLoading.Snapshot -> WidgetStandIn.Snapshot
   }
 
+/** How a live widget comes in over its stand-in: faded in, held as the same picture and put away at once, or with none at all. */
+enum class WidgetEntry { Fade, Hold, None }
+
+/**
+ * The one rule for how a live widget comes in. The first time it is drawn it fades in over its stand-in. A widget that has
+ * shown before and comes back (the home recomposed, a page scrolled back to) has the same content, so nothing fades: the
+ * picture it kept, which looks the same, is put away at once ([Hold]) and any other stand-in is not drawn at all ([None]).
+ */
+fun widgetEntry(shownBefore: Boolean, standIn: WidgetStandIn): WidgetEntry = when {
+  !shownBefore -> WidgetEntry.Fade
+  standIn == WidgetStandIn.Picture -> WidgetEntry.Hold
+  else -> WidgetEntry.None
+}
+
 /** The tap an app's widget has when nobody says otherwise: it opens its app, as the snapshot widget does. */
 val DefaultTap: () -> Unit = {}
 
@@ -116,11 +130,14 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: St
   val activity = context.findActivity()
   var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
   // The live drawing shows once it has had a moment to paint, so a part's first frame never flashes.
-  var revealed by remember { mutableStateOf(false) }
+  val entry = remember(viewModel) { widgetEntry(viewModel.widgetShown, standIn) }
+  var revealed by remember(viewModel) { mutableStateOf(entry == WidgetEntry.None && ready) }
   LaunchedEffect(ready) {
-    if (!ready) { revealed = false; return@LaunchedEffect }
+    if (!ready) { revealed = false; viewModel.widgetShown = false; return@LaunchedEffect }
+    if (revealed) { viewModel.widgetShown = true; return@LaunchedEffect }
     delay(if (motion.reduced) 0L else settings.revealAfterMillis.toLong())
     revealed = true
+    viewModel.widgetShown = true
   }
   // Settled, the widget's look is kept, so the next time it loads it is there at once.
   LaunchedEffect(ready, piece, bounds?.size) {
@@ -132,8 +149,8 @@ fun AppWidgetLive(app: String, key: String, settings: WidgetSettings, widget: St
   }
   Box(Modifier.fillMaxSize().clip(shape).then(if (background) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier).onGloballyPositioned { bounds = it.boundsInWindow() }) {
     if (ready) LiveWidget(app, viewModel, detail!!, piece!!, state.screen?.live, settings, shape, tap, background)
-    val shown by animateFloatAsState(if (revealed) 0f else 1f, if (motion.reduced) snap() else tween(motion.openMillis, easing = MedraEase), label = "stand-in")
-    if (shown > 0f) {
+    val shown by animateFloatAsState(if (revealed) 0f else 1f, if (motion.reduced || entry != WidgetEntry.Fade) snap() else tween(motion.openMillis, easing = MedraEase), label = "stand-in")
+    if (shown > 0f && entry != WidgetEntry.None) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }.testTag("widget-stand-in")) {
         val kept = picture
         if (standIn == WidgetStandIn.Picture && kept != null) Image(kept, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

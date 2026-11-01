@@ -65,6 +65,28 @@ class HomeLineTest {
     }
   }
 
+  @Test fun theHomesBarHidesTheSystemsBarOnlyWhereTheLineDoes() {
+    val off = s.copy(withGestureNavigation = HomeLineWithGestures.Off)
+    // The home's bar asks the same rule as the line in apps, for every mode and every setting of the line.
+    for (mode in NavigationMode.entries) for (settings in listOf(s, off, s.copy(enabled = false))) {
+      val expected = mode != NavigationMode.Gestures
+      assertEquals("$mode", expected, hidesSystemBar(mode, settings))
+      if (settings.enabled) assertEquals("$mode", homeLinePlan(mode, settings).hideSystemBar, hidesSystemBar(mode, settings))
+    }
+  }
+
+  @Test fun aWidgetThatShowedBeforeComesBackWithoutFading() {
+    val table = listOf(
+      Triple(false, WidgetStandIn.Picture, WidgetEntry.Fade),
+      Triple(false, WidgetStandIn.Skeleton, WidgetEntry.Fade),
+      Triple(false, WidgetStandIn.Snapshot, WidgetEntry.Fade),
+      Triple(true, WidgetStandIn.Picture, WidgetEntry.Hold),
+      Triple(true, WidgetStandIn.Skeleton, WidgetEntry.None),
+      Triple(true, WidgetStandIn.Snapshot, WidgetEntry.None),
+    )
+    for ((shown, standIn, expected) in table) assertEquals("$shown $standIn", expected, widgetEntry(shown, standIn))
+  }
+
   @Test fun theNavigationModeIsReadFromTheSystemsSetting() {
     val table = listOf(0 to NavigationMode.ThreeButton, 1 to NavigationMode.TwoButton, 2 to NavigationMode.Gestures, 7 to NavigationMode.Gestures, null to NavigationMode.Gestures)
     for ((raw, expected) in table) assertEquals("$raw", expected, navigationModeOf(raw))

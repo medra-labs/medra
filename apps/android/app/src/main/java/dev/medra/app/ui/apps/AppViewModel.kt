@@ -195,6 +195,13 @@ class AppViewModel(
 
   private var session: Session? = null
 
+  /**
+   * Whether a widget drawn from this view model has shown its live drawing already. The view model outlives the widget's
+   * place on the screen, so a widget that comes back into the composition (a page of the home scrolled to, the home left
+   * and returned to) knows it has already settled and does not fade in from its stand-in again ([widgetEntry]).
+   */
+  @Volatile var widgetShown: Boolean = false
+
   /** What is done to the app on the server, the same from here as from its icon's menu. */
   private val commands = AppCommands(source, env)
 

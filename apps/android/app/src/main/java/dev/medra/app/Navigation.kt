@@ -328,7 +328,14 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     val agentsClient = AgentsClient()
     val conversations = ConversationStore(app)
     HomeViewModel(
-      PackageManagerApps(app), store = JsonHomeStore(app), minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
+      PackageManagerApps(app), store = JsonHomeStore(app),
+      // The dock's icons are read while the apps are listed, so a cold start draws them with the rest.
+      warm = { l ->
+        val styled = l.look.iconStyle != dev.medra.app.ui.home.IconStyle.Default
+        val px = (dev.medra.app.settings.HomeSettings().iconSizeDp * app.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        dev.medra.app.ui.home.warmAppIcons(app, l.dockItems().filterIsInstance<dev.medra.app.ui.home.HomeItem.App>().map { it.id }, if (styled) px else null)
+      },
+      minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() },
       // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
       conversations = { conversations.listed(AssistantClient().conversations()) }, appChanges = AppChanges.changes,
@@ -502,7 +509,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   // The system's navigation bar is Medra's to replace only while Medra is in front: it goes when the window is up and comes
   // back when it is left.
   val barOn = barSettings.enabled && barSettings.buttons.isNotEmpty()
-  HideSystemNavigationBar(barOn)
+  // Where the phone is on gestures the strip at the bottom edge is the system's (a swipe there goes to its home), so its
+  // bar stays and Medra's rests above it: the same rule the home line follows inside apps (homeLinePlan).
+  val navigationMode = remember { dev.medra.app.ui.apps.navigationModeNow(context) }
+  HideSystemNavigationBar(barOn && dev.medra.app.ui.apps.hidesSystemBar(navigationMode, dev.medra.app.settings.AppsSettings().homeLine))
 
   // The dock holds the All apps button whenever Medra's bar does not, so the drawer has a visible way in besides the swipe up.
   val dockHasAllApps = !(barOn && BarButton.AllApps in barSettings.buttons)
