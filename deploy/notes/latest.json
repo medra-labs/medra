@@ -1,21 +1,25 @@
 {
-  "title": "Apps como en el iPhone",
+  "title": "Más pulido por dentro",
   "items": [
     {
       "icon": "minus",
-      "text": "Dentro de una app solo queda una línea abajo: deslízala hacia arriba para volver al inicio, o mantenla para ver todas las apps."
+      "text": "Con navegación por gestos, la línea de abajo ya no choca con el gesto de inicio del sistema: queda justo por encima de su zona."
     },
     {
-      "icon": "smile",
-      "text": "Arriba solo está la cara de Medra, sin sombra; lo que había en «…» sale al mantener pulsado el icono de la app."
-    },
-    {
-      "icon": "search",
-      "text": "Abras como abras todas las apps, la búsqueda sale lista para escribir."
+      "icon": "move-horizontal",
+      "text": "En Tiempo, cambiar de sitio al deslizar sigue al dedo y encaja sin saltos, y los puntos acompañan el movimiento."
     },
     {
       "icon": "layout-grid",
-      "text": "El inicio ya no se mueve al volver de una app ni mientras carga."
+      "text": "El inicio ya no pierde widgets cuando el servidor tarda en responder."
+    },
+    {
+      "icon": "zap",
+      "text": "Los widgets en vivo vuelven sin parpadear y los iconos del dock salen desde el primer momento."
+    },
+    {
+      "icon": "text",
+      "text": "Los textos largos se desvanecen por el borde en lugar de acabar en puntos suspensivos."
     }
   ]
 }
