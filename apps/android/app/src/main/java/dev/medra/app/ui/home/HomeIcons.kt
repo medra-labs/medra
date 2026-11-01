@@ -69,6 +69,18 @@ private fun Context.loadMono(pkg: String, px: Int): ImageBitmap? {
   }.getOrNull()?.also { AppIcons.mono.put(pkg, it) }
 }
 
+/**
+ * Reads the icons of [packages] into the cache that [AppIconImage] draws from, off the main thread, so a home that draws
+ * for the first time (a cold start) has the dock's icons at once instead of filling them in one by one. [glyphPx], when
+ * the home's icon style draws the one-colour glyph, reads that too at this size.
+ */
+suspend fun warmAppIcons(context: Context, packages: Collection<String>, glyphPx: Int? = null) = withContext(Dispatchers.Default) {
+  for (pkg in packages) {
+    if (AppIcons.cache.get(pkg) == null) context.loadIcon(pkg)
+    if (glyphPx != null && AppIcons.mono.get(pkg) == null) context.loadMono(pkg, glyphPx)
+  }
+}
+
 /** The colour of the tinted style: the person's, or a neutral slate. Violet is never offered, it stays for agents. */
 fun tintColor(tint: Long?): Color = Color(tint ?: 0xFF6B7280)
 
