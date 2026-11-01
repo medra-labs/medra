@@ -14,7 +14,7 @@
 | `scripts` | Setup and helper scripts: `setup-android.sh` installs the Android toolchain (`docs/ANDROID.md`), `phone-connect.sh` and `phone-audit.py` are for a real phone (`docs/PHONE.md`), `lucide-index.py` builds the icon index. |
 | `assets` | The logo, and the brand explorations in `assets/identity`. |
 | `docs` | Vision, design, decisions, research notes and references. `docs/plans` holds the build plans. |
-| `docs/BUSINESS.md` | How Medra describes itself as a company: the short and long descriptions, what outside readers said, and what the Y Combinator form still needs. |
+| `docs/BUSINESS.md` | How Medra describes itself as a company: the short and long descriptions, what outside readers said, and what is still missing. |
 | `docs/mockups` | Five interactive scenes in the elastic-ui look. Open `index.html` in a browser, no install needed. |
 
 JavaScript and TypeScript use pnpm workspaces. The Android app builds with Gradle on its own.

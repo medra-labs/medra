@@ -1,8 +1,8 @@
 # Business
 
-How Medra describes itself as a company, in the wording Jose settled on (2026-11-01) after outside readers went
-through it. Use these texts wherever Medra needs a one-line or a short description: investor forms, the landing, a
-profile. The first use was the application to Y Combinator, Winter 2027.
+How Medra describes itself as a company, in the wording settled on (2026-11-01) after outside readers went
+through it. Use these texts wherever Medra needs a one-line or a short description: an investor form, the landing,
+a profile. Nothing personal about the author lives here.
 
 ## Short description (50 characters at most)
 
@@ -14,17 +14,17 @@ profile. The first use was the application to Y Combinator, Winter 2027.
 
 ## What the readers said
 
-Six outside readers (a Y Combinator partner, a non-technical person and a machine learning engineer, twice) read the
+Six outside readers (a startup investor, a non-technical person and a machine learning engineer, twice) read the
 text with no context. They agreed on:
 
 - Working: starting as a launcher, small models for understanding the person with the LLM kept for talking, and the
   person deciding what Medra knows and how much it does.
 - Not settled by wording: "phone OS" promises more than a launcher is today (kept on purpose), the text holds several
-  products, and the form needs users, retention and a way of making money. Those go in other fields of the form.
+  products, and a form like this also needs users, retention and a way of making money.
 - Left out on purpose: a closing line about the bet ("AI should not be one more app you open"). All three took it
   for philosophy.
 
-## Still to answer in the Y Combinator form
+## Still missing
 
-Where the founder lives and where the company would be based, time spent on Medra and how much of it full time, whether
-anyone else uses it, any company or investment, other ideas, and which models are used.
+What any form like this asks and the text cannot answer: who uses Medra today, whether they come back, what one
+person costs to serve, and how it makes money. See `docs/DISTRIBUTION.md` for the hosting and cost side.
