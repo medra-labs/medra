@@ -83,9 +83,10 @@ fun FadingLines(
   modifier: Modifier = Modifier,
   style: TextStyle = LocalTextStyle.current,
   color: Color = Color.Unspecified,
+  textAlign: TextAlign = TextAlign.Unspecified,
 ) {
   // One line runs on past its room and fades there, instead of wrapping at a word and leaving the line short and whole.
-  if (maxLines <= 1) return FadingText(text, modifier, style, color)
+  if (maxLines <= 1) return FadingText(text, modifier, style, color, textAlign)
   val look = LocalFeedbackMotion.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   // Where the last line shown starts, while the text runs past it; null while it fits.
@@ -94,6 +95,7 @@ fun FadingLines(
     text = text,
     style = style,
     color = if (color == Color.Unspecified) LocalContentColor.current else color,
+    textAlign = textAlign,
     maxLines = maxLines.coerceAtLeast(1),
     overflow = TextOverflow.Clip,
     onTextLayout = { lastTop = if (it.hasVisualOverflow) it.getLineTop(it.lineCount - 1) else null },

@@ -1,5 +1,7 @@
 package dev.medra.app.ui.home
 
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.components.FadingLines
 import android.app.ActivityManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -320,7 +322,7 @@ internal fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook
     Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       CardIcon(card, 22.dp, look)
       Spacer(Modifier.width(8.dp))
-      Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      FadingText(title, style = MaterialTheme.typography.labelMedium)
     }
     val shape = RoundedCornerShape(22.dp)
     Box(
@@ -332,14 +334,14 @@ internal fun CardView(card: OpenCard, settings: OpenAppsSettings, look: HomeLook
       if (picture != null) {
         androidx.compose.foundation.Image(picture, null, Modifier.fillMaxSize().testTag("open-card-picture"), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.TopCenter)
         cardLine(card)?.let { line ->
-          Text(line, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.surfaceContainer.copy(alpha = 0.92f)).padding(10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          FadingLines(line, 2, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.surfaceContainer.copy(alpha = 0.92f)).padding(10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
       } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(16.dp)) {
         CardIcon(card, 56.dp, look)
         val line = cardLine(card)
         if (line != null) {
           Spacer(Modifier.height(14.dp))
-          Text(line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+          FadingLines(line, 4, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
       }
     }

@@ -1,5 +1,6 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.ui.components.FadingText
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -153,7 +154,7 @@ internal fun ScreenRunBlock(run: ScreenRunView, modifier: Modifier = Modifier, s
         lucide("smartphone")?.let { Icon(it, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant) }
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FadingText(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = colors.onSurface)
         val said = endWords(run.end, name)
         if (working) StatusText(run.steps.last().line, working = true)
         else if (said != null) StatusText(said, error = run.end !is ScreenRunEnd.Finished && (run.end as? ScreenRunEnd.Stopped)?.stop?.why != SCREEN_STOPPED)
@@ -196,12 +197,10 @@ private fun StepRow(step: ScreenStepView, settings: ScreenDriverSettings, open: 
         Box(Modifier.size(6.dp).background(if (step.failed) colors.error else colors.outline, RoundedCornerShape(3.dp)))
       }
     }
-    Text(
+    FadingText(
       step.line,
       style = MaterialTheme.typography.bodyMedium,
       color = if (step.failed) colors.error else colors.onSurfaceVariant,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
     )
   }

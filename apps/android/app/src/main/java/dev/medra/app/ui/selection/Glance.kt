@@ -1,5 +1,6 @@
 package dev.medra.app.ui.selection
 
+import dev.medra.app.ui.components.FadingText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -155,11 +156,9 @@ private fun GlanceCard(request: GlanceRequest, settings: SelectionSettings, onAs
       .clickable(remember { MutableInteractionSource() }, indication = null) {}
       .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp).testTag("glance"),
   ) {
-    Text(
+    FadingText(
       request.text.trim().take(settings.glanceTitleChars),
       style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
     )
     Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       val state by glance.state.collectAsStateWithLifecycle()

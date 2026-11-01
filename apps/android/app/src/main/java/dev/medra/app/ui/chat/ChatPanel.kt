@@ -1,5 +1,7 @@
 package dev.medra.app.ui.chat
 
+import dev.medra.app.ui.components.FadingText
+import dev.medra.app.ui.components.FadingLines
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,7 +74,7 @@ fun ChatPanel(
   BottomPanel(modifier.testTag("chat-panel"), maxHeight = maxHeight) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       AgentAvatar(face.id, face.icon, chatAvatarState(turns.lastOrNull(), face.paused), 32.dp)
-      Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      FadingText(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
       if (onNew != null && turns.isNotEmpty()) RoundIcon("square-pen", stringResource(R.string.app_medra_new), onNew)
       // The same conversation, full screen; a message on its way waits until the server has named the conversation.
       if (onExpand != null && (turns.isEmpty() || chat.conversation != null)) RoundIcon("maximize-2", stringResource(R.string.chat_expand), onExpand)
@@ -104,7 +106,7 @@ fun ChatPanel(
     if (quoted != null) {
       Row(Modifier.height(IntrinsicSize.Min).padding(horizontal = 4.dp)) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(colors.outlineVariant))
-        Text(quoted, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FadingLines(quoted, 2, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
       }
     }
     // Written while Medra works, a line waits above the bar until it reads it, as in the chat (docs/DECISIONS.md, "Writing while agents work").
