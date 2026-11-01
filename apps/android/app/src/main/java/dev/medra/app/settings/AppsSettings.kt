@@ -91,6 +91,11 @@ data class AppsSettings(
 data class HomeLineSettings(
   /** Off, the phone's own navigation shows inside apps instead. */
   val enabled: Boolean = true,
+  /**
+   * With the phone on gesture navigation the system keeps the strip at the bottom edge for its own home gesture. Above keeps
+   * the line, resting over that strip with the swipe that is Medra's; Off leaves home to the system's own gesture.
+   */
+  val withGestureNavigation: HomeLineWithGestures = HomeLineWithGestures.Above,
   /** The line's size and how far above the bottom edge it sits, in dp (the iPhone's is 134 by 5, 8 above the edge). */
   val widthDp: Int = 134,
   val heightDp: Float = 5f,
@@ -119,3 +124,6 @@ data class HomeLineSettings(
   /** How long, in milliseconds, the line takes to settle back when let go. */
   val settleMillis: Int = 300,
 )
+
+/** What the home line does when the phone is navigated by gestures. */
+enum class HomeLineWithGestures { Above, Off }

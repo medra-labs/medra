@@ -143,8 +143,10 @@ class AppActivity : ComponentActivity() {
     val apps = remember { AppsSettings() }
     val homeSettings = remember { HomeSettings() }
     val line = apps.homeLine
-    // The phone's own navigation stays hidden while the home line is there to leave the app.
-    HideSystemNavigationBar(line.enabled)
+    // How the line lives with the phone's navigation is one rule (homeLinePlan): the system's bar stays hidden only where
+    // it has no gesture of its own at the bottom edge.
+    val plan = remember { homeLinePlan(navigationModeOf(android.provider.Settings.Secure.getInt(context.contentResolver, "navigation_mode", -1).takeIf { it >= 0 }), line) }
+    HideSystemNavigationBar(plan.hideSystemBar)
     val model: AppViewModel = viewModel { AppViewModel.create(context.applicationContext, id, apps, task = taskId) }
     val state by model.state.collectAsStateWithLifecycle()
     val asked by requested.collectAsStateWithLifecycle()
@@ -170,15 +172,17 @@ class AppActivity : ComponentActivity() {
     dev.medra.app.ui.home.KeepLastScreen("app:$id", homeSettings.openApps, version = state.screen?.piece != null)
     // With the keyboard up the home line goes, as on an iPhone, and the page ends at the keyboard.
     val keyboardUp = WindowInsets.ime.getBottom(density) > 0
-    val lineShown = line.enabled && !keyboardUp
+    val lineShown = plan.shown && !keyboardUp
     val lineOn by rememberUpdatedState(lineShown)
     // The app's header (when it has one) draws its icon in the look chosen in Personalizar, kept with the home's look.
     val iconLook = remember { runCatching { dev.medra.app.ui.home.JsonHomeStore(context.applicationContext).load()?.look?.appIcons }.getOrNull() ?: dev.medra.app.ui.home.AppIconLook.Neutral }
     // Whether the screen reads light or dark under the status bar and just above the home line, read from the window while
     // it is in front, so the status bar's icons and the line stay readable over a full-screen app.
     val lineZone = with(density) { (line.bottomDp * 2 + line.heightDp).dp.roundToPx() }
-    val tone = rememberScreenTone(apps, enabled = apps.fullBleed || line.enabled, bottomFromEdge = lineZone, lineShown = lineShown)
+    val tone = rememberScreenTone(apps, enabled = apps.fullBleed || plan.shown, bottomFromEdge = lineZone, lineShown = lineShown)
     val lineState = remember { HomeLineState() }
+    val systemEdge = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom).getBottom(density)
+    val systemEdgeNow by rememberUpdatedState(if (plan.aboveSystemEdge) systemEdge else 0)
     val haptic = LocalHapticFeedback.current
     CompositionLocalProvider(LocalToasts provides toasts, LocalAppsSettings provides apps, LocalAppIconLook provides iconLook) {
       // The line that says the server cannot be reached sits under the status bar, as on every Medra screen, and the page
@@ -188,6 +192,7 @@ class AppActivity : ComponentActivity() {
         Modifier.fillMaxSize().homeLineGesture(
           lineState, line,
           enabled = { lineOn },
+          edgePx = { systemEdgeNow },
           onEngaged = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
           onDone = { gesture ->
             when (gesture) {

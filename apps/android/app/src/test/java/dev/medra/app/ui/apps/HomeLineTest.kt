@@ -1,6 +1,7 @@
 package dev.medra.app.ui.apps
 
 import dev.medra.app.settings.HomeLineSettings
+import dev.medra.app.settings.HomeLineWithGestures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,6 +45,29 @@ class HomeLineTest {
     assertTrue(near > 0f && far > near)
     assertTrue(far < s.followDp)
     assertEquals(0f, homeLineLift(100f, s.copy(followDp = 0)), 0f)
+  }
+
+  @Test fun everyNavigationModeGetsAPlanThatKeepsTheSystemsGestureWorking() {
+    val off = s.copy(withGestureNavigation = HomeLineWithGestures.Off)
+    for (mode in NavigationMode.entries) {
+      // Line off: nothing is drawn and the system's bar is left alone, in every mode.
+      assertEquals("$mode disabled", HomeLinePlan(false, false, false), homeLinePlan(mode, s.copy(enabled = false)))
+      when (mode) {
+        // No system gesture at the bottom edge: Medra hides its bar and the swipe starts at the edge.
+        NavigationMode.ThreeButton, NavigationMode.TwoButton ->
+          for (settings in listOf(s, off)) assertEquals("$mode", HomeLinePlan(true, true, false), homeLinePlan(mode, settings))
+        // The system owns the bottom edge: its bar stays, and the line is above it or left out.
+        NavigationMode.Gestures -> {
+          assertEquals("$mode above", HomeLinePlan(true, false, true), homeLinePlan(mode, s))
+          assertEquals("$mode off", HomeLinePlan(false, false, false), homeLinePlan(mode, off))
+        }
+      }
+    }
+  }
+
+  @Test fun theNavigationModeIsReadFromTheSystemsSetting() {
+    val table = listOf(0 to NavigationMode.ThreeButton, 1 to NavigationMode.TwoButton, 2 to NavigationMode.Gestures, 7 to NavigationMode.Gestures, null to NavigationMode.Gestures)
+    for ((raw, expected) in table) assertEquals("$raw", expected, navigationModeOf(raw))
   }
 
   @Test fun theLineIsTheIphonesByDefault() {

@@ -36,10 +36,50 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.medra.app.R
 import dev.medra.app.settings.HomeLineSettings
+import dev.medra.app.settings.HomeLineWithGestures
 import dev.medra.app.ui.motion.LocalMotion
 import dev.medra.app.ui.motion.MedraEase
 import kotlin.math.abs
 import kotlin.math.hypot
+
+/** How the phone is navigated: by three buttons, by two (an old pill), or by gestures from the screen's edges. */
+enum class NavigationMode { ThreeButton, TwoButton, Gestures }
+
+/**
+ * The phone's navigation mode from `Settings.Secure.navigation_mode` (0 three buttons, 1 two buttons, 2 gestures; the same
+ * value on Pixel and on Samsung's One UI). Anything else, or nothing, counts as gestures: the plan for gestures leaves the
+ * system's bar alone, so a wrong guess there costs a redundant line and never a lost gesture.
+ */
+fun navigationModeOf(raw: Int?): NavigationMode = when (raw) {
+  0 -> NavigationMode.ThreeButton
+  1 -> NavigationMode.TwoButton
+  else -> NavigationMode.Gestures
+}
+
+/** What the home line does in one navigation mode (see [homeLinePlan]). */
+data class HomeLinePlan(
+  /** Whether the line is drawn. */
+  val shown: Boolean,
+  /** Whether Medra hides the system's navigation bar for as long as the app is up. */
+  val hideSystemBar: Boolean,
+  /** Whether the line and its strip rest above the strip the system keeps at the bottom edge for its own gesture. */
+  val aboveSystemEdge: Boolean,
+)
+
+/**
+ * The one rule for how the home line lives with the phone's navigation, whatever the mode. With buttons the system has no
+ * gesture at the bottom edge, so Medra hides its bar and the line takes the swipe there. With gestures the system owns the
+ * bottom edge: a swipe that starts on it is taken from the app (the app only hears a cancel) and goes to the system's
+ * home, or its recents when held, and an app cannot exclude that strip (only the side edges can be). So the bar stays,
+ * and the line, with the swipe that is Medra's, sits above the strip, or it is left to the system's pill when
+ * [HomeLineSettings.withGestureNavigation] says [HomeLineWithGestures.Off].
+ */
+fun homeLinePlan(mode: NavigationMode, settings: HomeLineSettings): HomeLinePlan = when {
+  !settings.enabled -> HomeLinePlan(shown = false, hideSystemBar = false, aboveSystemEdge = false)
+  mode != NavigationMode.Gestures -> HomeLinePlan(shown = true, hideSystemBar = true, aboveSystemEdge = false)
+  settings.withGestureNavigation == HomeLineWithGestures.Above -> HomeLinePlan(shown = true, hideSystemBar = false, aboveSystemEdge = true)
+  else -> HomeLinePlan(shown = false, hideSystemBar = false, aboveSystemEdge = false)
+}
 
 /** Where a swipe up from the home line takes the person when it is let go. */
 enum class HomeLineGesture { Home, Drawer }
@@ -90,16 +130,18 @@ class HomeLineState {
  * over the bottom edge ([HomeLineSettings.touchDp]) and goes up past [HomeLineSettings.slopDp] more than sideways; a tap
  * there still reaches the app. From then on the moves are the line's: it rises with the finger, engages all the apps when
  * the finger stops or goes far ([homeLineEngaged]; [onEngaged] gives the tick), and [onDone] hears where it goes when it
- * is let go ([homeLineRelease]). [enabled] is read at each gesture: off while the keyboard is up.
+ * is let go ([homeLineRelease]). [enabled] is read at each gesture: off while the keyboard is up. [edgePx] is the strip
+ * the system keeps at the bottom edge, read at each gesture; the gesture's own strip rests above it.
  */
-fun Modifier.homeLineGesture(state: HomeLineState, settings: HomeLineSettings, enabled: () -> Boolean, onEngaged: () -> Unit, onDone: (HomeLineGesture?) -> Unit): Modifier =
+fun Modifier.homeLineGesture(state: HomeLineState, settings: HomeLineSettings, enabled: () -> Boolean, edgePx: () -> Int = { 0 }, onEngaged: () -> Unit, onDone: (HomeLineGesture?) -> Unit): Modifier =
   pointerInput(state, settings) {
     val zone = settings.touchDp.dp.toPx()
     val slop = settings.slopDp.dp.toPx()
     val still = settings.holdStillDp.dp.toPx()
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-      if (!enabled() || down.position.y < size.height - zone) return@awaitEachGesture
+      val edge = edgePx()
+      if (!enabled() || down.position.y < size.height - edge - zone || down.position.y > size.height - edge) return@awaitEachGesture
       val tracker = VelocityTracker()
       tracker.addPosition(down.uptimeMillis, down.position)
       var taken = false
