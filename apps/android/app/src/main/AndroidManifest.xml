@@ -83,6 +83,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:screenOrientation="userPortrait"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -109,6 +110,8 @@
         <activity
             android:name=".ui.apps.AppActivity"
             android:exported="false"
+            android:screenOrientation="userPortrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:documentLaunchMode="intoExisting"
             android:autoRemoveFromRecents="false"
             android:windowSoftInputMode="adjustNothing"
@@ -133,6 +136,7 @@
         <activity
             android:name=".alarm.AlarmRingActivity"
             android:exported="false"
+            android:screenOrientation="portrait"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:taskAffinity="" />
@@ -140,6 +144,7 @@
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
+            android:screenOrientation="userPortrait"
             android:excludeFromRecents="true"
             android:taskAffinity="">
             <intent-filter>
