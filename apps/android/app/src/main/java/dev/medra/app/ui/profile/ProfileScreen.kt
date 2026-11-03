@@ -1,5 +1,6 @@
 package dev.medra.app.ui.profile
 
+import dev.medra.app.ui.home.keyboardHeight
 import dev.medra.app.ui.actions.TopBack
 import dev.medra.app.ui.actions.TopBackScreen
 import androidx.annotation.StringRes
@@ -454,7 +455,7 @@ internal fun TextEditor(pref: Preference, onSave: suspend (String?) -> Boolean, 
   val title = titleOf(pref.id)?.let { stringResource(it) } ?: pref.id
   val limit = pref.maxChars ?: Int.MAX_VALUE
   val seen = remember { BringIntoViewRequester() }
-  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  val keyboard = keyboardHeight()
   LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
   Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     // Its header: the cross leaves the words as they were, the check keeps them (docs/DESIGN.md, every editor).

@@ -1,5 +1,7 @@
 package dev.medra.app.ui.apps
 
+import dev.medra.app.ui.home.keyboardInsets
+import dev.medra.app.ui.home.keyboardIsUp
 import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Bitmap
@@ -171,7 +173,7 @@ class AppActivity : ComponentActivity() {
     // Its card in Open apps shows its last screen, as it was when it was left.
     dev.medra.app.ui.home.KeepLastScreen("app:$id", homeSettings.openApps, version = state.screen?.piece != null)
     // With the keyboard up the home line goes, as on an iPhone, and the page ends at the keyboard.
-    val keyboardUp = WindowInsets.ime.getBottom(density) > 0
+    val keyboardUp = keyboardIsUp()
     val lineShown = plan.shown && !keyboardUp
     val lineOn by rememberUpdatedState(lineShown)
     // The app's header (when it has one) draws its icon in the look chosen in Personalizar, kept with the home's look.
@@ -220,7 +222,7 @@ class AppActivity : ComponentActivity() {
         // Over the screen, the page's bottom is the home line's room; with a strip of its own, the strip is under the page.
         val bleed = PaddingValues(top = top, bottom = if (frame.lineOverContent) bottom else 0.dp)
         val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-          .then(if (keyboardUp) Modifier.windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom)) else Modifier)
+          .then(if (keyboardUp) Modifier.windowInsetsPadding(keyboardInsets().only(WindowInsetsSides.Bottom)) else Modifier)
         val page: @Composable (Modifier) -> Unit = { modifier ->
           val framed: @Composable (Modifier) -> Unit = { m ->
             MedraAppPage(model, modifier = m, bleed = if (frame.contentUnderBars) bleed else PaddingValues(0.dp), onFrame = { if (it != pageFrame) pageFrame = it }, requested = asked, onRequested = { requested.value = null })

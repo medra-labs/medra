@@ -5,11 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyboardRulesTest {
-  /** Files that still read the keyboard themselves; the list only shrinks, as each is moved to `keyboardRoom()`. */
-  private val notMovedYet = setOf(
-    "Navigation.kt", "AppActivity.kt", "ProfileScreen.kt", "AdvancedScreen.kt", "SearchPicker.kt",
-   
-  )
+  /** Files that may still read the keyboard themselves. Empty: everything goes through `KeyboardModifier.kt`. */
+  private val notMovedYet = emptySet<String>()
 
   @Test
   fun nothingReadsTheKeyboardOutsideTheOneModifierOnceMoved() {

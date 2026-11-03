@@ -1,5 +1,7 @@
 package dev.medra.app
 
+import dev.medra.app.ui.home.keyboardInsets
+import dev.medra.app.ui.home.keyboardIsUp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -531,7 +533,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
 
   val density = LocalDensity.current
   val insetBottom = WindowInsets.safeDrawing.getBottom(density)
-  val keyboardUp = WindowInsets.ime.getBottom(density) > 0
+  val keyboardUp = keyboardIsUp()
   var reserved by remember { mutableIntStateOf(0) }
   // The dock's whole height, however folded, and the height the home's pages keep while the dock and the bar settle.
   var dockFull by remember { mutableIntStateOf(0) }
@@ -907,7 +909,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
           Box(Modifier.windowInsetsBottomHeight(behindInsets))
         }
         // While a layer's keyboard is up the screens do not see it, so a conversation under the chat over the screen stays still too.
-        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved }).then(if (keyboardShapes) Modifier else Modifier.consumeWindowInsets(WindowInsets.ime))) {
+        SharedTransitionLayout(Modifier.fillMaxSize().consumeWindowInsets(ReservedBottom { reserved }).then(if (keyboardShapes) Modifier else Modifier.consumeWindowInsets(keyboardInsets()))) {
       CompositionLocalProvider(LocalSharedTransitionScope provides this) {
         // The conversation grows out of the home's bar (ChatMorph) and folds back into it: the screens themselves do not fade,
         // their own content and the box do the moving. Every other change is a page change (PageTransition): the old
@@ -1236,7 +1238,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onExpand = { id -> talk = null; backStack.add(Chat(id)) },
       onClose = { talk = null },
       // It stops above whichever is higher, its own keyboard or the bar that keeps its room under it.
-      modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = barDp).union(WindowInsets.ime.only(WindowInsetsSides.Bottom))),
+      modifier = Modifier.windowInsetsPadding(WindowInsets(bottom = barDp).union(keyboardInsets().only(WindowInsetsSides.Bottom))),
     )
     // The glance at a selection or a tapped word, in place under the text.
     GlanceHost(

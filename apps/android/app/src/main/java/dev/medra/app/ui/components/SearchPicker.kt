@@ -1,5 +1,6 @@
 package dev.medra.app.ui.components
 
+import dev.medra.app.ui.home.keyboardHeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.BackHandler
@@ -155,7 +156,7 @@ fun SearchPicker(
   BackHandler(enabled = open) { onOpen(false) }
   // Open, the tray and its options are scrolled into view above the keyboard, again as the keyboard or the options change.
   val seen = remember { BringIntoViewRequester() }
-  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  val keyboard = keyboardHeight()
   LaunchedEffect(open, keyboard, items.size) {
     if (open) {
       delay(settings.revealDelayMillis)

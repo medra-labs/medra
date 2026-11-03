@@ -1,5 +1,6 @@
 package dev.medra.app.ui.settings
 
+import dev.medra.app.ui.home.keyboardHeight
 import dev.medra.app.ui.actions.TopBack
 import dev.medra.app.ui.actions.TopBackScreen
 import androidx.compose.animation.AnimatedVisibility
@@ -258,7 +259,7 @@ internal fun ValueEditor(setting: ServerSetting, kind: FieldKind, onChange: susp
   val name = setting.shown()
   // While the keyboard comes up, the tray and its buttons are scrolled into view above it.
   val seen = remember { BringIntoViewRequester() }
-  val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+  val keyboard = keyboardHeight()
   LaunchedEffect(keyboard) { if (keyboard > 0) runCatching { seen.bringIntoView() } }
   Column(Modifier.bringIntoViewRequester(seen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     // Its header: the cross leaves the value as it was, the check keeps it (docs/DESIGN.md, every editor).
