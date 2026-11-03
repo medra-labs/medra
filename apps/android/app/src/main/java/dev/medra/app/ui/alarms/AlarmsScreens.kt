@@ -1,5 +1,6 @@
 package dev.medra.app.ui.alarms
 
+import dev.medra.app.ui.home.keyboardRoom
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -369,7 +369,7 @@ private fun TalkPanel(a: Alarm, state: AlarmsState, model: AlarmsModel, onClose:
   val scope = rememberCoroutineScope()
   val agentName = stringResource(R.string.alarms_agent)
   Column(
-    modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).imePadding().padding(14.dp).testTag("alarm-talk-panel"),
+    modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(MaterialTheme.colorScheme.surfaceContainer).keyboardRoom().padding(14.dp).testTag("alarm-talk-panel"),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

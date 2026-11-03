@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -138,7 +137,7 @@ internal fun FolderPanel(
   if (f == null || (folder == null && shown == 0f)) return
   BackHandler(enabled = folder != null, onBack = onDismiss)
   val colors = MaterialTheme.colorScheme
-  Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+  Box(Modifier.fillMaxSize().keyboardRoom(), contentAlignment = Alignment.Center) {
     Box(
       Modifier.fillMaxSize().graphicsLayer { alpha = shown }.background(Color.Black.copy(alpha = 0.22f))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
