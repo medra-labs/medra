@@ -79,16 +79,27 @@ fun OverHomeLayer(layer: Layer, shown: Boolean) {
  * keyboard of a conversation opened from a layer takes its room at once.
  */
 class KeyboardRoom {
-  private var layers = false
-  private var screen: Any? = null
+  private var claim = KeyboardClaim()
 
   /** Called with what is true now, each time any of it changes; says whether the keyboard reshapes what is behind. */
   fun shapesScreens(keyboardUp: Boolean, over: Set<Layer>, front: Any? = null): Boolean {
-    val moved = front != screen
-    screen = front
-    layers = over.isNotEmpty() || (layers && keyboardUp && !moved)
-    return keyboardUp && !layers
+    val step = keyboardStep(claim, keyboardUp, over, front)
+    claim = step.claim
+    return step.shapesScreens
   }
+}
+
+/** What [keyboardStep] remembers between two moments: whether a layer holds the keyboard, and the screen in front then. */
+data class KeyboardClaim(val layers: Boolean = false, val screen: Any? = null)
+
+/** The result of one [keyboardStep]: the claim to carry on with, and whether the keyboard reshapes what is behind. */
+data class KeyboardStep(val claim: KeyboardClaim, val shapesScreens: Boolean)
+
+/** The whole rule of [KeyboardRoom] as a pure function, so a table of cases can run it with no state to set up. */
+fun keyboardStep(prev: KeyboardClaim, keyboardUp: Boolean, over: Set<Layer>, front: Any?): KeyboardStep {
+  val moved = front != prev.screen
+  val layers = over.isNotEmpty() || (prev.layers && keyboardUp && !moved)
+  return KeyboardStep(KeyboardClaim(layers, front), keyboardUp && !layers)
 }
 
 /**

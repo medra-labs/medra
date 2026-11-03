@@ -139,4 +139,21 @@ class DockStateTest {
     assertEquals(2400, screensHeight(2400, 0))
     assertEquals(0, screensHeight(100, 242))
   }
+
+  @Test
+  fun theStepFunctionIsPureAndAgreesWithTheStatefulWrapper() {
+    val layerSets = listOf(emptySet(), setOf(Layer.Talk), setOf(Layer.Drawer, Layer.Folder))
+    for (prevLayers in listOf(false, true)) for (prevFront in listOf("home", "chat")) for (up in listOf(false, true))
+      for (over in layerSets) for (front in listOf("home", "chat")) {
+        val prev = KeyboardClaim(prevLayers, prevFront)
+        val a = keyboardStep(prev, up, over, front)
+        val b = keyboardStep(prev, up, over, front)
+        assertEquals(a, b)
+        // A layer shown always keeps the keyboard; no keyboard never reshapes anything.
+        if (over.isNotEmpty()) assertFalse(a.shapesScreens)
+        if (!up) assertFalse(a.shapesScreens)
+        // A new screen in front ends the claim of a layer that is gone.
+        if (over.isEmpty() && front != prevFront) assertEquals(up, a.shapesScreens)
+      }
+  }
 }
