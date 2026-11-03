@@ -101,7 +101,7 @@ import dev.medra.app.data.MedraAppDetail
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.imePadding
+import dev.medra.app.ui.home.keyboardRoom
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.DisposableEffect
 import dev.medra.app.data.Agent
@@ -303,7 +303,7 @@ fun MedraAppPage(
   }
   if (app != null && detail != null) {
     // The panels rise from above the home line, which may sit over the page.
-    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bleed.calculateBottomPadding()).imePadding()) {
+    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bleed.calculateBottomPadding()).keyboardRoom()) {
       AnimatedVisibility(panel == "medra" && medra != null, enter = disclosureIn(), exit = disclosureOut()) {
         if (medra != null) {
           AppMedraSheet(

@@ -8,7 +8,7 @@ class KeyboardRulesTest {
   /** Files that still read the keyboard themselves; the list only shrinks, as each is moved to `keyboardRoom()`. */
   private val notMovedYet = setOf(
     "Navigation.kt", "AppActivity.kt", "ProfileScreen.kt", "AdvancedScreen.kt", "SearchPicker.kt",
-    "SkillsScreen.kt", "AppPage.kt",
+   
   )
 
   @Test

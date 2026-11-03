@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import dev.medra.app.ui.home.keyboardRoom
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -187,7 +187,7 @@ internal fun SkillPage(
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()
   val skill = state.skill
-  Column(modifier.fillMaxSize().imePadding().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  Column(modifier.fillMaxSize().keyboardRoom().scrollIndicator(scroll).verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     if (!isNew && skill == null) {
       Header(onBack)
       if (!state.loading) EmptyState(stringResource(R.string.skill_missing), icon = "book-open")
