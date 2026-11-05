@@ -103,6 +103,14 @@ fun keyboardStep(prev: KeyboardClaim, keyboardUp: Boolean, over: Set<Layer>, fro
 }
 
 /**
+ * Whether a keyboard may reshape the screen in front. The home shows no text field of its own (the drawer's search and a
+ * folder's name are layers), so no keyboard reshapes it, whoever raised it: that includes the one that is still up when
+ * the person comes back from an app. Every other screen keeps following the keyboard as before. See
+ * `docs/plans/keyboard-ownership.md`.
+ */
+fun screenReshapedByKeyboard(front: Any?): Boolean = front !is dev.medra.app.Home
+
+/**
  * The system bars' bottom inset the screens behind keep when the keyboard does not reshape them. While Medra's own bar is
  * on, the system's navigation bar is hidden and takes no room, even when a keyboard over the home (or a swipe) brings it
  * back for a moment: taking it then would lift the dock and the pages by its height.

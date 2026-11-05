@@ -156,4 +156,14 @@ class DockStateTest {
         if (over.isEmpty() && front != prevFront) assertEquals(up, a.shapesScreens)
       }
   }
+
+  @Test
+  fun theHomeIsNeverReshapedByAKeyboardAndEveryOtherScreenStillIs() {
+    // Back from an app with its keyboard still up: no layer claims it, the rule alone would call it the home's own.
+    val room = KeyboardRoom()
+    assertTrue(room.shapesScreens(keyboardUp = true, over = emptySet(), front = dev.medra.app.Home))
+    assertFalse(screenReshapedByKeyboard(dev.medra.app.Home))
+    for (front in listOf(dev.medra.app.Scenarios, dev.medra.app.Preview("x"), dev.medra.app.Player("p"))) assertTrue(screenReshapedByKeyboard(front))
+    assertTrue(screenReshapedByKeyboard(null))
+  }
 }

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import dev.medra.app.ui.home.KeyboardRoom
+import dev.medra.app.ui.home.screenReshapedByKeyboard
 import dev.medra.app.ui.home.Layer
 import dev.medra.app.ui.home.LocalOverHome
 import dev.medra.app.ui.home.OverHome
@@ -543,7 +544,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val overHome = remember { OverHome() }
   val keyboardRoom = remember { KeyboardRoom() }
   val over = overHome.layers + listOfNotNull(Layer.Drawer.takeIf { drawer.visible }, Layer.Talk.takeIf { talk != null }, Layer.Glance.takeIf { glance != null }, Layer.OpenApps.takeIf { openAppsShown })
-  val keyboardShapes = keyboardRoom.shapesScreens(keyboardUp, over, backStack.lastOrNull())
+  val keyboardShapes = keyboardRoom.shapesScreens(keyboardUp, over, backStack.lastOrNull()) && screenReshapedByKeyboard(backStack.lastOrNull())
   val behindBottom = bottomBehind(WindowInsets.systemBars.getBottom(density), barOn)
   val behindInsets = if (keyboardShapes) WindowInsets.safeDrawing
   else WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).union(WindowInsets.displayCutout).union(WindowInsets(bottom = behindBottom))
