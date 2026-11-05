@@ -1,25 +1,17 @@
 {
-  "title": "Más pulido por dentro",
+  "title": "El inicio se queda quieto",
   "items": [
     {
-      "icon": "minus",
-      "text": "Con navegación por gestos, la línea de abajo ya no choca con el gesto de inicio del sistema: queda justo por encima de su zona."
+      "icon": "smartphone",
+      "text": "Medra se queda en vertical: ya no se descoloca al girar el móvil."
     },
     {
-      "icon": "move-horizontal",
-      "text": "En Tiempo, cambiar de sitio al deslizar sigue al dedo y encaja sin saltos, y los puntos acompañan el movimiento."
+      "icon": "keyboard",
+      "text": "Al salir de una app con el teclado abierto, el inicio ya no se deforma."
     },
     {
-      "icon": "layout-grid",
-      "text": "El inicio ya no pierde widgets cuando el servidor tarda en responder."
-    },
-    {
-      "icon": "zap",
-      "text": "Los widgets en vivo vuelven sin parpadear y los iconos del dock salen desde el primer momento."
-    },
-    {
-      "icon": "text",
-      "text": "Los textos largos se desvanecen por el borde en lugar de acabar en puntos suspensivos."
+      "icon": "layout-list",
+      "text": "Las pantallas sin campos de texto ya no se mueven cuando sale el teclado."
     }
   ]
 }
