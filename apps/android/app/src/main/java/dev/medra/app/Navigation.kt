@@ -1,6 +1,7 @@
 package dev.medra.app
 
 import dev.medra.app.ui.home.keyboardInsets
+import dev.medra.app.ui.home.screenInsets
 import dev.medra.app.ui.home.keyboardIsUp
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -973,7 +974,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 ) }
                 }
               }
-              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, onSkill = { backStack.add(SkillPage(it)) }, onConnection = { agent, name -> backStack.add(Connections(agent, open = name)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Agents> { AgentsScreen(onTalk = { backStack.add(Chat(agent = it)) }, onRoutines = { backStack.add(Routines(it)) }, onMemory = { backStack.add(Memory(it)) }, onConnections = { backStack.add(Connections(it)) }, onSkill = { backStack.add(SkillPage(it)) }, onConnection = { agent, name -> backStack.add(Connections(agent, open = name)) }, modifier = Modifier.screenInsets()) }
               entry<Memory> { key -> MemoryScreen(key.agent, onBack = { backStack.pop() }, onOpen = { backStack.add(MemoryNotePage(it)) }, modifier = Modifier.safeDrawingPadding()) }
               entry<Skills> { SkillsScreen(onBack = { backStack.pop() }, onOpen = { backStack.add(SkillPage(it)) }, onNew = { backStack.add(SkillPage()) }, modifier = Modifier.safeDrawingPadding()) }
               entry<SkillPage> { key -> SkillPageScreen(key.name, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
@@ -1066,8 +1067,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                 )
               }
               entry<Alarms> { key -> dev.medra.app.ui.alarms.AlarmsHost(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), open = key.open) }
-              entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Offers> { dev.medra.app.ui.learning.OffersScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<NotificationSources> { dev.medra.app.ui.notifications.NotificationsScreen(onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
+              entry<Offers> { dev.medra.app.ui.learning.OffersScreen(onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
               entry<WhatIKnow> {
                 dev.medra.app.ui.learning.LearningScreen(
                   onBack = { backStack.pop() },
@@ -1083,11 +1084,11 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
               }
               entry<Models> { ModelsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
               entry<Profile> { ProfileScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), onKnown = { backStack.add(WhatIKnow) }) }
-              entry<AutonomyPage> { dev.medra.app.ui.settings.AutonomyScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<PhoneControlPage> { dev.medra.app.ui.settings.PhoneControlScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<FeatureSettings> { dev.medra.app.ui.settings.FeaturesScreen(onBack = { backStack.pop() }, onSetting = { backStack.add(AdvancedSettings(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<AutonomyPage> { dev.medra.app.ui.settings.AutonomyScreen(onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
+              entry<PhoneControlPage> { dev.medra.app.ui.settings.PhoneControlScreen(onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
+              entry<FeatureSettings> { dev.medra.app.ui.settings.FeaturesScreen(onBack = { backStack.pop() }, onSetting = { backStack.add(AdvancedSettings(it)) }, modifier = Modifier.screenInsets()) }
               entry<AdvancedSettings> { key -> AdvancedScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), focus = key.focus) }
-              entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
+              entry<WhatsNewPage> { key -> WhatsNewScreen(key.installed, onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
               entry<Welcome> {
                 dev.medra.app.ui.connection.WelcomeScreen(
                   onConnect = { backStack.add(Connect()) },
@@ -1098,10 +1099,10 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
                   onShown = { dev.medra.app.ui.connection.WelcomeStore.markSeen(context) },
                 )
               }
-              entry<Credits> { dev.medra.app.ui.settings.CreditsScreen(onBack = { backStack.pop() }, modifier = Modifier.safeDrawingPadding()) }
-              entry<Privacy> { dev.medra.app.ui.settings.PrivacyScreen(onBack = { backStack.pop() }, onLearning = { backStack.add(WhatIKnow) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Credits> { dev.medra.app.ui.settings.CreditsScreen(onBack = { backStack.pop() }, modifier = Modifier.screenInsets()) }
+              entry<Privacy> { dev.medra.app.ui.settings.PrivacyScreen(onBack = { backStack.pop() }, onLearning = { backStack.add(WhatIKnow) }, modifier = Modifier.screenInsets()) }
               entry<Connect> { key -> PairScreen(onDone = { backStack.pop() }, modifier = Modifier.safeDrawingPadding(), url = key.url, code = key.code) }
-              entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.safeDrawingPadding()) }
+              entry<Scenarios> { ScenarioListScreen(onOpen = { backStack.add(Player(it)) }, modifier = Modifier.screenInsets()) }
               // The window already resizes for the keyboard, so only the system bars are left out here.
               entry<Conversations> { ConversationsScreen(onOpen = { id, agent -> backStack.add(Chat(id, agent = agent)) }, onNew = { backStack.add(Chat()) }, modifier = Modifier.systemBarsPadding()) }
               // One mechanism for the insets, as the Android edge-to-edge guide asks: safeDrawing already holds the keyboard, so nothing

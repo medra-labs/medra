@@ -1,6 +1,6 @@
 # The keyboard belongs to what shows a field
 
-Status: planned (2026-11-05). Nothing of this is built. The pieces already on main (`keyboardRoom()`, `keyboardHeight()`, `keyboardIsUp()`, `keyboardInsets()` in `ui/home/KeyboardModifier.kt`, and the pure `keyboardStep`) are the base.
+Status: step 1 and part of step 2 built (2026-11-05, compiled and unit tested, not walked on a phone). The pieces already on main (`keyboardRoom()`, `keyboardHeight()`, `keyboardIsUp()`, `keyboardInsets()` in `ui/home/KeyboardModifier.kt`, and the pure `keyboardStep`) are the base.
 
 ## The problem
 
@@ -36,3 +36,8 @@ This replaces guessing at run time with something each screen says about itself.
 Open: where `keyboardRoom()` registers ownership for the bar, and what a keyboard that stays up between two screens that both have fields should do.
 
 It fits with `native-navigation.md`: if the bar goes, step 4 disappears with it.
+
+## Built so far
+
+- Step 1: `screenReshapedByKeyboard` keeps the home out of the keyboard's reach, with a row in `DockStateTest`.
+- Step 2, first part: `Modifier.screenInsets()` (system bars and cut-out, no keyboard) replaces `safeDrawingPadding` on the ten screens checked to have no text field: Agents, Notification sources, Offers, Autonomy, Phone control, Features, What's new, Credits, Privacy and Scenarios. The 25 others keep `safeDrawingPadding` until each is looked at, because taking the keyboard from a screen with a field would cover the field.
