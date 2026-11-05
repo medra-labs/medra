@@ -56,6 +56,16 @@ It also reverses choices recorded on 2026-10-27 (dock and three buttons, talking
 - Fewer inset rules: part of the keyboard trouble came from hiding a bar the system brings back with the keyboard.
 - A session that can read the screen, which is what asking about a selection needs.
 
+## What the prototype showed (2026-11-05)
+
+A first spike lives on the branch `spike/assistant`, not merged: a voice interaction service, a session service with a panel and a text field, and an activity that answers `ACTION_ASSIST`. It was built once and run on the emulator, then stopped before a second build.
+
+- The three components declared are enough for the system to accept Medra as the holder of the assistant role (`cmd role add-role-holder android.app.role.ASSISTANT dev.medra.app` took, and `dumpsys role` listed it).
+- Holding Home and the assist key did nothing. `dumpsys voiceinteraction` explained why: `NOT VALID: No recognitionService specified`. The service's XML must name a `RecognitionService`, even one that does nothing, so the next try adds an empty one (`android:recognitionService` in `res/xml/interaction_service.xml` and a stub class).
+- Setting `secure assistant` by hand gets reset when the role changes, so a test has to set the role first and the two settings after it.
+- Still open: that the session shows over another app, its height, the keyboard in it, what the system's recents show for two Medra apps, and the Samsung behaviour. Nothing here was checked on a Samsung.
+- The empty recognition service has one cost to weigh: it is one more component the system lists.
+
 ## Steps
 
 1. Prototype, 30 minutes on the emulator, touching nothing existing: a `VoiceInteractionService` with a session showing a text field. Check that holding Home over another app opens it, how tall it can be, and that the keyboard works. Open two Medra apps and one of the phone's and look at the system's recents.
