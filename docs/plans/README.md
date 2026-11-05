@@ -10,6 +10,7 @@ are still open.
 | `phase-2-5-day-and-phone.md` | Phase 2: places, visits, episodes and sleep. Phase 5: on-device OCR, speech and translation as resources |
 | `phase-3-4-decide-and-know.md` | Phase 3: hybrid search, event router, learned wake model. Phase 4: the learned form of answers |
 | `native-navigation.md` | Under study: drop the own bar and hold Home through the assistant role |
+| `keyboard-ownership.md` | Planned: the keyboard belongs to what shows a field, the home never reads it |
 | `v1-and-phase-6.md` | v1: optional-feature registry, robustness, battery, audit, polish. Phase 6: moving Jose's own system into Medra |
 
 ## Order
