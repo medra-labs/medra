@@ -962,6 +962,8 @@ the conservative default in use until he decides otherwise.
 
 - **Assistant's choice.** The keyboard belongs to what shows a field (2026-11-05). Leaving an app with its keyboard up deformed the home a little, because the home guessed at run time whose keyboard it was and took a foreign one as its own. The plan in `docs/plans/keyboard-ownership.md`: the home never reads the keyboard, a screen or layer that shows a field takes the room with `keyboardRoom()`, and the table test runs over every destination. Nothing was built. Is it right to start with the home no longer reading it, which should fix what he sees, before moving the 35 screens?
 
+- **Assistant's choice.** An open home (2026-11-06). Jose wants nothing on the home to be rigid: a composition that a person or the agent edits, styles kept as values that every piece reads, pieces coming from an open registry, and the craft rules of a good home as advice and never a lock. Most of it already exists (the free grid, the edit mode, the registry on the server); the plan in `docs/plans/open-home.md` lists the five gaps and the order. Nothing was built. Should the agent be able to place and move pieces on the home by itself, or only propose a layout that the person accepts?
+
 ## Later
 
 - Specialist models per role (2026-10-23, Jose): documented in `docs/SPECIALIST_MODELS.md`, not built. A model made for one task (such as Thesys's OUI-1 for screens) or a small model with a LoRA adapter can take a role; preparing it means a Pantallas role split from answering (off by default, so no extra call), a card per model, adapters as a field of a role, one eval per role, and later keeping training examples with permission. Not on Jose's PC and not OUI-1 for now; the design stays ready.
