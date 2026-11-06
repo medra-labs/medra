@@ -4,7 +4,7 @@ Status: planned (2026-11-06). Nothing here is built. It comes from Jose's wish t
 
 ## The idea
 
-The home is a composition that a person or an agent edits. Pieces go where they are put, in whatever size, with a grid that snaps only if the person wants it. The styles (material, icon treatment, type, colours taken from the wallpaper) are values kept in one place, and every piece reads them. A piece is not a fixed type in the app: it comes from a registry that the agent can add to, as it already does with apps and widgets. The craft rules that make an iPhone home feel cared for become advice that warns, never a lock.
+The home is a composition that a person or an agent edits. Pieces go where they are put, in whatever size, with a grid that snaps only if the person wants it. The styles (material, icon treatment, type, colours taken from the wallpaper) are values kept in one place, and every piece reads them. They cascade: a value set for the whole home, one set for a page that replaces it there, and one set for a single piece that replaces both. That is what lets each page have a look of its own, a forest green page, a black one, one with a single accent colour, as people make on their iPhones. A named set of values, a look, can be saved and applied to a page, and the agent can write one from a sentence. A piece is not a fixed type in the app: it comes from a registry that the agent can add to, as it already does with apps and widgets. The craft rules that make an iPhone home feel cared for become advice that warns, never a lock.
 
 ## What exists today
 
@@ -19,7 +19,7 @@ Most of it, which is why nothing needs rewriting.
 ## What is missing
 
 1. The agent cannot compose the home. It makes apps and widgets and the person places them. A tool to place, move and remove pieces, validated by the server before it writes `layout.json`, closes that. Check first that `home.py` and `migrate_morning.py` do not already do part of it.
-2. The style is split. The native pieces read `HomeLook` and the free-form ones read `medra.css`, so the colours taken from the wallpaper reach only the first. `HomeLook` has to be exposed as the `--medra-*` values of the stylesheet.
+2. The style is split, and it only has one level. The native pieces read `HomeLook` and the free-form ones read `medra.css`, so the colours taken from the wallpaper reach only the first. `HomeLook` has to be exposed as the `--medra-*` values of the stylesheet, and it has to be read per page and per piece, not only for the whole home (today `HomeLayout` holds one `look`). The craft rule of one icon treatment then applies to a page, not to the home.
 3. On the phone a piece is still a fixed type (`HomeItem`, `BlockKind`). A generic piece that points at any entry of the registry by its id avoids adding a type for each new kind.
 4. Snapping is not optional. An offset inside a cell, with a setting, would let a piece sit between cells without replacing the grid.
 5. There is no review. It would be a deterministic check of the layout, as `app_check` and `app_look` are for apps: overlaps, legibility over the wallpaper, how many things there are, the contrast. It only advises.
