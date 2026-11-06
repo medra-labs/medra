@@ -422,7 +422,7 @@ the conservative default in use until he decides otherwise.
 
 - Medra is offered hosted and self-hosted (2026-11-01, Jose, from a talk on reaching other people). Hosted is where most people start, with no setup; self-hosting stays as the way out and for those who prefer it, and the app is the same for both. Nothing is built: hosting needs one server for many people with their data kept apart, accounts and a spending limit per person. See `docs/DISTRIBUTION.md`.
 
-- An open home (2026-11-06, Jose). Nothing on the home is rigid: everything can be customized with more freedom, as on an iPhone, where people make very nice screens, each in a colour of its own. It has groups and a few more generic widgets that anyone can add, such as an image. All of it with good UX: the depth stays half hidden, so that someone who does not want to dig into customizing is not overwhelmed. The agent may arrange the home like it may do anything else on the phone, but that is not the main idea. The plan and the gaps are in `docs/plans/open-home.md`; nothing is built.
+- An open home (2026-11-06, Jose). Nothing on the home is rigid: everything can be customized with more freedom, as on an iPhone, where people make very nice screens, each in a colour of its own. It has groups and a few more generic widgets that anyone can add, such as an image. All of it with good UX: the depth stays half hidden, so that someone who does not want to dig into customizing is not overwhelmed. The agent may arrange the home like it may do anything else on the phone, but that is not the main idea: no agent is made for it and it is not on by default. The plan and the gaps are in `docs/plans/open-home.md`; nothing is built.
 
 ## Open
 

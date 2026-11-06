@@ -13,7 +13,7 @@ Jose's point is freedom: everything can be customized and nothing is rigid, as o
 - Groups: pieces can be grouped, not only apps in folders.
 - A few more generic widgets that can be added by anyone, such as an image.
 - Good UX: the depth stays half hidden. Someone who does not want to dig into customizing is not overwhelmed, and whoever wants more finds it one step further.
-- The agent may arrange the home like it may do anything else on the phone, under the same permissions, but that is not the main idea.
+- The agent may arrange the home like it may do anything else on the phone, under the same permissions, but that is not the main idea. There is no agent made for it and it is not on by default.
 
 ## What exists today
 
@@ -27,7 +27,7 @@ Most of it, which is why nothing needs rewriting.
 
 ## What is missing
 
-1. The agent cannot compose the home. It makes apps and widgets and the person places them. A tool to place, move and remove pieces, validated by the server before it writes `layout.json`, closes that, under the permissions every tool has. It is a side door and not the main idea. Check first that `home.py` and `migrate_morning.py` do not already do part of it.
+1. The agent cannot compose the home. It makes apps and widgets and the person places them. A tool to place, move and remove pieces, validated by the server before it writes `layout.json`, closes that, under the permissions every tool has. It is a side door and not the main idea: there is no agent made for the home, and the tool is not allowed by default; the person grants it, to the agent they choose, like any other permission. Check first that `home.py` and `migrate_morning.py` do not already do part of it.
 2. The style is split. The native pieces read `HomeLook` and the free-form ones read `medra.css`, so the colours taken from the wallpaper reach only the first. `HomeLook` has to be exposed as the `--medra-*` values of the stylesheet.
 3. On the phone a piece is still a fixed type (`HomeItem`, `BlockKind`). A generic piece that points at any entry of the registry by its id avoids adding a type for each new kind.
 4. Snapping is not optional. An offset inside a cell, with a setting, would let a piece sit between cells without replacing the grid.
