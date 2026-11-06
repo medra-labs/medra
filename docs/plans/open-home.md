@@ -6,6 +6,8 @@ Status: planned (2026-11-06). Nothing here is built. It comes from Jose's wish t
 
 The home is a composition that a person or an agent edits. Pieces go where they are put, in whatever size, with a grid that snaps only if the person wants it. The styles (material, icon treatment, type, colours taken from the wallpaper) are values kept in one place, and every piece reads them. A piece is not a fixed type in the app: it comes from a registry that the agent can add to, as it already does with apps and widgets. The craft rules that make an iPhone home feel cared for become advice that warns, never a lock.
 
+Jose's point is freedom: everything can be customized and nothing is rigid, as on an iPhone, where people make very nice screens, each in a colour of its own. How far that reaches (the whole home, a page, a single piece) is not decided.
+
 ## What exists today
 
 Most of it, which is why nothing needs rewriting.
