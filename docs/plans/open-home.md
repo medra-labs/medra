@@ -8,6 +8,13 @@ The home is a composition that a person or an agent edits. Pieces go where they 
 
 Jose's point is freedom: everything can be customized and nothing is rigid, as on an iPhone, where people make very nice screens, each in a colour of its own. How far that reaches (the whole home, a page, a single piece) is not decided.
 
+## What Jose added (2026-11-06)
+
+- Groups: pieces can be grouped, not only apps in folders.
+- A few more generic widgets that can be added by anyone, such as an image.
+- Good UX: the depth stays half hidden. Someone who does not want to dig into customizing is not overwhelmed, and whoever wants more finds it one step further.
+- The agent may arrange the home like it may do anything else on the phone, under the same permissions, but that is not the main idea.
+
 ## What exists today
 
 Most of it, which is why nothing needs rewriting.
@@ -20,11 +27,17 @@ Most of it, which is why nothing needs rewriting.
 
 ## What is missing
 
-1. The agent cannot compose the home. It makes apps and widgets and the person places them. A tool to place, move and remove pieces, validated by the server before it writes `layout.json`, closes that. Check first that `home.py` and `migrate_morning.py` do not already do part of it.
+1. The agent cannot compose the home. It makes apps and widgets and the person places them. A tool to place, move and remove pieces, validated by the server before it writes `layout.json`, closes that, under the permissions every tool has. It is a side door and not the main idea. Check first that `home.py` and `migrate_morning.py` do not already do part of it.
 2. The style is split. The native pieces read `HomeLook` and the free-form ones read `medra.css`, so the colours taken from the wallpaper reach only the first. `HomeLook` has to be exposed as the `--medra-*` values of the stylesheet.
 3. On the phone a piece is still a fixed type (`HomeItem`, `BlockKind`). A generic piece that points at any entry of the registry by its id avoids adding a type for each new kind.
 4. Snapping is not optional. An offset inside a cell, with a setting, would let a piece sit between cells without replacing the grid.
 5. There is no review. It would be a deterministic check of the layout, as `app_check` and `app_look` are for apps: overlaps, legibility over the wallpaper, how many things there are, the contrast. It only advises.
+
+## Groups, generic pieces and how deep it goes
+
+- A group is a piece that holds other pieces. Folders and stacks are two kinds of it today; the plan is to see whether one kind covers them and what else a group can hold.
+- A generic widget is one that needs no app and no agent: an image from the phone's photos, a line of text, a clock, a counter. A couple of them are enough to start, with the image first.
+- The depth is hidden by default. The home works with no editing; edit mode shows the basics; the rest (free placement, the style of a piece, groups) sits one step further, and the finest values live in settings for agents and for whoever looks for them, as the rest of the settings do. Nothing is asked of anyone who never opens it.
 
 ## Pieces worth offering
 
@@ -42,8 +55,9 @@ Music, photos, finance and screen time have no source yet (the media session, a 
 ## Order
 
 1. The shared style: expose `HomeLook` as stylesheet values (small, server and phone).
-2. The generic piece and the tool that lets the agent place it.
+2. The generic piece, the groups and the first generic widgets, starting with the image.
 3. Optional snapping and the review that advises.
-4. The first pieces from the list above, one batch each, each with its setting.
+4. The tool that lets the agent place pieces, as a side door under the usual permissions.
+5. The other pieces from the list above, one batch each, each with its setting.
 
 Each step has its settings with defaults and a test over every kind of piece. None of it needs the emulator before the last step.
