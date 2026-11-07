@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { Check, Copy, Eye, Lock, Plug, Search, SlidersHorizontal, X } from "@lucide/vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { Check, Copy, Search, X } from "@lucide/vue";
 import index from "@medra/contract/library/index.json";
 import { icons } from "../icons";
 import { lang } from "../i18n";
@@ -29,6 +29,7 @@ const copy = {
     close: "Cerrar",
     reads: "Lee",
     copied: "Copiado",
+    copy: "Copiar",
     count: (n: number) => (n === 1 ? "1 cosa" : `${n} cosas`),
   },
   en: {
@@ -42,6 +43,7 @@ const copy = {
     close: "Close",
     reads: "Reads",
     copied: "Copied",
+    copy: "Copy",
     count: (n: number) => (n === 1 ? "1 thing" : `${n} things`),
   },
 };
@@ -57,7 +59,52 @@ const copyText = async (text: string) => {
   copied.value = true;
   setTimeout(() => (copied.value = false), 1600);
 };
-const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && (openId.value = "");
+
+// The sheet is born from its tile (elastic-ui's DialogMorph): its box travels from the tile's edges to the centre and takes
+// the dialog's size, its real size and not a scale; the content is laid out at the final size from the start and uncovered
+// by the box's edge. Closing goes back to the tile, the shorter way.
+type Box = { left: number; top: number; width: number; height: number; radius: number };
+const tileBox = ref<Box>({ left: 0, top: 0, width: 0, height: 0, radius: 28 });
+const box = ref<Box>(tileBox.value);
+const live = ref(false); // the box has reached its place
+const final = (): Box => {
+  const narrow = innerWidth <= 720;
+  const width = Math.min(900, innerWidth - 40);
+  const height = narrow ? Math.min(innerHeight - 40, 760) : 520;
+  return { left: (innerWidth - width) / 2, top: (innerHeight - height) / 2, width, height, radius: 32 };
+};
+const finalSize = ref({ width: 900, height: 520 });
+let tileEl: HTMLElement | null = null;
+const measureTile = (): Box => {
+  const r = tileEl!.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height, radius: 28 };
+};
+const openSheet = async (id: string, ev: Event) => {
+  tileEl = ev.currentTarget as HTMLElement;
+  tileBox.value = measureTile();
+  box.value = tileBox.value;
+  live.value = false;
+  openId.value = id;
+  document.body.style.overflow = "hidden";
+  await nextTick();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      box.value = final();
+      finalSize.value = { width: box.value.width, height: box.value.height };
+      live.value = true;
+    }),
+  );
+};
+const closeSheet = () => {
+  if (!openId.value || !live.value) return;
+  live.value = false;
+  if (tileEl) box.value = measureTile();
+  setTimeout(() => {
+    openId.value = "";
+    document.body.style.overflow = "auto";
+  }, 300);
+};
+const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && closeSheet();
 onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 const hues = [265, 200, 150, 25, 330, 80, 230, 10];
@@ -87,7 +134,7 @@ const shown = computed(() => {
     <p v-if="!shown.length" class="empty">{{ c.empty }}</p>
     <ul v-else class="grid">
       <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hues[i % hues.length]})` }">
-        <button class="stage" type="button" @click="openId = e.id">
+        <button class="stage" type="button" @click="openSheet(e.id, $event)">
           <LibraryPhone :id="e.id" class="shot" />
         </button>
         <div class="meta">
@@ -98,23 +145,31 @@ const shown = computed(() => {
       </li>
     </ul>
 
-    <div v-if="current" class="veil" @click.self="openId = ''">
-      <section class="sheet" role="dialog" aria-modal="true" :aria-label="nameOf(current)">
-        <button class="x" type="button" :aria-label="c.close" @click="openId = ''"><X :size="20" /></button>
-        <div class="art" :style="{ '--pv': `oklch(0.7 0.14 ${hues[index.entries.indexOf(current) % hues.length]})` }"><LibraryPhone :id="current.id" /></div>
-        <div class="info">
-          <div class="head"><span class="mark"><component :is="icons[current.icon]" :size="24" /></span><h2>{{ nameOf(current) }}</h2></div>
-          <p class="lede">{{ current.summary }}</p>
-          <ul class="facts">
-            <li v-if="current.slots.length"><SlidersHorizontal :size="18" /><span>{{ c.slots }}: {{ current.slots.map((s) => s.label.toLowerCase()).join(", ") }}</span></li>
-            <li v-if="current.reads.length && current.reads.join() !== 'Its own data'"><Eye :size="18" /><span>{{ c.reads }}: {{ current.reads.join(", ").toLowerCase() }}</span></li>
-            <li v-if="current.keeps.length"><Lock :size="18" /><span>{{ current.keeps.join(", ") }}</span></li>
-            <li v-if="current.needs.length"><Plug :size="18" /><span>{{ c.needs }}: {{ current.needs.join(", ") }}</span></li>
-          </ul>
-          <button class="ask" type="button" @click="copyText(askFor(current))">
-            <component :is="copied ? Check : Copy" :size="18" />{{ copied ? c.copied : askFor(current) }}
-          </button>
+    <div v-if="current" class="veil" :class="{ on: live }" @click.self="closeSheet">
+      <section
+        class="sheet" :class="{ live }" role="dialog" aria-modal="true" :aria-label="nameOf(current)"
+        :style="{ left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: box.radius + 'px' }"
+      >
+        <div class="inner" :style="{ width: finalSize.width + 'px', height: finalSize.height + 'px' }">
+          <div class="art" :style="{ '--pv': `oklch(0.7 0.14 ${hues[index.entries.indexOf(current) % hues.length]})` }"><LibraryPhone :id="current.id" /></div>
+          <div class="info">
+            <div class="head"><span class="mark"><component :is="icons[current.icon]" :size="24" /></span><h2>{{ nameOf(current) }}</h2></div>
+            <p class="lede">{{ current.summary }}</p>
+            <ul class="facts">
+              <li v-if="current.slots.length">{{ c.slots }}: {{ current.slots.map((s) => s.label.toLowerCase()).join(", ") }}</li>
+              <li v-if="current.reads.length && current.reads.join() !== 'Its own data'">{{ c.reads }}: {{ current.reads.join(", ").toLowerCase() }}</li>
+              <li v-if="current.keeps.length">{{ current.keeps.join(", ") }}</li>
+              <li v-if="current.needs.length">{{ c.needs }}: {{ current.needs.join(", ") }}</li>
+            </ul>
+            <div class="say">
+              <span class="phrase">{{ askFor(current) }}</span>
+              <button class="copy" type="button" :aria-label="copied ? c.copied : c.copy" :title="copied ? c.copied : c.copy" @click="copyText(askFor(current))">
+                <Transition name="swap" mode="out-in"><Check v-if="copied" key="ok" :size="18" /><Copy v-else key="copy" :size="18" /></Transition>
+              </button>
+            </div>
+          </div>
         </div>
+        <button class="x" type="button" :aria-label="c.close" @click="closeSheet"><X :size="20" /></button>
       </section>
     </div>
   </div>
@@ -141,18 +196,29 @@ const shown = computed(() => {
 .meta h2 { font-size: 17px; line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
 .sum { font-size: 14px; line-height: 1.45; color: var(--fg2); margin: 0; padding: 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 12px; } .stage { border-radius: 22px; height: 330px; } .shot { transform: scale(0.66); } }
-.veil { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, #000 45%, transparent); backdrop-filter: blur(6px); }
-.sheet { position: relative; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); width: min(900px, 100%); max-height: calc(100dvh - 40px); overflow: auto; border-radius: 32px; background: var(--ground); }
-.x { position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--surface); color: var(--fg); cursor: pointer; }
-.art { display: flex; align-items: flex-end; justify-content: center; padding: 36px 0 0; background: color-mix(in srgb, var(--pv) 16%, var(--surface)); border-radius: 32px 0 0 32px; overflow: hidden; }
-.info { padding: 44px 36px 36px; display: flex; flex-direction: column; gap: 22px; }
+.veil { position: fixed; inset: 0; z-index: 50; background: transparent; transition: background-color 0.3s ease; }
+.veil.on { background: color-mix(in srgb, #000 40%, transparent); }
+.sheet { position: fixed; overflow: hidden; background: var(--ground); transition: left 0.48s var(--ease), top 0.48s var(--ease), width 0.48s var(--ease), height 0.48s var(--ease), border-radius 0.48s var(--ease); }
+.sheet:not(.live) { transition-duration: 0.28s; }
+.inner { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); opacity: 0; filter: blur(2px); transition: opacity 0.2s ease, filter 0.2s ease; }
+.sheet.live .inner { opacity: 1; filter: none; transition: opacity 0.35s ease 0.18s, filter 0.35s ease 0.18s; }
+.x { position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; color: var(--fg2); cursor: pointer; opacity: 0; transition: opacity 0.3s ease 0.2s, background-color 0.15s ease; }
+.sheet.live .x { opacity: 1; }
+.x:hover { background: var(--surface); }
+.art { display: flex; align-items: flex-end; justify-content: center; padding: 36px 0 0; background: color-mix(in srgb, var(--pv) 16%, var(--surface)); overflow: hidden; }
+.info { padding: 44px 36px 32px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .head { display: flex; align-items: center; gap: 14px; padding-right: 44px; }
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--pv) 22%, var(--surface)); color: var(--pv); }
-.head h2 { font-size: 30px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
-.lede { font-size: 17px; line-height: 1.55; color: var(--fg2); margin: 0; }
-.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.facts li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.4; color: var(--fg); }
-.facts svg { flex: none; margin-top: 1px; color: var(--muted); }
-.ask { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 20px; border: 0; border-radius: 999px; background: var(--fg); color: var(--ground); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-@media (max-width: 720px) { .sheet { grid-template-columns: 1fr; } .art { border-radius: 32px 32px 0 0; padding-top: 28px; max-height: 340px; } .info { padding: 24px; } }
+.head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
+.lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
+.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
+.say { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--surface); }
+.phrase { flex: 1; min-width: 0; font-size: 14px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; color: var(--fg2); cursor: pointer; transition: background-color 0.15s ease; }
+.copy:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.swap-enter-active, .swap-leave-active { transition: opacity 0.18s ease, filter 0.18s ease; }
+.swap-enter-from, .swap-leave-to { opacity: 0; filter: blur(2px); }
+@media (max-width: 720px) { .inner { grid-template-columns: 1fr; grid-template-rows: 300px 1fr; } .art { padding-top: 24px; } .info { padding: 24px; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .inner, .veil { transition-duration: 0.01s; } }
 </style>
