@@ -30,6 +30,7 @@ const copy = {
     reads: "Lee",
     copied: "Copiado",
     copy: "Copiar",
+    copyRequest: "Copiar petición",
     count: (n: number) => (n === 1 ? "1 cosa" : `${n} cosas`),
   },
   en: {
@@ -44,6 +45,7 @@ const copy = {
     reads: "Reads",
     copied: "Copied",
     copy: "Copy",
+    copyRequest: "Copy request",
     count: (n: number) => (n === 1 ? "1 thing" : `${n} things`),
   },
 };
@@ -70,13 +72,18 @@ const final = (): Box => {
   const height = narrow ? Math.min(innerHeight - 40, 760) : 520;
   return { left: (innerWidth - width) / 2, top: (innerHeight - height) / 2, width, height, radius: 32 };
 };
+let opener: HTMLElement | null = null;
 const openSheet = async (id: string) => {
+  opener = document.activeElement as HTMLElement | null;
   box.value = final();
   live.value = false;
   openId.value = id;
   document.body.style.overflow = "hidden";
   await nextTick();
-  requestAnimationFrame(() => (live.value = true));
+  requestAnimationFrame(() => {
+    live.value = true;
+    (document.querySelector(".sheet") as HTMLElement | null)?.focus({ preventScroll: true });
+  });
 };
 const closeSheet = () => {
   if (!openId.value || !live.value) return;
@@ -84,6 +91,7 @@ const closeSheet = () => {
   setTimeout(() => {
     openId.value = "";
     document.body.style.overflow = "auto";
+    opener?.focus({ preventScroll: true });
   }, 200);
 };
 const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && closeSheet();
@@ -129,7 +137,7 @@ const shown = computed(() => {
 
     <div v-if="current" class="veil" :class="{ on: live }" @click.self="closeSheet">
       <section
-        class="sheet" :class="{ live }" role="dialog" aria-modal="true" :aria-label="nameOf(current)"
+        class="sheet" tabindex="-1" :class="{ live }" role="dialog" aria-modal="true" :aria-label="nameOf(current)"
         :style="{ left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: box.radius + 'px' }"
       >
         <div class="inner" :style="{ width: box.width + 'px', height: box.height + 'px' }">
@@ -143,10 +151,15 @@ const shown = computed(() => {
               <li v-if="current.keeps.length">{{ current.keeps.join(", ") }}</li>
               <li v-if="current.needs.length">{{ c.needs }}: {{ current.needs.join(", ") }}</li>
             </ul>
-            <button class="ask" type="button" @click="copyText(askFor(current))">
-              <Transition name="swap" mode="out-in"><Check v-if="copied" key="ok" :size="20" /><Copy v-else key="copy" :size="20" /></Transition>
-              <span>{{ copied ? c.copied : askFor(current) }}</span>
-            </button>
+            <div class="foot">
+              <p class="phrase">{{ askFor(current) }}</p>
+              <button class="ask" type="button" @click="copyText(askFor(current))">
+                <Transition name="swap" mode="out-in">
+                  <span v-if="copied" key="ok" class="lab"><Check :size="18" />{{ c.copied }}</span>
+                  <span v-else key="copy" class="lab"><Copy :size="18" />{{ c.copyRequest }}</span>
+                </Transition>
+              </button>
+            </div>
           </div>
         </div>
         <button class="x" type="button" :aria-label="c.close" @click="closeSheet"><X :size="20" /></button>
@@ -178,7 +191,7 @@ const shown = computed(() => {
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 12px; } .stage { border-radius: 22px; height: 330px; } .shot { transform: scale(0.66); } }
 .veil { position: fixed; inset: 0; z-index: 50; background: transparent; transition: background-color 0.2s ease; }
 .veil.on { background: color-mix(in srgb, #000 40%, transparent); }
-.sheet { position: fixed; overflow: hidden; background: var(--ground); opacity: 0; transform: translateY(10px) scale(0.985); transition: opacity 0.2s ease, transform 0.2s var(--ease); }
+.sheet { outline: none; position: fixed; overflow: hidden; background: var(--ground); opacity: 0; transform: translateY(10px) scale(0.985); transition: opacity 0.2s ease, transform 0.2s var(--ease); }
 .sheet.live { opacity: 1; transform: none; transition-duration: 0.28s; }
 .inner { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
 .x { position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: transparent; color: var(--fg2); cursor: pointer; transition: background-color 0.15s ease; }
@@ -191,10 +204,15 @@ const shown = computed(() => {
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
-.ask { margin: auto 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px 24px; border: 0; border-radius: 999px; background: var(--logo-a); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; transition: filter 0.15s ease; }
+.foot { margin-top: auto; display: grid; gap: 12px; }
+.phrase { margin: 0; padding: 14px 18px; border-radius: 18px; background: var(--surface); color: var(--fg2); font-size: 15px; }
+.ask { display: grid; place-items: center; padding: 17px 24px; border: 0; border-radius: 999px; background: var(--logo-a); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: filter 0.15s ease; }
 .ask:hover { filter: brightness(1.07); }
-.swap-enter-active, .swap-leave-active { transition: opacity 0.18s ease, filter 0.18s ease; }
-.swap-enter-from, .swap-leave-to { opacity: 0; filter: blur(2px); }
+.ask:focus-visible, .x:focus-visible { outline: 2px solid var(--logo-a); outline-offset: 3px; }
+.lab { display: inline-flex; align-items: center; gap: 9px; }
+.swap-enter-active, .swap-leave-active { transition: opacity 0.16s ease, filter 0.16s ease, transform 0.16s ease; }
+.swap-enter-from { opacity: 0; filter: blur(3px); transform: translateY(6px); }
+.swap-leave-to { opacity: 0; filter: blur(3px); transform: translateY(-6px); }
 @media (max-width: 720px) { .inner { grid-template-columns: 1fr; grid-template-rows: 300px 1fr; } .art { padding-top: 24px; } .info { padding: 24px; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil { transition-duration: 0.01s; } }
 </style>
