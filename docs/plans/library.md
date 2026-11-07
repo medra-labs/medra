@@ -1,6 +1,6 @@
 # A library of pieces
 
-Status: planned (2026-11-07). Nothing here is built. It comes from Jose's wish for a part of Medra's web that works as a library or marketplace of generic elements like the ones people make for their phones, and that the agent can consult.
+Status: planned (2026-11-07). Step 1 of the order is built (2026-11-07, tested). It comes from Jose's wish for a part of Medra's web that works as a library or marketplace of generic elements like the ones people make for their phones, and that the agent can consult.
 
 ## The idea
 
@@ -40,3 +40,8 @@ So the first entries are not new work: they are the templates that already exist
 5. Adding from the page to a person's own Medra.
 
 Nothing personal goes in the repository: entries carry no one's data, and the examples are made up.
+
+## Built so far
+
+- `services/src/medra/library.py`: the entry format (`LibraryEntry`: name by language, summary, icon, what it fits, reads, keeps, unlocks, the slots a person names, what it needs, and `source`) and `build_index`, which makes one entry for every template a person may choose. `python -m medra.library` writes `packages/contract/library/index.json`, and `--check` says whether it is current. `tests/test_library.py` runs over every template: the entry matches its template, carries no program and no placeholder, and the file in the repository is what the templates give.
+- The first index has 18 entries, all the listed templates. Some of them (the alarm, the home's blocks, sleep) belong to Jose's own system more than to a generic library; which ones the page shows is not decided.

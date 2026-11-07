@@ -1,0 +1,62 @@
+"""The library index (medra/library.py): one entry per template a person may choose, carrying nothing but a description,
+and the file the web page reads is always what the templates give."""
+
+import json
+
+import pytest
+
+from medra.apps.template import load_templates
+from medra.library import INDEX, LibraryEntry, build_index, entry_of, main, render
+
+TEMPLATES = load_templates()
+LISTED = {i: t for i, t in TEMPLATES.items() if t.listed}
+
+
+def test_every_listed_template_is_an_entry_and_nothing_else_is():
+    index = build_index()
+    assert [e.id for e in index.entries] == sorted(LISTED)
+    assert "widget" not in {e.id for e in index.entries}, "a template with no app of its own is not offered"
+
+
+@pytest.mark.parametrize("template_id", sorted(LISTED))
+def test_each_entry_describes_its_template_and_points_at_it(template_id):
+    template = LISTED[template_id]
+    entry = entry_of(template)
+    assert entry.source == f"template:{template_id}"
+    assert entry.name["en"] == template.name
+    assert entry.summary == template.description
+    assert [s.name for s in entry.slots] == [p.name for p in template.params]
+    assert entry.needs == template.tools
+    assert entry.kind == ("widget" if template.view == "widget" else "app")
+
+
+def test_names_come_in_every_language_a_template_has():
+    for template in LISTED.values():
+        entry = entry_of(template)
+        for lang, locale in template.locales.items():
+            if locale.name:
+                assert entry.name[lang] == locale.name
+
+
+def test_an_entry_copies_no_program_and_no_data():
+    for template in LISTED.values():
+        text = json.dumps(entry_of(template).model_dump(mode="json"), ensure_ascii=False)
+        assert template.screen not in text and template.widget not in text
+        assert "{{" not in text, "no placeholder of a program reaches the library"
+
+
+def test_the_index_is_ordered_and_ids_are_unique():
+    ids = [e.id for e in build_index().entries]
+    assert ids == sorted(ids) and len(ids) == len(set(ids))
+
+
+def test_an_unknown_field_is_refused():
+    data = entry_of(next(iter(LISTED.values()))).model_dump()
+    with pytest.raises(ValueError):
+        LibraryEntry.model_validate({**data, "program": "root = Reply([])"})
+
+
+def test_the_file_in_the_repository_is_what_the_templates_give():
+    assert INDEX.exists(), "run `python -m medra.library` to write it"
+    assert INDEX.read_text(encoding="utf-8") == render(build_index())
+    assert main(["--check"]) == 0

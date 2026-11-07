@@ -1,0 +1,1050 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "alarm-clock",
+      "kind": "app",
+      "name": {
+        "en": "Alarm clock",
+        "es": "Despertador"
+      },
+      "summary": "The Despertador's face: the next wake time big, why it is that time, what the house does that morning, the week, and the time changed in place for one morning. It reads Medra's own wake plan on the server and keeps nothing in its note.",
+      "icon": "alarm-clock",
+      "fits": [
+        "other"
+      ],
+      "reads": [
+        "Medra's wake plan"
+      ],
+      "keeps": [
+        "Medra's wake plan, on your server"
+      ],
+      "unlocks": [
+        "The next wake time, and why",
+        "What the house does that morning",
+        "The week at a glance",
+        "Changing one morning's time in place"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Alarm clock",
+          "options": []
+        }
+      ],
+      "needs": [
+        "alarm_clock_set"
+      ],
+      "source": "template:alarm-clock"
+    },
+    {
+      "id": "canvas",
+      "kind": "app",
+      "name": {
+        "en": "Canvas",
+        "es": "Lienzo"
+      },
+      "summary": "A blank start for an app of its own, designed for what it is: a guide or reference to browse, something to learn or practise, a collection, a feed, a log of things. It keeps entries of any kind (a kind, an item and a note) and implies no layout; the builder writes its screen.",
+      "icon": "layout-grid",
+      "fits": [
+        "*"
+      ],
+      "reads": [
+        "Its own note"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "An app made for this"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "My app",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:canvas"
+    },
+    {
+      "id": "checklist",
+      "kind": "app",
+      "name": {
+        "en": "Checklist",
+        "es": "Lista"
+      },
+      "summary": "Items to tick off, kept in a note.",
+      "icon": "check",
+      "fits": [
+        "list"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "Items you tick off",
+        "How many are left"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "What the list is for",
+          "kind": "text",
+          "default": "Shopping",
+          "options": []
+        },
+        {
+          "name": "items",
+          "label": "First items",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:checklist"
+    },
+    {
+      "id": "code",
+      "kind": "app",
+      "name": {
+        "en": "Code",
+        "es": "Código"
+      },
+      "summary": "The person's commits per day from the GitHub connector, for the repositories they name: this week, this month and the days as bars. With no GitHub connector it says it waits for one. It keeps no note.",
+      "icon": "code",
+      "fits": [
+        "panel"
+      ],
+      "reads": [
+        "GitHub, through its connector"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "Commits this week and month",
+        "The days you committed, as bars",
+        "Each repository's count"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Code",
+          "options": []
+        },
+        {
+          "name": "repos",
+          "label": "Repositories",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "author",
+          "label": "Author",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:code"
+    },
+    {
+      "id": "correlations",
+      "kind": "app",
+      "name": {
+        "en": "Correlations",
+        "es": "Correlaciones"
+      },
+      "summary": "Simple comparisons over what Medra knows of the person: how long they sleep on days with and without a workout, and their commits after a long and a short night. It says when there are too few days to compare. It keeps no note.",
+      "icon": "chart-scatter",
+      "fits": [
+        "panel"
+      ],
+      "reads": [
+        "Your nights",
+        "Your workouts",
+        "GitHub, if connected"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "Your sleep on days with and without a workout",
+        "Your commits after a long and a short night",
+        "Whether there are enough days to say"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Correlations",
+          "options": []
+        },
+        {
+          "name": "days",
+          "label": "Days back",
+          "kind": "number",
+          "default": 60.0,
+          "options": []
+        },
+        {
+          "name": "repos",
+          "label": "Repositories",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "author",
+          "label": "Author",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:correlations"
+    },
+    {
+      "id": "countdown",
+      "kind": "app",
+      "name": {
+        "en": "Countdown",
+        "es": "Cuenta atrás"
+      },
+      "summary": "Days left until a date, and how far along you are.",
+      "icon": "calendar-clock",
+      "fits": [
+        "countdown"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "The days left",
+        "How far along you are",
+        "Moving the date when it changes"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "What you count down to",
+          "kind": "text",
+          "default": "Big day",
+          "options": []
+        },
+        {
+          "name": "date",
+          "label": "The date",
+          "kind": "date",
+          "default": "+30",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:countdown"
+    },
+    {
+      "id": "counter",
+      "kind": "app",
+      "name": {
+        "en": "Habit",
+        "es": "Hábito"
+      },
+      "summary": "A habit to do on some days of the week: tap the ring to mark it done, the streak and best streak count only the days it is due, a month of done days, and a reminder.",
+      "icon": "repeat",
+      "fits": [
+        "habit"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "Tap to mark it done",
+        "Your streak and your best",
+        "A month of done days",
+        "A reminder if you want one"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Habit",
+          "kind": "text",
+          "default": "Read",
+          "options": []
+        },
+        {
+          "name": "goal",
+          "label": "Times a day",
+          "kind": "number",
+          "default": 1.0,
+          "options": []
+        },
+        {
+          "name": "days",
+          "label": "Days",
+          "kind": "text",
+          "default": "1,2,3,4,5,6,7",
+          "options": []
+        },
+        {
+          "name": "remind",
+          "label": "Reminder",
+          "kind": "choice",
+          "default": "off",
+          "options": [
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "remind_at",
+          "label": "At",
+          "kind": "time",
+          "default": "20:00",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:counter"
+    },
+    {
+      "id": "filled",
+      "kind": "app",
+      "name": {
+        "en": "Filled by a routine",
+        "es": "Llenada por una rutina"
+      },
+      "summary": "An app a routine writes on its own time: a summary of the day, of the evening or of the week, in sections the screen draws. The routine fills it; the person reads it.",
+      "icon": "sun",
+      "fits": [
+        "summary"
+      ],
+      "reads": [
+        "What its routines write"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "A summary written at its time"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Your day",
+          "options": []
+        },
+        {
+          "name": "weather",
+          "label": "Weather first",
+          "kind": "choice",
+          "default": "off",
+          "options": [
+            "off",
+            "on"
+          ]
+        }
+      ],
+      "needs": [],
+      "source": "template:filled"
+    },
+    {
+      "id": "home",
+      "kind": "app",
+      "name": {
+        "en": "Home",
+        "es": "Casa"
+      },
+      "summary": "The home's temperature, humidity and a plug's consumption, read from the person's Home Assistant through its connection, from the sensors they choose. Read only: it switches nothing. It keeps no note.",
+      "icon": "house",
+      "fits": [
+        "panel"
+      ],
+      "reads": [
+        "Your Home Assistant"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "The temperature and humidity at home",
+        "What the plug is using now"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Home",
+          "options": []
+        },
+        {
+          "name": "temperature",
+          "label": "Temperature sensor",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "humidity",
+          "label": "Humidity sensor",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "power",
+          "label": "Plug's consumption",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:home"
+    },
+    {
+      "id": "hydration",
+      "kind": "app",
+      "name": {
+        "en": "Water",
+        "es": "Agua"
+      },
+      "summary": "Drink water: a glass that fills to the day's goal, one-tap cups of the person's own sizes, the day's log with undo, streak, week and month, and reminders.",
+      "icon": "droplet",
+      "fits": [
+        "hydration"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "A glass that fills to your goal",
+        "Your cups in one tap",
+        "Streak, week and month",
+        "A reminder every few hours"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Water",
+          "options": []
+        },
+        {
+          "name": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "ml",
+          "options": [
+            "ml",
+            "oz"
+          ]
+        },
+        {
+          "name": "cups",
+          "label": "Cups",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "vessel",
+          "label": "Shown as",
+          "kind": "choice",
+          "default": "glass",
+          "options": [
+            "glass",
+            "bottle"
+          ]
+        },
+        {
+          "name": "goal",
+          "label": "Goal a day",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "weight",
+          "label": "Weight (kg)",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "activity",
+          "label": "Activity",
+          "kind": "choice",
+          "default": "moderate",
+          "options": [
+            "low",
+            "moderate",
+            "high"
+          ]
+        },
+        {
+          "name": "remind",
+          "label": "Reminders",
+          "kind": "choice",
+          "default": "on",
+          "options": [
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "remind_every",
+          "label": "Every (hours)",
+          "kind": "number",
+          "default": 2.0,
+          "options": []
+        },
+        {
+          "name": "remind_from",
+          "label": "From",
+          "kind": "time",
+          "default": "09:00",
+          "options": []
+        },
+        {
+          "name": "remind_to",
+          "label": "Until",
+          "kind": "time",
+          "default": "21:00",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:hydration"
+    },
+    {
+      "id": "live",
+      "kind": "app",
+      "name": {
+        "en": "Live screen",
+        "es": "Pantalla viva"
+      },
+      "summary": "A screen about anything else, made by the agent from an instruction in the person's words and made again on a schedule: this week's workouts from the notes, the price of bitcoin, the next exams. Use it when no other template fits",
+      "icon": "sparkles",
+      "fits": [
+        "live"
+      ],
+      "reads": [
+        "Your notes",
+        "The web"
+      ],
+      "keeps": [
+        "The latest screen, here"
+      ],
+      "unlocks": [
+        "A screen made for you",
+        "It updates by itself",
+        "A widget with the figure that matters"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "My screen",
+          "options": []
+        },
+        {
+          "name": "instruction",
+          "label": "What it shows",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "every",
+          "label": "Refresh every (minutes)",
+          "kind": "number",
+          "default": 60.0,
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:live"
+    },
+    {
+      "id": "meditation",
+      "kind": "app",
+      "name": {
+        "en": "Meditation",
+        "es": "Meditación"
+      },
+      "summary": "Meditate or breathe: a session timer on the phone with a breathing circle paced in, hold and out, length chips, a bell at the end, total minutes, a streak calendar, a log of sessions and a daily reminder.",
+      "icon": "wind",
+      "fits": [
+        "session"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "A full-screen session with a breathing circle",
+        "Phrases one by one, if you want them",
+        "A bell at the end",
+        "Your minutes and your streak"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Meditate",
+          "options": []
+        },
+        {
+          "name": "lengths",
+          "label": "Session lengths (min)",
+          "kind": "text",
+          "default": "1, 3, 5, 10, 20",
+          "options": []
+        },
+        {
+          "name": "length",
+          "label": "First length (min)",
+          "kind": "number",
+          "default": 5.0,
+          "options": []
+        },
+        {
+          "name": "inhale",
+          "label": "Breathe in (s)",
+          "kind": "number",
+          "default": 4.0,
+          "options": []
+        },
+        {
+          "name": "hold",
+          "label": "Hold (s)",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "exhale",
+          "label": "Breathe out (s)",
+          "kind": "number",
+          "default": 6.0,
+          "options": []
+        },
+        {
+          "name": "rest",
+          "label": "Rest (s)",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "bell",
+          "label": "Bell at the end",
+          "kind": "choice",
+          "default": "on",
+          "options": [
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "goal",
+          "label": "Minutes a day",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "phrases",
+          "label": "Phrases",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "phrase_every",
+          "label": "A phrase every (s)",
+          "kind": "number",
+          "default": 20.0,
+          "options": []
+        },
+        {
+          "name": "remind",
+          "label": "Reminder",
+          "kind": "choice",
+          "default": "off",
+          "options": [
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "remind_at",
+          "label": "At",
+          "kind": "time",
+          "default": "08:00",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:meditation"
+    },
+    {
+      "id": "mood",
+      "kind": "app",
+      "name": {
+        "en": "Mood",
+        "es": "Ánimo"
+      },
+      "summary": "How the day was: five faces, what the person did as chips, a short note, a month coloured by mood, a count by mood and an evening reminder.",
+      "icon": "smile",
+      "fits": [
+        "mood"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "Five faces and what you did",
+        "A month coloured by mood",
+        "Which mood comes most",
+        "A reminder if you want one"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Mood",
+          "options": []
+        },
+        {
+          "name": "faces",
+          "label": "Faces, worst to best",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "activities",
+          "label": "Activities",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "remind",
+          "label": "Reminder",
+          "kind": "choice",
+          "default": "off",
+          "options": [
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "remind_at",
+          "label": "At",
+          "kind": "time",
+          "default": "21:30",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:mood"
+    },
+    {
+      "id": "sleep",
+      "kind": "app",
+      "name": {
+        "en": "Sleep",
+        "es": "Sueño"
+      },
+      "summary": "The person's nights as Medra knows them: last night's hours, bedtime and wake time, and the week and month as bars. It reads the nights Medra learned or imported and keeps no note.",
+      "icon": "moon",
+      "fits": [
+        "panel"
+      ],
+      "reads": [
+        "Your nights, as Medra learned them"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "How long you slept last night",
+        "When you go to bed and wake up",
+        "Your week and month as bars"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Sleep",
+          "options": []
+        },
+        {
+          "name": "goal",
+          "label": "Hours a night",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:sleep"
+    },
+    {
+      "id": "tracker",
+      "kind": "app",
+      "name": {
+        "en": "Tracker",
+        "es": "Seguimiento"
+      },
+      "summary": "Log a value with its date, such as weight, water or mood, and see the week.",
+      "icon": "notebook-text",
+      "fits": [
+        "tracker"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "How much today, and your goal if you set one",
+        "Your last days as bars",
+        "Your average",
+        "Your entries, with undo"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "What to track",
+          "kind": "text",
+          "default": "Water",
+          "options": []
+        },
+        {
+          "name": "unit",
+          "label": "Unit",
+          "kind": "text",
+          "default": "L",
+          "options": []
+        },
+        {
+          "name": "unit_one",
+          "label": "Unit, singular",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "goal",
+          "label": "Goal a day",
+          "kind": "number",
+          "default": 0.0,
+          "options": []
+        },
+        {
+          "name": "mode",
+          "label": "A day's figure",
+          "kind": "choice",
+          "default": "total",
+          "options": [
+            "total",
+            "latest"
+          ]
+        }
+      ],
+      "needs": [],
+      "source": "template:tracker"
+    },
+    {
+      "id": "weather",
+      "kind": "app",
+      "name": {
+        "en": "Weather",
+        "es": "Tiempo"
+      },
+      "summary": "The weather where the person is and in the places they save, as a phone's weather app shows it: the sky now, what to wear, the next hours, rain, wind, UV, humidity and the next days, and one line when the weather meets their calendar. It reads the forecast by itself and keeps no note.",
+      "icon": "sun",
+      "fits": [
+        "weather"
+      ],
+      "reads": [
+        "The forecast (Open-Meteo)"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "The weather where you are and in your places",
+        "What to wear this morning, afternoon and evening",
+        "The next hours, rain, wind, UV and the next days"
+      ],
+      "slots": [
+        {
+          "name": "place",
+          "label": "Places",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "units",
+          "label": "Units",
+          "kind": "choice",
+          "default": "celsius",
+          "options": [
+            "celsius",
+            "fahrenheit"
+          ]
+        }
+      ],
+      "needs": [],
+      "source": "template:weather"
+    },
+    {
+      "id": "workout",
+      "kind": "app",
+      "name": {
+        "en": "Workout",
+        "es": "Entreno"
+      },
+      "summary": "Strength training: log sets of each exercise with weight and reps, last time's figures already filled in, today's sets with undo, and the week's volume.",
+      "icon": "dumbbell",
+      "fits": [
+        "workout"
+      ],
+      "reads": [
+        "Its own data"
+      ],
+      "keeps": [
+        "Stays here"
+      ],
+      "unlocks": [
+        "Sets with last time's weight and reps",
+        "A rest timer with a bell",
+        "Today's sets",
+        "The week's volume"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Workout",
+          "options": []
+        },
+        {
+          "name": "exercises",
+          "label": "Exercises",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "unit",
+          "label": "Unit",
+          "kind": "choice",
+          "default": "kg",
+          "options": [
+            "kg",
+            "lb"
+          ]
+        },
+        {
+          "name": "step",
+          "label": "Weight step",
+          "kind": "number",
+          "default": 2.5,
+          "options": []
+        },
+        {
+          "name": "rest",
+          "label": "Rest (s)",
+          "kind": "number",
+          "default": 90.0,
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:workout"
+    },
+    {
+      "id": "workouts",
+      "kind": "app",
+      "name": {
+        "en": "Workouts",
+        "es": "Entrenos"
+      },
+      "summary": "The person's workouts as Medra knows them: this week and month, how long each lasts, and the last weeks as bars. It reads the visits to the gym the person named and the imported sessions, and keeps no note. To log sets by hand, the workout template is the one.",
+      "icon": "dumbbell",
+      "fits": [
+        "panel"
+      ],
+      "reads": [
+        "Your visits to the gym",
+        "Your imported sessions"
+      ],
+      "keeps": [
+        "Nothing of yours"
+      ],
+      "unlocks": [
+        "Workouts this week and month",
+        "How long they last",
+        "Your last weeks as bars"
+      ],
+      "slots": [
+        {
+          "name": "what",
+          "label": "Name",
+          "kind": "text",
+          "default": "Workouts",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "template:workouts"
+    }
+  ]
+}
