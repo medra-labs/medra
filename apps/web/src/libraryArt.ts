@@ -25,8 +25,7 @@ export const art: Record<string, string> = {
 
   mood: base("#f6c945", "#1b1408", `
 <div class="pad" style="text-align:center"><p style="font-size:12px;font-weight:600;opacity:.7;margin-top:6px">Tuesday, 10 Nov</p><p style="font-size:20px;font-weight:800;margin-top:2px">Today</p></div>
-<svg viewBox="0 0 140 90" class="face"><ellipse cx="42" cy="26" rx="19" ry="20" fill="#fff"/><ellipse cx="98" cy="26" rx="19" ry="20" fill="#fff"/><circle cx="38" cy="26" r="8" fill="#1b1408"/><circle cx="94" cy="26" r="8" fill="#1b1408"/><circle cx="34" cy="22" r="2.6" fill="#fff"/><circle cx="90" cy="22" r="2.6" fill="#fff"/>
-<path d="M22 56 H118 C118 80 96 88 70 88 S22 80 22 56Z" fill="#1b1408" stroke="#1b1408" stroke-width="4" stroke-linejoin="round"/><path d="M48 80 C56 70 84 70 92 80 C84 87 56 87 48 80Z" fill="#ff7a8a"/></svg>
+<svg viewBox="0 0 140 90" class="face"><ellipse cx="44" cy="22" rx="9" ry="13" fill="#1b1408"/><ellipse cx="96" cy="22" rx="9" ry="13" fill="#1b1408"/><path d="M34 54 Q70 84 106 54" fill="none" stroke="#1b1408" stroke-width="9" stroke-linecap="round"/></svg>
 <p class="mood">Happy</p>
 <div class="sheet"><div class="tabs"><b>This week</b><span>Insights</span><span>This month</span></div>
 <div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span>${d}<em class="${i === 2 ? "a" : i === 3 ? "h" : ""}">${i === 2 ? "<svg viewBox='0 0 24 24'><path d='M5 8 L10 10 M19 8 L14 10' stroke='#1b1408' stroke-width='2' stroke-linecap='round'/><circle cx='9' cy='12' r='1.6' fill='#1b1408'/><circle cx='15' cy='12' r='1.6' fill='#1b1408'/><path d='M8 18 Q12 14 16 18' fill='none' stroke='#1b1408' stroke-width='2' stroke-linecap='round'/></svg>" : i === 3 ? "<svg viewBox='0 0 24 24'><circle cx='9' cy='10' r='1.6' fill='#1b1408'/><circle cx='15' cy='10' r='1.6' fill='#1b1408'/><path d='M7 14 Q12 20 17 14Z' fill='#1b1408'/></svg>" : ""}</em></span>`).join("")}</div>
@@ -54,16 +53,13 @@ ${[["Read", "#6ee7a8", 44, "12"], ["Run", "#ffa94d", 30, "5"], ["Journal", "#b79
 .amt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff}.amt b{font-size:34px;font-weight:650;letter-spacing:-.02em}.amt span{font-size:12px;opacity:.85}
 .adds{display:flex;gap:8px;padding:14px 18px 0}.adds span{flex:1;text-align:center;padding:11px 0;border-radius:999px;background:#fff;font-weight:600}.adds .hi{background:#16304f;color:#fff}`),
 
-  meditation: base("#0b0b0c", "#f4f4f2", `
-<div class="pad" style="display:flex;justify-content:center;gap:22px;font-size:12px;margin-top:6px"><b style="border-bottom:1px solid #fff;padding-bottom:4px;font-weight:500">Breathwork</b><span style="opacity:.45">Meditation</span></div>
-<svg viewBox="0 0 200 180" class="fl"><g fill="none" stroke="#f4f4f2" stroke-width="1.1" opacity=".9">${[[100, 60], [100, 120], [74, 75], [126, 75], [74, 105], [126, 105], [100, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="30"/>`).join("")}</g></svg>
-<p style="text-align:center;font-size:15px;margin-top:2px">Perfect Breath</p><p style="text-align:center;margin-top:6px"><span class="tag">BALANCE</span></p>
-<p style="text-align:center;font-size:11px;opacity:.5;padding:8px 30px 0;line-height:1.4">Breathe in for 5.5 seconds, breathe out for 5.5 seconds.</p>
-<div class="three"><div><small>Technique</small>Perfect Breath</div><div><small>Duration</small>2 min</div><div><small>Sound</small>Segue</div></div>
-<div class="play"><svg viewBox="0 0 24 24" width="16"><path d="M8 5 L19 12 L8 19Z" fill="#fff"/></svg></div>`,
-    `.fl{display:block;width:210px;margin:14px auto 0}.tag{font-size:9px;letter-spacing:.08em;padding:3px 8px;border-radius:3px;background:#b8641e}
-.three{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin:16px 14px 0;font-size:11px}.three div{padding:9px 10px;border-radius:10px;background:#1a1a1c}.three small{display:block;font-size:9px;opacity:.45;margin-bottom:3px}
-.play{width:50px;height:50px;margin:14px auto 0;border-radius:50%;border:1px solid #fff8;display:grid;place-items:center}`),
+  meditation: base("#070b1a", "#fff", `
+<svg class="wave" viewBox="0 0 284 470" preserveAspectRatio="none"><defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#3b6bff"/><stop offset="1" stop-color="#8a5cff"/></linearGradient><linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#19c6c0"/><stop offset="1" stop-color="#3b6bff"/></linearGradient><linearGradient id="g3" x1="0" x2="1"><stop offset="0" stop-color="#ff7ab8"/><stop offset="1" stop-color="#8a5cff"/></linearGradient></defs>
+<g filter="url(#b)"><path d="M-40 250 C40 160 120 330 200 240 S300 190 340 230 V520 H-40Z" fill="url(#g1)" opacity=".85"/><path d="M-40 310 C50 240 130 400 210 310 S300 280 340 300 V520 H-40Z" fill="url(#g2)" opacity=".8"/><path d="M-40 380 C60 330 140 450 230 380 S310 360 340 380 V520 H-40Z" fill="url(#g3)" opacity=".75"/></g></svg>
+<div class="top"><p style="font-size:12px;opacity:.7">Evening</p><h1 style="font-size:30px;font-weight:300;letter-spacing:-.02em;margin-top:4px">Breathe</h1></div>
+<div class="clock">4:30</div><div class="go">Pause</div>`,
+    `.wave{position:absolute;inset:0;width:100%;height:100%}.top{position:relative;padding:38px 24px 0}.clock{position:absolute;left:0;right:0;bottom:120px;text-align:center;font-size:56px;font-weight:200;letter-spacing:-.04em}
+.go{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:12px 34px;border-radius:999px;background:#ffffff26;backdrop-filter:blur(10px);font-weight:600;font-size:14px}`),
 
   workout: base("#0f0f12", "#f6f6f8", `
 <div class="pad" style="display:flex;justify-content:space-between;align-items:center"><div><p style="font-size:12px;opacity:.55">Wednesday</p><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Push day</h1></div>
