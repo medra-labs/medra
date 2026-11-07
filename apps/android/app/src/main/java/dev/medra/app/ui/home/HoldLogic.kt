@@ -11,7 +11,7 @@ import dev.medra.app.ui.apps.appActionsPlan
  * system's actions under them. A widget, a stack or a block also shows its resize handles, and every item can be dragged
  * from the hold, which closes the popup.
  */
-enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Piece, Generic, Background }
+enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Piece, Generic, Group, Background }
 
 /** Where the thing was held. */
 enum class HoldPlace { Page, Dock, Drawer }
@@ -30,6 +30,7 @@ enum class HoldAction(val label: Int, val icon: String) {
   RotateOn(R.string.rotate_on, "clock"),
   RotateOff(R.string.rotate_off, "clock"),
   TakeOutOfStack(R.string.take_out_of_stack, "layers"),
+  TakeOutOfGroup(R.string.take_out_of_group, "layers"),
   Remove(R.string.hold_remove, "circle-minus"),
   ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
   EditPiece(R.string.hold_edit_piece, "pencil"),
@@ -115,6 +116,7 @@ fun holdKindOf(item: HomeItem?): HoldKind = when (item) {
   is HomeItem.Block -> HoldKind.Block
   is HomeItem.Piece -> HoldKind.Piece
   is HomeItem.Generic -> HoldKind.Generic
+  is HomeItem.Group -> HoldKind.Group
 }
 
 /**
@@ -177,6 +179,8 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
   )
   // A generic piece (an image) belongs to no app: it can be taken off, moved and resized.
   HoldKind.Generic -> Hold(HoldOpens.Popup, rows = listOfNotNull(HoldAction.EditPiece.takeIf { facts.editable }), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
+  // A group of pieces: the one showing can be taken out, and the group is moved and resized like a piece.
+  HoldKind.Group -> Hold(HoldOpens.Popup, rows = listOf(HoldAction.TakeOutOfGroup), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
 }
 
 /**

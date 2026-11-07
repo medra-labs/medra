@@ -14,6 +14,10 @@
       "text": "Al mantener pulsado un texto o una imagen del inicio puedes editarlo: cambiar las palabras o la foto."
     },
     {
+      "icon": "layers",
+      "text": "Puedes juntar piezas en un grupo: arrastra una imagen, un texto o un reloj sobre otro y se alternan con un deslizamiento. Mantén pulsado para sacar una."
+    },
+    {
       "icon": "library",
       "text": "El asistente puede mirar en la biblioteca de plantillas antes de construir una app desde cero."
     }

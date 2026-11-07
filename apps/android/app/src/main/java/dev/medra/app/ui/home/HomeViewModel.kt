@@ -359,6 +359,10 @@ class HomeViewModel(
 
   fun takeOutOfStack(stackId: String, widgetId: String) = change { takeOutOfStack(stackId, widgetId) }
 
+  fun takeOutOfGroup(groupId: String, pieceId: String) = change { takeOutOfGroup(groupId, pieceId) }
+
+  fun showInGroup(groupId: String, index: Int) = change { showInGroup(groupId, index) }
+
   fun showInStack(stackId: String, index: Int) = change { showInStack(stackId, index) }
 
   fun setRotate(stackId: String, on: Boolean) = change { setRotate(stackId, on) }

@@ -62,6 +62,8 @@
     <string name="widget_stack">Widget stack</string>
     <string name="remove_stack">Remove stack</string>
     <string name="take_out_of_stack">Take this widget out</string>
+    <string name="take_out_of_group">Take this one out</string>
+    <string name="piece_group">Group</string>
     <string name="rotate_on">Rotate by time of day</string>
     <string name="rotate_off">Stop rotating by time of day</string>
     <string name="add_to_phone_home">Add to the phone\'s home screen</string>

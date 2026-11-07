@@ -685,6 +685,8 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onTakeOutOfFolder = homeModel::takeOutOfFolder,
       onTakeOutOfStack = homeModel::takeOutOfStack,
       onShowInStack = homeModel::showInStack,
+      onTakeOutOfGroup = homeModel::takeOutOfGroup,
+      onShowInGroup = homeModel::showInGroup,
       onRotate = homeModel::setRotate,
       onPieceBackground = homeModel::setPieceBackground,
       onRenameFolder = homeModel::renameFolder,

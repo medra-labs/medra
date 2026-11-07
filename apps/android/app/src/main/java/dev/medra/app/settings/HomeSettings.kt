@@ -136,13 +136,13 @@ data class HomeSettings(
   /** The sizes [item] may take, for the resize handles. Icons and folders keep one cell. */
   fun sizes(item: HomeItem): ItemSize = when (item) {
     is HomeItem.Block -> blockRange[item.kind] ?: ItemSize()
-    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece, is HomeItem.Generic -> widgetRange
+    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece, is HomeItem.Generic, is HomeItem.Group -> widgetRange
     else -> ItemSize(1, 1, 1, 1)
   }
 
   /** The size [item] takes when the person asks for [w] by [h]: a widget or a stack goes through [widgetSpanFor]. */
   fun fitSize(item: HomeItem, w: Int, h: Int): Pair<Int, Int> = when (item) {
-    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece, is HomeItem.Generic -> widgetSpanFor(w, h, widgets, appColumns).let { it.columns to it.rows }
+    is HomeItem.Widget, is HomeItem.Stack, is HomeItem.Piece, is HomeItem.Generic, is HomeItem.Group -> widgetSpanFor(w, h, widgets, appColumns).let { it.columns to it.rows }
     else -> w to h
   }
 }

@@ -202,6 +202,30 @@ internal fun StackView(stack: HomeItem.Stack, width: Dp, height: Dp, hour: Int, 
   }
 }
 
+/** A group of pieces: one shows, a swipe up or down changes it, and the dots say how many there are. */
+@Composable
+internal fun GroupView(group: HomeItem.Group, widgets: dev.medra.app.data.WidgetsList?, settings: WidgetSettings, onShown: (Int) -> Unit) {
+  val count = group.pieces.size.coerceAtLeast(1)
+  val state = rememberPagerState(initialPage = group.current.coerceIn(0, count - 1)) { count }
+  val shown by rememberUpdatedState(onShown)
+  LaunchedEffect(state) { snapshotFlow { state.settledPage }.distinctUntilChanged().drop(1).collect { shown(it) } }
+  val colors = MaterialTheme.colorScheme
+  Box(Modifier.fillMaxSize()) {
+    VerticalPager(state, Modifier.fillMaxSize(), key = { group.pieces.getOrNull(it)?.id ?: it }) { i ->
+      when (val piece = group.pieces.getOrNull(i)) {
+        is HomeItem.Generic -> GenericView(piece, settings)
+        is HomeItem.Piece -> PieceView(piece, widgets?.of(piece.key), settings)
+        else -> Box(Modifier.fillMaxSize())
+      }
+    }
+    Column(Modifier.align(Alignment.CenterEnd).padding(end = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      repeat(count) { i ->
+        Box(Modifier.size(5.dp).graphicsLayer { alpha = if (i == state.currentPage) 0.9f else 0.3f }.background(colors.onSurfaceVariant, CircleShape))
+      }
+    }
+  }
+}
+
 /**
  * A placed widget's own settings screen, opened again ("Ajustes del widget" in its popup), or null when it has none: only a
  * widget that says it can be set again (Android 9's reconfigurable widgets) offers it, as on One UI.

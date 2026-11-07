@@ -104,8 +104,19 @@ sealed interface HomeItem {
   data class Generic(val kind: String, val key: String, val values: Map<String, String> = emptyMap()) : HomeItem {
     override val id: String get() = GENERIC_PREFIX + kind + "/" + key
   }
+
+  /**
+   * Pieces kept together in one place, one showing at a time and a swipe changing it: the generic pieces and Medra's own,
+   * which a [Stack] (host widgets only) cannot hold. [current] is the one shown. A group left with one piece is that piece.
+   */
+  @Serializable
+  @SerialName("group")
+  data class Group(val key: String, val pieces: List<HomeItem> = emptyList(), val current: Int = 0) : HomeItem {
+    override val id: String get() = GROUP_PREFIX + key
+  }
 }
 
+const val GROUP_PREFIX = "group:"
 const val GENERIC_PREFIX = "generic:"
 
 /** Changes the values of the generic piece [id] (a text's words, an image's file), keeping the rest of what it holds. */
@@ -254,7 +265,7 @@ val HomeItem.isIcon: Boolean get() = this is HomeItem.App || this is HomeItem.Mi
 val HomeItem.dockable: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder
 
 /** Whether the item can be made bigger or smaller: widgets (the system's and Medra's), stacks and blocks. */
-val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block || this is HomeItem.Piece || this is HomeItem.Generic
+val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block || this is HomeItem.Piece || this is HomeItem.Generic || this is HomeItem.Group
 
 /** Every item on the home, the dock's too, folders and stacks opened up, so the ones inside count too. */
 fun HomeLayout.allItems(): List<HomeItem> = pages.flatMap { p -> p.items.flatMap { it.item.flatten() } } + dockItems().flatMap { it.flatten() }
@@ -265,6 +276,7 @@ fun HomeLayout.dockItems(): List<HomeItem> = dock.map { id -> dockHeld.firstOrNu
 private fun HomeItem.flatten(): List<HomeItem> = when (this) {
   is HomeItem.Folder -> listOf(this) + apps.flatMap { it.flatten() }
   is HomeItem.Stack -> listOf(this) + widgets
+  is HomeItem.Group -> listOf(this) + pieces.flatMap { it.flatten() }
   else -> listOf(this)
 }
 
@@ -410,8 +422,12 @@ fun canMerge(dragged: HomeItem, onto: HomeItem): Boolean = when {
   dragged.id == onto.id -> false
   (dragged is HomeItem.App || dragged is HomeItem.MiniApp || dragged is HomeItem.Folder) && onto.isIcon && onto !is HomeItem.Shortcut -> true
   (dragged is HomeItem.Widget || dragged is HomeItem.Stack) && (onto is HomeItem.Widget || onto is HomeItem.Stack) -> true
+  dragged.groupable && onto.groupable -> true
   else -> false
 }
+
+/** Pieces a [HomeItem.Group] can hold: a generic piece, one of Medra's own, or a group. */
+val HomeItem.groupable: Boolean get() = this is HomeItem.Generic || this is HomeItem.Piece || this is HomeItem.Group
 
 /**
  * Drops [draggedId] on [ontoId]: two icons become a folder at the place of the one dropped on, an icon dropped on a folder
@@ -423,7 +439,10 @@ fun HomeLayout.merge(draggedId: String, ontoId: String, newKey: String): HomeLay
   if (!canMerge(dragged.item, onto.item)) return this
   fun apps(item: HomeItem): List<HomeItem> = if (item is HomeItem.Folder) item.apps else listOf(item)
   fun widgets(item: HomeItem): List<HomeItem.Widget> = when (item) { is HomeItem.Stack -> item.widgets; is HomeItem.Widget -> listOf(item); else -> emptyList() }
+  fun pieces(item: HomeItem): List<HomeItem> = if (item is HomeItem.Group) item.pieces else listOf(item)
   val merged: HomeItem = when (val o = onto.item) {
+    is HomeItem.Group -> o.copy(pieces = o.pieces + pieces(dragged.item))
+    is HomeItem.Generic, is HomeItem.Piece -> HomeItem.Group(newKey, listOf(o) + pieces(dragged.item))
     is HomeItem.Folder -> o.copy(apps = o.apps + apps(dragged.item))
     is HomeItem.Stack -> o.copy(widgets = o.widgets + widgets(dragged.item))
     is HomeItem.Widget -> HomeItem.Stack(newKey, listOf(o) + widgets(dragged.item))
@@ -472,6 +491,9 @@ private fun Placed.without(id: String): Placed? = when (val i = item) {
   is HomeItem.Stack -> if (i.widgets.none { it.id == id }) this else i.widgets.filter { it.id != id }.let { rest ->
     when (rest.size) { 0 -> null; 1 -> copy(item = rest.single()); else -> copy(item = i.copy(widgets = rest, current = i.current.coerceIn(0, rest.lastIndex))) }
   }
+  is HomeItem.Group -> if (i.pieces.none { it.id == id }) this else i.pieces.filter { it.id != id }.let { rest ->
+    when (rest.size) { 0 -> null; 1 -> copy(item = rest.single()); else -> copy(item = i.copy(pieces = rest, current = i.current.coerceIn(0, rest.lastIndex))) }
+  }
   else -> this
 }
 
@@ -496,6 +518,21 @@ fun HomeLayout.takeOutOfStack(stackId: String, widgetId: String): HomeLayout {
   val widget = stack.widgets.firstOrNull { it.id == widgetId } ?: return this
   val page = pageOf(stackId)
   return remove(widgetId).let { l -> l.place(widget, p.width, p.height, from = l.pageOf(stackId).takeIf { it >= 0 } ?: page) }
+}
+
+/** Takes a piece out of its group and puts it on the home at the group's size, on the group's page when it has room. */
+fun HomeLayout.takeOutOfGroup(groupId: String, pieceId: String): HomeLayout {
+  val p = find(groupId) ?: return this
+  val group = p.item as? HomeItem.Group ?: return this
+  val piece = group.pieces.firstOrNull { it.id == pieceId } ?: return this
+  val page = pageOf(groupId)
+  return remove(pieceId).let { l -> l.place(piece, p.width, p.height, from = l.pageOf(groupId).takeIf { it >= 0 } ?: page) }
+}
+
+/** Shows the [index]th piece of a group. */
+fun HomeLayout.showInGroup(groupId: String, index: Int): HomeLayout {
+  val group = find(groupId)?.item as? HomeItem.Group ?: return this
+  return replace(groupId, group.copy(current = index.coerceIn(0, (group.pieces.size - 1).coerceAtLeast(0))))
 }
 
 /** Shows the [index]th widget of a stack. */
@@ -690,6 +727,7 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
       is HomeItem.Block -> item
       is HomeItem.Piece -> item
       is HomeItem.Generic -> item
+      is HomeItem.Group -> item.pieces.mapNotNull(::keep).let { rest -> when (rest.size) { 0 -> null; 1 -> rest.single(); else -> item.copy(pieces = rest, current = item.current.coerceIn(0, rest.lastIndex)) } }
     }
   val docked = layout.dockItems().mapNotNull(::keep).filter { it.dockable }
   var out = layout.copy(

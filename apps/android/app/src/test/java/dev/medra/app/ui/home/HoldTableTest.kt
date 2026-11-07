@@ -22,6 +22,7 @@ class HoldTableTest {
     HoldKind.Block to HomeItem.Block(BlockKind.Agents),
     HoldKind.Piece to HomeItem.Piece("tu-dia"),
     HoldKind.Generic to HomeItem.Generic("image", "a"),
+    HoldKind.Group to HomeItem.Group("g"),
   )
 
   /** Every kind on a page, as expected: what opens, shortcuts, rows, buttons, handles, drag. */
@@ -36,6 +37,7 @@ class HoldTableTest {
     HoldKind.Block to Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = true, drags = true),
     HoldKind.Piece to Hold(HoldOpens.Popup, rows = listOf(HoldAction.ChangeByTalking), buttons = listOf(HoldAction.Remove), handles = true, drags = true),
     HoldKind.Generic to Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = true, drags = true),
+    HoldKind.Group to Hold(HoldOpens.Popup, rows = listOf(HoldAction.TakeOutOfGroup), buttons = listOf(HoldAction.Remove), handles = true, drags = true),
   )
 
   @Test
@@ -52,7 +54,7 @@ class HoldTableTest {
     for (kind in HoldKind.entries) {
       val hold = holdOf(kind)
       assertEquals(kind.name, kind != HoldKind.Background, hold.drags)
-      assertEquals(kind.name, kind in setOf(HoldKind.Widget, HoldKind.Stack, HoldKind.Block, HoldKind.Piece, HoldKind.Generic), hold.handles)
+      assertEquals(kind.name, kind in setOf(HoldKind.Widget, HoldKind.Stack, HoldKind.Block, HoldKind.Piece, HoldKind.Generic, HoldKind.Group), hold.handles)
       assertEquals(kind.name, kind != HoldKind.Background, hold.opens == HoldOpens.Popup)
       // No popup is empty: there is always a way to take the thing off.
       if (hold.opens == HoldOpens.Popup) assertTrue(kind.name, hold.buttons.isNotEmpty())

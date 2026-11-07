@@ -62,6 +62,8 @@
     <string name="widget_stack">Pila de widgets</string>
     <string name="remove_stack">Quitar la pila</string>
     <string name="take_out_of_stack">Sacar este widget</string>
+    <string name="take_out_of_group">Sacar este</string>
+    <string name="piece_group">Grupo</string>
     <string name="rotate_on">Rotar según la hora del día</string>
     <string name="rotate_off">Dejar de rotar según la hora</string>
     <string name="add_to_phone_home">Añadir a la pantalla de inicio del móvil</string>

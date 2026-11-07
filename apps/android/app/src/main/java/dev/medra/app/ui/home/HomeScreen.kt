@@ -165,6 +165,8 @@ class HomeActions(
   val onAddBlock: (BlockKind, page: Int) -> Unit,
   /** One of Medra's widgets picked in the widget picker, for [page] first. */
   val onAddPiece: (dev.medra.app.data.MedraWidget, page: Int) -> Unit = { _, _ -> },
+  val onTakeOutOfGroup: (group: String, piece: String) -> Unit = { _, _ -> },
+  val onShowInGroup: (group: String, index: Int) -> Unit = { _, _ -> },
   val onAddGeneric: (kind: String, values: Map<String, String>, page: Int) -> Unit = { _, _, _ -> },
   val onUpdateGeneric: (id: String, values: Map<String, String>) -> Unit = { _, _ -> },
   /** The widget picker opened on [page]: a widget picked there goes to that page first. */
@@ -393,6 +395,7 @@ fun HomeScreen(
           HoldAction.RotateOff -> a.onRotate(p.id, false)
           HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
           HoldAction.ChangeByTalking -> (item as? HomeItem.Piece)?.let { piece -> opener?.invoke(OpenRequest.Chat(app = piece.app)) }
+          HoldAction.TakeOutOfGroup -> (item as? HomeItem.Group)?.let { g -> g.pieces.getOrNull(g.current)?.let { a.onTakeOutOfGroup(g.id, it.id) } }
           HoldAction.EditPiece -> (item as? HomeItem.Generic)?.let { g -> if (g.kind == GenericPieces.TEXT) editingText = g else { replacingImage = g.id; photoRequest++ } }
           HoldAction.BackgroundOn, HoldAction.BackgroundOff -> (item as? HomeItem.Piece)?.let { piece -> a.onPieceBackground(piece, action == HoldAction.BackgroundOn) }
           else -> Unit
@@ -1105,7 +1108,7 @@ private fun ItemFrame(
       .onGloballyPositioned {
         box.rect = it.boundsInRoot()
         host.items[p.id] = pageIndex to box.rect
-        if (p.item is HomeItem.Stack) host.scrollers[p.id] = box.rect else host.scrollers.remove(p.id)
+        if (p.item is HomeItem.Stack || p.item is HomeItem.Group) host.scrollers[p.id] = box.rect else host.scrollers.remove(p.id)
       }
       .graphicsLayer {
         alpha = if (hidden) 0f else 1f
@@ -1139,6 +1142,7 @@ private fun ItemFrame(
         // One of Medra's widgets: the one path every piece of the home is drawn by.
         is HomeItem.Piece -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { PieceView(item, env.widgets?.of(item.key), settings.widgets) }
         is HomeItem.Generic -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GenericView(item, settings.widgets) }
+        is HomeItem.Group -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GroupView(item, env.widgets, settings.widgets) { actions.onShowInGroup(item.id, it) } }
         is HomeItem.Block -> {
           // Text over a photo sits on glass while a photo is behind it.
           val glass = settings.photoGlass(env.look)
@@ -1300,6 +1304,7 @@ private fun itemName(item: HomeItem, entries: Map<String, AppEntry>, widgets: de
   is HomeItem.Block -> stringResource(blockName(item.kind))
   is HomeItem.Piece -> widgets?.of(item.key)?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_label)
   is HomeItem.Generic -> stringResource(GenericPieces.name(item.kind))
+  is HomeItem.Group -> stringResource(R.string.piece_group)
 }
 
 /** TalkBack's actions on an item: move it a cell each way, make it bigger or smaller, take it off. */
