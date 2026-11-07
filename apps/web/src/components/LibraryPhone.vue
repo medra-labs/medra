@@ -23,7 +23,7 @@ const drawn = art[props.id];
 
 <style scoped>
 .ph { width: 300px; margin: 0 auto; padding: 8px 8px 0; border-radius: 38px 38px 0 0; background: #07080a; transform-origin: top center; pointer-events: none; }
-.screen { height: 470px; border-radius: 31px 31px 0 0; overflow: hidden; background: var(--ground); display: flex; flex-direction: column; }
+.screen { height: 500px; border-radius: 31px 31px 0 0; overflow: hidden; background: var(--ground); display: flex; flex-direction: column; }
 .art { width: 100%; height: 100%; border: 0; display: block; }
 .status { display: flex; justify-content: space-between; align-items: center; padding: 12px 22px 6px; font-size: 12px; font-weight: 600; color: var(--fg); }
 .status i { width: 52px; height: 14px; border-radius: 9px; background: #07080a; }
