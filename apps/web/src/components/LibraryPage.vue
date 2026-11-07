@@ -91,6 +91,7 @@ const closeSheet = () => {
   setTimeout(() => {
     openId.value = "";
     document.body.style.overflow = "auto";
+    document.body.style.overflowX = "clip"; // setting overflow resets it, and the header band is as wide as the window
     opener?.focus({ preventScroll: true });
   }, 200);
 };
