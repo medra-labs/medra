@@ -1,6 +1,6 @@
 # An open home
 
-Status: planned (2026-11-06). Step 1 of the order is built (2026-11-07, compiled and unit tested, not yet on a phone). It comes from Jose's wish that nothing on the home is rigid: the home is something that is built and improved, not a set of presets. The looks and the research behind it are kept outside the repository.
+Status: planned (2026-11-06). Steps 1 and the first half of 2 are built (2026-11-07, compiled and unit tested, not yet on a phone). It comes from Jose's wish that nothing on the home is rigid: the home is something that is built and improved, not a set of presets. The looks and the research behind it are kept outside the repository.
 
 ## The idea
 
@@ -65,3 +65,4 @@ Each step has its settings with defaults and a test over every kind of piece. No
 ## Built so far
 
 - The home's look is offered to the free-form pieces as `--medra-*` values (`ui/home/SharedLook.kt`): the icon style, the tint when there is one, whether labels and large icons are on, and the kind of wallpaper. `SandboxDocument.wrap` adds them after the stylesheet and the app's own colour. Nothing in the stylesheet reads them yet, so no piece changes until one is written to use them. The look is still one for the whole home; reading it per page or per piece is not decided.
+- The generic piece (`HomeItem.Generic`: a kind and named values, `ui/home/GenericPieces.kt`). A new kind is one entry in that registry with a view, a size, an icon and a name; the layout, the hold menu, resizing and the picker go through the one path. The image is the first kind: it is chosen with the system's photo picker (no permission), copied into the app smaller than the screen, and its file goes when no piece uses it. It sits in the picker's Medra group. Groups that hold other pieces, and the text, clock and counter kinds, are still to do.

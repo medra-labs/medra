@@ -56,6 +56,7 @@
     <string name="open_folder">Open</string>
     <string name="remove_folder">Remove folder</string>
     <string name="take_out_of_folder">Take out of the folder</string>
+    <string name="piece_image">Image</string>
     <string name="widget_stack">Widget stack</string>
     <string name="remove_stack">Remove stack</string>
     <string name="take_out_of_stack">Take this widget out</string>

@@ -339,6 +339,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
         val px = (dev.medra.app.settings.HomeSettings().iconSizeDp * app.resources.displayMetrics.density).toInt().coerceAtLeast(1)
         dev.medra.app.ui.home.warmAppIcons(app, l.dockItems().filterIsInstance<dev.medra.app.ui.home.HomeItem.App>().map { it.id }, if (styled) px else null)
       },
+      dropFile = { name -> java.io.File(app.filesDir, "home/pieces/$name").delete() },
       minis = { appsClient.list()?.also { AppLocal.reconcile(app, it) } }, widgets = MedraWidgetHost, recovered = Connection.shared().recovered,
       agents = { agentsClient.list() },
       // The titles the server gave the conversations come with them (docs/DECISIONS.md, titles).
@@ -689,6 +690,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onRenameFolder = homeModel::renameFolder,
       onAddBlock = homeModel::addBlock,
       onAddPiece = homeModel::addPiece,
+      onAddGeneric = homeModel::addGeneric,
       onAddingOn = { widgetPage = it },
       onLook = homeModel::setLook,
       onLookPreview = { homeModel.setLook(it, save = false) },

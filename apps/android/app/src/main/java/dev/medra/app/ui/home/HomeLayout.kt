@@ -94,7 +94,19 @@ sealed interface HomeItem {
     /** The widget's key on the server, `app/widget`, as `GET /widgets` names it. */
     val key: String get() = "$app/$widget"
   }
+
+  /**
+   * A generic piece: one that needs no app and no agent, by its [kind] (`image`) with the named [values] that kind reads
+   * (`file`, `fit`). [key] tells two of a kind apart. See [GenericPieces].
+   */
+  @Serializable
+  @SerialName("generic")
+  data class Generic(val kind: String, val key: String, val values: Map<String, String> = emptyMap()) : HomeItem {
+    override val id: String get() = GENERIC_PREFIX + kind + "/" + key
+  }
 }
+
+const val GENERIC_PREFIX = "generic:"
 
 /** The first widget of an app, the one it always had. */
 const val MAIN_WIDGET = "main"
@@ -238,7 +250,7 @@ val HomeItem.isIcon: Boolean get() = this is HomeItem.App || this is HomeItem.Mi
 val HomeItem.dockable: Boolean get() = this is HomeItem.App || this is HomeItem.MiniApp || this is HomeItem.Folder
 
 /** Whether the item can be made bigger or smaller: widgets (the system's and Medra's), stacks and blocks. */
-val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block || this is HomeItem.Piece
+val HomeItem.resizable: Boolean get() = this is HomeItem.Widget || this is HomeItem.Stack || this is HomeItem.Block || this is HomeItem.Piece || this is HomeItem.Generic
 
 /** Every item on the home, the dock's too, folders and stacks opened up, so the ones inside count too. */
 fun HomeLayout.allItems(): List<HomeItem> = pages.flatMap { p -> p.items.flatMap { it.item.flatten() } } + dockItems().flatMap { it.flatten() }
@@ -673,6 +685,7 @@ fun reconcile(layout: HomeLayout, installed: List<AppEntry>, minis: List<MedraAp
       is HomeItem.Shortcut -> item.takeIf { it.packageName in present }
       is HomeItem.Block -> item
       is HomeItem.Piece -> item
+      is HomeItem.Generic -> item
     }
   val docked = layout.dockItems().mapNotNull(::keep).filter { it.dockable }
   var out = layout.copy(

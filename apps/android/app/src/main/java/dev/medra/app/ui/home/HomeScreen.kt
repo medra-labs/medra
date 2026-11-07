@@ -165,6 +165,7 @@ class HomeActions(
   val onAddBlock: (BlockKind, page: Int) -> Unit,
   /** One of Medra's widgets picked in the widget picker, for [page] first. */
   val onAddPiece: (dev.medra.app.data.MedraWidget, page: Int) -> Unit = { _, _ -> },
+  val onAddGeneric: (kind: String, values: Map<String, String>, page: Int) -> Unit = { _, _, _ -> },
   /** The widget picker opened on [page]: a widget picked there goes to that page first. */
   val onAddingOn: (page: Int) -> Unit,
   val onLook: (HomeLook) -> Unit,
@@ -644,11 +645,17 @@ fun HomeScreen(
       DragGhost(d, model.entries, look, iconSize, labels)
     }
     val blockNames = BlockKind.entries.associateWith { stringResource(blockName(it)) }
+    val genericNames = GenericPieces.kinds.associateWith { stringResource(GenericPieces.name(it)) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The photo picker is the system's, so the home asks for no permission to read photos.
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+      if (uri != null) scope.launch { GenericPieces.keep(context, uri)?.let { file -> actions.onAddGeneric(GenericPieces.IMAGE, mapOf("file" to file), pagerState.currentPage) } }
+    }
     val medraName = stringResource(R.string.app_name)
     WidgetPicker(
       visible = picking,
       groups = remember(picking, widgetOffers, layout, widgets, minis) {
-        if (!picking) emptyList() else medraWidgetGroups(layout, widgetOffers, widgets, minis.associate { it.id to it.icon }, settings, medraName, blockNames, onBlock = { kind -> actions.onAddBlock(kind, pagerState.currentPage) }, onPiece = { w -> actions.onAddPiece(w, pagerState.currentPage) }) + otherWidgets()
+        if (!picking) emptyList() else medraWidgetGroups(layout, widgetOffers, widgets, minis.associate { it.id to it.icon }, settings, medraName, blockNames, onBlock = { kind -> actions.onAddBlock(kind, pagerState.currentPage) }, onPiece = { w -> actions.onAddPiece(w, pagerState.currentPage) }, genericNames = genericNames, onGeneric = { pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) + otherWidgets()
       }.map { g -> WidgetGroup(g.key, g.name, g.widgets.map { w -> PickerWidget(w.key, w.label, w.columns, w.rows, w.icon, w.preview) { picking = false; actions.onEditing(false); w.onPick() } }, g.packageName, g.icon) },
       onDismiss = { picking = false },
     )
@@ -705,6 +712,8 @@ internal fun medraWidgetGroups(
   blockNames: Map<BlockKind, String>,
   onBlock: (BlockKind) -> Unit,
   onPiece: (dev.medra.app.data.MedraWidget) -> Unit,
+  genericNames: Map<String, String> = emptyMap(),
+  onGeneric: (String) -> Unit = {},
 ): List<WidgetGroup> {
   val placed = layout.pieces().mapTo(HashSet()) { it.key }
   val free = widgets?.widgets.orEmpty().filter { it.written && it.key !in placed }
@@ -712,7 +721,7 @@ internal fun medraWidgetGroups(
   val own = BlockKind.entries.filter { it.drawnByHome && it !in layout.blocks() }.map { kind ->
     val span = settings.blockSize[kind]
     PickerWidget("block:" + kind.name, blockNames[kind] ?: kind.name, span?.columns ?: layout.columns, span?.rows ?: 1, icon = blockIcon(kind)) { onBlock(kind) }
-  } + free.filter { it.standalone }.map(::pick) + offers.map { o -> PickerWidget(o.key, o.label, o.columns, o.rows, icon = o.icon, onPick = o.onPick) }
+  } + GenericPieces.kinds.map { k -> PickerWidget("generic:$k", genericNames[k] ?: k, GenericPieces.size(k).first, GenericPieces.size(k).second, icon = GenericPieces.icon(k)) { onGeneric(k) } } + free.filter { it.standalone }.map(::pick) + offers.map { o -> PickerWidget(o.key, o.label, o.columns, o.rows, icon = o.icon, onPick = o.onPick) }
   val apps = free.filter { !it.standalone }.groupBy { it.app }.map { (app, ws) ->
     WidgetGroup("medra-app:$app", ws.first().appName.ifBlank { app }, ws.map(::pick), icon = icons[app] ?: "layout-grid")
   }.sortedWith(compareBy(java.text.Collator.getInstance()) { it.name })
@@ -1114,6 +1123,7 @@ private fun ItemFrame(
         is HomeItem.Stack -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
         // One of Medra's widgets: the one path every piece of the home is drawn by.
         is HomeItem.Piece -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { PieceView(item, env.widgets?.of(item.key), settings.widgets) }
+        is HomeItem.Generic -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GenericView(item, settings.widgets) }
         is HomeItem.Block -> {
           // Text over a photo sits on glass while a photo is behind it.
           val glass = settings.photoGlass(env.look)
@@ -1274,6 +1284,7 @@ private fun itemName(item: HomeItem, entries: Map<String, AppEntry>, widgets: de
   is HomeItem.Stack -> stringResource(R.string.widget_stack)
   is HomeItem.Block -> stringResource(blockName(item.kind))
   is HomeItem.Piece -> widgets?.of(item.key)?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.widget_label)
+  is HomeItem.Generic -> stringResource(GenericPieces.name(item.kind))
 }
 
 /** TalkBack's actions on an item: move it a cell each way, make it bigger or smaller, take it off. */

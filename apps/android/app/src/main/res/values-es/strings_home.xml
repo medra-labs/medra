@@ -56,6 +56,7 @@
     <string name="open_folder">Abrir</string>
     <string name="remove_folder">Quitar la carpeta</string>
     <string name="take_out_of_folder">Sacar de la carpeta</string>
+    <string name="piece_image">Imagen</string>
     <string name="widget_stack">Pila de widgets</string>
     <string name="remove_stack">Quitar la pila</string>
     <string name="take_out_of_stack">Sacar este widget</string>

@@ -58,6 +58,8 @@ class HomeViewModel(
   private val ownScope: CoroutineScope? = null,
   /** The Medra apps the backend has, or null when it cannot be reached. Without it the home holds installed apps only. */
   private val minis: (suspend () -> List<MedraApp>?)? = null,
+  /** Takes the picture of a generic piece off the phone once no piece on the home uses it. */
+  private val dropFile: (String) -> Unit = {},
   /** The widgets the home hosts: which ids the system still knows, and giving one back when it leaves the home. */
   private val widgets: HostedWidgets = NoHostedWidgets,
   /** Fires when the server can be reached again: the Medra apps and the agents are read again then. */
@@ -346,7 +348,10 @@ class HomeViewModel(
   fun merge(draggedId: String, ontoId: String) = change { merge(draggedId, ontoId, newKey()) }
 
   fun removeFromHome(id: String) {
+    val before = layout?.allItems().orEmpty()
     change { remove(id) }
+    val after = layout?.allItems().orEmpty().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }.toSet()
+    before.mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }.filter { it !in after }.forEach(dropFile)
     if (selectedState.value == id) selectedState.value = null
   }
 
@@ -494,6 +499,13 @@ class HomeViewModel(
     movedToWidgets(list.home, list.removed) { w -> systemPiece(w, list) }.retirePieces(list, deletedApps)
 
   /** Puts one of Medra's widgets on the home at its size, on the first page with room from [page] on, and shows it. */
+  /** Puts a generic piece (an image) on [page]; [values] are what its kind reads. */
+  fun addGeneric(kind: String, values: Map<String, String>, page: Int = 0) {
+    val piece = HomeItem.Generic(kind, newKey(), values)
+    change { addItem(piece, page, size = GenericPieces.size(kind)).layout }
+    reveal(piece.id)
+  }
+
   fun addPiece(widget: MedraWidget, page: Int = 0) {
     val piece = HomeItem.Piece(widget.app, widget.id)
     change { addItem(piece, page, size = widget.columns to widget.rows).layout }

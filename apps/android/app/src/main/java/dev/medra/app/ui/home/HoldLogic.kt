@@ -11,7 +11,7 @@ import dev.medra.app.ui.apps.appActionsPlan
  * system's actions under them. A widget, a stack or a block also shows its resize handles, and every item can be dragged
  * from the hold, which closes the popup.
  */
-enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Piece, Background }
+enum class HoldKind { App, MedraApp, Shortcut, Folder, Widget, Stack, Block, Piece, Generic, Background }
 
 /** Where the thing was held. */
 enum class HoldPlace { Page, Dock, Drawer }
@@ -111,6 +111,7 @@ fun holdKindOf(item: HomeItem?): HoldKind = when (item) {
   is HomeItem.Stack -> HoldKind.Stack
   is HomeItem.Block -> HoldKind.Block
   is HomeItem.Piece -> HoldKind.Piece
+  is HomeItem.Generic -> HoldKind.Generic
 }
 
 /**
@@ -171,6 +172,8 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
     handles = facts.resizable,
     drags = true,
   )
+  // A generic piece (an image) belongs to no app: it can be taken off, moved and resized.
+  HoldKind.Generic -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
 }
 
 /**
