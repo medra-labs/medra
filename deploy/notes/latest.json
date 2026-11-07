@@ -6,6 +6,10 @@
       "text": "Puedes poner una foto como pieza del inicio: en los widgets, Medra, Imagen. Se mueve y cambia de tamaño como cualquier widget."
     },
     {
+      "icon": "clock",
+      "text": "Dos piezas más para el inicio: un reloj grande y un texto con tus propias palabras."
+    },
+    {
       "icon": "library",
       "text": "El asistente puede mirar en la biblioteca de plantillas antes de construir una app desde cero."
     }

@@ -6,6 +6,15 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -16,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -32,18 +42,20 @@ import kotlinx.coroutines.withContext
  */
 object GenericPieces {
   const val IMAGE = "image"
+  const val CLOCK = "clock"
+  const val TEXT = "text"
 
   /** The kinds a person may add, in the order the picker lists them. */
-  val kinds: List<String> = listOf(IMAGE)
+  val kinds: List<String> = listOf(IMAGE, CLOCK, TEXT)
 
   /** The size a kind takes when it is first placed, in cells. */
-  fun size(kind: String): Pair<Int, Int> = when (kind) { IMAGE -> 2 to 2; else -> 2 to 1 }
+  fun size(kind: String): Pair<Int, Int> = when (kind) { IMAGE -> 2 to 2; CLOCK -> 4 to 1; else -> 4 to 1 }
 
   /** The name of a kind, for its popup, TalkBack and the picker. */
-  fun name(kind: String): Int = when (kind) { IMAGE -> dev.medra.app.R.string.piece_image; else -> dev.medra.app.R.string.widget_label }
+  fun name(kind: String): Int = when (kind) { IMAGE -> dev.medra.app.R.string.piece_image; CLOCK -> dev.medra.app.R.string.piece_clock; TEXT -> dev.medra.app.R.string.piece_text; else -> dev.medra.app.R.string.widget_label }
 
   /** The Lucide icon the picker draws for a kind. */
-  fun icon(kind: String): String = when (kind) { IMAGE -> "image"; else -> "layout-template" }
+  fun icon(kind: String): String = when (kind) { IMAGE -> "image"; CLOCK -> "clock"; TEXT -> "type"; else -> "layout-template" }
 
   /** How the image fills its piece: `fill` crops to cover it, `fit` shows all of it. A value that is not one of them is `fill`. */
   fun fit(values: Map<String, String>): ContentScale = if (values["fit"] == "fit") ContentScale.Fit else ContentScale.Crop
@@ -74,6 +86,8 @@ object GenericPieces {
 internal fun GenericView(item: HomeItem.Generic, settings: WidgetSettings, modifier: Modifier = Modifier) {
   when (item.kind) {
     GenericPieces.IMAGE -> ImagePiece(item, settings, modifier)
+    GenericPieces.CLOCK -> ClockPiece(item, modifier)
+    GenericPieces.TEXT -> TextPiece(item, modifier)
     else -> Box(modifier.fillMaxSize())
   }
 }
@@ -89,4 +103,50 @@ private fun ImagePiece(item: HomeItem.Generic, settings: WidgetSettings, modifie
   Box(modifier.fillMaxSize().clip(shape)) {
     bitmap?.let { Image(it.asImageBitmap(), contentDescription = item.values["label"], contentScale = GenericPieces.fit(item.values), modifier = Modifier.fillMaxSize()) }
   }
+}
+
+/** The colour a text piece takes: `#RRGGBB` when its values hold one, otherwise the home's own text colour. */
+internal fun pieceInk(values: Map<String, String>, fallback: Color): Color =
+  values["color"]?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(0xFF000000 or it.drop(1).toLong(16)) } ?: fallback
+
+/** The time, large, in the piece's room; it follows the phone's 12 or 24 hour setting and changes on the minute. */
+@Composable
+private fun ClockPiece(item: HomeItem.Generic, modifier: Modifier) {
+  val context = androidx.compose.ui.platform.LocalContext.current
+  var now by remember { mutableStateOf(java.util.Date()) }
+  LaunchedEffect(Unit) {
+    while (true) {
+      now = java.util.Date()
+      kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 50L)
+    }
+  }
+  val text = android.text.format.DateFormat.getTimeFormat(context).format(now)
+  BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+    val size: TextUnit = (minOf(maxHeight.value * 0.8f, maxWidth.value / 3.2f)).coerceAtLeast(14f).sp
+    Text(text, color = pieceInk(item.values, MaterialTheme.colorScheme.onBackground), fontSize = size, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+  }
+}
+
+/** A line or two of the person's own words. */
+@Composable
+private fun TextPiece(item: HomeItem.Generic, modifier: Modifier) {
+  val text = item.values["text"].orEmpty()
+  val align = when (item.values["align"]) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start }
+  BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+    val size = (maxHeight.value * if (text.length > 40) 0.28f else 0.42f).coerceIn(14f, 48f).sp
+    Text(text, color = pieceInk(item.values, MaterialTheme.colorScheme.onBackground), fontSize = size, fontWeight = FontWeight.Medium, textAlign = align, modifier = Modifier.fillMaxSize().wrapContentHeight(Alignment.CenterVertically), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+  }
+}
+
+/** Asks for the words of a text piece; [onDone] gets them, or null when the person backs out. */
+@Composable
+internal fun TextPieceDialog(onDone: (String?) -> Unit) {
+  var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+  androidx.compose.material3.AlertDialog(
+    onDismissRequest = { onDone(null) },
+    title = { Text(androidx.compose.ui.res.stringResource(dev.medra.app.R.string.piece_text)) },
+    text = { androidx.compose.material3.OutlinedTextField(words, { words = it.take(200) }, singleLine = false, maxLines = 3) },
+    confirmButton = { androidx.compose.material3.TextButton({ onDone(words) }) { Text(androidx.compose.ui.res.stringResource(android.R.string.ok)) } },
+    dismissButton = { androidx.compose.material3.TextButton({ onDone(null) }) { Text(androidx.compose.ui.res.stringResource(android.R.string.cancel)) } },
+  )
 }

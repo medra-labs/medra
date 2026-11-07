@@ -56,4 +56,18 @@ class GenericPieceTest {
       assertTrue(kind, GenericPieces.icon(kind).isNotBlank())
     }
   }
+
+  @Test
+  fun `the ink is the colour a piece names, or the home's own`() {
+    val home = androidx.compose.ui.graphics.Color.Red
+    assertEquals(home, pieceInk(emptyMap(), home))
+    assertEquals(home, pieceInk(mapOf("color" to "not a colour"), home))
+    assertEquals(androidx.compose.ui.graphics.Color(0xFF112233), pieceInk(mapOf("color" to "#112233"), home))
+  }
+
+  @Test
+  fun `the kinds are the picker's, each once`() {
+    assertEquals(listOf("image", "clock", "text"), GenericPieces.kinds)
+    assertEquals(GenericPieces.kinds.size, GenericPieces.kinds.toSet().size)
+  }
 }

@@ -648,14 +648,16 @@ fun HomeScreen(
     val genericNames = GenericPieces.kinds.associateWith { stringResource(GenericPieces.name(it)) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // The photo picker is the system's, so the home asks for no permission to read photos.
+    var askText by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
       if (uri != null) scope.launch { GenericPieces.keep(context, uri)?.let { file -> actions.onAddGeneric(GenericPieces.IMAGE, mapOf("file" to file), pagerState.currentPage) } }
     }
     val medraName = stringResource(R.string.app_name)
+    if (askText) TextPieceDialog(onDone = { words -> askText = false; if (!words.isNullOrBlank()) actions.onAddGeneric(GenericPieces.TEXT, mapOf("text" to words.trim()), pagerState.currentPage) })
     WidgetPicker(
       visible = picking,
       groups = remember(picking, widgetOffers, layout, widgets, minis) {
-        if (!picking) emptyList() else medraWidgetGroups(layout, widgetOffers, widgets, minis.associate { it.id to it.icon }, settings, medraName, blockNames, onBlock = { kind -> actions.onAddBlock(kind, pagerState.currentPage) }, onPiece = { w -> actions.onAddPiece(w, pagerState.currentPage) }, genericNames = genericNames, onGeneric = { pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) + otherWidgets()
+        if (!picking) emptyList() else medraWidgetGroups(layout, widgetOffers, widgets, minis.associate { it.id to it.icon }, settings, medraName, blockNames, onBlock = { kind -> actions.onAddBlock(kind, pagerState.currentPage) }, onPiece = { w -> actions.onAddPiece(w, pagerState.currentPage) }, genericNames = genericNames, onGeneric = { kind -> when (kind) { GenericPieces.IMAGE -> pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)); GenericPieces.TEXT -> askText = true; else -> actions.onAddGeneric(kind, emptyMap(), pagerState.currentPage) } }) + otherWidgets()
       }.map { g -> WidgetGroup(g.key, g.name, g.widgets.map { w -> PickerWidget(w.key, w.label, w.columns, w.rows, w.icon, w.preview) { picking = false; actions.onEditing(false); w.onPick() } }, g.packageName, g.icon) },
       onDismiss = { picking = false },
     )
