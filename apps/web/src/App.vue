@@ -36,7 +36,7 @@ const menu = ref(false);
 type Route = "landing" | "demo" | "catalogue" | "detail";
 const landingAnchors = ["#what", "#how", "#try", "#where"];
 const detailFiles = import.meta.glob("./components/*Page.vue");
-const detailNames: Record<string, string> = { "#modelos": "ModelsPage", "#agentes": "AgentsPage", "#software": "SoftwarePage", "#te-conoce": "KnowsPage" };
+const detailNames: Record<string, string> = { "#modelos": "ModelsPage", "#agentes": "AgentsPage", "#software": "SoftwarePage", "#te-conoce": "KnowsPage", "#biblioteca": "LibraryPage" };
 // While the old page is gone and the new one not yet in, the window jumps to the top, so no scroll is seen.
 function toTop() {
   scrollTo({ top: 0, behavior: "instant" });

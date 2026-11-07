@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./scenarios/*": "./scenarios/*",
-    "./schema/*": "./schema/*"
+    "./schema/*": "./schema/*",
+    "./library/*": "./library/*"
   },
   "scripts": {
     "test": "vitest run && node --test sandbox/bridge.test.mjs",

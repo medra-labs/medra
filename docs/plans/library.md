@@ -1,6 +1,6 @@
 # A library of pieces
 
-Status: planned (2026-11-07). Step 1 of the order is built (2026-11-07, tested). It comes from Jose's wish for a part of Medra's web that works as a library or marketplace of generic elements like the ones people make for their phones, and that the agent can consult.
+Status: planned (2026-11-07). Steps 1 and 2 of the order are built (2026-11-07; the page is typechecked and was seen in a browser, not published). It comes from Jose's wish for a part of Medra's web that works as a library or marketplace of generic elements like the ones people make for their phones, and that the agent can consult.
 
 ## The idea
 
@@ -45,3 +45,5 @@ Nothing personal goes in the repository: entries carry no one's data, and the ex
 
 - `services/src/medra/library.py`: the entry format (`LibraryEntry`: name by language, summary, icon, what it fits, reads, keeps, unlocks, the slots a person names, what it needs, and `source`) and `build_index`, which makes one entry for every template a person may choose. `python -m medra.library` writes `packages/contract/library/index.json`, and `--check` says whether it is current. `tests/test_library.py` runs over every template: the entry matches its template, carries no program and no placeholder, and the file in the repository is what the templates give.
 - The first index has 18 entries, all the listed templates. Some of them (the alarm, the home's blocks, sleep) belong to Jose's own system more than to a generic library; which ones the page shows is not decided.
+- `apps/web/src/components/LibraryPage.vue`: the sub-page, at `#biblioteca`, in Spanish and English. It reads `packages/contract/library/index.json` (exported by `@medra/contract` as `library/*`) and lists every entry with its icon, name, summary, what it gives, what the person chooses and what it asks for, with a search box. Cards are filled, with no outline. It is not linked from the landing and has no preview yet.
+- Seen on the page: the alarm clock's summary speaks of the Despertador and "the house", so it belongs to Jose's own system and not to a generic library. Which entries the page hides is still open.
