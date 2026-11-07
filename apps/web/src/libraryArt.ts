@@ -23,18 +23,19 @@ export const art: Record<string, string> = {
   filled: base("linear-gradient(180deg,#fffaf0,#fdeccd)", "#2b2112", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Morning</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Your day,<br>written for you</h1></div><div class="fc"><small>08:00</small><b>First thing</b><span>Written by a routine</span></div><div class="fc"><small>09:30</small><b>Next up</b><span>Written by a routine</span></div><div class="fc"><small>13:00</small><b>Later</b><span>Written by a routine</span></div>`, `.fc{margin:0 14px 10px;padding:14px;border-radius:18px;background:#fff}.fc small{font-size:11px;opacity:.5}.fc b{display:block;font-size:16px;margin-top:2px}.fc span{font-size:12px;opacity:.55}`),
   canvas: base("#f4f4f2", "#1d1d1b", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Your own</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Whatever<br>you need it to be</h1></div><div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin:0 14px"><i style="height:120px;border-radius:20px;background:#ffd6a8"></i><i style="height:120px;border-radius:20px;background:#bfe3d0"></i><i style="height:84px;border-radius:20px;background:#cfd8ff"></i><i style="height:84px;border-radius:20px;background:#ffc9d6"></i></div>`),
 
-  mood: base("linear-gradient(180deg,#f3f7ff,#e6f0ff)", "#1c2a44", `
-<div class="pad" style="text-align:center"><p style="font-size:12px;opacity:.55;margin-top:6px">Mood</p><h1 style="font-size:22px;line-height:1.15;letter-spacing:-.02em;margin-top:4px;font-weight:600">How did you feel<br>overall today?</h1></div>
-<div class="orb"></div>
-<p style="text-align:center;font-size:20px;font-weight:600;margin-top:4px">Calm</p>
-<div class="sl"><i></i><b></b></div><div class="ends"><span>Very low</span><span>Very good</span></div>
-<div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span><em style="background:${["#9fc2ff", "#7fb0ff", "#b6d4ff", "#7fb0ff", "#5b95f5", "#9fc2ff", "transparent"][i]};${i === 6 ? "box-shadow:inset 0 0 0 2px #1c2a4455" : ""}"></em>${d}</span>`).join("")}</div>
-<div class="go">Done</div>`,
-    `.orb{width:132px;height:132px;margin:22px auto 0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#bcd7ff 45%,#6aa3ff);box-shadow:0 24px 50px #6aa3ff66}
-.sl{position:relative;height:6px;border-radius:3px;background:#1c2a4422;margin:18px 26px 0}.sl i{position:absolute;left:0;width:52%;height:100%;border-radius:3px;background:#5b95f5}.sl b{position:absolute;left:52%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0003}
-.ends{display:flex;justify-content:space-between;margin:8px 26px 0;font-size:10px;opacity:.5;letter-spacing:.03em;text-transform:uppercase}
-.wk{display:flex;justify-content:space-between;padding:16px 26px 0;font-size:10px}.wk span{display:grid;justify-items:center;gap:5px}.wk em{width:22px;height:22px;border-radius:50%}
-.go{margin:16px 26px 0;padding:12px;text-align:center;border-radius:999px;background:#1c2a44;color:#fff;font-weight:650}`),
+  mood: base("#f6c945", "#1b1408", `
+<div class="pad" style="text-align:center"><p style="font-size:12px;font-weight:600;opacity:.7;margin-top:6px">Tuesday, 10 Nov</p><p style="font-size:20px;font-weight:800;margin-top:2px">Today</p></div>
+<svg viewBox="0 0 140 90" class="face"><ellipse cx="42" cy="26" rx="19" ry="20" fill="#fff"/><ellipse cx="98" cy="26" rx="19" ry="20" fill="#fff"/><circle cx="38" cy="26" r="8" fill="#1b1408"/><circle cx="94" cy="26" r="8" fill="#1b1408"/><circle cx="34" cy="22" r="2.6" fill="#fff"/><circle cx="90" cy="22" r="2.6" fill="#fff"/>
+<path d="M22 56 H118 C118 80 96 88 70 88 S22 80 22 56Z" fill="#1b1408" stroke="#1b1408" stroke-width="4" stroke-linejoin="round"/><path d="M48 80 C56 70 84 70 92 80 C84 87 56 87 48 80Z" fill="#ff7a8a"/></svg>
+<p class="mood">Happy</p>
+<div class="sheet"><div class="tabs"><b>This week</b><span>Insights</span><span>This month</span></div>
+<div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span>${d}<em class="${i === 2 ? "a" : i === 3 ? "h" : ""}">${i === 2 ? "<svg viewBox='0 0 24 24'><path d='M5 8 L10 10 M19 8 L14 10' stroke='#1b1408' stroke-width='2' stroke-linecap='round'/><circle cx='9' cy='12' r='1.6' fill='#1b1408'/><circle cx='15' cy='12' r='1.6' fill='#1b1408'/><path d='M8 18 Q12 14 16 18' fill='none' stroke='#1b1408' stroke-width='2' stroke-linecap='round'/></svg>" : i === 3 ? "<svg viewBox='0 0 24 24'><circle cx='9' cy='10' r='1.6' fill='#1b1408'/><circle cx='15' cy='10' r='1.6' fill='#1b1408'/><path d='M7 14 Q12 20 17 14Z' fill='#1b1408'/></svg>" : ""}</em></span>`).join("")}</div>
+<p class="note">You checked in 2 days this week</p></div>`,
+    `.face{display:block;width:150px;margin:34px auto 0}.mood{text-align:center;font-size:40px;font-weight:850;letter-spacing:-.03em;margin-top:14px}
+.sheet{position:absolute;left:12px;right:12px;bottom:14px;padding:14px 12px 12px;border-radius:24px;background:#fff}
+.tabs{display:flex;justify-content:space-between;font-size:11px;opacity:.9;padding:0 4px}.tabs b{font-weight:800}.tabs span{opacity:.55}
+.wk{display:flex;justify-content:space-between;margin-top:12px}.wk span{display:grid;justify-items:center;gap:5px;font-size:10px;opacity:1}.wk em{width:30px;height:30px;border-radius:10px;background:#eef0f2;display:grid;place-items:center}.wk em.a{background:#ee5a4c}.wk em.h{background:#f6c945;box-shadow:0 0 0 2px #1b1408}.wk em svg{width:22px}
+.note{text-align:center;font-size:10px;opacity:.5;margin-top:10px}`),
 
   counter: base("#111114", "#f4f4f6", `
 <div class="pad"><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Habits</h1></div>
@@ -53,17 +54,16 @@ ${[["Read", "#6ee7a8", 44, "12"], ["Run", "#ffa94d", 30, "5"], ["Journal", "#b79
 .amt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff}.amt b{font-size:34px;font-weight:650;letter-spacing:-.02em}.amt span{font-size:12px;opacity:.85}
 .adds{display:flex;gap:8px;padding:14px 18px 0}.adds span{flex:1;text-align:center;padding:11px 0;border-radius:999px;background:#fff;font-weight:600}.adds .hi{background:#16304f;color:#fff}`),
 
-  meditation: base("radial-gradient(120% 70% at 50% 28%,#5b2d52,#1d1226 62%,#0d0813)", "#fff", `
-<div class="pad" style="text-align:center"><p style="font-size:12px;opacity:.6;margin-top:4px">Box breathing</p></div>
-<div class="orb"><div class="o1"></div><div class="o2"></div><div class="o3"></div></div>
-<p style="text-align:center;font-size:20px;font-weight:500;margin-top:6px;letter-spacing:.02em">Breathe in</p>
-<p style="text-align:center;font-size:44px;font-weight:300;margin-top:8px;letter-spacing:-.02em">10<small style="font-size:16px;opacity:.6"> min</small></p>
-<div class="chips"><span>4-7-8</span><span class="on">Box</span><span>Calm</span></div>
-<div class="go">Start</div>`,
-    `.orb{position:relative;height:170px;margin-top:6px}.orb div{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
-.o1{width:150px;height:150px;background:radial-gradient(circle,#ffb27a55,#ff7ab400 70%)}.o2{width:100px;height:100px;background:radial-gradient(circle at 40% 35%,#ffe1c4,#ff9d6e 60%,#d9487f);box-shadow:0 0 50px #ff8a6a99}.o3{width:150px;height:150px;border:1px solid #fff3}
-.chips{display:flex;justify-content:center;gap:8px;margin-top:14px}.chips span{padding:7px 14px;border-radius:999px;background:#ffffff14;font-size:12px}.chips .on{background:#fff;color:#2a1530;font-weight:600}
-.go{margin:16px 24px 0;padding:13px;text-align:center;border-radius:999px;background:#fff;color:#2a1530;font-weight:650}`),
+  meditation: base("#0b0b0c", "#f4f4f2", `
+<div class="pad" style="display:flex;justify-content:center;gap:22px;font-size:12px;margin-top:6px"><b style="border-bottom:1px solid #fff;padding-bottom:4px;font-weight:500">Breathwork</b><span style="opacity:.45">Meditation</span></div>
+<svg viewBox="0 0 200 180" class="fl"><g fill="none" stroke="#f4f4f2" stroke-width="1.1" opacity=".9">${[[100, 60], [100, 120], [74, 75], [126, 75], [74, 105], [126, 105], [100, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="30"/>`).join("")}</g></svg>
+<p style="text-align:center;font-size:15px;margin-top:2px">Perfect Breath</p><p style="text-align:center;margin-top:6px"><span class="tag">BALANCE</span></p>
+<p style="text-align:center;font-size:11px;opacity:.5;padding:8px 30px 0;line-height:1.4">Breathe in for 5.5 seconds, breathe out for 5.5 seconds.</p>
+<div class="three"><div><small>Technique</small>Perfect Breath</div><div><small>Duration</small>2 min</div><div><small>Sound</small>Segue</div></div>
+<div class="play"><svg viewBox="0 0 24 24" width="16"><path d="M8 5 L19 12 L8 19Z" fill="#fff"/></svg></div>`,
+    `.fl{display:block;width:210px;margin:14px auto 0}.tag{font-size:9px;letter-spacing:.08em;padding:3px 8px;border-radius:3px;background:#b8641e}
+.three{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;margin:16px 14px 0;font-size:11px}.three div{padding:9px 10px;border-radius:10px;background:#1a1a1c}.three small{display:block;font-size:9px;opacity:.45;margin-bottom:3px}
+.play{width:50px;height:50px;margin:14px auto 0;border-radius:50%;border:1px solid #fff8;display:grid;place-items:center}`),
 
   workout: base("#0f0f12", "#f6f6f8", `
 <div class="pad" style="display:flex;justify-content:space-between;align-items:center"><div><p style="font-size:12px;opacity:.55">Wednesday</p><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Push day</h1></div>

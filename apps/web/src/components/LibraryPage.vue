@@ -119,7 +119,7 @@ const shown = computed(() => {
 .empty { color: var(--fg2); padding: 40px 0; }
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
 .piece { display: flex; flex-direction: column; gap: 10px; }
-.stage { display: block; width: 100%; height: 380px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
+.stage { display: block; width: 100%; height: 440px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
 .stage:hover { transform: translateY(-3px); }
 .stage:focus-visible { outline: 2px solid var(--pv); outline-offset: 3px; }
 .shot { transform: scale(0.82); }
