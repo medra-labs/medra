@@ -152,7 +152,6 @@ const shown = computed(() => {
               <li v-if="current.needs.length">{{ c.needs }}: {{ current.needs.join(", ") }}</li>
             </ul>
             <div class="foot">
-              <p class="phrase">{{ askFor(current) }}</p>
               <button class="ask" type="button" @click="copyText(askFor(current))">
                 <Transition name="swap" mode="out-in">
                   <span v-if="copied" key="ok" class="lab"><Check :size="18" />{{ c.copied }}</span>
@@ -205,7 +204,6 @@ const shown = computed(() => {
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
 .foot { margin-top: auto; display: grid; gap: 12px; }
-.phrase { margin: 0; padding: 14px 18px; border-radius: 18px; background: var(--surface); color: var(--fg2); font-size: 15px; }
 .ask { display: grid; place-items: center; padding: 17px 24px; border: 0; border-radius: 999px; background: var(--logo-a); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: filter 0.15s ease; }
 .ask:hover { filter: brightness(1.07); }
 .ask:focus-visible, .x:focus-visible { outline: 2px solid var(--logo-a); outline-offset: 3px; }
