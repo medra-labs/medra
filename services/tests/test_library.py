@@ -9,10 +9,11 @@ from medra.apps.template import load_templates
 from medra.library import INDEX, LibraryEntry, build_index, entry_of, main, render
 
 TEMPLATES = load_templates()
-LISTED = {i: t for i, t in TEMPLATES.items() if t.listed}
+LISTED = {i: t for i, t in TEMPLATES.items() if t.listed and t.in_library}
 
 
 def test_every_listed_template_is_an_entry_and_nothing_else_is():
+    """A template tied to one person's system (in_library off) is not in the library."""
     index = build_index()
     assert [e.id for e in index.entries] == sorted(LISTED)
     assert "widget" not in {e.id for e in index.entries}, "a template with no app of its own is not offered"

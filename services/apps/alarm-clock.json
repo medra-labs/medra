@@ -1,4 +1,5 @@
 {
+  "in_library": false,
   "id": "alarm-clock",
   "name": "Alarm clock",
   "icon": "alarm-clock",

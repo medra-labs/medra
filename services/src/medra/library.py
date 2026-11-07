@@ -79,9 +79,9 @@ def entry_of(template: AppTemplate) -> LibraryEntry:
 
 
 def build_index(templates: dict[str, AppTemplate] | None = None) -> LibraryIndex:
-    """Every template a person may choose (the ones the list, the agents' catalogue and the maker offer), by id."""
+    """Every template a person may choose (the ones the list, the agents' catalogue and the maker offer) that is not tied to one system, by id."""
     found = load_templates() if templates is None else templates
-    return LibraryIndex(entries=[entry_of(t) for _, t in sorted(found.items()) if t.listed])
+    return LibraryIndex(entries=[entry_of(t) for _, t in sorted(found.items()) if t.listed and t.in_library])
 
 
 def render(index: LibraryIndex) -> str:

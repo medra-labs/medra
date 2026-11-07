@@ -1,4 +1,5 @@
 {
+  "in_library": false,
   "id": "correlations",
   "name": "Correlations",
   "icon": "chart-scatter",

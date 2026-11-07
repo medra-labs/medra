@@ -2,44 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "id": "alarm-clock",
-      "kind": "app",
-      "name": {
-        "en": "Alarm clock",
-        "es": "Despertador"
-      },
-      "summary": "The Despertador's face: the next wake time big, why it is that time, what the house does that morning, the week, and the time changed in place for one morning. It reads Medra's own wake plan on the server and keeps nothing in its note.",
-      "icon": "alarm-clock",
-      "fits": [
-        "other"
-      ],
-      "reads": [
-        "Medra's wake plan"
-      ],
-      "keeps": [
-        "Medra's wake plan, on your server"
-      ],
-      "unlocks": [
-        "The next wake time, and why",
-        "What the house does that morning",
-        "The week at a glance",
-        "Changing one morning's time in place"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Alarm clock",
-          "options": []
-        }
-      ],
-      "needs": [
-        "alarm_clock_set"
-      ],
-      "source": "template:alarm-clock"
-    },
-    {
       "id": "canvas",
       "kind": "app",
       "name": {
@@ -112,113 +74,6 @@
       ],
       "needs": [],
       "source": "template:checklist"
-    },
-    {
-      "id": "code",
-      "kind": "app",
-      "name": {
-        "en": "Code",
-        "es": "Código"
-      },
-      "summary": "The person's commits per day from the GitHub connector, for the repositories they name: this week, this month and the days as bars. With no GitHub connector it says it waits for one. It keeps no note.",
-      "icon": "code",
-      "fits": [
-        "panel"
-      ],
-      "reads": [
-        "GitHub, through its connector"
-      ],
-      "keeps": [
-        "Nothing of yours"
-      ],
-      "unlocks": [
-        "Commits this week and month",
-        "The days you committed, as bars",
-        "Each repository's count"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Code",
-          "options": []
-        },
-        {
-          "name": "repos",
-          "label": "Repositories",
-          "kind": "text",
-          "default": "",
-          "options": []
-        },
-        {
-          "name": "author",
-          "label": "Author",
-          "kind": "text",
-          "default": "",
-          "options": []
-        }
-      ],
-      "needs": [],
-      "source": "template:code"
-    },
-    {
-      "id": "correlations",
-      "kind": "app",
-      "name": {
-        "en": "Correlations",
-        "es": "Correlaciones"
-      },
-      "summary": "Simple comparisons over what Medra knows of the person: how long they sleep on days with and without a workout, and their commits after a long and a short night. It says when there are too few days to compare. It keeps no note.",
-      "icon": "chart-scatter",
-      "fits": [
-        "panel"
-      ],
-      "reads": [
-        "Your nights",
-        "Your workouts",
-        "GitHub, if connected"
-      ],
-      "keeps": [
-        "Nothing of yours"
-      ],
-      "unlocks": [
-        "Your sleep on days with and without a workout",
-        "Your commits after a long and a short night",
-        "Whether there are enough days to say"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Correlations",
-          "options": []
-        },
-        {
-          "name": "days",
-          "label": "Days back",
-          "kind": "number",
-          "default": 60.0,
-          "options": []
-        },
-        {
-          "name": "repos",
-          "label": "Repositories",
-          "kind": "text",
-          "default": "",
-          "options": []
-        },
-        {
-          "name": "author",
-          "label": "Author",
-          "kind": "text",
-          "default": "",
-          "options": []
-        }
-      ],
-      "needs": [],
-      "source": "template:correlations"
     },
     {
       "id": "countdown",
@@ -371,61 +226,6 @@
       ],
       "needs": [],
       "source": "template:filled"
-    },
-    {
-      "id": "home",
-      "kind": "app",
-      "name": {
-        "en": "Home",
-        "es": "Casa"
-      },
-      "summary": "The home's temperature, humidity and a plug's consumption, read from the person's Home Assistant through its connection, from the sensors they choose. Read only: it switches nothing. It keeps no note.",
-      "icon": "house",
-      "fits": [
-        "panel"
-      ],
-      "reads": [
-        "Your Home Assistant"
-      ],
-      "keeps": [
-        "Nothing of yours"
-      ],
-      "unlocks": [
-        "The temperature and humidity at home",
-        "What the plug is using now"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Home",
-          "options": []
-        },
-        {
-          "name": "temperature",
-          "label": "Temperature sensor",
-          "kind": "text",
-          "default": "",
-          "options": []
-        },
-        {
-          "name": "humidity",
-          "label": "Humidity sensor",
-          "kind": "text",
-          "default": "",
-          "options": []
-        },
-        {
-          "name": "power",
-          "label": "Plug's consumption",
-          "kind": "text",
-          "default": "",
-          "options": []
-        }
-      ],
-      "needs": [],
-      "source": "template:home"
     },
     {
       "id": "hydration",
@@ -790,48 +590,6 @@
       "source": "template:mood"
     },
     {
-      "id": "sleep",
-      "kind": "app",
-      "name": {
-        "en": "Sleep",
-        "es": "Sueño"
-      },
-      "summary": "The person's nights as Medra knows them: last night's hours, bedtime and wake time, and the week and month as bars. It reads the nights Medra learned or imported and keeps no note.",
-      "icon": "moon",
-      "fits": [
-        "panel"
-      ],
-      "reads": [
-        "Your nights, as Medra learned them"
-      ],
-      "keeps": [
-        "Nothing of yours"
-      ],
-      "unlocks": [
-        "How long you slept last night",
-        "When you go to bed and wake up",
-        "Your week and month as bars"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Sleep",
-          "options": []
-        },
-        {
-          "name": "goal",
-          "label": "Hours a night",
-          "kind": "number",
-          "default": 0.0,
-          "options": []
-        }
-      ],
-      "needs": [],
-      "source": "template:sleep"
-    },
-    {
       "id": "tracker",
       "kind": "app",
       "name": {
@@ -1009,42 +767,6 @@
       ],
       "needs": [],
       "source": "template:workout"
-    },
-    {
-      "id": "workouts",
-      "kind": "app",
-      "name": {
-        "en": "Workouts",
-        "es": "Entrenos"
-      },
-      "summary": "The person's workouts as Medra knows them: this week and month, how long each lasts, and the last weeks as bars. It reads the visits to the gym the person named and the imported sessions, and keeps no note. To log sets by hand, the workout template is the one.",
-      "icon": "dumbbell",
-      "fits": [
-        "panel"
-      ],
-      "reads": [
-        "Your visits to the gym",
-        "Your imported sessions"
-      ],
-      "keeps": [
-        "Nothing of yours"
-      ],
-      "unlocks": [
-        "Workouts this week and month",
-        "How long they last",
-        "Your last weeks as bars"
-      ],
-      "slots": [
-        {
-          "name": "what",
-          "label": "Name",
-          "kind": "text",
-          "default": "Workouts",
-          "options": []
-        }
-      ],
-      "needs": [],
-      "source": "template:workouts"
     }
   ]
 }
