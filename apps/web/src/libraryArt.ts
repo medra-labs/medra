@@ -1,0 +1,104 @@
+// The screens of the library's phones that are drawn by hand, after what the best apps of each kind look like (docs/local, from
+// Pinterest): a big expressive face for a mood, dot grids for a habit, a counted row of drops for water, a glowing orb for
+// breathing, a dark card list for a workout, the temperature as the headline, digits for a countdown. Each is a small HTML page
+// in an iframe with its own palette; the values are generic.
+const base = (bg: string, ink: string, body: string, extra = "") => `<!doctype html><meta name="viewport" content="width=device-width"><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%}body{width:284px;height:470px;overflow:hidden;background:${bg};color:${ink};font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.st{display:flex;justify-content:space-between;align-items:center;padding:12px 22px 0;font-size:12px;font-weight:600}.st i{width:52px;height:14px;border-radius:9px;background:#000;opacity:.9}
+.pad{padding:14px 18px}${extra}</style><body><div class="st"><span>9:41</span><i></i></div>${body}</body>`;
+
+const dots = (n: number, on: number, color: string) => Array.from({ length: n }, (_, i) => `<b style="background:${i < on ? color : "currentColor"};opacity:${i < on ? 1 : 0.14}"></b>`).join("");
+
+const wall = (body: string, extra = "") => base("linear-gradient(165deg,#2b3a67,#6b4a8f 45%,#e08a7a)", "#fff", body + `<div class="ic">${Array.from({ length: 8 }, (_, i) => `<i style="background:hsl(${i * 43} 60% 62%)"></i>`).join("")}</div>`, `.ic{position:absolute;left:18px;right:18px;bottom:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;justify-items:center}.ic i{width:46px;height:46px;border-radius:13px;display:block}${extra}`);
+
+export const art: Record<string, string> = {
+  "piece-clock": wall(`<div class="pad" style="margin-top:30px"><p style="font-size:13px;opacity:.8">Tuesday 10 November</p><div style="font-size:84px;font-weight:200;letter-spacing:-.05em;line-height:1;margin-top:4px">9:41</div></div>`),
+  "piece-image": wall(`<div style="margin:18px 18px 0;height:170px;border-radius:24px;background:radial-gradient(circle at 70% 25%,#ffe9a8 0 9%,transparent 10%),linear-gradient(180deg,#7fb6e8 0 55%,#3f7d5b 55% 70%,#2c5a45 70%);box-shadow:0 10px 26px #0005"></div>`),
+  "piece-text": wall(`<div class="pad" style="margin-top:34px"><div style="font-size:30px;font-weight:650;line-height:1.1;letter-spacing:-.02em">Go slowly.<br>Finish things.</div></div>`),
+  live: base("linear-gradient(180deg,#0f1630,#1d2a5a 60%,#3b3f86)", "#fff", `<div class="pad"><p style="font-size:12px;opacity:.6;margin-top:6px">Made for today</p><h1 style="font-size:26px;line-height:1.1;letter-spacing:-.02em;margin-top:4px;font-weight:650">A screen that is<br>new each time</h1></div><div class="lc"><b>✦</b><div><b>From your notes</b><span>Read this morning</span></div></div><div class="lc"><b>☁</b><div><b>From the web</b><span>Looked up just now</span></div></div><div class="lc"><b>✎</b><div><b>Your words</b><span>Turned into a screen</span></div></div>`, `.lc{display:flex;gap:12px;align-items:center;margin:0 14px 10px;padding:14px;border-radius:18px;background:#ffffff17}.lc>b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff22}.lc div b{display:block;font-size:14px}.lc span{font-size:12px;opacity:.6}`),
+  filled: base("linear-gradient(180deg,#fffaf0,#fdeccd)", "#2b2112", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Morning</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Your day,<br>written for you</h1></div><div class="fc"><small>08:00</small><b>First thing</b><span>Written by a routine</span></div><div class="fc"><small>09:30</small><b>Next up</b><span>Written by a routine</span></div><div class="fc"><small>13:00</small><b>Later</b><span>Written by a routine</span></div>`, `.fc{margin:0 14px 10px;padding:14px;border-radius:18px;background:#fff}.fc small{font-size:11px;opacity:.5}.fc b{display:block;font-size:16px;margin-top:2px}.fc span{font-size:12px;opacity:.55}`),
+  canvas: base("#f4f4f2", "#1d1d1b", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Your own</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Whatever<br>you need it to be</h1></div><div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin:0 14px"><i style="height:120px;border-radius:20px;background:#ffd6a8"></i><i style="height:120px;border-radius:20px;background:#bfe3d0"></i><i style="height:84px;border-radius:20px;background:#cfd8ff"></i><i style="height:84px;border-radius:20px;background:#ffc9d6"></i></div>`),
+
+  mood: base("linear-gradient(180deg,#fff3e6,#ffe3ec 60%,#f3e3ff)", "#2a2230", `
+<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:4px">Tuesday</p><h1 style="font-size:26px;line-height:1.1;letter-spacing:-.02em;margin-top:2px;font-weight:650">How are you<br>feeling today?</h1></div>
+<div class="face"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+<p style="text-align:center;font-size:20px;font-weight:650;margin-top:6px">Content</p>
+<div class="five"><i style="background:#9aa3ff"></i><i style="background:#8fd3ff"></i><i style="background:#ffd36e;outline:3px solid #fff;box-shadow:0 0 0 5px #ffd36e55"></i><i style="background:#ffb36e"></i><i style="background:#ff8fa3"></i></div>
+<div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span><em style="background:${["#8fd3ff", "#ffd36e", "#ffb36e", "#ffd36e", "#9aa3ff", "#ffd36e", "none"][i]};${i === 6 ? "border:2px dashed #0003" : ""}"></em>${d}</span>`).join("")}</div>`,
+    `.face{position:relative;width:150px;height:150px;margin:12px auto 0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c9,#ffd36e 55%,#ffb347);box-shadow:0 18px 40px #ffb34766,inset -8px -10px 24px #ff9a3c55}
+.eye{position:absolute;top:58px;width:14px;height:20px;border-radius:50%;background:#3a2a1a}.eye.l{left:44px}.eye.r{right:44px}
+.mouth{position:absolute;left:46px;right:46px;top:94px;height:26px;border-bottom:6px solid #3a2a1a;border-radius:0 0 60px 60px}
+.five{display:flex;justify-content:center;gap:12px;margin-top:14px}.five i{width:26px;height:26px;border-radius:50%}
+.wk{display:flex;justify-content:space-between;padding:16px 18px 0;font-size:10px;opacity:.9}.wk span{display:grid;justify-items:center;gap:5px}.wk em{width:28px;height:28px;border-radius:50%}`),
+
+  counter: base("#111114", "#f4f4f6", `
+<div class="pad"><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Habits</h1></div>
+${[["Read", "#6ee7a8", 44, "12"], ["Run", "#ffa94d", 30, "5"], ["Journal", "#b794ff", 38, "9"]].map(([n, c, on, s]) => `<div class="card"><div class="row"><span>${n}</span><span style="color:${c}">🔥 ${s}</span></div><div class="grid" style="color:#fff">${dots(70, Number(on), String(c))}</div></div>`).join("")}`,
+    `.card{margin:0 14px 10px;padding:12px 14px;border-radius:18px;background:#1c1c21}.row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:9px}
+.grid{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}.grid b{aspect-ratio:1;border-radius:3px;display:block}`),
+
+  hydration: base("linear-gradient(180deg,#f4f9ff,#dcecff)", "#16304f", `
+<div class="pad"><p style="font-size:12px;opacity:.6;margin-top:4px">Water today</p><h1 style="font-size:34px;line-height:1.05;letter-spacing:-.03em;font-weight:650;margin-top:2px">6 of 8<br>glasses</h1></div>
+<div class="drops">${Array.from({ length: 8 }, (_, i) => `<svg viewBox="0 0 24 30" style="opacity:${i < 6 ? 1 : 0.28}"><path d="M12 2C7 10 4 14 4 19a8 8 0 0 0 16 0c0-5-3-9-8-17z" fill="${i < 6 ? "#4a9cff" : "#7aa7d9"}"/></svg>`).join("")}</div>
+<div class="tank"><div class="wave"></div><div class="amt"><b>1,500</b><span>ml of 2,000</span></div></div>
+<div class="adds"><span>+150</span><span class="hi">+250</span><span>+500</span></div>`,
+    `.drops{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:6px 18px 0}.drops svg{width:100%}
+.tank{position:relative;margin:14px 18px 0;height:120px;border-radius:26px;overflow:hidden;background:#cfe3fb}
+.wave{position:absolute;left:-10%;right:-10%;bottom:0;height:78%;background:linear-gradient(180deg,#5aa8ff,#2f7de8);border-radius:45% 45% 0 0/18% 18% 0 0}
+.amt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff}.amt b{font-size:34px;font-weight:650;letter-spacing:-.02em}.amt span{font-size:12px;opacity:.85}
+.adds{display:flex;gap:8px;padding:14px 18px 0}.adds span{flex:1;text-align:center;padding:11px 0;border-radius:999px;background:#fff;font-weight:600}.adds .hi{background:#16304f;color:#fff}`),
+
+  meditation: base("radial-gradient(120% 70% at 50% 28%,#5b2d52,#1d1226 62%,#0d0813)", "#fff", `
+<div class="pad" style="text-align:center"><p style="font-size:12px;opacity:.6;margin-top:4px">Box breathing</p></div>
+<div class="orb"><div class="o1"></div><div class="o2"></div><div class="o3"></div></div>
+<p style="text-align:center;font-size:20px;font-weight:500;margin-top:6px;letter-spacing:.02em">Breathe in</p>
+<p style="text-align:center;font-size:44px;font-weight:300;margin-top:8px;letter-spacing:-.02em">10<small style="font-size:16px;opacity:.6"> min</small></p>
+<div class="chips"><span>4-7-8</span><span class="on">Box</span><span>Calm</span></div>
+<div class="go">Start</div>`,
+    `.orb{position:relative;height:170px;margin-top:6px}.orb div{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.o1{width:150px;height:150px;background:radial-gradient(circle,#ffb27a55,#ff7ab400 70%)}.o2{width:100px;height:100px;background:radial-gradient(circle at 40% 35%,#ffe1c4,#ff9d6e 60%,#d9487f);box-shadow:0 0 50px #ff8a6a99}.o3{width:150px;height:150px;border:1px solid #fff3}
+.chips{display:flex;justify-content:center;gap:8px;margin-top:14px}.chips span{padding:7px 14px;border-radius:999px;background:#ffffff14;font-size:12px}.chips .on{background:#fff;color:#2a1530;font-weight:600}
+.go{margin:16px 24px 0;padding:13px;text-align:center;border-radius:999px;background:#fff;color:#2a1530;font-weight:650}`),
+
+  workout: base("#0f0f12", "#f6f6f8", `
+<div class="pad" style="display:flex;justify-content:space-between;align-items:center"><div><p style="font-size:12px;opacity:.55">Wednesday</p><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Push day</h1></div>
+<svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="22" fill="none" stroke="#2a2a30" stroke-width="6"/><circle cx="27" cy="27" r="22" fill="none" stroke="#ff6a2b" stroke-width="6" stroke-linecap="round" stroke-dasharray="104 138" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">75%</text></svg></div>
+${[["Bench press", "4 × 8", "60 kg", 1], ["Shoulder press", "3 × 10", "30 kg", 1], ["Incline dumbbell", "3 × 10", "22 kg", 0], ["Dips", "3 × 12", "body", 0]].map(([n, s, w, d]) => `<div class="ex ${d ? "done" : ""}"><i>${d ? "✓" : ""}</i><div><b>${n}</b><span>${s}</span></div><em>${w}</em></div>`).join("")}
+<div class="go">Start next set</div>`,
+    `.ex{display:flex;align-items:center;gap:12px;margin:0 14px 8px;padding:12px 14px;border-radius:16px;background:#1b1b20}.ex i{width:22px;height:22px;border-radius:50%;border:2px solid #44444c;display:grid;place-items:center;font-size:12px;font-style:normal}
+.ex.done i{background:#ff6a2b;border-color:#ff6a2b;color:#fff}.ex div{flex:1}.ex b{display:block;font-size:14px;font-weight:600}.ex span{font-size:12px;opacity:.55}.ex em{font-style:normal;font-weight:650;font-size:13px}
+.go{margin:10px 14px 0;padding:13px;text-align:center;border-radius:999px;background:#ff6a2b;color:#fff;font-weight:650}`),
+
+  weather: base("linear-gradient(180deg,#6aa9f5 0%,#a9cdf7 38%,#f6d9b8 100%)", "#fff", `
+<div class="pad" style="text-align:center"><p style="font-size:13px;opacity:.9;margin-top:6px">Your city</p><div style="font-size:92px;font-weight:200;line-height:1;letter-spacing:-.05em;margin:4px 0 0 14px">19°</div><p style="font-size:15px;margin-top:2px">Clear and calm</p><p style="font-size:12px;opacity:.8;margin-top:2px">H 23°  L 12°</p></div>
+<div class="hr">${["Now", "13", "14", "15", "16", "17"].map((h, i) => `<span><small>${h}</small><i>${["☀", "☀", "☀", "⛅", "⛅", "☀"][i]}</i><b>${[19, 21, 22, 23, 21, 19][i]}°</b></span>`).join("")}</div>
+<div class="cards"><div><small>UV</small><b>3</b></div><div><small>Humidity</small><b>54%</b></div><div><small>Wind</small><b>8 km/h</b></div><div><small>Sunset</small><b>19:08</b></div></div>`,
+    `.hr{display:flex;justify-content:space-between;margin:8px 14px 0;padding:10px 12px;border-radius:18px;background:#ffffff38;backdrop-filter:blur(6px)}.hr span{display:grid;justify-items:center;gap:4px;font-size:12px}.hr small{opacity:.8}.hr i{font-style:normal}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 14px 0}.cards div{padding:10px 12px;border-radius:16px;background:#ffffff38}.cards small{display:block;font-size:11px;opacity:.8}.cards b{font-size:18px;font-weight:600}`),
+
+  countdown: base("#0b0b0e", "#fff", `
+<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Trip</p><h1 style="font-size:20px;font-weight:600;margin-top:2px">24 days to go</h1></div>
+<div class="dg"><div><b>24</b><small>days</small></div><i>:</i><div><b>06</b><small>hrs</small></div><i>:</i><div><b>12</b><small>min</small></div><i>:</i><div><b>45</b><small>sec</small></div></div>
+<div class="grid" style="color:#fff">${dots(100, 76, "#fff")}</div>
+<p style="padding:10px 18px;font-size:12px;opacity:.5">76 days since you started</p>`,
+    `.dg{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 18px 0}.dg b{display:block;font-size:40px;font-weight:300;letter-spacing:-.04em;line-height:1}.dg small{font-size:10px;opacity:.5}.dg i{font-style:normal;font-size:30px;font-weight:200;opacity:.35;margin-top:2px}.dg div{text-align:center}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;padding:26px 22px 0}.grid b{aspect-ratio:1;border-radius:50%;display:block}`),
+
+  tracker: base("linear-gradient(180deg,#fbfaf7,#f1efe9)", "#1d1b16", `
+<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:4px">Weight</p><div style="display:flex;align-items:baseline;gap:8px;margin-top:2px"><span style="font-size:44px;font-weight:650;letter-spacing:-.04em">71.4</span><span style="font-size:16px;opacity:.6">kg</span><span class="chip">↓ 0.6</span></div></div>
+<svg viewBox="0 0 284 150" style="width:100%;margin-top:4px"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#34a37a" stop-opacity=".35"/><stop offset="1" stop-color="#34a37a" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 40 C40 38 50 60 90 58 S140 80 180 84 S240 100 284 108 V150 H0Z" fill="url(#g)"/><path d="M0 40 C40 38 50 60 90 58 S140 80 180 84 S240 100 284 108" fill="none" stroke="#34a37a" stroke-width="3.5" stroke-linecap="round"/><circle cx="284" cy="108" r="0"/><circle cx="268" cy="106" r="6" fill="#fff" stroke="#34a37a" stroke-width="3.5"/></svg>
+<div class="tabs"><span>1W</span><span>1M</span><span class="on">3M</span><span>1Y</span></div>
+<div class="two"><div><small>Lowest</small><b>71.4</b></div><div><small>Average</small><b>72.2</b></div></div>`,
+    `.chip{padding:3px 9px;border-radius:999px;background:#34a37a22;color:#237a58;font-size:12px;font-weight:650}
+.tabs{display:flex;gap:6px;margin:6px 18px 0}.tabs span{flex:1;text-align:center;padding:8px 0;border-radius:999px;font-size:12px;font-weight:600;opacity:.6}.tabs .on{background:#1d1b16;color:#fff;opacity:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 18px 0}.two div{padding:12px;border-radius:16px;background:#fff}.two small{display:block;font-size:11px;opacity:.55}.two b{font-size:20px}`),
+
+  checklist: base("#f7f7f5", "#1d1d1b", `
+<div class="pad"><h1 style="font-size:28px;font-weight:650;letter-spacing:-.03em;margin-top:6px">To buy</h1><p style="font-size:12px;opacity:.55;margin-top:2px">2 of 4 done</p><div class="bar"><i></i></div></div>
+${[["Coffee", 1], ["Bread", 0], ["Batteries", 0], ["Stamps", 1]].map(([n, d]) => `<div class="it ${d ? "d" : ""}"><i>${d ? "✓" : ""}</i><span>${n}</span></div>`).join("")}
+<div class="add">+ Add</div>`,
+    `.bar{height:6px;border-radius:3px;background:#0001;margin-top:12px}.bar i{display:block;width:50%;height:100%;border-radius:3px;background:#2f6fed}
+.it{display:flex;align-items:center;gap:12px;margin:0 14px 8px;padding:14px;border-radius:16px;background:#fff;font-size:15px}.it i{width:24px;height:24px;border-radius:50%;border:2px solid #cfcfca;display:grid;place-items:center;font-size:13px;font-style:normal;color:#fff}
+.it.d{opacity:.5}.it.d span{text-decoration:line-through}.it.d i{background:#2f6fed;border-color:#2f6fed}.add{margin:10px 14px 0;padding:13px;text-align:center;border-radius:999px;background:#2f6fed;color:#fff;font-weight:650}`),
+};
