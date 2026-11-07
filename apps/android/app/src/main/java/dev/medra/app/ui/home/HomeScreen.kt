@@ -166,6 +166,7 @@ class HomeActions(
   /** One of Medra's widgets picked in the widget picker, for [page] first. */
   val onAddPiece: (dev.medra.app.data.MedraWidget, page: Int) -> Unit = { _, _ -> },
   val onAddGeneric: (kind: String, values: Map<String, String>, page: Int) -> Unit = { _, _, _ -> },
+  val onUpdateGeneric: (id: String, values: Map<String, String>) -> Unit = { _, _ -> },
   /** The widget picker opened on [page]: a widget picked there goes to that page first. */
   val onAddingOn: (page: Int) -> Unit,
   val onLook: (HomeLook) -> Unit,
@@ -255,6 +256,10 @@ fun HomeScreen(
 
   var drag by remember { mutableStateOf<Drag?>(null) }
   var picking by remember { mutableStateOf(false) }
+  // A generic piece being changed: the text whose words are asked again, or the image whose picture is chosen again.
+  var editingText by remember { mutableStateOf<HomeItem.Generic?>(null) }
+  var replacingImage by remember { mutableStateOf<String?>(null) }
+  var photoRequest by remember { mutableStateOf(0) }
   var panel by remember { mutableStateOf<HomePanel?>(null) }
   // A panel shows the home at rest, so the zoomed-out view steps back while it is open and comes back when it closes.
   var resumeEditing by remember { mutableStateOf(false) }
@@ -372,6 +377,7 @@ fun HomeScreen(
         resizable = item.resizable && (sizes.minColumns < sizes.maxColumns || sizes.minRows < sizes.maxRows),
         rotating = (item as? HomeItem.Stack)?.rotate == true,
         background = (item as? HomeItem.Piece)?.let { widgets?.of(it.key)?.background },
+        editable = item is HomeItem.Generic && item.kind in setOf(GenericPieces.TEXT, GenericPieces.IMAGE),
       ),
     )
     a.onSelect(if (hold.handles) p.id else null)
@@ -387,6 +393,7 @@ fun HomeScreen(
           HoldAction.RotateOff -> a.onRotate(p.id, false)
           HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
           HoldAction.ChangeByTalking -> (item as? HomeItem.Piece)?.let { piece -> opener?.invoke(OpenRequest.Chat(app = piece.app)) }
+          HoldAction.EditPiece -> (item as? HomeItem.Generic)?.let { g -> if (g.kind == GenericPieces.TEXT) editingText = g else { replacingImage = g.id; photoRequest++ } }
           HoldAction.BackgroundOn, HoldAction.BackgroundOff -> (item as? HomeItem.Piece)?.let { piece -> a.onPieceBackground(piece, action == HoldAction.BackgroundOn) }
           else -> Unit
         }
@@ -650,9 +657,15 @@ fun HomeScreen(
     // The photo picker is the system's, so the home asks for no permission to read photos.
     var askText by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-      if (uri != null) scope.launch { GenericPieces.keep(context, uri)?.let { file -> actions.onAddGeneric(GenericPieces.IMAGE, mapOf("file" to file), pagerState.currentPage) } }
+      val target = replacingImage
+      replacingImage = null
+      if (uri != null) scope.launch { GenericPieces.keep(context, uri)?.let { file -> if (target != null) actions.onUpdateGeneric(target, mapOf("file" to file)) else actions.onAddGeneric(GenericPieces.IMAGE, mapOf("file" to file), pagerState.currentPage) } }
+    }
+    androidx.compose.runtime.LaunchedEffect(photoRequest) {
+      if (photoRequest > 0) pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
     val medraName = stringResource(R.string.app_name)
+    editingText?.let { g -> TextPieceDialog(initial = g.values["text"].orEmpty(), onDone = { words -> editingText = null; if (!words.isNullOrBlank()) actions.onUpdateGeneric(g.id, mapOf("text" to words.trim())) }) }
     if (askText) TextPieceDialog(onDone = { words -> askText = false; if (!words.isNullOrBlank()) actions.onAddGeneric(GenericPieces.TEXT, mapOf("text" to words.trim()), pagerState.currentPage) })
     WidgetPicker(
       visible = picking,

@@ -691,6 +691,7 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
       onAddBlock = homeModel::addBlock,
       onAddPiece = homeModel::addPiece,
       onAddGeneric = homeModel::addGeneric,
+      onUpdateGeneric = homeModel::updateGeneric,
       onAddingOn = { widgetPage = it },
       onLook = homeModel::setLook,
       onLookPreview = { homeModel.setLook(it, save = false) },

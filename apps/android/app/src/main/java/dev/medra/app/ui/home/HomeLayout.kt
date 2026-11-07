@@ -108,6 +108,10 @@ sealed interface HomeItem {
 
 const val GENERIC_PREFIX = "generic:"
 
+/** Changes the values of the generic piece [id] (a text's words, an image's file), keeping the rest of what it holds. */
+fun HomeLayout.updateGeneric(id: String, values: Map<String, String>): HomeLayout =
+  copy(pages = pages.map { page -> HomePage(page.items.map { p -> if (p.item is HomeItem.Generic && p.id == id) p.copy(item = p.item.copy(values = p.item.values + values)) else p }) })
+
 /** The first widget of an app, the one it always had. */
 const val MAIN_WIDGET = "main"
 

@@ -506,6 +506,14 @@ class HomeViewModel(
     reveal(piece.id)
   }
 
+  /** Changes a generic piece's values; a picture it no longer uses goes off the phone. */
+  fun updateGeneric(id: String, values: Map<String, String>) {
+    val before = layout?.allItems().orEmpty().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }
+    change { updateGeneric(id, values) }
+    val after = layout?.allItems().orEmpty().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }.toSet()
+    before.filter { it !in after }.distinct().forEach(dropFile)
+  }
+
   fun addPiece(widget: MedraWidget, page: Int = 0) {
     val piece = HomeItem.Piece(widget.app, widget.id)
     change { addItem(piece, page, size = widget.columns to widget.rows).layout }

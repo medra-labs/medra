@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Every piece of the home is a widget (ui/home/PieceTap.kt, HoldLogic.kt). -->
+    <string name="hold_edit_piece">Edit</string>
     <string name="hold_change_by_talking">Change by talking</string>
     <string name="hold_add_widget">Add %1$s</string>
 

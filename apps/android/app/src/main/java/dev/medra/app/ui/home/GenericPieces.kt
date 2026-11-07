@@ -140,8 +140,8 @@ private fun TextPiece(item: HomeItem.Generic, modifier: Modifier) {
 
 /** Asks for the words of a text piece; [onDone] gets them, or null when the person backs out. */
 @Composable
-internal fun TextPieceDialog(onDone: (String?) -> Unit) {
-  var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+internal fun TextPieceDialog(initial: String = "", onDone: (String?) -> Unit) {
+  var words by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initial) }
   androidx.compose.material3.AlertDialog(
     onDismissRequest = { onDone(null) },
     title = { Text(androidx.compose.ui.res.stringResource(dev.medra.app.R.string.piece_text)) },

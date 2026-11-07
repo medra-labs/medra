@@ -70,4 +70,20 @@ class GenericPieceTest {
     assertEquals(listOf("image", "clock", "text"), GenericPieces.kinds)
     assertEquals(GenericPieces.kinds.size, GenericPieces.kinds.toSet().size)
   }
+
+  @Test
+  fun `a piece with something to change offers Edit, one without does not`() {
+    assertEquals(listOf(HoldAction.EditPiece), holdOf(HoldKind.Generic, HoldFacts(editable = true)).rows)
+    assertEquals(emptyList<HoldAction>(), holdOf(HoldKind.Generic).rows)
+    assertTrue(HoldKind.entries.filter { it != HoldKind.Generic }.none { HoldAction.EditPiece in holdOf(it, HoldFacts(editable = true)).rows })
+  }
+
+  @Test
+  fun `changing a piece keeps the rest of its values and touches no other piece`() {
+    val text = HomeItem.Generic("text", "t1", mapOf("text" to "old", "align" to "center"))
+    val l = grid.addItem(text, 0, size = 4 to 1).layout.addItem(image, 0, size = 2 to 2).layout
+    val after = l.updateGeneric(text.id, mapOf("text" to "new"))
+    assertEquals(mapOf("text" to "new", "align" to "center"), (after.find(text.id)!!.item as HomeItem.Generic).values)
+    assertEquals(l.find(image.id), after.find(image.id))
+  }
 }

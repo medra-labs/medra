@@ -32,6 +32,7 @@ enum class HoldAction(val label: Int, val icon: String) {
   TakeOutOfStack(R.string.take_out_of_stack, "layers"),
   Remove(R.string.hold_remove, "circle-minus"),
   ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
+  EditPiece(R.string.hold_edit_piece, "pencil"),
   BackgroundOn(R.string.hold_background_on, "square"),
   BackgroundOff(R.string.hold_background_off, "square-dashed"),
   // What can be done to one of the person's apps (appActionsPlan), each said and drawn as the app's action is.
@@ -96,6 +97,8 @@ data class HoldFacts(
   val widgets: Boolean = false,
   /** For one of Medra's widgets: whether it has a background now (the weather's is its sky); null while unknown. */
   val background: Boolean? = null,
+  /** For a generic piece: whether it has something to change (a text's words, an image's picture). */
+  val editable: Boolean = false,
   /** For a Medra app: what is known about it, for its own actions ([appActionsPlan]); null while the server's list is not read. */
   val app: AppFacts? = null,
 )
@@ -173,7 +176,7 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
     drags = true,
   )
   // A generic piece (an image) belongs to no app: it can be taken off, moved and resized.
-  HoldKind.Generic -> Hold(HoldOpens.Popup, buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
+  HoldKind.Generic -> Hold(HoldOpens.Popup, rows = listOfNotNull(HoldAction.EditPiece.takeIf { facts.editable }), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
 }
 
 /**
