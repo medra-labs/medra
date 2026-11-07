@@ -1,3 +1,5 @@
+import { siGmail, siGooglecalendar, siGooglemaps, siInstagram, siSpotify, siTelegram, siWhatsapp, siYoutube } from "simple-icons";
+
 // The screens of the library's phones that are drawn by hand, after what the best apps of each kind look like (docs/local, from
 // Pinterest): a big expressive face for a mood, dot grids for a habit, a counted row of drops for water, a glowing orb for
 // breathing, a dark card list for a workout, the temperature as the headline, digits for a countdown. Each is a small HTML page
@@ -9,27 +11,30 @@ const base = (bg: string, ink: string, body: string, extra = "") => `<!doctype h
 
 const dots = (n: number, on: number, color: string) => Array.from({ length: n }, (_, i) => `<b style="background:${i < on ? color : "currentColor"};opacity:${i < on ? 1 : 0.14}"></b>`).join("");
 
-const wall = (body: string, extra = "") => base("linear-gradient(165deg,#2b3a67,#6b4a8f 45%,#e08a7a)", "#fff", body + `<div class="ic">${Array.from({ length: 8 }, (_, i) => `<i style="background:hsl(${i * 43} 60% 62%)"></i>`).join("")}</div>`, `.ic{position:absolute;left:18px;right:18px;bottom:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;justify-items:center}.ic i{width:46px;height:46px;border-radius:13px;display:block}${extra}`);
+const marks = [siWhatsapp, siGmail, siGooglecalendar, siGooglemaps, siTelegram, siSpotify, siYoutube, siInstagram];
+const tile = (m: (typeof marks)[number]) => `<i style="background:#${m.hex}"><svg viewBox="0 0 24 24" width="26" height="26"><path d="${m.path}" fill="#fff"/></svg></i>`;
+const wall = (body: string, extra = "") => base("linear-gradient(165deg,#2b3a67,#6b4a8f 45%,#e08a7a)", "#fff", body + `<div class="ic">${marks.map(tile).join("")}</div>`, `.ic{position:absolute;left:18px;right:18px;bottom:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;justify-items:center}.ic i{width:46px;height:46px;border-radius:13px;display:grid;place-items:center}${extra}`);
 
 export const art: Record<string, string> = {
   "piece-clock": wall(`<div class="pad" style="margin-top:30px"><p style="font-size:13px;opacity:.8">Tuesday 10 November</p><div style="font-size:84px;font-weight:200;letter-spacing:-.05em;line-height:1;margin-top:4px">9:41</div></div>`),
-  "piece-image": wall(`<div style="margin:18px 18px 0;height:170px;border-radius:24px;background:radial-gradient(circle at 70% 25%,#ffe9a8 0 9%,transparent 10%),linear-gradient(180deg,#7fb6e8 0 55%,#3f7d5b 55% 70%,#2c5a45 70%);box-shadow:0 10px 26px #0005"></div>`),
+  "piece-image": wall(`<div style="margin:18px 18px 0;height:176px;border-radius:24px;background:url(/photos/coast.jpg) center/cover;box-shadow:0 10px 26px #0005"></div>`),
   "piece-text": wall(`<div class="pad" style="margin-top:34px"><div style="font-size:30px;font-weight:650;line-height:1.1;letter-spacing:-.02em">Go slowly.<br>Finish things.</div></div>`),
   live: base("linear-gradient(180deg,#0f1630,#1d2a5a 60%,#3b3f86)", "#fff", `<div class="pad"><p style="font-size:12px;opacity:.6;margin-top:6px">Made for today</p><h1 style="font-size:26px;line-height:1.1;letter-spacing:-.02em;margin-top:4px;font-weight:650">A screen that is<br>new each time</h1></div><div class="lc"><b>✦</b><div><b>From your notes</b><span>Read this morning</span></div></div><div class="lc"><b>☁</b><div><b>From the web</b><span>Looked up just now</span></div></div><div class="lc"><b>✎</b><div><b>Your words</b><span>Turned into a screen</span></div></div>`, `.lc{display:flex;gap:12px;align-items:center;margin:0 14px 10px;padding:14px;border-radius:18px;background:#ffffff17}.lc>b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ffffff22}.lc div b{display:block;font-size:14px}.lc span{font-size:12px;opacity:.6}`),
   filled: base("linear-gradient(180deg,#fffaf0,#fdeccd)", "#2b2112", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Morning</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Your day,<br>written for you</h1></div><div class="fc"><small>08:00</small><b>First thing</b><span>Written by a routine</span></div><div class="fc"><small>09:30</small><b>Next up</b><span>Written by a routine</span></div><div class="fc"><small>13:00</small><b>Later</b><span>Written by a routine</span></div>`, `.fc{margin:0 14px 10px;padding:14px;border-radius:18px;background:#fff}.fc small{font-size:11px;opacity:.5}.fc b{display:block;font-size:16px;margin-top:2px}.fc span{font-size:12px;opacity:.55}`),
   canvas: base("#f4f4f2", "#1d1d1b", `<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:6px">Your own</p><h1 style="font-size:28px;letter-spacing:-.03em;font-weight:650;margin-top:2px">Whatever<br>you need it to be</h1></div><div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin:0 14px"><i style="height:120px;border-radius:20px;background:#ffd6a8"></i><i style="height:120px;border-radius:20px;background:#bfe3d0"></i><i style="height:84px;border-radius:20px;background:#cfd8ff"></i><i style="height:84px;border-radius:20px;background:#ffc9d6"></i></div>`),
 
-  mood: base("linear-gradient(180deg,#fff3e6,#ffe3ec 60%,#f3e3ff)", "#2a2230", `
-<div class="pad"><p style="font-size:12px;opacity:.55;margin-top:4px">Tuesday</p><h1 style="font-size:26px;line-height:1.1;letter-spacing:-.02em;margin-top:2px;font-weight:650">How are you<br>feeling today?</h1></div>
-<div class="face"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
-<p style="text-align:center;font-size:20px;font-weight:650;margin-top:6px">Content</p>
-<div class="five"><i style="background:#9aa3ff"></i><i style="background:#8fd3ff"></i><i style="background:#ffd36e;outline:3px solid #fff;box-shadow:0 0 0 5px #ffd36e55"></i><i style="background:#ffb36e"></i><i style="background:#ff8fa3"></i></div>
-<div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span><em style="background:${["#8fd3ff", "#ffd36e", "#ffb36e", "#ffd36e", "#9aa3ff", "#ffd36e", "none"][i]};${i === 6 ? "border:2px dashed #0003" : ""}"></em>${d}</span>`).join("")}</div>`,
-    `.face{position:relative;width:150px;height:150px;margin:12px auto 0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c9,#ffd36e 55%,#ffb347);box-shadow:0 18px 40px #ffb34766,inset -8px -10px 24px #ff9a3c55}
-.eye{position:absolute;top:58px;width:14px;height:20px;border-radius:50%;background:#3a2a1a}.eye.l{left:44px}.eye.r{right:44px}
-.mouth{position:absolute;left:46px;right:46px;top:94px;height:26px;border-bottom:6px solid #3a2a1a;border-radius:0 0 60px 60px}
-.five{display:flex;justify-content:center;gap:12px;margin-top:14px}.five i{width:26px;height:26px;border-radius:50%}
-.wk{display:flex;justify-content:space-between;padding:16px 18px 0;font-size:10px;opacity:.9}.wk span{display:grid;justify-items:center;gap:5px}.wk em{width:28px;height:28px;border-radius:50%}`),
+  mood: base("linear-gradient(180deg,#f3f7ff,#e6f0ff)", "#1c2a44", `
+<div class="pad" style="text-align:center"><p style="font-size:12px;opacity:.55;margin-top:6px">Mood</p><h1 style="font-size:22px;line-height:1.15;letter-spacing:-.02em;margin-top:4px;font-weight:600">How did you feel<br>overall today?</h1></div>
+<div class="orb"></div>
+<p style="text-align:center;font-size:20px;font-weight:600;margin-top:4px">Calm</p>
+<div class="sl"><i></i><b></b></div><div class="ends"><span>Very low</span><span>Very good</span></div>
+<div class="wk">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span><em style="background:${["#9fc2ff", "#7fb0ff", "#b6d4ff", "#7fb0ff", "#5b95f5", "#9fc2ff", "transparent"][i]};${i === 6 ? "box-shadow:inset 0 0 0 2px #1c2a4455" : ""}"></em>${d}</span>`).join("")}</div>
+<div class="go">Done</div>`,
+    `.orb{width:132px;height:132px;margin:22px auto 0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#bcd7ff 45%,#6aa3ff);box-shadow:0 24px 50px #6aa3ff66}
+.sl{position:relative;height:6px;border-radius:3px;background:#1c2a4422;margin:18px 26px 0}.sl i{position:absolute;left:0;width:52%;height:100%;border-radius:3px;background:#5b95f5}.sl b{position:absolute;left:52%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0003}
+.ends{display:flex;justify-content:space-between;margin:8px 26px 0;font-size:10px;opacity:.5;letter-spacing:.03em;text-transform:uppercase}
+.wk{display:flex;justify-content:space-between;padding:16px 26px 0;font-size:10px}.wk span{display:grid;justify-items:center;gap:5px}.wk em{width:22px;height:22px;border-radius:50%}
+.go{margin:16px 26px 0;padding:12px;text-align:center;border-radius:999px;background:#1c2a44;color:#fff;font-weight:650}`),
 
   counter: base("#111114", "#f4f4f6", `
 <div class="pad"><h1 style="font-size:24px;font-weight:650;letter-spacing:-.02em">Habits</h1></div>
