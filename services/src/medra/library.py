@@ -84,6 +84,19 @@ def build_index(templates: dict[str, AppTemplate] | None = None) -> LibraryIndex
     return LibraryIndex(entries=[entry_of(t) for _, t in sorted(found.items()) if t.listed and t.in_library])
 
 
+def search(index: LibraryIndex, query: str, limit: int = 5) -> list[LibraryEntry]:
+    """The entries that carry every word of the query in a name, the summary, what they unlock or what they fit; best match first."""
+    words = query.lower().split()
+    scored: list[tuple[int, str, LibraryEntry]] = []
+    for e in index.entries:
+        names = " ".join(e.name.values()).lower()
+        rest = " ".join([e.summary, *e.unlocks, *e.fits, *(s.label for s in e.slots)]).lower()
+        if not words or not all(w in names or w in rest for w in words):
+            continue
+        scored.append((-sum(w in names for w in words), e.id, e))
+    return [e for _, _, e in sorted(scored)][:limit]
+
+
 def render(index: LibraryIndex) -> str:
     return json.dumps(index.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
 

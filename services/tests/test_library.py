@@ -61,3 +61,12 @@ def test_the_file_in_the_repository_is_what_the_templates_give():
     assert INDEX.exists(), "run `python -m medra.library` to write it"
     assert INDEX.read_text(encoding="utf-8") == render(build_index())
     assert main(["--check"]) == 0
+
+
+def test_search_finds_by_words_and_leaves_out_what_does_not_match():
+    from medra.library import search
+
+    index = build_index()
+    assert [e.id for e in search(index, "water")][:1] == ["hydration"]
+    assert search(index, "zzzz-nothing") == []
+    assert len(search(index, "", 3)) == 0, "an empty query is not a listing"

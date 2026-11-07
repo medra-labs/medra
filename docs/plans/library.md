@@ -25,7 +25,7 @@ So the first entries are not new work: they are the templates that already exist
 ## Proposals, not decisions
 
 1. **One index, two readers.** An entry is a small manifest: a name, what it is, a preview, what it needs (data, the network hosts it declares, permissions) and a pointer to its template or program. The index is generated from the files, so the page and the agent read the same thing and it cannot drift.
-2. **The agent's tool is a search.** `library_search` returns entries by what is asked; the agent decides whether one fits, starts from it with `app_starter`, and says so. Reading the library asks for no permission. Using an entry follows the permissions its pieces already have.
+2. **The agent's tool is a search (built).** `library_search` returns entries by what is asked; the agent decides whether one fits, starts from it with `app_starter`, and says so. Reading the library asks for no permission. Using an entry follows the permissions its pieces already have.
 3. **Adding is to your own Medra.** A link or a QR opens the entry in the person's Medra and adds it to their server. Nothing is installed on someone else's server and nothing of theirs leaves it.
 4. **What an entry asks for is shown before it is added**, for instance a host it connects to, as a part already declares `network:<host>`.
 5. **First entries are generic**: an image, a line of text, a clock, a counter, a countdown, and the ones the templates already cover. Whole looks come later, when looks exist.

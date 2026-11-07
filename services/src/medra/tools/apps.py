@@ -258,7 +258,34 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         except AppError as error:
             return f"{error}."
 
+    async def library_search(args: dict[str, Any]) -> str:
+        import json
+
+        from medra.library import build_index, search
+
+        query = clean_text(args.get("query", ""), 200)
+        found = search(build_index(book.templates), query)
+        if not found:
+            return "Nothing in the library fits that. Build it from the pieces, or from a template with app_starter."
+        rows = [{"template": e.id, "name": e.name, "summary": e.summary, "unlocks": e.unlocks, "asks": [x.label for x in e.slots], "needs": e.needs} for e in found]
+        return json.dumps(rows, ensure_ascii=False)
+
+    def describe_library(args: dict[str, Any], language: str | None = None) -> Said:
+        return Said("library_search", {"query": clean_text(args.get("query", ""), 200)})
+
     return [
+        define(
+            "library_search",
+            {"en": "Looking in the library", "es": "Mirando en la biblioteca"},
+            "Look in the library of what Medra can already make (the app templates, described) before building something from nothing. "
+            "Give a few words about what the person wants. Each result says what it gives, what the person chooses and what it asks for. "
+            "If one fits, start from it with app_starter or app_make and say you did; if none fits, build it yourself. Reading it needs no permission.",
+            {"query": {"type": "string", "maxLength": 200, "description": "A few words: what the app is for."}},
+            Effect.READ,
+            library_search,
+            ["query"],
+            describe=describe_library,
+        ),
         define(
             "app_offer",
             {"en": "Offering an app", "es": "Proponiendo una app"},

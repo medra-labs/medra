@@ -29,6 +29,7 @@ SAMPLES = {
     "app_data": {"app": "agua", "action": "add", "values": {"value": 250}},
     "app_make": {"template": "hydration", "params": {"what": "Té", "cups": "200"}, "language": "es"},
     "app_offer": {"template": "counter", "params": {"what": "Leer"}, "why": "Lees cada noche.", "language": "es"},
+    "library_search": {"query": "agua"},
     "app_starter": {"template": "hydration", "language": "es"},
     "app_update": {"app": "agua", "params": {"goal": 2500}},
     "make_app": {"request": "Una app para los libros que leo", "language": "es"},

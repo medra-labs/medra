@@ -4474,6 +4474,7 @@ class Settings(Strict):
             "web_search": {"en": "search the web for “{query}”", "es": "buscar «{query}» en internet"},
             "image_search": {"en": "look for pictures of “{query}”", "es": "buscar fotos de «{query}»"},
             "app_offer": {"en": "offer you an app: {name}", "es": "ofrecerte una app: {name}"},
+            "library_search": {"en": "look in the library for “{query}”", "es": "mirar en la biblioteca «{query}»"},
             "app_starter": {"en": "look at how {name} starts", "es": "mirar cómo empieza {name}"},
             "app_make": {"en": "make the app {name}", "es": "crear la app {name}"},
             "app_update": {"en": "change {app}", "es": "cambiar {app}"},
