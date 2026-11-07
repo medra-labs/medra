@@ -15,7 +15,7 @@ LISTED = {i: t for i, t in TEMPLATES.items() if t.listed and t.in_library}
 def test_every_listed_template_is_an_entry_and_nothing_else_is():
     """A template tied to one person's system (in_library off) is not in the library."""
     index = build_index()
-    assert [e.id for e in index.entries] == sorted(LISTED)
+    assert [e.id for e in index.entries if e.source.startswith("template:")] == sorted(LISTED)
     assert "widget" not in {e.id for e in index.entries}, "a template with no app of its own is not offered"
 
 
@@ -70,3 +70,13 @@ def test_search_finds_by_words_and_leaves_out_what_does_not_match():
     assert [e.id for e in search(index, "water")][:1] == ["hydration"]
     assert search(index, "zzzz-nothing") == []
     assert len(search(index, "", 3)) == 0, "an empty query is not a listing"
+
+
+def test_the_generic_pieces_are_the_phones_kinds():
+    """The kinds in GenericPieces.kt and the ones the library lists are the same."""
+    from medra.library import GENERIC_PIECES
+
+    kotlin = (INDEX.parents[3] / "apps/android/app/src/main/java/dev/medra/app/ui/home/GenericPieces.kt").read_text()
+    kinds = {e.source.split(":")[1] for e in GENERIC_PIECES}
+    assert f"listOf({', '.join(k.upper() for k in ['image', 'clock', 'text'])})" in kotlin
+    assert kinds == {"image", "clock", "text"}

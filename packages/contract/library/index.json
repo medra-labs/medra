@@ -590,6 +590,112 @@
       "source": "template:mood"
     },
     {
+      "id": "piece-clock",
+      "kind": "widget",
+      "name": {
+        "en": "Clock",
+        "es": "Reloj"
+      },
+      "summary": "The time, large, following the phone's 12 or 24 hour setting.",
+      "icon": "clock",
+      "fits": [
+        "*"
+      ],
+      "reads": [],
+      "keeps": [],
+      "unlocks": [
+        "A big clock on the home"
+      ],
+      "slots": [
+        {
+          "name": "color",
+          "label": "Colour",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "piece:clock"
+    },
+    {
+      "id": "piece-image",
+      "kind": "widget",
+      "name": {
+        "en": "Image",
+        "es": "Imagen"
+      },
+      "summary": "A photo of yours on the home, in any size, with rounded corners like the other widgets.",
+      "icon": "image",
+      "fits": [
+        "*"
+      ],
+      "reads": [],
+      "keeps": [
+        "The picture, on your phone"
+      ],
+      "unlocks": [
+        "A photo on the home",
+        "Fill the piece or show all of it"
+      ],
+      "slots": [
+        {
+          "name": "fit",
+          "label": "Fill or show all",
+          "kind": "choice",
+          "default": "fill",
+          "options": [
+            "fill",
+            "fit"
+          ]
+        }
+      ],
+      "needs": [],
+      "source": "piece:image"
+    },
+    {
+      "id": "piece-text",
+      "kind": "widget",
+      "name": {
+        "en": "Text",
+        "es": "Texto"
+      },
+      "summary": "A line or two of your own words on the home.",
+      "icon": "type",
+      "fits": [
+        "*"
+      ],
+      "reads": [],
+      "keeps": [
+        "Your words, on your phone"
+      ],
+      "unlocks": [
+        "A phrase, a reminder or a name on the home"
+      ],
+      "slots": [
+        {
+          "name": "text",
+          "label": "Your words",
+          "kind": "text",
+          "default": "",
+          "options": []
+        },
+        {
+          "name": "align",
+          "label": "Alignment",
+          "kind": "choice",
+          "default": "start",
+          "options": [
+            "start",
+            "center",
+            "end"
+          ]
+        }
+      ],
+      "needs": [],
+      "source": "piece:text"
+    },
+    {
       "id": "tracker",
       "kind": "app",
       "name": {

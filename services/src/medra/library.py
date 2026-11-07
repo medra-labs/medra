@@ -78,10 +78,35 @@ def entry_of(template: AppTemplate) -> LibraryEntry:
     )
 
 
+# The generic pieces of the home (apps/android ui/home/GenericPieces.kt): ones that need no app and no agent. They are not
+# templates, so they are listed here; the phone's registry and this list name the same kinds (test_library checks it).
+GENERIC_PIECES: list[LibraryEntry] = [
+    LibraryEntry(
+        id="piece-image", kind="widget", name={"en": "Image", "es": "Imagen"}, icon="image", fits=["*"], reads=[], keeps=["The picture, on your phone"],
+        summary="A photo of yours on the home, in any size, with rounded corners like the other widgets.",
+        unlocks=["A photo on the home", "Fill the piece or show all of it"], needs=[], source="piece:image",
+        slots=[Slot(name="fit", label="Fill or show all", kind="choice", default="fill", options=["fill", "fit"])],
+    ),
+    LibraryEntry(
+        id="piece-clock", kind="widget", name={"en": "Clock", "es": "Reloj"}, icon="clock", fits=["*"], reads=[], keeps=[],
+        summary="The time, large, following the phone's 12 or 24 hour setting.",
+        unlocks=["A big clock on the home"], needs=[], source="piece:clock",
+        slots=[Slot(name="color", label="Colour", kind="text", default="")],
+    ),
+    LibraryEntry(
+        id="piece-text", kind="widget", name={"en": "Text", "es": "Texto"}, icon="type", fits=["*"], reads=[], keeps=["Your words, on your phone"],
+        summary="A line or two of your own words on the home.",
+        unlocks=["A phrase, a reminder or a name on the home"], needs=[], source="piece:text",
+        slots=[Slot(name="text", label="Your words", kind="text", default=""), Slot(name="align", label="Alignment", kind="choice", default="start", options=["start", "center", "end"])],
+    ),
+]
+
+
 def build_index(templates: dict[str, AppTemplate] | None = None) -> LibraryIndex:
     """Every template a person may choose (the ones the list, the agents' catalogue and the maker offer) that is not tied to one system, by id."""
     found = load_templates() if templates is None else templates
-    return LibraryIndex(entries=[entry_of(t) for _, t in sorted(found.items()) if t.listed and t.in_library])
+    apps = [entry_of(t) for _, t in sorted(found.items()) if t.listed and t.in_library]
+    return LibraryIndex(entries=sorted(apps + GENERIC_PIECES, key=lambda e: e.id))
 
 
 def search(index: LibraryIndex, query: str, limit: int = 5) -> list[LibraryEntry]:

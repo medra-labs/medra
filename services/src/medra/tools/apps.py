@@ -267,7 +267,7 @@ def apps_tools(book: AppBook, check: Callable[[str], list[str]] | None = None, k
         found = search(build_index(book.templates), query)
         if not found:
             return "Nothing in the library fits that. Build it from the pieces, or from a template with app_starter."
-        rows = [{"template": e.id, "name": e.name, "summary": e.summary, "unlocks": e.unlocks, "asks": [x.label for x in e.slots], "needs": e.needs} for e in found]
+        rows = [{"template": e.id, "name": e.name, "summary": e.summary, "unlocks": e.unlocks, "asks": [x.label for x in e.slots], "needs": e.needs, "how": "start it from the template" if e.source.startswith("template:") else "a piece of the home: the person adds it from the widget picker, there is no tool to place it"} for e in found]
         return json.dumps(rows, ensure_ascii=False)
 
     def describe_library(args: dict[str, Any], language: str | None = None) -> Said:

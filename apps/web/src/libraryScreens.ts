@@ -6,6 +6,9 @@ const week = ["M", "T", "W", "T", "F", "S", "S"];
 const title = (text: string): Piece => ({ type: "heading", text });
 
 export const screens: Record<string, Piece[]> = {
+  "piece-image": [{ type: "photo", name: "glove1", find: "a photo", alt: "A photo of yours, placed on the home" }],
+  "piece-clock": [{ type: "stat", label: "", value: "09:41" }],
+  "piece-text": [title("Tuesday, slowly."), { type: "text", text: "Your own words on the home.", muted: true }],
   counter: [title("Read"), { type: "stat", label: "In a row", value: "12 days", delta: "+1", note: "best: 21" }, { type: "calendar", label: "This month", first: 2, today: 12, values: [1, 1, 0, 1, 1, 1, 0.5, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, { type: "button", label: "Done today" }],
   checklist: [title("To buy"), { type: "checklist", items: [{ text: "Coffee" }, { text: "Bread" }, { text: "Batteries" }, { text: "Stamps" }], ticked: ["Coffee", "Stamps"] }, { type: "button", label: "Add", kind: "soft" }],
   countdown: [title("Trip"), { type: "ring", value: 0.7, label: "24", sub: "days to go" }, { type: "progress", label: "Planned", value: 0.4 }],
