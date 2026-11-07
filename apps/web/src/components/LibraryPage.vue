@@ -135,11 +135,11 @@ const shown = computed(() => {
 .info { padding: 40px 36px 36px; display: flex; flex-direction: column; gap: 20px; }
 .info h2 { font-size: 32px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; padding-right: 40px; }
 .lede { font-size: 17px; line-height: 1.5; color: var(--fg2); margin: 0; }
-.block h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.block h3 { font-size: 14px; font-weight: 600; color: var(--fg2); margin: 0 0 8px; }
 .block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .block li { font-size: 15px; line-height: 1.4; }
 .say { margin-top: auto; display: grid; gap: 8px; padding: 16px 18px; border-radius: 20px; background: var(--surface); }
-.say span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.say span { font-size: 14px; font-weight: 600; color: var(--fg2); }
 .say q { font-size: 17px; quotes: none; }
 @media (max-width: 720px) { .sheet { grid-template-columns: 1fr; } .art { border-radius: 32px 32px 0 0; padding-top: 28px; max-height: 340px; } .info { padding: 24px; } }
 </style>

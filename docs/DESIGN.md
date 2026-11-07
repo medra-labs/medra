@@ -102,7 +102,7 @@ A part follows the same rules: Medra's tones and the one curve by default (it ge
 
 ## Type
 
-Five sizes: 28, 20, 16, 14 and 12. Three weights: 400 to read, 500 to act, 600 to announce. One thing leads on each screen. Sentence case, no decorative capitals.
+Five sizes: 28, 20, 16, 14 and 12. Three weights: 400 to read, 500 to act, 600 to announce. One thing leads on each screen. Sentence case, no decorative capitals: a label over a list is a plain line in the muted colour, never small spaced capitals (the web included, 2026-11-07).
 
 ## Motion
 
