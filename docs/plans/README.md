@@ -12,6 +12,7 @@ are still open.
 | `native-navigation.md` | Under study: drop the own bar and hold Home through the assistant role |
 | `keyboard-ownership.md` | Planned: the keyboard belongs to what shows a field, the home never reads it |
 | `open-home.md` | Planned: an open home, a composition the person or the agent edits, with shared style values and an open registry of pieces |
+| `library.md` | Planned: a library of pieces on the web and for the agent, built before the web is published |
 | `v1-and-phase-6.md` | v1: optional-feature registry, robustness, battery, audit, polish. Phase 6: moving Jose's own system into Medra |
 
 ## Order
