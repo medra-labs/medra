@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -200,7 +201,9 @@ fun PieceSandbox(
   val css = currentStylesheet(builtInCss)
   // The app's own colour is the part's `--data`; a new one makes the page again.
   val hue = AppHue.of(host.context()["color"] as? JsonObject)
-  val document = remember(p.html, granted, hue, css) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue) }
+  // What the person chose for the home, offered to the part as `--medra-*` values (docs/plans/open-home.md).
+  val lookCss by dev.medra.app.ui.home.SharedLook.css.collectAsState()
+  val document = remember(p.html, granted, hue, css, lookCss) { SandboxDocument.wrap(shell, css, bridge, p.html, dark, reduced, Locale.getDefault().toLanguageTag(), granted, hue, lookCss) }
   // The page's prefers-color-scheme is the WebView's context's isLightTheme, not data-theme: a part written with that media
   // query followed the theme of Medra's manifest (always light) instead of the one the person chose. The view is made in
   // Medra's theme of the moment, and made again when it changes.

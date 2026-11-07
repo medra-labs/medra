@@ -1,6 +1,6 @@
 # An open home
 
-Status: planned (2026-11-06). Nothing here is built. It comes from Jose's wish that nothing on the home is rigid: the home is something that is built and improved, not a set of presets. The looks and the research behind it are kept outside the repository.
+Status: planned (2026-11-06). Step 1 of the order is built (2026-11-07, compiled and unit tested, not yet on a phone). It comes from Jose's wish that nothing on the home is rigid: the home is something that is built and improved, not a set of presets. The looks and the research behind it are kept outside the repository.
 
 ## The idea
 
@@ -61,3 +61,7 @@ Music, photos, finance and screen time have no source yet (the media session, a 
 5. The other pieces from the list above, one batch each, each with its setting.
 
 Each step has its settings with defaults and a test over every kind of piece. None of it needs the emulator before the last step.
+
+## Built so far
+
+- The home's look is offered to the free-form pieces as `--medra-*` values (`ui/home/SharedLook.kt`): the icon style, the tint when there is one, whether labels and large icons are on, and the kind of wallpaper. `SandboxDocument.wrap` adds them after the stylesheet and the app's own colour. Nothing in the stylesheet reads them yet, so no piece changes until one is written to use them. The look is still one for the whole home; reading it per page or per piece is not decided.

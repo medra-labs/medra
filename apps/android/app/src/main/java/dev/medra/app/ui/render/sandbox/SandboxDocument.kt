@@ -69,7 +69,7 @@ object SandboxDocument {
    * The Content-Security-Policy lists exactly the [granted] hosts for connections and images, so a host the person did not
    * allow is blocked by the page itself as well as by [allows].
    */
-  fun wrap(shell: String, css: String, bridge: String, fragment: String, dark: Boolean, reduced: Boolean, lang: String, granted: List<String>, hue: AppHue? = null): String {
+  fun wrap(shell: String, css: String, bridge: String, fragment: String, dark: Boolean, reduced: Boolean, lang: String, granted: List<String>, hue: AppHue? = null, lookCss: String = ""): String {
     val hosts = granted.filter(::isHost).joinToString("") { " https://$it" }
     val connect = if (hosts.isEmpty()) "'none'" else hosts.trim()
     return shell
@@ -78,7 +78,7 @@ object SandboxDocument {
       .replace("{{lang}}", lang.filter { it.isLetterOrDigit() || it == '-' }.take(16))
       .replace("{{hosts}}", hosts)
       .replace("{{connect}}", connect)
-      .replace("{{css}}", css + hueCss(hue, dark))
+      .replace("{{css}}", css + hueCss(hue, dark) + lookCss)
       .replace("{{bridge}}", bridge)
       .replace("{{fragment}}", fragment)
   }

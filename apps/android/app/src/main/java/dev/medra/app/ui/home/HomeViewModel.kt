@@ -290,6 +290,7 @@ class HomeViewModel(
     // A widget that left the home gives its id back to the system, which stops drawing it.
     layout?.widgetsGoneIn(next)?.forEach { runCatching { widgets.release(it.widgetId) } }
     layout = next
+    SharedLook.set(next.look)
     publish()
     if (save) unsaved = false
     if (save) scope.launch { withContext(io) { runCatching { store.save(next) } } }
