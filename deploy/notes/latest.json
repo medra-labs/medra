@@ -1,17 +1,13 @@
 {
-  "title": "El inicio se queda quieto",
+  "title": "Una imagen en tu inicio",
   "items": [
     {
-      "icon": "smartphone",
-      "text": "Medra se queda en vertical: ya no se descoloca al girar el móvil."
+      "icon": "image",
+      "text": "Puedes poner una foto como pieza del inicio: en los widgets, Medra, Imagen. Se mueve y cambia de tamaño como cualquier widget."
     },
     {
-      "icon": "keyboard",
-      "text": "Al salir de una app con el teclado abierto, el inicio ya no se deforma."
-    },
-    {
-      "icon": "layout-list",
-      "text": "Las pantallas sin campos de texto ya no se mueven cuando sale el teclado."
+      "icon": "library",
+      "text": "El asistente puede mirar en la biblioteca de plantillas antes de construir una app desde cero."
     }
   ]
 }
