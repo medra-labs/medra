@@ -4,7 +4,7 @@ import { Search } from "@lucide/vue";
 import index from "@medra/contract/library/index.json";
 import { icons } from "../icons";
 import { lang } from "../i18n";
-import LibraryPreview from "./LibraryPreview.vue";
+import LibraryPhone from "./LibraryPhone.vue";
 
 // The library of what Medra can add (docs/plans/library.md), read from the same index the agent reads. It is not linked from
 // the landing: it is reached at #biblioteca while the web is not published.
@@ -71,7 +71,7 @@ const shown = computed(() => {
     <ul v-else class="grid">
       <li v-for="(e, i) in shown" :key="e.id" class="piece" :class="{ open: openId === e.id }" :style="{ '--pv': `oklch(0.7 0.14 ${hues[i % hues.length]})` }">
         <button class="stage" type="button" :aria-expanded="openId === e.id" @click="openId = openId === e.id ? '' : e.id">
-          <LibraryPreview :id="e.id" :fits="e.fits" />
+          <LibraryPhone :id="e.id" class="shot" />
         </button>
         <div class="meta">
           <span class="ic"><component :is="icons[e.icon]" :size="16" /></span>
@@ -107,12 +107,13 @@ const shown = computed(() => {
 .find input::placeholder { color: var(--muted); }
 .n { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .empty { color: var(--fg2); padding: 40px 0; }
-.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 28px 18px; align-items: start; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
 .piece { display: flex; flex-direction: column; gap: 10px; }
-.stage { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 18px; border: 0; border-radius: 28px; cursor: pointer; background: var(--surface); transition: transform 0.18s ease; }
+.stage { display: block; width: 100%; height: 380px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
 .stage:hover { transform: translateY(-3px); }
 .stage:focus-visible { outline: 2px solid var(--pv); outline-offset: 3px; }
-.piece.open .stage { background: color-mix(in srgb, var(--pv) 14%, var(--surface)); }
+.piece.open .stage { background: color-mix(in srgb, var(--pv) 24%, var(--surface)); }
+.shot { transform: scale(0.82); }
 .meta { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
 .ic { display: grid; place-items: center; color: var(--pv); }
 .meta h2 { font-size: 17px; line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
@@ -124,5 +125,5 @@ const shown = computed(() => {
 .chips li { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
 .chips.plain li { background: transparent; padding-left: 0; padding-right: 8px; color: var(--fg2); }
 .chips.need li { background: color-mix(in srgb, var(--warn) 18%, transparent); }
-@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 12px; } .stage { padding: 12px; border-radius: 22px; } }
+@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 12px; } .stage { border-radius: 22px; height: 330px; } .shot { transform: scale(0.66); } }
 </style>
