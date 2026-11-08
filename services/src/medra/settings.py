@@ -4525,6 +4525,7 @@ class Settings(Strict):
             "phone_open_url": {"en": "open {host}", "es": "abrir {host}"},
             "phone_home_add": {"en": "put {piece} on your home", "es": "poner {piece} en tu inicio"},
             "phone_home_add.name": {"en": "put {piece} “{name}” on your home", "es": "poner {piece} «{name}» en tu inicio"},
+            "phone_home_move": {"en": "move “{name}” to page {page}", "es": "mover «{name}» a la página {page}"},
             "phone_home_remove": {"en": "take “{name}” off your home", "es": "quitar «{name}» de tu inicio"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},

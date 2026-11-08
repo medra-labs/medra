@@ -247,6 +247,18 @@ def actions(settings: Settings) -> list[Action]:
             ["piece"], Effect.EXTERNAL, home_add_said,
         ),
         Action(
+            "phone_home_move", "home_move", {"en": "Moving on your home", "es": "Moviendo en tu inicio"},
+            "Move a clock, a note or a counter on the person's home to another page, or to a cell of it. Without a cell it goes to the first free place of that page; the phone says if there is no room.",
+            {
+                "name": {**name, "description": "The note's words, the counter's name, or the kind (clock)."},
+                "page": {"type": "integer", "minimum": 1, "maximum": 20, "description": "The page to go to, counting from 1. Left out, it stays on its page."},
+                "row": {"type": "integer", "minimum": 1, "maximum": 12, "description": "The row of the cell, from the top, counting from 1. Give it with col."},
+                "col": {"type": "integer", "minimum": 1, "maximum": 12, "description": "The column of the cell, from the left, counting from 1."},
+            },
+            ["name"], Effect.EXTERNAL,
+            lambda s, a, lang: Said("phone_home_move", {"name": short(s, a["name"]), "page": a.get("page", "")}),
+        ),
+        Action(
             "phone_home_remove", "home_remove", {"en": "Taking off your home", "es": "Quitando de tu inicio"},
             "Take a piece off the person's home screen by the words or name it shows: only a clock, a note or a counter put there, never an app. Nothing is deleted from the phone.",
             {"name": {**name, "description": "The note's words, the counter's name, or the piece's kind (clock) when it has no words."}},

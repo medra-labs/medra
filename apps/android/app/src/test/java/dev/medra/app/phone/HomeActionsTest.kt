@@ -5,6 +5,8 @@ import dev.medra.app.ui.home.HomeLayout
 import dev.medra.app.ui.home.HomePage
 import dev.medra.app.ui.home.Placed
 import dev.medra.app.ui.home.allItems
+import dev.medra.app.ui.home.find
+import dev.medra.app.ui.home.pageOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,6 +59,20 @@ class HomeActionsTest {
   }
 
   @Test
+  fun `a piece moves to another page's first free place, or to a cell, and a page that is not there is refused`() {
+    val twoPages = empty.copy(pages = listOf(HomePage(listOf(Placed(HomeItem.App("a.b"), 5, 3))), HomePage(listOf(Placed(HomeItem.App("x.y"), 0, 0)))))
+    val put = twoPages.applyHomeAction(HomeKind.Add, "counter", "Agua", "k1").first
+    val (second, result) = put.applyHomeAction(HomeKind.Move, null, "Agua", "", page = 2)
+    assertTrue(result.done)
+    assertEquals(1, second.pageOf("generic:counter/k1"))
+    val (cell, ok) = second.applyHomeAction(HomeKind.Move, null, "agua", "", page = 2, row = 4, col = 3)
+    assertTrue(ok.done)
+    assertEquals(3 to 2, cell.find("generic:counter/k1")!!.let { it.row to it.col })
+    assertEquals(HomeWhy.INVALID, put.applyHomeAction(HomeKind.Move, null, "Agua", "", page = 9).second.why)
+    assertEquals(HomeWhy.NO_MATCH, put.applyHomeAction(HomeKind.Move, null, "nothing", "", page = 1).second.why)
+  }
+
+  @Test
   fun `a clock is taken off by the word clock`() {
     val l = empty.applyHomeAction(HomeKind.Add, "clock", "", "c").first
     assertTrue(l.applyHomeAction(HomeKind.Remove, null, "Clock", "").second.done)
@@ -64,7 +80,7 @@ class HomeActionsTest {
 
   @Test
   fun `the kinds are the server's and none needs Medra in front`() {
-    assertEquals(setOf("home_add", "home_remove"), HomeKind.entries.map { it.wire }.toSet())
+    assertEquals(setOf("home_add", "home_remove", "home_move"), HomeKind.entries.map { it.wire }.toSet())
     for (k in HomeKind.entries) assertFalse(PhoneAction(k.wire, kotlinx.serialization.json.JsonObject(emptyMap()), "").needsFront)
     assertNull(HomeKind.of("alarm"))
   }

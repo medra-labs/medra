@@ -51,6 +51,7 @@
     "phone_open_url",
     "phone_home_add",
     "phone_home_remove",
+    "phone_home_move",
     "phone_settings",
     "phone_ocr",
     "phone_listen",

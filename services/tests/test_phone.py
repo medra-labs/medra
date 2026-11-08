@@ -29,6 +29,7 @@ TABLE = {
     "url": ("phone_open_url", {"url": "https://www.vitrasa.es/horarios"}, "Medra quiere abrir vitrasa.es", Permission.ASK, "Abrir vitrasa.es"),
     "home_add": ("phone_home_add", {"piece": "counter", "name": "Agua"}, "Medra quiere poner un contador «Agua» en tu inicio", Permission.ASK, "Poner un contador «Agua» en tu inicio"),
     "home_remove": ("phone_home_remove", {"name": "Agua"}, "Medra quiere quitar «Agua» de tu inicio", Permission.ASK, "Quitar «Agua» de tu inicio"),
+    "home_move": ("phone_home_move", {"name": "Agua", "page": 2}, "Medra quiere mover «Agua» a la página 2", Permission.ASK, "Mover «Agua» a la página 2"),
     "settings": ("phone_settings", {"page": "wifi"}, "Medra quiere abrir los ajustes de wifi", Permission.ASK, "Abrir los ajustes de wifi"),
 }
 
