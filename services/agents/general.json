@@ -52,6 +52,8 @@
     "phone_home_add",
     "phone_home_remove",
     "phone_home_move",
+    "phone_home_widgets",
+    "phone_home_add_widget",
     "phone_settings",
     "phone_ocr",
     "phone_listen",

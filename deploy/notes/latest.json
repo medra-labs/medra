@@ -28,6 +28,10 @@
     {
       "icon": "layout-template",
       "text": "Los asistentes pueden poner un reloj, una nota o un contador en tu inicio, o quitarlos, siempre preguntándote antes."
+    },
+    {
+      "icon": "layout-grid",
+      "text": "Los asistentes pueden ver qué widgets ofrecen tus apps (Spotify, el calendario...) y ponerlos en tu inicio. Android te pregunta lo que siempre pregunta y el asistente espera tu respuesta."
     }
   ]
 }

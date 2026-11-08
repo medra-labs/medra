@@ -30,6 +30,8 @@ TABLE = {
     "home_add": ("phone_home_add", {"piece": "counter", "name": "Agua"}, "Medra quiere poner un contador «Agua» en tu inicio", Permission.ASK, "Poner un contador «Agua» en tu inicio"),
     "home_remove": ("phone_home_remove", {"name": "Agua"}, "Medra quiere quitar «Agua» de tu inicio", Permission.ASK, "Quitar «Agua» de tu inicio"),
     "home_move": ("phone_home_move", {"name": "Agua", "page": 2}, "Medra quiere mover «Agua» a la página 2", Permission.ASK, "Mover «Agua» a la página 2"),
+    "home_widgets": ("phone_home_widgets", {"app": "Spotify"}, "Medra quiere mirar los widgets que ofrece Spotify", Permission.ALLOW, "Mirar los widgets que ofrece Spotify"),
+    "home_add_widget": ("phone_home_add_widget", {"app": "Spotify", "widget": "Player"}, "Medra quiere poner el widget «Player» de Spotify en tu inicio", Permission.ASK, "Poner el widget «Player» de Spotify en tu inicio"),
     "settings": ("phone_settings", {"page": "wifi"}, "Medra quiere abrir los ajustes de wifi", Permission.ASK, "Abrir los ajustes de wifi"),
 }
 
@@ -77,6 +79,12 @@ def test_every_action_goes_to_the_phone_and_says_what_really_showed(tools, kind,
         finally:
             CALLING.reset(token)
 
+    if kind == "home_widgets":  # a read: it gives back what the phone has, not "shown on screen"
+        listing = run({"done": True, "result": {"widgets": [{"app": "Spotify", "widget": "Player", "columns": 4, "rows": 2}]}})
+        assert sent[-1][1]["action"] == kind and sent[-1][1]["params"] == args and sent[-1][1]["title"] == line
+        assert "Spotify: Player (4x2)" in listing
+        assert "offers a widget" in run({"done": True, "result": {"widgets": []}})
+        return
     done = run({"done": True, "app": "Reloj"})
     assert sent[-1][0] == "phone"
     assert sent[-1][1]["action"] == kind and sent[-1][1]["params"] == args and sent[-1][1]["title"] == line
@@ -151,3 +159,16 @@ def test_the_phone_can_ask_whether_an_action_still_waits():
         return before, approvals.waits("ask_1")
 
     assert asyncio.run(go()) == (True, False)
+
+
+def test_a_widget_that_is_not_there_or_not_finished_is_said_plainly(tools, monkeypatch):
+    def reply(answer):
+        async def ask(kind, body, seconds, holding=None):
+            return answer
+
+        monkeypatch.setattr(phone, "ask", ask)
+        return asyncio.run(tools["phone_home_add_widget"].run({"app": "Spotify"}))
+
+    assert "No widget matches" in reply({"done": False, "why": "no_match", "name": "Spotify", "candidates": ["Player"]})
+    assert "Several widgets match" in reply({"done": False, "why": "several", "name": "Spotify", "candidates": ["Player", "Queue"]})
+    assert "did not finish placing it" in reply({"done": False, "why": "cancelled"})

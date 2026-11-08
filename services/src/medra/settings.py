@@ -2381,6 +2381,7 @@ class PhoneActions(Strict):
         default_factory=lambda: {"en": "%Y-%m-%d", "es": "%d/%m/%Y"},
         description="How a date is written in the question for an event, by language (Python strftime).",
     )
+    widget_rows: int = Field(40, ge=1, le=200, description="How many widgets a listing tells an agent about at most.")
     home_pieces: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "clock": {"en": "a clock", "es": "un reloj"},
@@ -2426,6 +2427,11 @@ class PhoneActions(Strict):
             "unanswered": "The phone did not say within {seconds} seconds whether it worked. Do not say it is done.",
             "queued": "The phone is not on screen now, so the action waits ({action}). It is done as soon as the person opens Medra, until {until}, and dropped after that. Say it waits; do not say it is done.",
             "own_app": "Opened the person's app {app} inside Medra.",
+            "widgets": "The widgets the apps on this phone offer (app: widget, size in cells):\n{list}",
+            "widgets_none": "No installed app offers a widget{filter}.",
+            "no_widget": "No widget matches \u201c{name}\u201d, so nothing was placed. What is offered: {candidates}.",
+            "several_widgets": "Several widgets match \u201c{name}\u201d: {candidates}. Nothing was placed. Ask which one, or call again with the widget's name.",
+            "cancelled_widget": "The person did not finish placing it (they closed the system's question or the widget's settings), so nothing was placed.",
         },
         description="What the agent is told after the phone acted, by result. {action}, {app}, {name}, {candidates}, {error}, {seconds} and {until} are filled in.",
     )
@@ -4526,6 +4532,10 @@ class Settings(Strict):
             "phone_home_add": {"en": "put {piece} on your home", "es": "poner {piece} en tu inicio"},
             "phone_home_add.name": {"en": "put {piece} “{name}” on your home", "es": "poner {piece} «{name}» en tu inicio"},
             "phone_home_move": {"en": "move “{name}” to page {page}", "es": "mover «{name}» a la página {page}"},
+            "phone_home_widgets": {"en": "look at the widgets your apps offer", "es": "mirar los widgets que ofrecen tus apps"},
+            "phone_home_widgets.app": {"en": "look at the widgets {app} offers", "es": "mirar los widgets que ofrece {app}"},
+            "phone_home_add_widget": {"en": "put the widget of {app} on your home", "es": "poner el widget de {app} en tu inicio"},
+            "phone_home_add_widget.widget": {"en": "put the widget “{widget}” of {app} on your home", "es": "poner el widget «{widget}» de {app} en tu inicio"},
             "phone_home_remove": {"en": "take “{name}” off your home", "es": "quitar «{name}» de tu inicio"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},

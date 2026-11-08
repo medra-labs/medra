@@ -141,6 +141,11 @@ def home_add_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
     return Said("phone_home_add.name" if name else "phone_home_add", {"piece": piece, "name": name})
 
 
+def home_widget_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
+    widget = short(s, a.get("widget", "")) if a.get("widget") else ""
+    return Said("phone_home_add_widget.widget" if widget else "phone_home_add_widget", {"app": short(s, a["app"]), "widget": widget})
+
+
 def actions(settings: Settings) -> list[Action]:
     """Every action the phone can do, one per kind. The phone has the same table (phone/PhoneActions.kt)."""
     p = settings.phone_actions
@@ -259,6 +264,18 @@ def actions(settings: Settings) -> list[Action]:
             lambda s, a, lang: Said("phone_home_move", {"name": short(s, a["name"]), "page": a.get("page", "")}),
         ),
         Action(
+            "phone_home_widgets", "home_widgets", {"en": "Looking at the widgets", "es": "Mirando los widgets"},
+            "List the widgets the person's other apps offer (Spotify, the calendar...), with their size in cells. Give an app's name to see only its widgets. Read this before putting one on the home.",
+            {"app": {**name, "description": "An app's name, to list only its widgets. Left out, every app's."}}, [], Effect.READ,
+            lambda s, a, lang: Said("phone_home_widgets.app" if a.get("app") else "phone_home_widgets", {"app": short(s, a.get("app", ""))}),
+        ),
+        Action(
+            "phone_home_add_widget", "home_add_widget", {"en": "Adding a widget", "es": "Añadiendo un widget"},
+            "Put another app's widget (Spotify's player, a calendar...) on the person's home, at the first free place. Android may ask the person to allow it, or the widget may open its own settings: they finish that on the phone, and the answer says whether they did. Use home_widgets first to know what exists.",
+            {"app": {**name, "description": "The app's name as the phone shows it."}, "widget": {**name, "description": "The widget's name, when the app offers more than one."}},
+            ["app"], Effect.EXTERNAL, home_widget_said,
+        ),
+        Action(
             "phone_home_remove", "home_remove", {"en": "Taking off your home", "es": "Quitando de tu inicio"},
             "Take a piece off the person's home screen by the words or name it shows: only a clock, a note or a counter put there, never an app. Nothing is deleted from the phone.",
             {"name": {**name, "description": "The note's words, the counter's name, or the piece's kind (clock) when it has no words."}},
@@ -300,6 +317,12 @@ def told(settings: Settings, action: Action, line: str, answer: Any, target: dic
         return t["queued"].format(action=line, until=clock(until.hour, until.minute) if until else "")
     if not isinstance(answer, dict):
         return t["unanswered"].format(seconds=int(settings.phone_actions.answer_seconds))
+    if answer.get("done") is True and action.kind == "home_widgets":
+        rows = (answer.get("result") or {}).get("widgets") or []
+        if not rows:
+            return t["widgets_none"].format(filter="")
+        lines = "\n".join(f"- {r.get('app', '')}: {r.get('widget', '')} ({r.get('columns', '?')}x{r.get('rows', '?')})" for r in rows[: settings.phone_actions.widget_rows])
+        return t["widgets"].format(list=lines)
     if answer.get("done") is True:
         if target and target.get("kind") == OWN:
             return t["own_app"].format(app=target.get("name") or "", action=line)
@@ -308,7 +331,9 @@ def told(settings: Settings, action: Action, line: str, answer: Any, target: dic
         return said + (t["finish"] if action.finish else "")
     why = str(answer.get("why") or "failed")
     candidates = ", ".join(str(c) for c in answer.get("candidates") or []) or "none"
-    key = why if why in ("no_app", "no_match", "several", "not_shown") else "failed"
+    if action.kind == "home_add_widget" and why in ("no_match", "several", "cancelled"):
+        why = {"no_match": "no_widget", "several": "several_widgets", "cancelled": "cancelled_widget"}[why]
+    key = why if why in ("no_app", "no_match", "several", "not_shown", "no_widget", "several_widgets", "cancelled_widget") else "failed"
     return t[key].format(action=line, name=answer.get("name") or "", candidates=candidates, error=str(answer.get("error") or why)[:200])
 
 

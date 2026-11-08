@@ -472,15 +472,39 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
   val widgetSettings = homeSettings.widgets
   // The page a widget picked in the Add sheet goes to first; one added from elsewhere goes to the first page with room.
   var widgetPage by remember { mutableIntStateOf(0) }
+  // A widget an agent asked for (phone_home_add_widget) is waited for here: it goes on the home without leaving the conversation.
+  var agentWidget by remember { mutableStateOf<kotlinx.coroutines.CompletableDeferred<Boolean>?>(null) }
   val widgetPlacer = rememberWidgetPlacer(
     onPlaced = { item ->
-      homeModel.addWidget(item, widgetPage)
-      widgetPage = 0
-      while (backStack.pop()) Unit
-      toasts.show(context.getString(R.string.widget_placed))
+      val asked = agentWidget
+      if (asked != null) {
+        homeModel.addWidget(item, 0)
+        agentWidget = null
+        asked.complete(true)
+      } else {
+        homeModel.addWidget(item, widgetPage)
+        widgetPage = 0
+        while (backStack.pop()) Unit
+        toasts.show(context.getString(R.string.widget_placed))
+      }
     },
-    onFailed = { toasts.show(context.getString(R.string.widget_not_placed)) },
+    onFailed = {
+      val asked = agentWidget
+      if (asked != null) { agentWidget = null; asked.complete(false) } else toasts.show(context.getString(R.string.widget_not_placed))
+    },
   )
+  DisposableEffect(widgetPlacer) {
+    val handler: suspend (WidgetAsk) -> Boolean = { ask ->
+      val waiting = kotlinx.coroutines.CompletableDeferred<Boolean>()
+      agentWidget = waiting
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { widgetPlacer.place(ask) }
+      val done = kotlinx.coroutines.withTimeoutOrNull(120_000L) { waiting.await() } ?: false
+      if (agentWidget === waiting) agentWidget = null
+      done
+    }
+    dev.medra.app.phone.WidgetRequests.attach(handler)
+    onDispose { dev.medra.app.phone.WidgetRequests.detach(handler) }
+  }
   /** An app's widget always goes on Medra's own home, where it can be moved and resized like anything else. */
   val addAppWidget: (MedraApp) -> Unit = { app ->
     widgetPage = 0
