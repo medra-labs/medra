@@ -136,6 +136,7 @@ const shown = computed(() => {
     <section class="intro">
       <h1>{{ c.title }}</h1>
       <p>{{ c.lead }}</p>
+      <div class="bar">
       <label class="find">
         <Search :size="18" />
         <input v-model="query" type="search" :placeholder="c.search" :aria-label="c.search" />
@@ -146,6 +147,7 @@ const shown = computed(() => {
         <button v-for="k in kindList" :key="k" type="button" role="radio" :aria-checked="kind === k" :tabindex="kind === k ? 0 : -1" :class="{ on: kind === k }" @click="kind = k">
           {{ c.kinds[k] }}<span class="cnt">{{ counts[k] }}</span>
         </button>
+      </div>
       </div>
     </section>
 
@@ -201,7 +203,7 @@ const shown = computed(() => {
 .intro { padding: 40px 0 32px; }
 .intro h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 16px; }
 .intro p { font-size: 19px; line-height: 1.5; color: var(--fg2); margin: 0 0 28px; max-width: 620px; }
-.find { display: flex; align-items: center; gap: 10px; max-width: 460px; padding: 12px 16px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
+.find { display: flex; align-items: center; gap: 10px; flex: 1 1 280px; max-width: 460px; padding: 12px 16px; border-radius: 999px; background: var(--surface); color: var(--fg2); }
 .find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--fg); }
 .find input::placeholder { color: var(--muted); }
 .n { font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -231,11 +233,12 @@ const shown = computed(() => {
 .head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
 .prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; }
-.kinds { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; width: min(100%, 460px); padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
-.thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 3px #0002; transform: translateX(calc(var(--i) * 100%)); transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1); }
-.kinds button { position: relative; border: 0; background: none; cursor: pointer; padding: 10px 4px; min-height: 44px; font: inherit; font-size: 14px; color: var(--fg2); display: flex; justify-content: center; align-items: baseline; gap: 6px; transition: color 0.15s ease; }
+.bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.kinds { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); flex: 0 1 440px; min-width: 300px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 3px #0002; transform: translateX(calc(var(--i) * 100%)); transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.kinds button { position: relative; border: 0; background: none; cursor: pointer; padding: 0 4px; min-height: 42px; border-radius: 999px; font: inherit; font-size: 14px; color: var(--fg2); display: flex; justify-content: center; align-items: center; gap: 6px; transition: color 0.15s ease; }
 .kinds button.on { color: var(--fg); font-weight: 600; }
-.kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: -2px; border-radius: 12px; }
+.kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: -2px; }
 .cnt { font-size: 12px; font-weight: 400; opacity: 0.55; font-variant-numeric: tabular-nums; }
 .again { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--logo-a); cursor: pointer; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
