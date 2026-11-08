@@ -129,6 +129,8 @@ data class HomeSettings(
   val widgets: WidgetSettings = WidgetSettings(),
   /** The Medra page left of the first page. */
   val medraPage: MedraPageSettings = MedraPageSettings(),
+  /** What the review of the home (ui/home/HomeReview.kt) warns about. It only advises. */
+  val review: HomeReviewSettings = HomeReviewSettings(),
 ) {
   /** How many cells one page has. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)
@@ -161,6 +163,16 @@ fun widgetSpanFor(w: Int, h: Int, settings: WidgetSettings, columns: Int): Widge
 
 /** The sizes a widget's menu offers on a home of [columns] across: the settings' sizes that fit, in their order. */
 fun widgetSizeChoices(settings: WidgetSettings, columns: Int): List<WidgetSpan> = settings.homeSizes.filter { it.columns in 1..columns.coerceAtLeast(1) && it.rows >= 1 }.distinct()
+
+/** The limits the review of the home measures against. A warning is advice: nothing is refused or moved. */
+data class HomeReviewSettings(
+  /** Warn when a page has more pieces (widgets, generic pieces, groups, blocks) than this. */
+  val maxPiecesPerPage: Int = 6,
+  /** Warn when the pieces cover more than this share of a page's cells, from 0 to 1. */
+  val maxFill: Double = 0.85,
+  /** Warn about a page with nothing on it. */
+  val warnEmptyPages: Boolean = true,
+)
 
 /** Where a block sits on the first page the first time, in cells. */
 data class BlockPlacement(val kind: BlockKind, val row: Int, val col: Int, val width: Int, val height: Int)
