@@ -1,6 +1,7 @@
 package dev.medra.app.phone
 
 import android.content.Context
+import dev.medra.app.settings.HomeSettings
 import dev.medra.app.ui.home.GenericPieces
 import dev.medra.app.ui.home.HomeItem
 import dev.medra.app.ui.home.HomeLayout
@@ -36,8 +37,8 @@ data class AddonInfo(val id: String, val name: String, val takes: String, val op
 interface HomePlacer {
   val id: String
 
-  /** Whether placing it may ask the person something on screen (Android's permission, a widget's own settings). */
-  val needsFront: Boolean get() = false
+  /** Whether placing it with [params] may ask the person something on screen (Android's permission, a widget's own settings, a photo to pick). */
+  fun needsFront(params: JsonObject): Boolean = false
 
   suspend fun describe(context: Context): AddonInfo
 
@@ -60,18 +61,58 @@ class PiecePlacer(private val kind: String, private val name: String, private va
   }
 }
 
-/** A picture from an https address, kept on the phone. */
+/**
+ * Something that can ask the person for photos of their own with the system's photo picker, which needs no permission:
+ * the home's screen, while it is on screen. Null answer: nobody can ask now.
+ */
+object PhotoRequests {
+  @Volatile private var handler: (suspend (Int) -> List<android.net.Uri>?)? = null
+
+  fun attach(h: suspend (Int) -> List<android.net.Uri>?) { handler = h }
+  fun detach(h: suspend (Int) -> List<android.net.Uri>?) { if (handler === h) handler = null }
+
+  /** The photos the person chose (at most [max]), empty when they chose none, null when no screen can ask. */
+  suspend fun pick(max: Int): List<android.net.Uri>? = handler?.invoke(max)
+}
+
+/** A picture: from an https address, or from photos of the person's own that they pick on the phone. Kept on the phone. */
 object ImagePlacer : HomePlacer {
   override val id = "image"
 
-  override suspend fun describe(context: Context) = AddonInfo(id, "Picture from the internet", "url (required): the https address of the image itself; name (optional): a short name, to find it later")
+  override fun needsFront(params: JsonObject) = params.text("source") == "pick"
+
+  override suspend fun describe(context: Context) = AddonInfo(
+    id, "Picture",
+    "either url (the https address of the image itself, such as one the image search found) or source=pick (the person chooses photos of their own on the phone; count says how many, at most 10); name (optional): a short name, to find it later",
+  )
 
   override suspend fun place(context: Context, params: JsonObject): PhoneResult {
+    val name = params.text("name")
+    if (params.text("source") == "pick") return placePicked(context, name, params.text("count").toIntOrNull() ?: 1)
     val file = AgentPictures.fetch(context.applicationContext, params.text("url"))
       ?: return PhoneResult(false, PhoneResult.FAILED, error = "the picture could not be downloaded from that address")
+    return put(context, file, name)
+  }
+
+  private suspend fun placePicked(context: Context, name: String, count: Int): PhoneResult {
+    val limit = HomeSettings().agentImage.maxPicks
+    val chosen = PhotoRequests.pick(count.coerceIn(1, limit)) ?: return PhoneResult(false, PhoneResult.FAILED, error = "Medra's home is not on screen")
+    if (chosen.isEmpty()) return PhoneResult(false, "cancelled")
+    var placed = 0
+    var last: PhoneResult = PhoneResult(false, PhoneResult.FAILED, error = "no picture could be read")
+    chosen.forEachIndexed { i, uri ->
+      val file = GenericPieces.keep(context.applicationContext, uri) ?: return@forEachIndexed
+      // A name is shared out as "name", "name 2"...: each stays findable by its own.
+      val told = put(context, file, if (name.isEmpty() || chosen.size == 1) name else if (i == 0) name else "$name ${i + 1}")
+      if (told.done) placed++ else last = told
+    }
+    return if (placed > 0) PhoneResult(true, result = JsonObject(mapOf("placed" to JsonPrimitive(placed), "chosen" to JsonPrimitive(chosen.size)))) else last
+  }
+
+  private suspend fun put(context: Context, file: String, name: String): PhoneResult {
     val key = UUID.randomUUID().toString().take(8)
     var result = PhoneResult(false, PhoneResult.FAILED, error = "no home")
-    val after = HomeActions.edit(context) { l -> l.applyHomeAction(HomeKind.AddImage, null, params.text("name"), key, file = file).also { result = it.second }.first }
+    val after = HomeActions.edit(context) { l -> l.applyHomeAction(HomeKind.AddImage, null, name, key, file = file).also { result = it.second }.first }
     val told = confirmed(after, result, key)
     if (!told.done) AgentPictures.drop(context.applicationContext, file)
     return told
@@ -81,7 +122,7 @@ object ImagePlacer : HomePlacer {
 /** Another app's widget, which Android may ask the person to allow. */
 object WidgetAddon : HomePlacer {
   override val id = "widget"
-  override val needsFront = true
+  override fun needsFront(params: JsonObject) = true
 
   override suspend fun describe(context: Context) = AddonInfo(
     id, "Widget of another app", "app (required): the app's name; widget (optional): the widget's name, when the app offers more than one",
@@ -110,9 +151,9 @@ object HomeAddons {
   fun find(id: String): HomePlacer? = placers.firstOrNull { it.id == id }
 
   /** Whether the call needs Medra in front: only placing an add-on that may ask the person something. */
-  fun needsFront(kind: String, params: JsonObject): Boolean {
+  fun needsFront(kind: String, p: JsonObject): Boolean {
     if (AddonKind.of(kind) != AddonKind.Place) return false
-    return find(params.text("addon"))?.needsFront == true
+    return find(p.text("addon"))?.needsFront(p["params"] as? JsonObject ?: JsonObject(emptyMap())) == true
   }
 
   suspend fun perform(context: Context, action: PhoneAction): PhoneResult {

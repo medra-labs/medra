@@ -28,12 +28,14 @@ class HomeAddonsTest {
   }
 
   @Test
-  fun `only placing a widget needs Medra in front`() {
+  fun `only placing something that asks the person needs Medra in front`() {
     for (k in AddonKind.entries) {
-      val front = PhoneAction(k.wire, obj("addon" to "widget"), "").needsFront
+      val front = PhoneAction(k.wire, JsonObject(mapOf("addon" to JsonPrimitive("widget"), "params" to obj("app" to "Spotify"))), "").needsFront
       assertEquals(k.name, k == AddonKind.Place, front)
     }
-    assertFalse(PhoneAction("home_place", obj("addon" to "image"), "").needsFront)
+    fun place(addon: String, vararg p: Pair<String, String>) = PhoneAction("home_place", JsonObject(mapOf("addon" to JsonPrimitive(addon), "params" to obj(*p))), "")
+    assertFalse(place("image", "url" to "https://example.org/a.jpg").needsFront)
+    assertTrue("picking photos asks the person on screen", place("image", "source" to "pick").needsFront)
     assertFalse(PhoneAction("home_place", obj("addon" to "piece:counter"), "").needsFront)
     assertTrue(PhoneAction("alarm", obj(), "").needsFront)
   }

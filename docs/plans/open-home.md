@@ -96,4 +96,4 @@ The add-ons today are `piece:clock`, `piece:text`, `piece:counter`, `image` (an 
 
 When nothing the person asks for exists, `home_find` comes back without it, and the agent does what it does anywhere else: look in the library (`library_search`), build it (`app_make` for an app or a widget), or say it cannot. That order is the agent's, not code.
 
-Still to do: the person's own photos as an add-on (attached in the conversation, or a folder they choose), and `home_move`/`home_remove` for other apps' widgets.
+The `image` add-on takes either `url` or `source=pick`: with the second the phone opens the system's photo picker (no permission needed), the person chooses up to `agentImage.maxPicks` photos of their own, and each goes on the home as a piece. Photos are not attached to the conversation, because attachments are documents only. Still to do: a folder the person chooses (a persistent read permission for one folder), and `home_move`/`home_remove` for other apps' widgets.

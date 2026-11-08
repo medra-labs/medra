@@ -505,6 +505,25 @@ fun MainNavigation(open: NavKey? = null, launch: LaunchRequest? = null, homePres
     dev.medra.app.phone.WidgetRequests.attach(handler)
     onDispose { dev.medra.app.phone.WidgetRequests.detach(handler) }
   }
+  // Photos an agent asks the person to pick (phone_home_place, image, source=pick): the system's picker, which needs no permission.
+  var agentPhotos by remember { mutableStateOf<kotlinx.coroutines.CompletableDeferred<List<android.net.Uri>>?>(null) }
+  val pickPhotos = androidx.activity.compose.rememberLauncherForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(dev.medra.app.settings.HomeSettings().agentImage.maxPicks),
+  ) { uris -> agentPhotos?.complete(uris); agentPhotos = null }
+  DisposableEffect(pickPhotos) {
+    val handler: suspend (Int) -> List<android.net.Uri>? = { max ->
+      val waiting = kotlinx.coroutines.CompletableDeferred<List<android.net.Uri>>()
+      agentPhotos = waiting
+      kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+      }
+      val chosen = kotlinx.coroutines.withTimeoutOrNull(180_000L) { waiting.await() } ?: emptyList()
+      if (agentPhotos === waiting) agentPhotos = null
+      chosen.take(max)
+    }
+    dev.medra.app.phone.PhotoRequests.attach(handler)
+    onDispose { dev.medra.app.phone.PhotoRequests.detach(handler) }
+  }
   /** An app's widget always goes on Medra's own home, where it can be moved and resized like anything else. */
   val addAppWidget: (MedraApp) -> Unit = { app ->
     widgetPage = 0

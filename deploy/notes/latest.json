@@ -27,7 +27,7 @@
     },
     {
       "icon": "layout-template",
-      "text": "Los asistentes pueden poner en tu inicio un reloj, una nota, un contador, una imagen de internet o el widget de otra app (Spotify, el calendario...), moverlos y quitarlos. Siempre te preguntan antes, y si Android pide permiso, lo respondes tú."
+      "text": "Los asistentes pueden poner en tu inicio un reloj, una nota, un contador, una imagen (de internet o fotos tuyas que eliges tú), o el widget de otra app (Spotify, el calendario...), moverlos y quitarlos. Siempre te preguntan antes, y si Android pide permiso o hay que elegir fotos, lo haces tú."
     }
   ]
 }

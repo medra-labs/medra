@@ -174,6 +174,8 @@ data class AgentImageSettings(
   val timeoutMillis: Int = 10_000,
   /** The longest side the picture is kept at, in pixels. */
   val maxSide: Int = 1600,
+  /** The most photos of their own the person is asked to pick in one go. */
+  val maxPicks: Int = 10,
 )
 
 /** The limits the review of the home measures against. A warning is advice: nothing is refused or moved. */
