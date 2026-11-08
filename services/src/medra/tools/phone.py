@@ -255,7 +255,7 @@ def actions(settings: Settings) -> list[Action]:
         ),
         Action(
             "phone_home_move", "home_move", {"en": "Moving on your home", "es": "Moviendo en tu inicio"},
-            "Move something on the person's home that has a name in home_find (a note, a counter, a clock, a picture the assistant put there, or another app's widget, named "App: Widget") to another page or to a cell of it, by the name home_find lists. Without a cell it goes to the first free place of that page; the phone says if there is no room.",
+            "Move something on the person's home that has a name in home_find (a note, a counter, a clock, a picture the assistant put there, or another app's widget, named \u201cApp: Widget\u201d) to another page or to a cell of it, by the name home_find lists. Without a cell it goes to the first free place of that page; the phone says if there is no room.",
             {
                 "name": {**name, "description": "The name home_find lists under what is on the home."},
                 "page": {"type": "integer", "minimum": 1, "maximum": 20, "description": "The page to go to, counting from 1. Left out, it stays on its page."},
