@@ -50,6 +50,7 @@ class LibraryEntry(Strict):
     slots: list[Slot]
     needs: list[str] = Field(description="What it asks for beyond its own data: a tool, or `network:<host>`. Shown before it is added.")
     source: str = Field(description="Where it comes from: `template:<id>`, `piece:<kind>` or `prompt:<id>`.")
+    ask: dict[str, str] = Field(default_factory=dict, description="An example request that gets it, by language: what the Copy button gives for an app or a piece. Empty for a prompt, which is itself the text.")
     prompt: dict[str, str] = Field(default_factory=dict, description="For a prompt: the text to give an assistant, by language; empty for the rest.")
 
 
@@ -63,10 +64,13 @@ def entry_of(template: AppTemplate) -> LibraryEntry:
     for lang, locale in sorted(template.locales.items()):
         if locale.name:
             names[lang] = locale.name
+    asks = {"en": template.ask} if template.ask else {}
+    asks |= {lang: locale.ask for lang, locale in sorted(template.locales.items()) if locale.ask}
     return LibraryEntry(
         id=template.id,
         kind="widget" if template.view == "widget" else "app",
         name=names,
+        ask=asks,
         summary=template.description,
         icon=template.icon,
         fits=list(template.fits),
@@ -84,25 +88,25 @@ def entry_of(template: AppTemplate) -> LibraryEntry:
 GENERIC_PIECES: list[LibraryEntry] = [
     LibraryEntry(
         id="piece-image", kind="widget", name={"en": "Image", "es": "Imagen"}, icon="image", fits=["*"], reads=[], keeps=["The picture, on your phone"],
-        summary="A photo of yours on the home, in any size, with rounded corners like the other widgets.",
+        ask={"en": "Put one of my photos on my home as a big picture", "es": "Pon una foto mía en mi inicio como imagen grande"}, summary="A photo of yours on the home, in any size, with rounded corners like the other widgets.",
         unlocks=["A photo on the home", "Fill the piece or show all of it"], needs=[], source="piece:image",
         slots=[Slot(name="fit", label="Fill or show all", kind="choice", default="fill", options=["fill", "fit"])],
     ),
     LibraryEntry(
         id="piece-clock", kind="widget", name={"en": "Clock", "es": "Reloj"}, icon="clock", fits=["*"], reads=[], keeps=[],
-        summary="The time, large, following the phone's 12 or 24 hour setting.",
+        ask={"en": "Put a big clock on my home", "es": "Pon un reloj grande en mi inicio"}, summary="The time, large, following the phone's 12 or 24 hour setting.",
         unlocks=["A big clock on the home"], needs=[], source="piece:clock",
         slots=[Slot(name="color", label="Colour", kind="text", default="")],
     ),
     LibraryEntry(
         id="piece-text", kind="widget", name={"en": "Text", "es": "Texto"}, icon="type", fits=["*"], reads=[], keeps=["Your words, on your phone"],
-        summary="A line or two of your own words on the home.",
+        ask={"en": "Put a note on my home that says: call the dentist", "es": "Pon en mi inicio una nota que diga: llamar al dentista"}, summary="A line or two of your own words on the home.",
         unlocks=["A phrase, a reminder or a name on the home"], needs=[], source="piece:text",
         slots=[Slot(name="text", label="Your words", kind="text", default=""), Slot(name="align", label="Alignment", kind="choice", default="start", options=["start", "center", "end"])],
     ),
     LibraryEntry(
         id="piece-counter", kind="widget", name={"en": "Counter", "es": "Contador"}, icon="hash", fits=["*"], reads=[], keeps=["The count, on your phone"],
-        summary="A number that goes up by one with each tap, with a name if you give it one.",
+        ask={"en": "Put a counter called Water on my home", "es": "Pon en mi inicio un contador que se llame Agua"}, summary="A number that goes up by one with each tap, with a name if you give it one.",
         unlocks=["Count glasses, pages or days on the home"], needs=[], source="piece:counter",
         slots=[Slot(name="text", label="Name", kind="text", default="")],
     ),

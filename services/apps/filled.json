@@ -3,6 +3,7 @@
   "name": "Filled by a routine",
   "icon": "sun",
   "description": "An app a routine writes on its own time: a summary of the day, of the evening or of the week, in sections the screen draws. The routine fills it; the person reads it.",
+  "ask": "Make me a morning screen that a routine fills with my day",
   "fits": ["summary"],
   "kind": "live",
   "view": "filled",
@@ -57,6 +58,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme una pantalla de mañana que una rutina rellene con mi día",
       "name": "Llenada por una rutina",
       "reads": ["Lo que escriben sus rutinas"],
       "keeps": ["Se queda aquí"],

@@ -51,3 +51,7 @@ Nothing personal goes in the repository: entries carry no one's data, and the ex
 ## Prompts (2026-11-08)
 
 The library also holds prompts: an entry of kind `prompt` carries the text to give an assistant, by language, and the web's button copies that text instead of a "Make me" request. The first is "Tidy my home", which asks the assistant to propose a plan, wait for a yes and then use the home actions (`docs/plans/open-home.md`, step 4). More can be added the same way, as one entry in `medra/library.py`.
+
+## The Copy button's request (2026-11-08)
+
+Every app and piece carries an example request with real details ("Make me a water tracker with a goal of 2 litres"), in each language it has: `ask` in the template, and in its locale for another language. The index copies it, the web page gives it, and a test refuses an entry without it in English and Spanish. It is an example, not the exact words a person must use. A prompt carries its own text instead.

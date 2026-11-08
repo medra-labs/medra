@@ -61,7 +61,7 @@ const c = computed(() => copy[lang.value]);
 const query = ref("");
 const openId = ref("");
 const current = computed(() => index.entries.find((e) => e.id === openId.value));
-const askFor = (e: Entry) => ((e as { prompt?: Record<string, string> }).prompt?.[lang.value]) || (lang.value === "es" ? `Hazme: ${nameOf(e).toLowerCase()}` : `Make me: ${nameOf(e).toLowerCase()}`);
+const askFor = (e: Entry) => ((e as { prompt?: Record<string, string> }).prompt?.[lang.value]) || ((e as { ask?: Record<string, string> }).ask?.[lang.value]) || (lang.value === "es" ? `Hazme: ${nameOf(e).toLowerCase()}` : `Make me: ${nameOf(e).toLowerCase()}`);
 const copied = ref(false);
 const copyText = async (text: string) => {
   await navigator.clipboard?.writeText(text).catch(() => {});

@@ -3,6 +3,7 @@
   "name": "Checklist",
   "icon": "check",
   "description": "Items to tick off, kept in a note.",
+  "ask": "Make me a shopping list I can tick off",
   "fits": ["list"],
   "view": "checklist",
   "title": "{what}",
@@ -80,6 +81,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme una lista de la compra para ir tachando",
       "name": "Lista",
       "reads": [
         "Sus propios datos"

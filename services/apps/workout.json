@@ -3,6 +3,7 @@
   "name": "Workout",
   "icon": "dumbbell",
   "description": "Strength training: log sets of each exercise with weight and reps, last time's figures already filled in, today's sets with undo, and the week's volume.",
+  "ask": "Make me a workout log for my push day",
   "fits": ["workout"],
   "view": "workout",
   "title": "{what}",
@@ -172,6 +173,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme un registro de entrenos para mi día de empuje",
       "name": "Entreno",
       "reads": [
         "Sus propios datos"

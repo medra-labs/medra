@@ -3,6 +3,7 @@
   "name": "Tracker",
   "icon": "notebook-text",
   "description": "Log a value with its date, such as weight, water or mood, and see the week.",
+  "ask": "Make me a weight tracker with a weekly chart",
   "fits": ["tracker"],
   "view": "tracker",
   "title": "{what}",
@@ -131,6 +132,7 @@
       }
     },
     "es": {
+      "ask": "Hazme un seguimiento de peso con gráfica semanal",
       "name": "Seguimiento",
       "reads": [
         "Sus propios datos"

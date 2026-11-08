@@ -3,6 +3,7 @@
   "name": "Countdown",
   "icon": "calendar-clock",
   "description": "Days left until a date, and how far along you are.",
+  "ask": "Make me a countdown to my trip on 20 December",
   "fits": ["countdown"],
   "view": "countdown",
   "title": "{what}",
@@ -87,6 +88,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme una cuenta atrás para mi viaje del 20 de diciembre",
       "name": "Cuenta atrás",
       "reads": [
         "Sus propios datos"

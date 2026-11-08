@@ -3,6 +3,7 @@
   "name": "Meditation",
   "icon": "wind",
   "description": "Meditate or breathe: a session timer on the phone with a breathing circle paced in, hold and out, length chips, a bell at the end, total minutes, a streak calendar, a log of sessions and a daily reminder.",
+  "ask": "Make me a 10-minute meditation timer",
   "fits": ["session"],
   "view": "meditation",
   "title": "{what}",
@@ -245,6 +246,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme un temporizador de meditación de 10 minutos",
       "name": "Meditación",
       "reads": [
         "Sus propios datos"

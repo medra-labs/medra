@@ -113,6 +113,7 @@ class Locale(Strict):
     question card, the form) and the defaults that should be in that language. Anything left out is the English one."""
 
     name: str | None = None
+    ask: str | None = Field(default=None, description="The example request, in this language.")
     reads: list[str] | None = None
     keeps: list[str] | None = None
     unlocks: list[str] | None = None
@@ -178,6 +179,7 @@ class AppTemplate(Strict):
     named: bool = Field(default=True, description="Whether the template's name says what kind of app it is to the person, so the phone shows it under the app's name (\"Agua · Seguimiento\"). Off for a blank base such as the canvas, whose name only means something to the builder.")
     icon: str = Field(description="One of the contract's icons.")
     description: str = Field(description="What the app is, in one line.")
+    ask: str | None = Field(default=None, description="An example of what a person might ask for to get it, in English, as a whole request with real details (the library's Copy button gives it).")
     fits: list[str] = Field(default_factory=list, description="The kinds of app (app_kinds) this template is a base for; \"*\" fits any. The builder may not start an app of another kind from it (maker/design.py, template_fits).")
     kind: Literal["note", "live"] = Field(default="note", description="note: the data is lines in a note. live: the data comes from a source read again on a schedule, and there are no entries.")
     view: Literal["tracker", "checklist", "counter", "countdown", "weather", "live", "filled", "widget", "hydration", "meditation", "mood", "workout", "canvas", "alarm_clock", "sleep", "workouts", "code", "home", "correlations"] = Field(description="How the data becomes the figures the screen shows (apps/views.py, apps/live.py, apps/panel.py; alarm_clock reads the Despertador's plan, apps/alarm.py).")

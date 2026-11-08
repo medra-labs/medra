@@ -4,6 +4,7 @@
   "named": false,
   "icon": "layout-grid",
   "description": "A blank start for an app of its own, designed for what it is: a guide or reference to browse, something to learn or practise, a collection, a feed, a log of things. It keeps entries of any kind (a kind, an item and a note) and implies no layout; the builder writes its screen.",
+  "ask": "Make me an app to keep the recipes I want to try",
   "fits": ["*"],
   "view": "canvas",
   "title": "{what}",
@@ -72,6 +73,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme una app para guardar las recetas que quiero probar",
       "name": "Lienzo",
       "reads": [
         "Su propia nota"

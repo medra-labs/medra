@@ -90,3 +90,13 @@ def test_a_prompt_carries_its_text_in_each_language_and_nothing_else_does():
     for e in PROMPTS:
         assert e.source == f"prompt:{e.id.removeprefix('prompt-')}" and set(e.prompt) >= {"en", "es"}
         assert all(t.strip() for t in e.prompt.values())
+
+
+def test_every_entry_that_is_not_a_prompt_says_what_to_ask_in_each_language():
+    """The Copy button gives a whole request with real details, never just the entry's name."""
+    for entry in build_index().entries:
+        if entry.kind == "prompt":
+            assert not entry.ask
+            continue
+        assert set(entry.ask) >= {"en", "es"}, f"{entry.id} has no example request in both languages"
+        assert all(len(t) > 20 for t in entry.ask.values()), entry.id

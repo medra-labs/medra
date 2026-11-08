@@ -3,6 +3,7 @@
   "name": "Habit",
   "icon": "repeat",
   "description": "A habit to do on some days of the week: tap the ring to mark it done, the streak and best streak count only the days it is due, a month of done days, and a reminder.",
+  "ask": "Make me a habit tracker for reading every day",
   "fits": ["habit"],
   "view": "counter",
   "title": "{what}",
@@ -147,6 +148,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme un seguimiento del hábito de leer cada día",
       "name": "Hábito",
       "reads": [
         "Sus propios datos"

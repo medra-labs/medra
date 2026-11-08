@@ -4,6 +4,7 @@
   "icon": "sun",
   "kind": "live",
   "description": "The weather where the person is and in the places they save, as a phone's weather app shows it: the sky now, what to wear, the next hours, rain, wind, UV, humidity and the next days, and one line when the weather meets their calendar. It reads the forecast by itself and keeps no note.",
+  "ask": "Make me a weather screen for my city",
   "fits": [
     "weather"
   ],
@@ -264,6 +265,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme una pantalla del tiempo de mi ciudad",
       "name": "Tiempo",
       "title": "Tiempo",
       "reads": [

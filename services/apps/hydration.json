@@ -3,6 +3,7 @@
   "name": "Water",
   "icon": "droplet",
   "description": "Drink water: a glass that fills to the day's goal, one-tap cups of the person's own sizes, the day's log with undo, streak, week and month, and reminders.",
+  "ask": "Make me a water tracker with a goal of 2 litres",
   "fits": ["hydration"],
   "view": "hydration",
   "title": "{what}",
@@ -250,6 +251,7 @@
   },
   "locales": {
     "es": {
+      "ask": "Hazme un seguimiento de agua con una meta de 2 litros",
       "name": "Agua",
       "reads": [
         "Sus propios datos"

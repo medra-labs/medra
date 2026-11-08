@@ -33,6 +33,10 @@
       ],
       "needs": [],
       "source": "template:canvas",
+      "ask": {
+        "en": "Make me an app to keep the recipes I want to try",
+        "es": "Hazme una app para guardar las recetas que quiero probar"
+      },
       "prompt": {}
     },
     {
@@ -75,6 +79,10 @@
       ],
       "needs": [],
       "source": "template:checklist",
+      "ask": {
+        "en": "Make me a shopping list I can tick off",
+        "es": "Hazme una lista de la compra para ir tachando"
+      },
       "prompt": {}
     },
     {
@@ -118,6 +126,10 @@
       ],
       "needs": [],
       "source": "template:countdown",
+      "ask": {
+        "en": "Make me a countdown to my trip on 20 December",
+        "es": "Hazme una cuenta atrás para mi viaje del 20 de diciembre"
+      },
       "prompt": {}
     },
     {
@@ -186,6 +198,10 @@
       ],
       "needs": [],
       "source": "template:counter",
+      "ask": {
+        "en": "Make me a habit tracker for reading every day",
+        "es": "Hazme un seguimiento del hábito de leer cada día"
+      },
       "prompt": {}
     },
     {
@@ -230,6 +246,10 @@
       ],
       "needs": [],
       "source": "template:filled",
+      "ask": {
+        "en": "Make me a morning screen that a routine fills with my day",
+        "es": "Hazme una pantalla de mañana que una rutina rellene con mi día"
+      },
       "prompt": {}
     },
     {
@@ -350,6 +370,10 @@
       ],
       "needs": [],
       "source": "template:hydration",
+      "ask": {
+        "en": "Make me a water tracker with a goal of 2 litres",
+        "es": "Hazme un seguimiento de agua con una meta de 2 litros"
+      },
       "prompt": {}
     },
     {
@@ -401,6 +425,10 @@
       ],
       "needs": [],
       "source": "template:live",
+      "ask": {
+        "en": "Make me a screen with what is on today, made again each time I open it",
+        "es": "Hazme una pantalla con lo que hay hoy, hecha de nuevo cada vez que la abra"
+      },
       "prompt": {}
     },
     {
@@ -528,6 +556,10 @@
       ],
       "needs": [],
       "source": "template:meditation",
+      "ask": {
+        "en": "Make me a 10-minute meditation timer",
+        "es": "Hazme un temporizador de meditación de 10 minutos"
+      },
       "prompt": {}
     },
     {
@@ -596,6 +628,10 @@
       ],
       "needs": [],
       "source": "template:mood",
+      "ask": {
+        "en": "Make me a mood tracker I fill in once a day",
+        "es": "Hazme un registro del ánimo para rellenar una vez al día"
+      },
       "prompt": {}
     },
     {
@@ -626,6 +662,10 @@
       ],
       "needs": [],
       "source": "piece:clock",
+      "ask": {
+        "en": "Put a big clock on my home",
+        "es": "Pon un reloj grande en mi inicio"
+      },
       "prompt": {}
     },
     {
@@ -658,6 +698,10 @@
       ],
       "needs": [],
       "source": "piece:counter",
+      "ask": {
+        "en": "Put a counter called Water on my home",
+        "es": "Pon en mi inicio un contador que se llame Agua"
+      },
       "prompt": {}
     },
     {
@@ -694,6 +738,10 @@
       ],
       "needs": [],
       "source": "piece:image",
+      "ask": {
+        "en": "Put one of my photos on my home as a big picture",
+        "es": "Pon una foto mía en mi inicio como imagen grande"
+      },
       "prompt": {}
     },
     {
@@ -737,6 +785,10 @@
       ],
       "needs": [],
       "source": "piece:text",
+      "ask": {
+        "en": "Put a note on my home that says: call the dentist",
+        "es": "Pon en mi inicio una nota que diga: llamar al dentista"
+      },
       "prompt": {}
     },
     {
@@ -761,6 +813,7 @@
       "slots": [],
       "needs": [],
       "source": "prompt:calm-home",
+      "ask": {},
       "prompt": {
         "en": "Help me make my home screen calm. Ask me which few apps I really open every day, and whether there is one line I would like to see there (a reminder, a word). Then propose a plan before you change anything: a large clock, that one line, and only those apps, with everything else left in the drawer and not removed from the phone. Show me the plan and wait for my yes, then do it one piece at a time and tell me what is really there.",
         "es": "Ayúdame a que mi pantalla de inicio sea tranquila. Pregúntame qué pocas apps abro de verdad cada día, y si hay una línea que me gustaría ver ahí (un recordatorio, una palabra). Después propón un plan antes de cambiar nada: un reloj grande, esa línea y solo esas apps, dejando todo lo demás en el cajón sin quitarlo del móvil. Enséñame el plan y espera mi sí; luego hazlo pieza a pieza y dime al final lo que hay de verdad."
@@ -788,6 +841,7 @@
       "slots": [],
       "needs": [],
       "source": "prompt:colour-home",
+      "ask": {},
       "prompt": {
         "en": "Help me arrange the apps on my home screen by colour. Look at which apps are on it and say how you would group them (warm to cool, or by family), then wait for my yes before moving anything. Only move what is already on the home: do not install, remove or rename anything. Move one at a time and tell me at the end what is really there.",
         "es": "Ayúdame a ordenar por colores las apps de mi pantalla de inicio. Mira cuáles hay y dime cómo las agruparías (de cálidos a fríos, o por familias), y espera mi sí antes de mover nada. Mueve solo lo que ya está en el inicio: no instales, quites ni cambies el nombre de nada. Hazlo una a una y dime al final lo que hay de verdad."
@@ -815,6 +869,7 @@
       "slots": [],
       "needs": [],
       "source": "prompt:my-home",
+      "ask": {},
       "prompt": {
         "en": "Help me make my home screen feel like mine. Ask me for a few things I love (a character, an album, a place, a colour) and whether I would rather have a dark or a light home. Then propose a plan before you change anything: which of my pictures could sit big on the home, which apps should live in folders by what they do, and which few apps stay out on their own. Show me the plan and wait for my yes, then put it together one piece at a time and tell me what is really there.",
         "es": "Ayúdame a que mi pantalla de inicio sea mía. Pídeme unas pocas cosas que me gustan (un personaje, un disco, un lugar, un color) y si prefiero un inicio oscuro o claro. Después propón un plan antes de cambiar nada: qué fotos mías podrían ir grandes en el inicio, qué apps van en carpetas según lo que hacen y cuáles pocas se quedan sueltas. Enséñame el plan y espera mi sí; luego ve montándolo pieza a pieza y dime al final lo que hay de verdad."
@@ -845,6 +900,7 @@
         "phone_home_remove"
       ],
       "source": "prompt:tidy-home",
+      "ask": {},
       "prompt": {
         "en": "Help me give my home screen a look I like. First ask me, in a couple of short questions, what style attracts me (for example calm and minimal, dark, colourful, photographic), which colours I like and whether I have photos or themes I would like to see there. Then look at my home screen and propose a plan before you change anything: which apps go together by what they are for or by colour, which pieces (a clock, a note, a counter, a picture of mine) would help, and the colours that fit. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
         "es": "Ayúdame a darle a mi pantalla de inicio un aspecto que me guste. Primero pregúntame, en un par de preguntas cortas, qué estilo me atrae (por ejemplo tranquilo y minimalista, oscuro, colorido, fotográfico), qué colores me gustan y si tengo fotos o temas que me gustaría ver ahí. Después mira mi inicio y propón un plan antes de cambiar nada: qué apps van juntas por para qué sirven o por color, qué piezas (un reloj, una nota, un contador, una foto mía) vendrían bien y los colores que encajan. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad."
@@ -916,6 +972,10 @@
       ],
       "needs": [],
       "source": "template:tracker",
+      "ask": {
+        "en": "Make me a weight tracker with a weekly chart",
+        "es": "Hazme un seguimiento de peso con gráfica semanal"
+      },
       "prompt": {}
     },
     {
@@ -962,6 +1022,10 @@
       ],
       "needs": [],
       "source": "template:weather",
+      "ask": {
+        "en": "Make me a weather screen for my city",
+        "es": "Hazme una pantalla del tiempo de mi ciudad"
+      },
       "prompt": {}
     },
     {
@@ -1030,6 +1094,10 @@
       ],
       "needs": [],
       "source": "template:workout",
+      "ask": {
+        "en": "Make me a workout log for my push day",
+        "es": "Hazme un registro de entrenos para mi día de empuje"
+      },
       "prompt": {}
     }
   ]
