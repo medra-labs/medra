@@ -31,6 +31,7 @@ const copy = {
     copied: "Copiado",
     copy: "Copiar",
     copyRequest: "Copiar petición",
+    copyPrompt: "Copiar prompt",
     count: (n: number) => (n === 1 ? "1 cosa" : `${n} cosas`),
   },
   en: {
@@ -46,6 +47,7 @@ const copy = {
     copied: "Copied",
     copy: "Copy",
     copyRequest: "Copy request",
+    copyPrompt: "Copy prompt",
     count: (n: number) => (n === 1 ? "1 thing" : `${n} things`),
   },
 };
@@ -54,7 +56,7 @@ const c = computed(() => copy[lang.value]);
 const query = ref("");
 const openId = ref("");
 const current = computed(() => index.entries.find((e) => e.id === openId.value));
-const askFor = (e: Entry) => (lang.value === "es" ? `Hazme: ${nameOf(e).toLowerCase()}` : `Make me: ${nameOf(e).toLowerCase()}`);
+const askFor = (e: Entry) => ((e as { prompt?: Record<string, string> }).prompt?.[lang.value]) || (lang.value === "es" ? `Hazme: ${nameOf(e).toLowerCase()}` : `Make me: ${nameOf(e).toLowerCase()}`);
 const copied = ref(false);
 const copyText = async (text: string) => {
   await navigator.clipboard?.writeText(text).catch(() => {});
@@ -156,7 +158,7 @@ const shown = computed(() => {
               <button class="ask" type="button" @click="copyText(askFor(current))">
                 <Transition name="swap" mode="out-in">
                   <span v-if="copied" key="ok" class="lab"><Check :size="18" />{{ c.copied }}</span>
-                  <span v-else key="copy" class="lab"><Copy :size="18" />{{ c.copyRequest }}</span>
+                  <span v-else key="copy" class="lab"><Copy :size="18" />{{ current.kind === "prompt" ? c.copyPrompt : c.copyRequest }}</span>
                 </Transition>
               </button>
             </div>

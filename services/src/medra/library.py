@@ -39,7 +39,7 @@ class Slot(Strict):
 
 class LibraryEntry(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
-    kind: Literal["app", "widget"]
+    kind: Literal["app", "widget", "prompt"]
     name: dict[str, str] = Field(description="The name by language; English is always there.")
     summary: str = Field(description="What it is, in one line, in English.")
     icon: str
@@ -49,7 +49,8 @@ class LibraryEntry(Strict):
     unlocks: list[str]
     slots: list[Slot]
     needs: list[str] = Field(description="What it asks for beyond its own data: a tool, or `network:<host>`. Shown before it is added.")
-    source: str = Field(description="Where it comes from: `template:<id>`.")
+    source: str = Field(description="Where it comes from: `template:<id>`, `piece:<kind>` or `prompt:<id>`.")
+    prompt: dict[str, str] = Field(default_factory=dict, description="For a prompt: the text to give an assistant, by language; empty for the rest.")
 
 
 class LibraryIndex(Strict):
@@ -107,12 +108,24 @@ GENERIC_PIECES: list[LibraryEntry] = [
     ),
 ]
 
+PROMPTS = [
+    LibraryEntry(
+        id="prompt-tidy-home", kind="prompt", name={"en": "Tidy my home", "es": "Ordena mi inicio"}, icon="layout-template", fits=["*"], reads=[], keeps=[],
+        summary="Asks the assistant to propose a tidier, nicer home screen and, once you agree, to build it.",
+        unlocks=["Apps grouped by what they are for", "Colours that go together", "A clock, a note or a counter where they help"], needs=["phone_home_add", "phone_home_remove"], source="prompt:tidy-home", slots=[],
+        prompt={
+            "en": "Look at my home screen and propose a tidier arrangement before you change anything. Group the apps by what they are for, suggest colours that go well together, and say which pieces (a clock, a note, a counter) would help. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
+            "es": "Mira mi pantalla de inicio y propón una forma más ordenada antes de cambiar nada. Agrupa las apps por para qué sirven, sugiere colores que combinen y dime qué piezas (un reloj, una nota, un contador) vendrían bien. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad.",
+        },
+    ),
+]
+
 
 def build_index(templates: dict[str, AppTemplate] | None = None) -> LibraryIndex:
     """Every template a person may choose (the ones the list, the agents' catalogue and the maker offer) that is not tied to one system, by id."""
     found = load_templates() if templates is None else templates
     apps = [entry_of(t) for _, t in sorted(found.items()) if t.listed and t.in_library]
-    return LibraryIndex(entries=sorted(apps + GENERIC_PIECES, key=lambda e: e.id))
+    return LibraryIndex(entries=sorted(apps + GENERIC_PIECES + PROMPTS, key=lambda e: e.id))
 
 
 def search(index: LibraryIndex, query: str, limit: int = 5) -> list[LibraryEntry]:

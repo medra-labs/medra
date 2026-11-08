@@ -32,7 +32,8 @@
         }
       ],
       "needs": [],
-      "source": "template:canvas"
+      "source": "template:canvas",
+      "prompt": {}
     },
     {
       "id": "checklist",
@@ -73,7 +74,8 @@
         }
       ],
       "needs": [],
-      "source": "template:checklist"
+      "source": "template:checklist",
+      "prompt": {}
     },
     {
       "id": "countdown",
@@ -115,7 +117,8 @@
         }
       ],
       "needs": [],
-      "source": "template:countdown"
+      "source": "template:countdown",
+      "prompt": {}
     },
     {
       "id": "counter",
@@ -182,7 +185,8 @@
         }
       ],
       "needs": [],
-      "source": "template:counter"
+      "source": "template:counter",
+      "prompt": {}
     },
     {
       "id": "filled",
@@ -225,7 +229,8 @@
         }
       ],
       "needs": [],
-      "source": "template:filled"
+      "source": "template:filled",
+      "prompt": {}
     },
     {
       "id": "hydration",
@@ -344,7 +349,8 @@
         }
       ],
       "needs": [],
-      "source": "template:hydration"
+      "source": "template:hydration",
+      "prompt": {}
     },
     {
       "id": "live",
@@ -394,7 +400,8 @@
         }
       ],
       "needs": [],
-      "source": "template:live"
+      "source": "template:live",
+      "prompt": {}
     },
     {
       "id": "meditation",
@@ -520,7 +527,8 @@
         }
       ],
       "needs": [],
-      "source": "template:meditation"
+      "source": "template:meditation",
+      "prompt": {}
     },
     {
       "id": "mood",
@@ -587,7 +595,8 @@
         }
       ],
       "needs": [],
-      "source": "template:mood"
+      "source": "template:mood",
+      "prompt": {}
     },
     {
       "id": "piece-clock",
@@ -616,7 +625,8 @@
         }
       ],
       "needs": [],
-      "source": "piece:clock"
+      "source": "piece:clock",
+      "prompt": {}
     },
     {
       "id": "piece-counter",
@@ -647,7 +657,8 @@
         }
       ],
       "needs": [],
-      "source": "piece:counter"
+      "source": "piece:counter",
+      "prompt": {}
     },
     {
       "id": "piece-image",
@@ -682,7 +693,8 @@
         }
       ],
       "needs": [],
-      "source": "piece:image"
+      "source": "piece:image",
+      "prompt": {}
     },
     {
       "id": "piece-text",
@@ -724,7 +736,38 @@
         }
       ],
       "needs": [],
-      "source": "piece:text"
+      "source": "piece:text",
+      "prompt": {}
+    },
+    {
+      "id": "prompt-tidy-home",
+      "kind": "prompt",
+      "name": {
+        "en": "Tidy my home",
+        "es": "Ordena mi inicio"
+      },
+      "summary": "Asks the assistant to propose a tidier, nicer home screen and, once you agree, to build it.",
+      "icon": "layout-template",
+      "fits": [
+        "*"
+      ],
+      "reads": [],
+      "keeps": [],
+      "unlocks": [
+        "Apps grouped by what they are for",
+        "Colours that go together",
+        "A clock, a note or a counter where they help"
+      ],
+      "slots": [],
+      "needs": [
+        "phone_home_add",
+        "phone_home_remove"
+      ],
+      "source": "prompt:tidy-home",
+      "prompt": {
+        "en": "Look at my home screen and propose a tidier arrangement before you change anything. Group the apps by what they are for, suggest colours that go well together, and say which pieces (a clock, a note, a counter) would help. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
+        "es": "Mira mi pantalla de inicio y propón una forma más ordenada antes de cambiar nada. Agrupa las apps por para qué sirven, sugiere colores que combinen y dime qué piezas (un reloj, una nota, un contador) vendrían bien. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad."
+      }
     },
     {
       "id": "tracker",
@@ -791,7 +834,8 @@
         }
       ],
       "needs": [],
-      "source": "template:tracker"
+      "source": "template:tracker",
+      "prompt": {}
     },
     {
       "id": "weather",
@@ -836,7 +880,8 @@
         }
       ],
       "needs": [],
-      "source": "template:weather"
+      "source": "template:weather",
+      "prompt": {}
     },
     {
       "id": "workout",
@@ -903,7 +948,8 @@
         }
       ],
       "needs": [],
-      "source": "template:workout"
+      "source": "template:workout",
+      "prompt": {}
     }
   ]
 }

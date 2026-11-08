@@ -80,3 +80,13 @@ def test_the_generic_pieces_are_the_phones_kinds():
     kinds = {e.source.split(":")[1] for e in GENERIC_PIECES}
     assert f"listOf({', '.join(k.upper() for k in ['image', 'clock', 'text', 'counter'])})" in kotlin
     assert kinds == {"image", "clock", "text", "counter"}
+
+
+def test_a_prompt_carries_its_text_in_each_language_and_nothing_else_does():
+    from medra.library import PROMPTS
+
+    for entry in build_index().entries:
+        assert bool(entry.prompt) == (entry.kind == "prompt")
+    for e in PROMPTS:
+        assert e.source == f"prompt:{e.id.removeprefix('prompt-')}" and set(e.prompt) >= {"en", "es"}
+        assert all(t.strip() for t in e.prompt.values())

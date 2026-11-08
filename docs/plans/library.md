@@ -47,3 +47,7 @@ Nothing personal goes in the repository: entries carry no one's data, and the ex
 - The first index has 18 entries, all the listed templates. Some of them (the alarm, the home's blocks, sleep) belong to Jose's own system more than to a generic library; which ones the page shows is not decided.
 - `apps/web/src/components/LibraryPage.vue`: the sub-page, at `#biblioteca`, in Spanish and English. It reads `packages/contract/library/index.json` (exported by `@medra/contract` as `library/*`) and lists every entry with its icon, name, summary, what it gives, what the person chooses and what it asks for, with a search box. Cards are filled, with no outline. It is not linked from the landing and has no preview yet.
 - Seen on the page: the alarm clock's summary speaks of the Despertador and "the house", so it belongs to Jose's own system and not to a generic library. Which entries the page hides is still open.
+
+## Prompts (2026-11-08)
+
+The library also holds prompts: an entry of kind `prompt` carries the text to give an assistant, by language, and the web's button copies that text instead of a "Make me" request. The first is "Tidy my home", which asks the assistant to propose a plan, wait for a yes and then use the home actions (`docs/plans/open-home.md`, step 4). More can be added the same way, as one entry in `medra/library.py`.
