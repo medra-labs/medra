@@ -32,6 +32,7 @@ const copy = {
     copy: "Copiar",
     copyRequest: "Copiar petición",
     copyPrompt: "Copiar prompt",
+    kinds: { all: "Todo", app: "Apps", widget: "Widgets", prompt: "Prompts" },
     count: (n: number) => (n === 1 ? "1 cosa" : `${n} cosas`),
   },
   en: {
@@ -48,6 +49,7 @@ const copy = {
     copy: "Copy",
     copyRequest: "Copy request",
     copyPrompt: "Copy prompt",
+    kinds: { all: "All", app: "Apps", widget: "Widgets", prompt: "Prompts" },
     count: (n: number) => (n === 1 ? "1 thing" : `${n} things`),
   },
 };
@@ -102,10 +104,14 @@ onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 const hues = [265, 200, 150, 25, 330, 80, 230, 10];
 const nameOf = (e: Entry) => (e.name as Record<string, string>)[lang.value] ?? e.name.en;
+type Kind = "all" | "app" | "widget" | "prompt";
+const kind = ref<Kind>("all");
+const kindList: Kind[] = ["all", "app", "widget", "prompt"];
 const shown = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return index.entries;
-  return index.entries.filter((e) => {
+  const pool = kind.value === "all" ? index.entries : index.entries.filter((e) => e.kind === kind.value);
+  if (!words.length) return pool;
+  return pool.filter((e) => {
     const text = [...Object.values(e.name), e.summary, ...e.unlocks, ...e.fits].join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
@@ -122,6 +128,9 @@ const shown = computed(() => {
         <input v-model="query" type="search" :placeholder="c.search" :aria-label="c.search" />
         <span class="n">{{ c.count(shown.length) }}</span>
       </label>
+      <div class="kinds" role="group">
+        <button v-for="k in kindList" :key="k" type="button" :class="{ on: kind === k }" :aria-pressed="kind === k" @click="kind = k">{{ c.kinds[k] }}</button>
+      </div>
     </section>
 
     <p v-if="!shown.length" class="empty">{{ c.empty }}</p>
@@ -206,6 +215,11 @@ const shown = computed(() => {
 .head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
 .prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; }
+.kinds { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.kinds button { border: 0; cursor: pointer; padding: 8px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: var(--fg2); background: color-mix(in srgb, var(--fg) 6%, transparent); transition: background 0.15s ease, color 0.15s ease; }
+.kinds button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.kinds button.on { background: var(--fg); color: var(--ground); }
+.kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: 2px; }
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
 .foot { margin-top: auto; display: grid; gap: 12px; }
