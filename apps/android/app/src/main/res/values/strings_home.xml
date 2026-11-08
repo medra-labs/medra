@@ -57,6 +57,7 @@
     <string name="remove_folder">Remove folder</string>
     <string name="take_out_of_folder">Take out of the folder</string>
     <string name="piece_clock">Clock</string>
+    <string name="piece_counter">Counter</string>
     <string name="piece_text">Text</string>
     <string name="piece_image">Image</string>
     <string name="widget_stack">Widget stack</string>

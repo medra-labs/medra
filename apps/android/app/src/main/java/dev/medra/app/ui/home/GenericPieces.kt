@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.MaterialTheme
@@ -44,21 +45,28 @@ object GenericPieces {
   const val IMAGE = "image"
   const val CLOCK = "clock"
   const val TEXT = "text"
+  const val COUNTER = "counter"
 
   /** The kinds a person may add, in the order the picker lists them. */
-  val kinds: List<String> = listOf(IMAGE, CLOCK, TEXT)
+  val kinds: List<String> = listOf(IMAGE, CLOCK, TEXT, COUNTER)
 
   /** The size a kind takes when it is first placed, in cells. */
-  fun size(kind: String): Pair<Int, Int> = when (kind) { IMAGE -> 2 to 2; CLOCK -> 4 to 1; else -> 4 to 1 }
+  fun size(kind: String): Pair<Int, Int> = when (kind) { IMAGE -> 2 to 2; CLOCK -> 4 to 1; COUNTER -> 2 to 1; else -> 4 to 1 }
 
   /** The name of a kind, for its popup, TalkBack and the picker. */
-  fun name(kind: String): Int = when (kind) { IMAGE -> dev.medra.app.R.string.piece_image; CLOCK -> dev.medra.app.R.string.piece_clock; TEXT -> dev.medra.app.R.string.piece_text; else -> dev.medra.app.R.string.widget_label }
+  fun name(kind: String): Int = when (kind) { IMAGE -> dev.medra.app.R.string.piece_image; CLOCK -> dev.medra.app.R.string.piece_clock; TEXT -> dev.medra.app.R.string.piece_text; COUNTER -> dev.medra.app.R.string.piece_counter; else -> dev.medra.app.R.string.widget_label }
 
   /** The Lucide icon the picker draws for a kind. */
-  fun icon(kind: String): String = when (kind) { IMAGE -> "image"; CLOCK -> "clock"; TEXT -> "type"; else -> "layout-template" }
+  fun icon(kind: String): String = when (kind) { IMAGE -> "image"; CLOCK -> "clock"; TEXT -> "type"; COUNTER -> "hash"; else -> "layout-template" }
 
   /** How the image fills its piece: `fill` crops to cover it, `fit` shows all of it. A value that is not one of them is `fill`. */
   fun fit(values: Map<String, String>): ContentScale = if (values["fit"] == "fit") ContentScale.Fit else ContentScale.Crop
+
+  /** The number a counter shows: what it was last set to, never below zero, and zero when the value is missing or not a number. */
+  fun countOf(values: Map<String, String>): Int = (values["count"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+
+  /** The values of a counter after one more tap. */
+  fun counted(values: Map<String, String>): Map<String, String> = mapOf("count" to (countOf(values) + 1).toString())
 
   private fun folder(context: Context): File = File(context.filesDir, "home/pieces").apply { mkdirs() }
 
@@ -83,11 +91,12 @@ object GenericPieces {
 
 /** One generic piece, drawn by its kind. */
 @Composable
-internal fun GenericView(item: HomeItem.Generic, settings: WidgetSettings, modifier: Modifier = Modifier) {
+internal fun GenericView(item: HomeItem.Generic, settings: WidgetSettings, modifier: Modifier = Modifier, onChange: (Map<String, String>) -> Unit = {}) {
   when (item.kind) {
     GenericPieces.IMAGE -> ImagePiece(item, settings, modifier)
     GenericPieces.CLOCK -> ClockPiece(item, modifier)
     GenericPieces.TEXT -> TextPiece(item, modifier)
+    GenericPieces.COUNTER -> CounterPiece(item, modifier, onChange)
     else -> Box(modifier.fillMaxSize())
   }
 }
@@ -124,6 +133,24 @@ private fun ClockPiece(item: HomeItem.Generic, modifier: Modifier) {
   BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
     val size: TextUnit = (minOf(maxHeight.value * 0.8f, maxWidth.value / 3.2f)).coerceAtLeast(14f).sp
     Text(text, color = pieceInk(item.values, MaterialTheme.colorScheme.onBackground), fontSize = size, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+  }
+}
+
+/** A number that goes up by one with each tap, with a name over it when the person gave one. */
+@Composable
+private fun CounterPiece(item: HomeItem.Generic, modifier: Modifier, onChange: (Map<String, String>) -> Unit) {
+  val label = item.values["text"].orEmpty()
+  val ink = pieceInk(item.values, MaterialTheme.colorScheme.onBackground)
+  BoxWithConstraints(
+    modifier.fillMaxSize().clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onChange(GenericPieces.counted(item.values)) },
+    contentAlignment = Alignment.CenterStart,
+  ) {
+    val number = (minOf(maxHeight.value * if (label.isBlank()) 0.8f else 0.6f, maxWidth.value / 2.4f)).coerceAtLeast(14f).sp
+    val small = (maxHeight.value * 0.2f).coerceIn(11f, 16f).sp
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+      if (label.isNotBlank()) Text(label, color = ink.copy(alpha = 0.7f), fontSize = small, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      Text(GenericPieces.countOf(item.values).toString(), color = ink, fontSize = number, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+    }
   }
 }
 

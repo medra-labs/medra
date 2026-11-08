@@ -78,5 +78,5 @@ def test_the_generic_pieces_are_the_phones_kinds():
 
     kotlin = (INDEX.parents[3] / "apps/android/app/src/main/java/dev/medra/app/ui/home/GenericPieces.kt").read_text()
     kinds = {e.source.split(":")[1] for e in GENERIC_PIECES}
-    assert f"listOf({', '.join(k.upper() for k in ['image', 'clock', 'text'])})" in kotlin
-    assert kinds == {"image", "clock", "text"}
+    assert f"listOf({', '.join(k.upper() for k in ['image', 'clock', 'text', 'counter'])})" in kotlin
+    assert kinds == {"image", "clock", "text", "counter"}

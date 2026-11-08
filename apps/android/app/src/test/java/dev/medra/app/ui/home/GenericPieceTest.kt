@@ -67,7 +67,7 @@ class GenericPieceTest {
 
   @Test
   fun `the kinds are the picker's, each once`() {
-    assertEquals(listOf("image", "clock", "text"), GenericPieces.kinds)
+    assertEquals(listOf("image", "clock", "text", "counter"), GenericPieces.kinds)
     assertEquals(GenericPieces.kinds.size, GenericPieces.kinds.toSet().size)
   }
 
@@ -85,5 +85,17 @@ class GenericPieceTest {
     val after = l.updateGeneric(text.id, mapOf("text" to "new"))
     assertEquals(mapOf("text" to "new", "align" to "center"), (after.find(text.id)!!.item as HomeItem.Generic).values)
     assertEquals(l.find(image.id), after.find(image.id))
+  }
+
+  @Test
+  fun `a counter goes up by one, never below zero, and starts at zero when its value is odd`() {
+    assertEquals(0, GenericPieces.countOf(emptyMap()))
+    assertEquals(0, GenericPieces.countOf(mapOf("count" to "abc")))
+    assertEquals(0, GenericPieces.countOf(mapOf("count" to "-4")))
+    assertEquals(mapOf("count" to "8"), GenericPieces.counted(mapOf("count" to "7")))
+    val counter = HomeItem.Generic("counter", "k", mapOf("text" to "Water"))
+    val placed = grid.addItem(counter, 0, size = GenericPieces.size("counter")).layout
+    val next = placed.updateGeneric(counter.id, GenericPieces.counted(counter.values))
+    assertEquals(mapOf("text" to "Water", "count" to "1"), (next.find(counter.id)!!.item as HomeItem.Generic).values)
   }
 }

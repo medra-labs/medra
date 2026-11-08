@@ -379,7 +379,8 @@ fun HomeScreen(
         resizable = item.resizable && (sizes.minColumns < sizes.maxColumns || sizes.minRows < sizes.maxRows),
         rotating = (item as? HomeItem.Stack)?.rotate == true,
         background = (item as? HomeItem.Piece)?.let { widgets?.of(it.key)?.background },
-        editable = item is HomeItem.Generic && item.kind in setOf(GenericPieces.TEXT, GenericPieces.IMAGE),
+        editable = item is HomeItem.Generic && item.kind in setOf(GenericPieces.TEXT, GenericPieces.IMAGE, GenericPieces.COUNTER),
+        resettable = item is HomeItem.Generic && item.kind == GenericPieces.COUNTER,
       ),
     )
     a.onSelect(if (hold.handles) p.id else null)
@@ -396,7 +397,8 @@ fun HomeScreen(
           HoldAction.TakeOutOfStack -> (item as? HomeItem.Stack)?.let { s -> s.widgets.getOrNull(s.current)?.let { a.onTakeOutOfStack(s.id, it.id) } }
           HoldAction.ChangeByTalking -> (item as? HomeItem.Piece)?.let { piece -> opener?.invoke(OpenRequest.Chat(app = piece.app)) }
           HoldAction.TakeOutOfGroup -> (item as? HomeItem.Group)?.let { g -> g.pieces.getOrNull(g.current)?.let { a.onTakeOutOfGroup(g.id, it.id) } }
-          HoldAction.EditPiece -> (item as? HomeItem.Generic)?.let { g -> if (g.kind == GenericPieces.TEXT) editingText = g else { replacingImage = g.id; photoRequest++ } }
+          HoldAction.ResetCounter -> a.onUpdateGeneric(item.id, mapOf("count" to "0"))
+          HoldAction.EditPiece -> (item as? HomeItem.Generic)?.let { g -> if (g.kind == GenericPieces.TEXT || g.kind == GenericPieces.COUNTER) editingText = g else { replacingImage = g.id; photoRequest++ } }
           HoldAction.BackgroundOn, HoldAction.BackgroundOff -> (item as? HomeItem.Piece)?.let { piece -> a.onPieceBackground(piece, action == HoldAction.BackgroundOn) }
           else -> Unit
         }
@@ -1141,7 +1143,7 @@ private fun ItemFrame(
         is HomeItem.Stack -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { StackView(item, w - 8.dp, h - 8.dp, env.hour, settings.widgets) { actions.onShowInStack(item.id, it) } }
         // One of Medra's widgets: the one path every piece of the home is drawn by.
         is HomeItem.Piece -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { PieceView(item, env.widgets?.of(item.key), settings.widgets) }
-        is HomeItem.Generic -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GenericView(item, settings.widgets) }
+        is HomeItem.Generic -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GenericView(item, settings.widgets) { values -> actions.onUpdateGeneric(item.id, values) } }
         is HomeItem.Group -> Box(Modifier.fillMaxSize().holdWatch(true) { onHeld(p, box.rect) }) { GroupView(item, env.widgets, settings.widgets) { actions.onShowInGroup(item.id, it) } }
         is HomeItem.Block -> {
           // Text over a photo sits on glass while a photo is behind it.

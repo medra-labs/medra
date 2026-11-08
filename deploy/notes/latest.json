@@ -18,6 +18,10 @@
       "text": "Puedes juntar piezas en un grupo: arrastra una imagen, un texto o un reloj sobre otro y se alternan con un deslizamiento. Mantén pulsado para sacar una."
     },
     {
+      "icon": "hash",
+      "text": "Una pieza contador para el inicio: sube de uno en uno cada vez que la tocas. Mantén pulsado para ponerle nombre o ponerla a cero."
+    },
+    {
       "icon": "library",
       "text": "El asistente puede mirar en la biblioteca de plantillas antes de construir una app desde cero."
     }

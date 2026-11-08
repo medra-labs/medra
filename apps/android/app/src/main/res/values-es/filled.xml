@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hold_edit_piece">Editar</string>
+    <string name="hold_reset_counter">Poner a cero</string>
     <string name="hold_change_by_talking">Cambiar hablando</string>
     <string name="hold_add_widget">Añadir %1$s</string>
 

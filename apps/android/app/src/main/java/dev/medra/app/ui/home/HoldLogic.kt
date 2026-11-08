@@ -34,6 +34,7 @@ enum class HoldAction(val label: Int, val icon: String) {
   Remove(R.string.hold_remove, "circle-minus"),
   ChangeByTalking(R.string.hold_change_by_talking, "message-circle"),
   EditPiece(R.string.hold_edit_piece, "pencil"),
+  ResetCounter(R.string.hold_reset_counter, "rotate-ccw"),
   BackgroundOn(R.string.hold_background_on, "square"),
   BackgroundOff(R.string.hold_background_off, "square-dashed"),
   // What can be done to one of the person's apps (appActionsPlan), each said and drawn as the app's action is.
@@ -100,6 +101,7 @@ data class HoldFacts(
   val background: Boolean? = null,
   /** For a generic piece: whether it has something to change (a text's words, an image's picture). */
   val editable: Boolean = false,
+  val resettable: Boolean = false,
   /** For a Medra app: what is known about it, for its own actions ([appActionsPlan]); null while the server's list is not read. */
   val app: AppFacts? = null,
 )
@@ -178,7 +180,7 @@ fun holdOf(kind: HoldKind, facts: HoldFacts = HoldFacts()): Hold = when (kind) {
     drags = true,
   )
   // A generic piece (an image) belongs to no app: it can be taken off, moved and resized.
-  HoldKind.Generic -> Hold(HoldOpens.Popup, rows = listOfNotNull(HoldAction.EditPiece.takeIf { facts.editable }), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
+  HoldKind.Generic -> Hold(HoldOpens.Popup, rows = listOfNotNull(HoldAction.EditPiece.takeIf { facts.editable }, HoldAction.ResetCounter.takeIf { facts.resettable }), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
   // A group of pieces: the one showing can be taken out, and the group is moved and resized like a piece.
   HoldKind.Group -> Hold(HoldOpens.Popup, rows = listOf(HoldAction.TakeOutOfGroup), buttons = listOf(HoldAction.Remove), handles = facts.resizable, drags = true)
 }

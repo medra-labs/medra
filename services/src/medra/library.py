@@ -99,6 +99,12 @@ GENERIC_PIECES: list[LibraryEntry] = [
         unlocks=["A phrase, a reminder or a name on the home"], needs=[], source="piece:text",
         slots=[Slot(name="text", label="Your words", kind="text", default=""), Slot(name="align", label="Alignment", kind="choice", default="start", options=["start", "center", "end"])],
     ),
+    LibraryEntry(
+        id="piece-counter", kind="widget", name={"en": "Counter", "es": "Contador"}, icon="hash", fits=["*"], reads=[], keeps=["The count, on your phone"],
+        summary="A number that goes up by one with each tap, with a name if you give it one.",
+        unlocks=["Count glasses, pages or days on the home"], needs=[], source="piece:counter",
+        slots=[Slot(name="text", label="Name", kind="text", default="")],
+    ),
 ]
 
 

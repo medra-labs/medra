@@ -2,6 +2,7 @@
 <resources>
     <!-- Every piece of the home is a widget (ui/home/PieceTap.kt, HoldLogic.kt). -->
     <string name="hold_edit_piece">Edit</string>
+    <string name="hold_reset_counter">Reset to zero</string>
     <string name="hold_change_by_talking">Change by talking</string>
     <string name="hold_add_widget">Add %1$s</string>
 

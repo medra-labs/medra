@@ -619,6 +619,37 @@
       "source": "piece:clock"
     },
     {
+      "id": "piece-counter",
+      "kind": "widget",
+      "name": {
+        "en": "Counter",
+        "es": "Contador"
+      },
+      "summary": "A number that goes up by one with each tap, with a name if you give it one.",
+      "icon": "hash",
+      "fits": [
+        "*"
+      ],
+      "reads": [],
+      "keeps": [
+        "The count, on your phone"
+      ],
+      "unlocks": [
+        "Count glasses, pages or days on the home"
+      ],
+      "slots": [
+        {
+          "name": "text",
+          "label": "Name",
+          "kind": "text",
+          "default": "",
+          "options": []
+        }
+      ],
+      "needs": [],
+      "source": "piece:counter"
+    },
+    {
       "id": "piece-image",
       "kind": "widget",
       "name": {

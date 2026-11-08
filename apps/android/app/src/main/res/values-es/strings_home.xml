@@ -57,6 +57,7 @@
     <string name="remove_folder">Quitar la carpeta</string>
     <string name="take_out_of_folder">Sacar de la carpeta</string>
     <string name="piece_clock">Reloj</string>
+    <string name="piece_counter">Contador</string>
     <string name="piece_text">Texto</string>
     <string name="piece_image">Imagen</string>
     <string name="widget_stack">Pila de widgets</string>
