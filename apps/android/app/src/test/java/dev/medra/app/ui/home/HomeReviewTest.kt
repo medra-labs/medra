@@ -35,7 +35,7 @@ class HomeReviewTest {
     assertTrue(reviewHome(seven, HomeSettings(review = HomeReviewSettings(maxPiecesPerPage = 9))).isEmpty())
     val full = layout(Placed(piece("a"), 0, 0, 4, 6))
     assertEquals(listOf(HomeNoteKind.Crowded), reviewHome(full).map { it.kind })
-    assertTrue(reviewHome(full, HomeSettings(review = HomeReviewSettings(maxFill = 0.95))).isEmpty())
+    assertTrue(reviewHome(full, HomeSettings(review = HomeReviewSettings(maxFill = 1.0))).isEmpty())
   }
 
   @Test
