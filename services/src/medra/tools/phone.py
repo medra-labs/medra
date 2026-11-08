@@ -135,6 +135,12 @@ def settings_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
     return Said("phone_settings", {"page": page})
 
 
+def home_add_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
+    piece = in_language(s.phone_actions.home_pieces.get(a["piece"]) or {}, language) or a["piece"]
+    name = short(s, a.get("name", "")) if a.get("name") else ""
+    return Said("phone_home_add.name" if name else "phone_home_add", {"piece": piece, "name": name})
+
+
 def actions(settings: Settings) -> list[Action]:
     """Every action the phone can do, one per kind. The phone has the same table (phone/PhoneActions.kt)."""
     p = settings.phone_actions
@@ -230,6 +236,22 @@ def actions(settings: Settings) -> list[Action]:
             {"url": {"type": "string", "minLength": 8, "maxLength": 2000, "pattern": "^https?://"}},
             ["url"], Effect.EXTERNAL,
             lambda s, a, lang: Said("phone_open_url", {"host": host_of(a["url"])}, [short(s, a["url"])]),
+        ),
+        Action(
+            "phone_home_add", "home_add", {"en": "Adding to your home", "es": "Añadiendo a tu inicio"},
+            "Put a piece on the person's home screen, at the first free place of the page. The pieces are the ones that need no file: a clock, a note with words, a counter. The phone says where it went, or that there was no room.",
+            {
+                "piece": {"type": "string", "enum": list(settings.phone_actions.home_pieces)},
+                "name": {**name, "description": "For a note, its words; for a counter, the name shown over the number. A clock has none."},
+            },
+            ["piece"], Effect.EXTERNAL, home_add_said,
+        ),
+        Action(
+            "phone_home_remove", "home_remove", {"en": "Taking off your home", "es": "Quitando de tu inicio"},
+            "Take a piece off the person's home screen by the words or name it shows: only a clock, a note or a counter put there, never an app. Nothing is deleted from the phone.",
+            {"name": {**name, "description": "The note's words, the counter's name, or the piece's kind (clock) when it has no words."}},
+            ["name"], Effect.EXTERNAL,
+            lambda s, a, lang: Said("phone_home_remove", {"name": short(s, a["name"])}),
         ),
         Action(
             "phone_settings", "settings", {"en": "Opening the settings", "es": "Abriendo los ajustes"},

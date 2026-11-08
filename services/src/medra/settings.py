@@ -2381,6 +2381,14 @@ class PhoneActions(Strict):
         default_factory=lambda: {"en": "%Y-%m-%d", "es": "%d/%m/%Y"},
         description="How a date is written in the question for an event, by language (Python strftime).",
     )
+    home_pieces: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "clock": {"en": "a clock", "es": "un reloj"},
+            "text": {"en": "a note", "es": "una nota"},
+            "counter": {"en": "a counter", "es": "un contador"},
+        },
+        description="The pieces an agent may put on the home (the generic ones that need no file), by the phone's kind, and how a question names them.",
+    )
     settings_pages: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "wifi": {"en": "Wi-Fi", "es": "wifi"},
@@ -4515,6 +4523,9 @@ class Settings(Strict):
             "phone_sms": {"en": "write a message to {to}", "es": "escribir un SMS a {to}"},
             "phone_send.confirm": {"en": "It opens written; you send it.", "es": "Se abre ya escrito; lo envías tú."},
             "phone_open_url": {"en": "open {host}", "es": "abrir {host}"},
+            "phone_home_add": {"en": "put {piece} on your home", "es": "poner {piece} en tu inicio"},
+            "phone_home_add.name": {"en": "put {piece} “{name}” on your home", "es": "poner {piece} «{name}» en tu inicio"},
+            "phone_home_remove": {"en": "take “{name}” off your home", "es": "quitar «{name}» de tu inicio"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},
             "phone_ocr": {"en": "read the text in a photo you pick", "es": "leer el texto de una foto que elijas"},

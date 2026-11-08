@@ -27,6 +27,8 @@ TABLE = {
     "email": ("phone_email", {"to": ["ana@example.org"], "subject": "La cena", "body": "¿Te va el viernes?"}, "Medra quiere escribir un correo a ana@example.org", Permission.ASK, "Escribir un correo a ana@example.org"),
     "sms": ("phone_sms", {"to": "600123456", "body": "Llego en 10 minutos"}, "Medra quiere escribir un SMS a 600123456", Permission.ASK, "Escribir un SMS a 600123456"),
     "url": ("phone_open_url", {"url": "https://www.vitrasa.es/horarios"}, "Medra quiere abrir vitrasa.es", Permission.ASK, "Abrir vitrasa.es"),
+    "home_add": ("phone_home_add", {"piece": "counter", "name": "Agua"}, "Medra quiere poner un contador «Agua» en tu inicio", Permission.ASK, "Poner un contador «Agua» en tu inicio"),
+    "home_remove": ("phone_home_remove", {"name": "Agua"}, "Medra quiere quitar «Agua» de tu inicio", Permission.ASK, "Quitar «Agua» de tu inicio"),
     "settings": ("phone_settings", {"page": "wifi"}, "Medra quiere abrir los ajustes de wifi", Permission.ASK, "Abrir los ajustes de wifi"),
 }
 

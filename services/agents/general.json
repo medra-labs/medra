@@ -49,6 +49,8 @@
     "phone_email",
     "phone_sms",
     "phone_open_url",
+    "phone_home_add",
+    "phone_home_remove",
     "phone_settings",
     "phone_ocr",
     "phone_listen",
