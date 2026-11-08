@@ -21,7 +21,7 @@ type Entry = (typeof index)["entries"][number];
 const copy = {
   es: {
     title: "Biblioteca",
-    lead: "Lo que Medra puede añadir a tu móvil. Cada cosa se hace con lo que tú nombras y se queda en tu servidor.",
+    lead: "Lo que puedes pedirle a Medra: apps, widgets y prompts. Copia uno y mándaselo al asistente.",
     search: "Buscar",
     unlocks: "Qué te da",
     slots: "Eliges",
@@ -39,7 +39,7 @@ const copy = {
   },
   en: {
     title: "Library",
-    lead: "What Medra can add to your phone. Each one is made from what you name and stays on your server.",
+    lead: "What you can ask Medra for: apps, widgets and prompts. Copy one and send it to the assistant.",
     search: "Search",
     unlocks: "What you get",
     slots: "You choose",
