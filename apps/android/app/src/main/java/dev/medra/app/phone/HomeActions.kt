@@ -11,6 +11,8 @@ import dev.medra.app.ui.home.find
 import dev.medra.app.ui.home.firstFree
 import dev.medra.app.ui.home.moveTo
 import dev.medra.app.ui.home.pageOf
+import dev.medra.app.ui.home.widgetsGoneIn
+import dev.medra.app.widgets.MedraWidgetHost
 import dev.medra.app.ui.home.remove
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -24,6 +26,36 @@ import dev.medra.app.settings.HomeSettings
 
 /** What a change to the home is, for [applyHomeAction]: the one rule behind every way an agent puts a piece on, moves it or takes it off. */
 enum class HomeKind { Add, Remove, Move, AddImage }
+
+/**
+ * What on the home an agent may name, with the name it goes by: a note's words, a counter's or a picture's name, `clock` for a
+ * clock, and another app's widget as "App: Widget" ([widgetName], which only the phone can say). Apps, folders, Medra's own
+ * pieces and a picture the person chose themselves (it has no name) are never listed.
+ */
+fun namedOnHome(layout: HomeLayout, widgetName: (HomeItem.Widget) -> String?): List<Pair<HomeItem, String>> = layout.allItems().mapNotNull { item ->
+  when (item) {
+    is HomeItem.Generic -> when {
+      item.kind == GenericPieces.CLOCK -> item to "clock"
+      (item.kind in agentPieces || item.kind == GenericPieces.IMAGE) && !item.values["text"].isNullOrBlank() -> item to item.values["text"]!!
+      else -> null
+    }
+    is HomeItem.Widget -> widgetName(item)?.takeIf { it.isNotBlank() }?.let { item to it }
+    else -> null
+  }
+}
+
+/**
+ * The one rule for which thing a name means: a whole name wins; then the widget's own name after "App: "; then an app's name
+ * when it has one widget on the home. Names are matched ignoring case, and two things with the same name are not guessed.
+ */
+fun matchOnHome(named: List<Pair<HomeItem, String>>, words: String): HomeItem? {
+  val w = words.trim().lowercase()
+  if (w.isEmpty()) return null
+  named.filter { it.second.lowercase() == w }.let { if (it.size == 1) return it.single().first }
+  named.filter { it.second.substringAfter(": ").lowercase() == w }.let { if (it.size == 1) return it.single().first }
+  named.filter { it.second.contains(": ") && it.second.substringBefore(": ").lowercase() == w }.let { if (it.size == 1) return it.single().first }
+  return null
+}
 
 /** Why a home action did not change anything, as the server tells the model. */
 object HomeWhy {
@@ -40,11 +72,19 @@ val agentPieces: Set<String> = setOf(GenericPieces.CLOCK, GenericPieces.TEXT, Ge
  * free place (no room is said, not forced); a remove takes the first note or counter whose words or name match, or the first
  * clock when it is called `clock`. Apps, widgets, folders and the person's images are never touched.
  */
-fun HomeLayout.applyHomeAction(kind: HomeKind, piece: String?, name: String, key: String, page: Int? = null, row: Int? = null, col: Int? = null, file: String? = null): Pair<HomeLayout, PhoneResult> {
+fun HomeLayout.applyHomeAction(
+  kind: HomeKind,
+  piece: String?,
+  name: String,
+  key: String,
+  page: Int? = null,
+  row: Int? = null,
+  col: Int? = null,
+  file: String? = null,
+  widgetName: (HomeItem.Widget) -> String? = { null },
+): Pair<HomeLayout, PhoneResult> {
   val words = name.trim()
-  fun named(): HomeItem.Generic? = allItems().filterIsInstance<HomeItem.Generic>().firstOrNull { g ->
-    (g.kind in agentPieces || g.kind == GenericPieces.IMAGE) && (g.values["text"].equals(words, ignoreCase = true) || (g.kind == GenericPieces.CLOCK && words.equals("clock", ignoreCase = true)))
-  }
+  fun named(): HomeItem? = namedOnHome(this, widgetName).let { pairs -> matchOnHome(pairs, words) }
   return when (kind) {
     HomeKind.Add -> {
       if (piece !in agentPieces) return this to PhoneResult(false, HomeWhy.INVALID, error = "unknown piece $piece")
@@ -61,11 +101,11 @@ fun HomeLayout.applyHomeAction(kind: HomeKind, piece: String?, name: String, key
       if (added.placed) added.layout to PhoneResult(true) else this to PhoneResult(false, HomeWhy.NO_ROOM, error = "no free place on any page")
     }
     HomeKind.Remove -> {
-      val match = named() ?: return this to PhoneResult(false, HomeWhy.NO_MATCH, name = words)
+      val match = named() ?: return this to PhoneResult(false, HomeWhy.NO_MATCH, name = words, candidates = namedOnHome(this, widgetName).map { it.second })
       remove(match.id) to PhoneResult(true)
     }
     HomeKind.Move -> {
-      val match = named() ?: return this to PhoneResult(false, HomeWhy.NO_MATCH, name = words)
+      val match = named() ?: return this to PhoneResult(false, HomeWhy.NO_MATCH, name = words, candidates = namedOnHome(this, widgetName).map { it.second })
       val from = pageOf(match.id)
       val at = find(match.id) ?: return this to PhoneResult(false, HomeWhy.NO_MATCH, name = words)
       val to = ((page ?: (from + 1)) - 1)
@@ -112,7 +152,12 @@ object HomeActions {
     }
     val live = editor
     if (live != null) live.edit { tidy(it) }
-    else withContext(Dispatchers.IO) { JsonHomeStore(context.applicationContext).let { store -> store.load()?.let { l -> tidy(l).also { store.save(it) } } } }
+    else withContext(Dispatchers.IO) {
+      JsonHomeStore(context.applicationContext).let { store ->
+        // With no view model the system is told too, so a widget taken off does not keep its id.
+        store.load()?.let { l -> tidy(l).also { next -> l.widgetsGoneIn(next).forEach { runCatching { MedraWidgetHost.release(it.widgetId) } }; store.save(next) } }
+      }
+    }
   }
 
   /** The home as it is now, without changing it. */

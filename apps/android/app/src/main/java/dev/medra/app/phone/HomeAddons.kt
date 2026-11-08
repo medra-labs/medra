@@ -6,6 +6,7 @@ import dev.medra.app.ui.home.GenericPieces
 import dev.medra.app.ui.home.HomeItem
 import dev.medra.app.ui.home.HomeLayout
 import dev.medra.app.ui.home.allItems
+import dev.medra.app.widgets.MedraWidgetHost
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -171,10 +172,23 @@ object HomeAddons {
   }
 
   /** What can go on the home, and what is on it now by a name that can be moved or taken off. */
+  /** How an app's widget on the home is named for an agent: "App: Widget", read from the system; null when it cannot be read. */
+  private fun widgetNames(context: Context): (HomeItem.Widget) -> String? {
+    val pm = context.packageManager
+    val manager = MedraWidgetHost.manager(context)
+    return { w ->
+      runCatching {
+        val info = manager.getAppWidgetInfo(w.widgetId) ?: return@runCatching null
+        val app = pm.getApplicationLabel(pm.getApplicationInfo(info.provider.packageName, 0)).toString()
+        "$app: ${info.loadLabel(pm)}"
+      }.getOrNull()
+    }
+  }
+
   private suspend fun find(context: Context, query: String): PhoneResult {
     val words = query.lowercase()
     val infos = placers.map { it.describe(context) }.filter { words.isEmpty() || (it.id + " " + it.name + " " + it.options.joinToString(" ")).lowercase().contains(words) }
-    val named = HomeActions.current(context)?.allItems().orEmpty().filterIsInstance<HomeItem.Generic>().mapNotNull { g -> g.values["text"]?.takeIf { it.isNotBlank() } ?: if (g.kind == GenericPieces.CLOCK) "clock" else null }
+    val named = HomeActions.current(context)?.let { l -> namedOnHome(l, widgetNames(context)).map { it.second } }.orEmpty()
     return PhoneResult(true, result = JsonObject(mapOf(
       "addons" to JsonArray(infos.map { i ->
         JsonObject(mapOf("id" to JsonPrimitive(i.id), "name" to JsonPrimitive(i.name), "takes" to JsonPrimitive(i.takes), "options" to JsonArray(i.options.map { JsonPrimitive(it) })))
@@ -185,8 +199,9 @@ object HomeAddons {
 
   private suspend fun change(context: Context, kind: HomeKind, p: JsonObject): PhoneResult {
     var result = PhoneResult(false, PhoneResult.FAILED, error = "no home")
+    val names = widgetNames(context)
     val after = HomeActions.edit(context) { l ->
-      l.applyHomeAction(kind, null, p.text("name"), "", (p["page"] as? JsonPrimitive)?.intOrNull, (p["row"] as? JsonPrimitive)?.intOrNull, (p["col"] as? JsonPrimitive)?.intOrNull).also { result = it.second }.first
+      l.applyHomeAction(kind, null, p.text("name"), "", (p["page"] as? JsonPrimitive)?.intOrNull, (p["row"] as? JsonPrimitive)?.intOrNull, (p["col"] as? JsonPrimitive)?.intOrNull, widgetName = names).also { result = it.second }.first
     }
     return if (after == null) PhoneResult(false, PhoneResult.FAILED, error = "no home") else result
   }

@@ -96,4 +96,32 @@ class HomeActionsTest {
     val l = empty.applyHomeAction(HomeKind.Add, "clock", "", "c").first
     assertTrue(l.applyHomeAction(HomeKind.Remove, null, "Clock", "").second.done)
   }
+
+  @Test
+  fun `another app's widget is named App colon Widget and is moved or taken off by that name, by its own name or by its app`() {
+    val spotify = HomeItem.Widget(11, "com.spotify/Player")
+    val queue = HomeItem.Widget(12, "com.spotify/Queue")
+    val maps = HomeItem.Widget(13, "com.maps/Traffic")
+    val two = empty.copy(pages = listOf(HomePage(listOf(Placed(spotify, 0, 0, 4, 2), Placed(queue, 2, 0, 4, 2), Placed(maps, 4, 0, 4, 1)))))
+    val names = mapOf(11 to "Spotify: Player", 12 to "Spotify: Queue", 13 to "Maps: Traffic")
+    val resolver: (HomeItem.Widget) -> String? = { names[it.widgetId] }
+    fun off(words: String) = two.applyHomeAction(HomeKind.Remove, null, words, "", widgetName = resolver)
+    assertEquals(listOf<HomeItem>(queue, maps), off("spotify: player").first.allItems())
+    assertEquals(listOf<HomeItem>(spotify, queue), off("Traffic").first.allItems())
+    assertEquals(listOf<HomeItem>(spotify, queue), off("maps").first.allItems())
+    // Two widgets of one app: the app's name alone does not choose, and what there is gets said.
+    val unsure = off("Spotify")
+    assertFalse(unsure.second.done)
+    assertEquals(listOf("Spotify: Player", "Spotify: Queue", "Maps: Traffic"), unsure.second.candidates)
+    val moved = two.applyHomeAction(HomeKind.Move, null, "Maps: Traffic", "", page = 1, row = 1, col = 1, widgetName = resolver)
+    assertTrue(moved.second.done)
+  }
+
+  @Test
+  fun `a widget whose name the system cannot read, and everything that is not a piece or widget, cannot be named`() {
+    val w = HomeItem.Widget(21, "p/q")
+    val l = empty.copy(pages = listOf(HomePage(listOf(Placed(w, 0, 0, 4, 1), Placed(HomeItem.App("a.b"), 3, 0)))))
+    assertTrue(namedOnHome(l) { null }.isEmpty())
+    assertEquals(HomeWhy.NO_MATCH, l.applyHomeAction(HomeKind.Remove, null, "a.b", "").second.why)
+  }
 }
