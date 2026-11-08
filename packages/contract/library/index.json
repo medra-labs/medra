@@ -33,7 +33,6 @@
       ],
       "needs": [],
       "source": "template:canvas",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -76,7 +75,6 @@
       ],
       "needs": [],
       "source": "template:checklist",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -120,7 +118,6 @@
       ],
       "needs": [],
       "source": "template:countdown",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -189,7 +186,6 @@
       ],
       "needs": [],
       "source": "template:counter",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -234,7 +230,6 @@
       ],
       "needs": [],
       "source": "template:filled",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -355,7 +350,6 @@
       ],
       "needs": [],
       "source": "template:hydration",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -407,7 +401,6 @@
       ],
       "needs": [],
       "source": "template:live",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -535,7 +528,6 @@
       ],
       "needs": [],
       "source": "template:meditation",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -604,7 +596,6 @@
       ],
       "needs": [],
       "source": "template:mood",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -635,7 +626,6 @@
       ],
       "needs": [],
       "source": "piece:clock",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -668,7 +658,6 @@
       ],
       "needs": [],
       "source": "piece:counter",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -705,7 +694,6 @@
       ],
       "needs": [],
       "source": "piece:image",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -749,7 +737,6 @@
       ],
       "needs": [],
       "source": "piece:text",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -777,48 +764,6 @@
         "phone_home_remove"
       ],
       "source": "prompt:tidy-home",
-      "steps": [
-        {
-          "by": "you",
-          "icon": "heart",
-          "text": {
-            "en": "You say what you like",
-            "es": "Dices qué te gusta"
-          }
-        },
-        {
-          "by": "assistant",
-          "icon": "eye",
-          "text": {
-            "en": "It looks at your home",
-            "es": "Mira tu inicio"
-          }
-        },
-        {
-          "by": "assistant",
-          "icon": "layout-template",
-          "text": {
-            "en": "It shows a plan",
-            "es": "Te enseña un plan"
-          }
-        },
-        {
-          "by": "you",
-          "icon": "check",
-          "text": {
-            "en": "You say yes",
-            "es": "Dices que sí"
-          }
-        },
-        {
-          "by": "assistant",
-          "icon": "sparkles",
-          "text": {
-            "en": "It builds it, piece by piece",
-            "es": "Lo monta pieza a pieza"
-          }
-        }
-      ],
       "prompt": {
         "en": "Help me give my home screen a look I like. First ask me, in a couple of short questions, what style attracts me (for example calm and minimal, dark, colourful, photographic), which colours I like and whether I have photos or themes I would like to see there. Then look at my home screen and propose a plan before you change anything: which apps go together by what they are for or by colour, which pieces (a clock, a note, a counter, a picture of mine) would help, and the colours that fit. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
         "es": "Ayúdame a darle a mi pantalla de inicio un aspecto que me guste. Primero pregúntame, en un par de preguntas cortas, qué estilo me atrae (por ejemplo tranquilo y minimalista, oscuro, colorido, fotográfico), qué colores me gustan y si tengo fotos o temas que me gustaría ver ahí. Después mira mi inicio y propón un plan antes de cambiar nada: qué apps van juntas por para qué sirven o por color, qué piezas (un reloj, una nota, un contador, una foto mía) vendrían bien y los colores que encajan. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad."
@@ -890,7 +835,6 @@
       ],
       "needs": [],
       "source": "template:tracker",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -937,7 +881,6 @@
       ],
       "needs": [],
       "source": "template:weather",
-      "steps": [],
       "prompt": {}
     },
     {
@@ -1006,7 +949,6 @@
       ],
       "needs": [],
       "source": "template:workout",
-      "steps": [],
       "prompt": {}
     }
   ]
