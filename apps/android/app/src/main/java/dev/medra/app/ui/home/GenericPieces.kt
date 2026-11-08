@@ -162,7 +162,7 @@ private fun CounterPiece(item: HomeItem.Generic, modifier: Modifier, onChange: (
     val number = (minOf(maxHeight.value * if (label.isBlank()) 0.8f else 0.6f, maxWidth.value / 2.4f)).coerceAtLeast(14f).sp
     val small = (maxHeight.value * 0.2f).coerceIn(11f, 16f).sp
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-      if (label.isNotBlank()) Text(label, color = ink.copy(alpha = 0.7f), fontSize = small, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+      if (label.isNotBlank()) dev.medra.app.ui.components.FadingText(label, style = androidx.compose.ui.text.TextStyle(fontSize = small), color = ink.copy(alpha = 0.7f))
       Text(GenericPieces.countOf(item.values).toString(), color = ink, fontSize = number, fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
     }
   }
@@ -175,7 +175,15 @@ private fun TextPiece(item: HomeItem.Generic, modifier: Modifier) {
   val align = when (item.values["align"]) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start }
   BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
     val size = (maxHeight.value * if (text.length > 40) 0.28f else 0.42f).coerceIn(14f, 48f).sp
-    Text(text, color = pieceInk(item.values, MaterialTheme.colorScheme.onBackground), fontSize = size, fontWeight = FontWeight.Medium, textAlign = align, modifier = Modifier.fillMaxSize().wrapContentHeight(Alignment.CenterVertically), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    // Words that run past two lines fade at the end of the second, never end in dots.
+    dev.medra.app.ui.components.FadingLines(
+      text,
+      maxLines = 2,
+      style = androidx.compose.ui.text.TextStyle(fontSize = size, fontWeight = FontWeight.Medium),
+      color = pieceInk(item.values, MaterialTheme.colorScheme.onBackground),
+      textAlign = align,
+      modifier = Modifier.fillMaxSize().wrapContentHeight(Alignment.CenterVertically),
+    )
   }
 }
 
