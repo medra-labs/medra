@@ -15,11 +15,18 @@ const marks = [siWhatsapp, siGmail, siGooglecalendar, siGooglemaps, siTelegram, 
 const tile = (m: (typeof marks)[number]) => `<i style="background:#${m.hex}"><svg viewBox="0 0 24 24" width="26" height="26"><path d="${m.path}" fill="#fff"/></svg></i>`;
 const wall = (body: string, extra = "") => base("linear-gradient(165deg,#2b3a67,#6b4a8f 45%,#e08a7a)", "#fff", body + `<div class="ic">${marks.map(tile).join("")}</div>`, `.ic{position:absolute;left:18px;right:18px;bottom:22px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;justify-items:center}.ic i{width:46px;height:46px;border-radius:13px;display:grid;place-items:center}${extra}`);
 
-const messy = base("linear-gradient(165deg,#3a3f4a,#4b4350)", "#fff", `<div class="mess">${Array.from({ length: 24 }, (_, i) => `<i style="background:hsl(${(i * 67) % 360} ${40 + ((i * 13) % 40)}% ${42 + ((i * 7) % 24)}%)"></i>`).join("")}</div>`, `.mess{position:absolute;inset:34px 14px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;align-content:start;justify-items:center}.mess i{width:46px;height:46px;border-radius:13px;display:block}.mess i:nth-child(3n){border-radius:50%}.mess i:nth-child(5n){transform:translateY(8px) rotate(-4deg)}`);
+const swatches = Array.from({ length: 24 }, (_, i) => ({ h: (i * 67) % 360, s: 40 + ((i * 13) % 40), l: 42 + ((i * 7) % 24) }));
+const tileCss = `.mess{position:absolute;inset:34px 14px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;align-content:start;justify-items:center}.mess i{width:46px;height:46px;border-radius:13px;display:block}`;
+const swatch = (c: (typeof swatches)[number]) => `<i style="background:hsl(${c.h} ${c.s}% ${c.l}%)"></i>`;
+const messy = base("linear-gradient(165deg,#3a3f4a,#4b4350)", "#fff", `<div class="mess">${swatches.map(swatch).join("")}</div>`, tileCss + `.mess i:nth-child(3n){border-radius:50%}.mess i:nth-child(5n){transform:translateY(8px) rotate(-4deg)}`);
+const byColour = base("linear-gradient(165deg,#3a3f4a,#4b4350)", "#fff", `<div class="mess">${[...swatches].sort((a, b) => a.h - b.h).map(swatch).join("")}</div>`, tileCss);
 const bare = (m: (typeof marks)[number]) => `<i><svg viewBox="0 0 24 24" width="40" height="40"><path d="${m.path}" fill="#${m.hex}"/></svg></i>`;
 const mini = (m: (typeof marks)[number]) => `<svg viewBox="0 0 24 24" width="15" height="15"><path d="${m.path}" fill="#${m.hex}"/></svg>`;
 // A home like the ones he saves: dark, big pictures of what the person loves, the apps' own marks with no tile, a folder, a search pill.
 const mine = base("#0d0d10", "#fff", `<div class="pic" style="margin:14px 14px 0;height:150px;background:url(/photos/night.jpg) center/cover"></div><div class="row"><div class="pic" style="height:130px;background:url(/photos/cinema.jpg) center/cover"></div><div class="ic2">${[siSpotify, siInstagram, siWhatsapp, siYoutube].map(bare).join("")}</div></div><div class="row2"><div class="fold">${[siGmail, siTelegram, siGooglemaps, siGooglecalendar].map(mini).join("")}</div></div><div class="srch">Search</div>`, `.pic{border-radius:24px;box-shadow:0 8px 22px #0008}.row{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin:14px 14px 0;align-items:center}.ic2{display:grid;grid-template-columns:1fr 1fr;gap:10px;justify-items:center}.row2{margin:14px 14px 0;display:flex}.fold{width:62px;height:62px;border-radius:18px;background:#ffffff1c;display:grid;grid-template-columns:1fr 1fr;place-items:center;padding:12px}.srch{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:7px 22px;border-radius:999px;background:#ffffff24;font-size:12px;color:#ffffffb0}`);
+
+// Light, quiet: one big clock, one line of the person's own, a few bare marks.
+const calm = base("#f4f1ea", "#1c1b19", `<div class="pad" style="margin-top:46px"><p style="font-size:13px;opacity:.55">Tuesday 10 November</p><div style="font-size:92px;font-weight:200;letter-spacing:-.05em;line-height:1;margin-top:4px">9:41</div></div><p style="margin:22px 18px 0;font-size:17px;opacity:.8">Call the dentist</p><div class="cb">${[siWhatsapp, siSpotify, siGmail, siGooglemaps].map(bare).join("")}</div>`, `.cb{position:absolute;left:30px;right:30px;bottom:34px;display:flex;justify-content:space-between}.cb i{display:grid;place-items:center}`);
 
 export const art: Record<string, string> = {
   "piece-clock": wall(`<div class="pad" style="margin-top:30px"><p style="font-size:13px;opacity:.8">Tuesday 10 November</p><div style="font-size:84px;font-weight:200;letter-spacing:-.05em;line-height:1;margin-top:4px">9:41</div></div>`),
@@ -27,6 +34,10 @@ export const art: Record<string, string> = {
   "prompt-tidy-home-before": messy,
   "prompt-my-home-before": messy,
   "prompt-my-home": mine,
+  "prompt-calm-home-before": messy,
+  "prompt-calm-home": calm,
+  "prompt-colour-home-before": messy,
+  "prompt-colour-home": byColour,
   "prompt-tidy-home": wall(`<div class="pad" style="margin-top:22px;display:flex;justify-content:space-between;align-items:flex-end"><div style="font-size:54px;font-weight:200;letter-spacing:-.05em;line-height:1">9:41</div><div style="text-align:right"><div style="font-size:11px;opacity:.75">Water</div><div style="font-size:34px;font-weight:300;line-height:1">6</div></div></div><div style="margin:16px 18px 0;padding:14px 16px;border-radius:20px;background:#ffffff26;font-size:15px;font-weight:600">Call the dentist</div>`),
   "piece-counter": wall(`<div class="pad" style="margin-top:34px"><p style="font-size:14px;opacity:.8">Water</p><div style="font-size:96px;font-weight:200;letter-spacing:-.05em;line-height:1;margin-top:2px">6</div></div>`),
   "piece-text": wall(`<div class="pad" style="margin-top:34px"><div style="font-size:30px;font-weight:650;line-height:1.1;letter-spacing:-.02em">Call the<br>dentist</div></div>`),

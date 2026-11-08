@@ -110,6 +110,24 @@ GENERIC_PIECES: list[LibraryEntry] = [
 
 PROMPTS = [
     LibraryEntry(
+        id="prompt-calm-home", kind="prompt", name={"en": "A calm home", "es": "Un inicio tranquilo"}, icon="moon", fits=["*"], reads=[], keeps=[],
+        summary="Strips the home down to the time, one line of your own and the few apps you really use.",
+        unlocks=["A large clock and one note", "Only the apps you open every day", "The rest one swipe away"], needs=[], source="prompt:calm-home", slots=[],
+        prompt={
+            "en": "Help me make my home screen calm. Ask me which few apps I really open every day, and whether there is one line I would like to see there (a reminder, a word). Then propose a plan before you change anything: a large clock, that one line, and only those apps, with everything else left in the drawer and not removed from the phone. Show me the plan and wait for my yes, then do it one piece at a time and tell me what is really there.",
+            "es": "Ayúdame a que mi pantalla de inicio sea tranquila. Pregúntame qué pocas apps abro de verdad cada día, y si hay una línea que me gustaría ver ahí (un recordatorio, una palabra). Después propón un plan antes de cambiar nada: un reloj grande, esa línea y solo esas apps, dejando todo lo demás en el cajón sin quitarlo del móvil. Enséñame el plan y espera mi sí; luego hazlo pieza a pieza y dime al final lo que hay de verdad.",
+        },
+    ),
+    LibraryEntry(
+        id="prompt-colour-home", kind="prompt", name={"en": "Apps by colour", "es": "Apps por colores"}, icon="palette", fits=["*"], reads=[], keeps=[],
+        summary="Arranges the apps you have on the home by their colour, so each row reads as a gradient.",
+        unlocks=["Rows that flow from one colour to the next", "Nothing installed, removed or renamed", "One page, so it can be seen at a glance"], needs=[], source="prompt:colour-home", slots=[],
+        prompt={
+            "en": "Help me arrange the apps on my home screen by colour. Look at which apps are on it and say how you would group them (warm to cool, or by family), then wait for my yes before moving anything. Only move what is already on the home: do not install, remove or rename anything. Move one at a time and tell me at the end what is really there.",
+            "es": "Ayúdame a ordenar por colores las apps de mi pantalla de inicio. Mira cuáles hay y dime cómo las agruparías (de cálidos a fríos, o por familias), y espera mi sí antes de mover nada. Mueve solo lo que ya está en el inicio: no instales, quites ni cambies el nombre de nada. Hazlo una a una y dime al final lo que hay de verdad.",
+        },
+    ),
+    LibraryEntry(
         id="prompt-my-home", kind="prompt", name={"en": "Make my home mine", "es": "Haz mi inicio mío"}, icon="image", fits=["*"], reads=[], keeps=[],
         summary="Builds a home from what you love: big pictures of your own, the apps' own marks and a folder for each group.",
         unlocks=["Large pictures of what you like, from your photos", "Apps grouped into folders by what they do", "A calm, dark look that stays out of the way"], needs=[], source="prompt:my-home", slots=[],
