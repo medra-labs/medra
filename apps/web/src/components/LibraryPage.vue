@@ -26,6 +26,7 @@ const copy = {
     slots: "Eliges",
     needs: "Necesita",
     empty: "Nada con esa palabra.",
+    showAll: "Ver todo",
     close: "Cerrar",
     reads: "Lee",
     copied: "Copiado",
@@ -43,6 +44,7 @@ const copy = {
     slots: "You choose",
     needs: "Needs",
     empty: "Nothing with that word.",
+    showAll: "Show all",
     close: "Close",
     reads: "Reads",
     copied: "Copied",
@@ -107,14 +109,25 @@ const nameOf = (e: Entry) => (e.name as Record<string, string>)[lang.value] ?? e
 type Kind = "all" | "app" | "widget" | "prompt";
 const kind = ref<Kind>("all");
 const kindList: Kind[] = ["all", "app", "widget", "prompt"];
+const matches = (e: Entry, words: string[]) => {
+  const text = [...Object.values(e.name), e.summary, ...e.unlocks, ...e.fits].join(" ").toLowerCase();
+  return words.every((w) => text.includes(w));
+};
+const words = computed(() => query.value.toLowerCase().split(/\s+/).filter(Boolean));
+const counts = computed(() => {
+  const found = index.entries.filter((e) => matches(e, words.value));
+  return { all: found.length, app: found.filter((e) => e.kind === "app").length, widget: found.filter((e) => e.kind === "widget").length, prompt: found.filter((e) => e.kind === "prompt").length } as Record<Kind, number>;
+});
+const onKinds = (ev: KeyboardEvent) => {
+  const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  ev.preventDefault();
+  kind.value = kindList[(kindList.indexOf(kind.value) + step + kindList.length) % kindList.length];
+  (ev.currentTarget as HTMLElement).querySelector<HTMLElement>("[aria-checked=true]")?.focus();
+};
 const shown = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
   const pool = kind.value === "all" ? index.entries : index.entries.filter((e) => e.kind === kind.value);
-  if (!words.length) return pool;
-  return pool.filter((e) => {
-    const text = [...Object.values(e.name), e.summary, ...e.unlocks, ...e.fits].join(" ").toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  return words.value.length ? pool.filter((e) => matches(e, words.value)) : pool;
 });
 </script>
 
@@ -128,12 +141,15 @@ const shown = computed(() => {
         <input v-model="query" type="search" :placeholder="c.search" :aria-label="c.search" />
         <span class="n">{{ c.count(shown.length) }}</span>
       </label>
-      <div class="kinds" role="group">
-        <button v-for="k in kindList" :key="k" type="button" :class="{ on: kind === k }" :aria-pressed="kind === k" @click="kind = k">{{ c.kinds[k] }}</button>
+      <div class="kinds" role="radiogroup" :aria-label="c.title" :style="{ '--i': kindList.indexOf(kind) }" @keydown="onKinds">
+        <i class="thumb" aria-hidden="true" />
+        <button v-for="k in kindList" :key="k" type="button" role="radio" :aria-checked="kind === k" :tabindex="kind === k ? 0 : -1" :class="{ on: kind === k }" @click="kind = k">
+          {{ c.kinds[k] }}<span class="cnt">{{ counts[k] }}</span>
+        </button>
       </div>
     </section>
 
-    <p v-if="!shown.length" class="empty">{{ c.empty }}</p>
+    <p v-if="!shown.length" class="empty">{{ c.empty }} <button v-if="kind !== 'all'" type="button" class="again" @click="kind = 'all'">{{ c.showAll }}</button></p>
     <ul v-else class="grid">
       <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hues[i % hues.length]})` }">
         <button class="stage" type="button" @click="openSheet(e.id)">
@@ -215,11 +231,14 @@ const shown = computed(() => {
 .head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
 .prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; }
-.kinds { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.kinds button { border: 0; cursor: pointer; padding: 8px 16px; border-radius: 999px; font: inherit; font-size: 14px; color: var(--fg2); background: color-mix(in srgb, var(--fg) 6%, transparent); transition: background 0.15s ease, color 0.15s ease; }
-.kinds button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
-.kinds button.on { background: var(--fg); color: var(--ground); }
-.kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: 2px; }
+.kinds { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; width: min(100%, 460px); padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 12px; background: var(--surface); box-shadow: 0 1px 3px #0002; transform: translateX(calc(var(--i) * 100%)); transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.kinds button { position: relative; border: 0; background: none; cursor: pointer; padding: 10px 4px; min-height: 44px; font: inherit; font-size: 14px; color: var(--fg2); display: flex; justify-content: center; align-items: baseline; gap: 6px; transition: color 0.15s ease; }
+.kinds button.on { color: var(--fg); font-weight: 600; }
+.kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: -2px; border-radius: 12px; }
+.cnt { font-size: 12px; font-weight: 400; opacity: 0.55; font-variant-numeric: tabular-nums; }
+.again { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--logo-a); cursor: pointer; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
 .foot { margin-top: auto; display: grid; gap: 12px; }

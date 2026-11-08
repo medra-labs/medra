@@ -754,8 +754,8 @@
       "reads": [],
       "keeps": [],
       "unlocks": [
-        "Apps grouped by what they are for",
-        "Colours that go together",
+        "It asks what style, colours and photos you like first",
+        "Apps grouped by what they are for or by colour",
         "A clock, a note or a counter where they help"
       ],
       "slots": [],
@@ -765,8 +765,8 @@
       ],
       "source": "prompt:tidy-home",
       "prompt": {
-        "en": "Look at my home screen and propose a tidier arrangement before you change anything. Group the apps by what they are for, suggest colours that go well together, and say which pieces (a clock, a note, a counter) would help. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
-        "es": "Mira mi pantalla de inicio y propón una forma más ordenada antes de cambiar nada. Agrupa las apps por para qué sirven, sugiere colores que combinen y dime qué piezas (un reloj, una nota, un contador) vendrían bien. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad."
+        "en": "Help me give my home screen a look I like. First ask me, in a couple of short questions, what style attracts me (for example calm and minimal, dark, colourful, photographic), which colours I like and whether I have photos or themes I would like to see there. Then look at my home screen and propose a plan before you change anything: which apps go together by what they are for or by colour, which pieces (a clock, a note, a counter, a picture of mine) would help, and the colours that fit. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
+        "es": "Ayúdame a darle a mi pantalla de inicio un aspecto que me guste. Primero pregúntame, en un par de preguntas cortas, qué estilo me atrae (por ejemplo tranquilo y minimalista, oscuro, colorido, fotográfico), qué colores me gustan y si tengo fotos o temas que me gustaría ver ahí. Después mira mi inicio y propón un plan antes de cambiar nada: qué apps van juntas por para qué sirven o por color, qué piezas (un reloj, una nota, un contador, una foto mía) vendrían bien y los colores que encajan. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad."
       }
     },
     {
