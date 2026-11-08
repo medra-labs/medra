@@ -110,6 +110,15 @@ GENERIC_PIECES: list[LibraryEntry] = [
 
 PROMPTS = [
     LibraryEntry(
+        id="prompt-my-home", kind="prompt", name={"en": "Make my home mine", "es": "Haz mi inicio mío"}, icon="image", fits=["*"], reads=[], keeps=[],
+        summary="Builds a home from what you love: big pictures of your own, the apps' own marks and a folder for each group.",
+        unlocks=["Large pictures of what you like, from your photos", "Apps grouped into folders by what they do", "A calm, dark look that stays out of the way"], needs=[], source="prompt:my-home", slots=[],
+        prompt={
+            "en": "Help me make my home screen feel like mine. Ask me for a few things I love (a character, an album, a place, a colour) and whether I would rather have a dark or a light home. Then propose a plan before you change anything: which of my pictures could sit big on the home, which apps should live in folders by what they do, and which few apps stay out on their own. Show me the plan and wait for my yes, then put it together one piece at a time and tell me what is really there.",
+            "es": "Ayúdame a que mi pantalla de inicio sea mía. Pídeme unas pocas cosas que me gustan (un personaje, un disco, un lugar, un color) y si prefiero un inicio oscuro o claro. Después propón un plan antes de cambiar nada: qué fotos mías podrían ir grandes en el inicio, qué apps van en carpetas según lo que hacen y cuáles pocas se quedan sueltas. Enséñame el plan y espera mi sí; luego ve montándolo pieza a pieza y dime al final lo que hay de verdad.",
+        },
+    ),
+    LibraryEntry(
         id="prompt-tidy-home", kind="prompt", name={"en": "Tidy my home", "es": "Ordena mi inicio"}, icon="layout-template", fits=["*"], reads=[], keeps=[],
         summary="Asks the assistant to propose a tidier, nicer home screen and, once you agree, to build it.",
         unlocks=["It asks what style, colours and photos you like first", "Apps grouped by what they are for or by colour", "A clock, a note or a counter where they help"], needs=["phone_home_add", "phone_home_remove"], source="prompt:tidy-home", slots=[],
