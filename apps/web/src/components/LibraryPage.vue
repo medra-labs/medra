@@ -148,11 +148,12 @@ const shown = computed(() => {
           <div class="info">
             <div class="head"><span class="mark"><component :is="icons[current.icon]" :size="24" /></span><h2>{{ nameOf(current) }}</h2></div>
             <p class="lede">{{ current.summary }}</p>
+            <p v-if="current.kind === 'prompt'" class="prompt">{{ askFor(current) }}</p>
             <ul class="facts">
               <li v-if="current.slots.length">{{ c.slots }}: {{ current.slots.map((s) => s.label.toLowerCase()).join(", ") }}</li>
               <li v-if="current.reads.length && current.reads.join() !== 'Its own data'">{{ c.reads }}: {{ current.reads.join(", ").toLowerCase() }}</li>
               <li v-if="current.keeps.length">{{ current.keeps.join(", ") }}</li>
-              <li v-if="current.needs.length">{{ c.needs }}: {{ current.needs.join(", ") }}</li>
+              <li v-if="current.needs.length && current.kind !== 'prompt'">{{ c.needs }}: {{ current.needs.join(", ") }}</li>
             </ul>
             <div class="foot">
               <button class="ask" type="button" @click="copyText(askFor(current))">
@@ -204,6 +205,7 @@ const shown = computed(() => {
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--pv) 22%, var(--surface)); color: var(--pv); }
 .head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
+.prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; }
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }
 .foot { margin-top: auto; display: grid; gap: 12px; }
