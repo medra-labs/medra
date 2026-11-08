@@ -4536,6 +4536,8 @@ class Settings(Strict):
             "phone_home_widgets.app": {"en": "look at the widgets {app} offers", "es": "mirar los widgets que ofrece {app}"},
             "phone_home_add_widget": {"en": "put the widget of {app} on your home", "es": "poner el widget de {app} en tu inicio"},
             "phone_home_add_widget.widget": {"en": "put the widget “{widget}” of {app} on your home", "es": "poner el widget «{widget}» de {app} en tu inicio"},
+            "phone_home_add_image": {"en": "put a picture from {host} on your home", "es": "poner una imagen de {host} en tu inicio"},
+            "phone_home_add_image.name": {"en": "put the picture “{name}” from {host} on your home", "es": "poner la imagen «{name}» de {host} en tu inicio"},
             "phone_home_remove": {"en": "take “{name}” off your home", "es": "quitar «{name}» de tu inicio"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},

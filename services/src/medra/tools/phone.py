@@ -264,6 +264,16 @@ def actions(settings: Settings) -> list[Action]:
             lambda s, a, lang: Said("phone_home_move", {"name": short(s, a["name"]), "page": a.get("page", "")}),
         ),
         Action(
+            "phone_home_add_image", "home_add_image", {"en": "Adding a picture", "es": "Añadiendo una imagen"},
+            "Put a picture on the person's home as a big piece, at the first free place. Give the address of an image (https): one found with the image search, or one the person gave. The phone downloads it, keeps it on the phone and shows it; say where it came from if it is not the person's own.",
+            {
+                "url": {"type": "string", "minLength": 8, "maxLength": 2000, "pattern": "^https://", "description": "The address of the image itself, not of a page that holds it."},
+                "name": {**name, "description": "A short name for it (what it shows), so it can be moved or taken off later."},
+            },
+            ["url"], Effect.EXTERNAL,
+            lambda s, a, lang: Said("phone_home_add_image.name" if a.get("name") else "phone_home_add_image", {"host": host_of(a["url"]), "name": short(s, a.get("name", ""))}, [short(s, a["url"])]),
+        ),
+        Action(
             "phone_home_widgets", "home_widgets", {"en": "Looking at the widgets", "es": "Mirando los widgets"},
             "List the widgets the person's other apps offer (Spotify, the calendar...), with their size in cells. Give an app's name to see only its widgets. Read this before putting one on the home.",
             {"app": {**name, "description": "An app's name, to list only its widgets. Left out, every app's."}}, [], Effect.READ,

@@ -32,6 +32,7 @@ TABLE = {
     "home_move": ("phone_home_move", {"name": "Agua", "page": 2}, "Medra quiere mover «Agua» a la página 2", Permission.ASK, "Mover «Agua» a la página 2"),
     "home_widgets": ("phone_home_widgets", {"app": "Spotify"}, "Medra quiere mirar los widgets que ofrece Spotify", Permission.ALLOW, "Mirar los widgets que ofrece Spotify"),
     "home_add_widget": ("phone_home_add_widget", {"app": "Spotify", "widget": "Player"}, "Medra quiere poner el widget «Player» de Spotify en tu inicio", Permission.ASK, "Poner el widget «Player» de Spotify en tu inicio"),
+    "home_add_image": ("phone_home_add_image", {"url": "https://example.org/kirby.jpg", "name": "Kirby"}, "Medra quiere poner la imagen «Kirby» de example.org en tu inicio", Permission.ASK, "Poner la imagen «Kirby» de example.org en tu inicio"),
     "settings": ("phone_settings", {"page": "wifi"}, "Medra quiere abrir los ajustes de wifi", Permission.ASK, "Abrir los ajustes de wifi"),
 }
 

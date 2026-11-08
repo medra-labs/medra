@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import java.util.UUID
+import dev.medra.app.settings.HomeSettings
 
 /**
  * The actions an agent can send to change the person's home, as the server's tools name them (services/src/medra/tools/phone.py,
@@ -28,7 +29,8 @@ import java.util.UUID
 enum class HomeKind(val wire: String) {
   Add("home_add"),
   Remove("home_remove"),
-  Move("home_move");
+  Move("home_move"),
+  AddImage("home_add_image");
 
   companion object {
     fun of(wire: String): HomeKind? = entries.firstOrNull { it.wire == wire }
@@ -50,10 +52,10 @@ val agentPieces: Set<String> = setOf(GenericPieces.CLOCK, GenericPieces.TEXT, Ge
  * free place (no room is said, not forced); a remove takes the first note or counter whose words or name match, or the first
  * clock when it is called `clock`. Apps, widgets, folders and the person's images are never touched.
  */
-fun HomeLayout.applyHomeAction(kind: HomeKind, piece: String?, name: String, key: String, page: Int? = null, row: Int? = null, col: Int? = null): Pair<HomeLayout, PhoneResult> {
+fun HomeLayout.applyHomeAction(kind: HomeKind, piece: String?, name: String, key: String, page: Int? = null, row: Int? = null, col: Int? = null, file: String? = null): Pair<HomeLayout, PhoneResult> {
   val words = name.trim()
   fun named(): HomeItem.Generic? = allItems().filterIsInstance<HomeItem.Generic>().firstOrNull { g ->
-    g.kind in agentPieces && (g.values["text"].equals(words, ignoreCase = true) || (g.kind == GenericPieces.CLOCK && words.equals("clock", ignoreCase = true)))
+    (g.kind in agentPieces || g.kind == GenericPieces.IMAGE) && (g.values["text"].equals(words, ignoreCase = true) || (g.kind == GenericPieces.CLOCK && words.equals("clock", ignoreCase = true)))
   }
   return when (kind) {
     HomeKind.Add -> {
@@ -61,6 +63,13 @@ fun HomeLayout.applyHomeAction(kind: HomeKind, piece: String?, name: String, key
       if (piece == GenericPieces.TEXT && words.isEmpty()) return this to PhoneResult(false, HomeWhy.INVALID, error = "a note needs its words")
       val item = HomeItem.Generic(piece!!, key, if (words.isEmpty()) emptyMap() else mapOf("text" to words))
       val added = addItem(item, 0, size = GenericPieces.size(piece))
+      if (added.placed) added.layout to PhoneResult(true) else this to PhoneResult(false, HomeWhy.NO_ROOM, error = "no free place on any page")
+    }
+    HomeKind.AddImage -> {
+      if (file.isNullOrBlank()) return this to PhoneResult(false, HomeWhy.INVALID, error = "no picture came with it")
+      // The words are what an image can be found by later; a picture the person chose themselves has none, so is never taken.
+      val item = HomeItem.Generic(GenericPieces.IMAGE, key, buildMap { put("file", file); if (words.isNotEmpty()) put("text", words) })
+      val added = addItem(item, 0, size = GenericPieces.size(GenericPieces.IMAGE))
       if (added.placed) added.layout to PhoneResult(true) else this to PhoneResult(false, HomeWhy.NO_ROOM, error = "no free place on any page")
     }
     HomeKind.Remove -> {
@@ -114,16 +123,74 @@ object HomeActions {
       var result = PhoneResult(false, PhoneResult.FAILED, error = "no home")
       val key = UUID.randomUUID().toString().take(8)
       val live = editor
+      // A picture is fetched first, so a bad address is told before the home is touched; it is kept only if it ends up on the home.
+      var file: String? = null
+      if (kind == HomeKind.AddImage) {
+        val url = (action.params["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        file = AgentPictures.fetch(context.applicationContext, url)
+        if (file == null) return@withLock PhoneResult(false, PhoneResult.FAILED, error = "the picture could not be downloaded from that address")
+      }
+      fun apply(l: HomeLayout): HomeLayout {
+        val (next, said) = l.applyHomeAction(kind, piece, name, key, page, row, col, file)
+        result = said
+        // Pictures no piece uses any more (one taken off, or one that did not fit) go with it.
+        val kept = next.allItems().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }.toSet()
+        val had = l.allItems().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }
+        (had + listOfNotNull(file)).filter { it !in kept }.forEach { AgentPictures.drop(context.applicationContext, it) }
+        return next
+      }
       val after = if (live != null) {
-        live.edit { l -> l.applyHomeAction(kind, piece, name, key, page, row, col).also { result = it.second }.first }
+        live.edit { l -> apply(l) }
       } else withContext(Dispatchers.IO) {
         val store = JsonHomeStore(context.applicationContext)
-        store.load()?.let { l -> l.applyHomeAction(kind, piece, name, key, page, row, col).also { result = it.second }.also { store.save(it.first) }.first }
+        store.load()?.let { l -> apply(l).also { store.save(it) } }
       }
       // Told as done only when the layout read back has (or, for a remove, no longer has) the piece.
       if (after == null) PhoneResult(false, PhoneResult.FAILED, error = "no home")
-      else if (result.done && kind == HomeKind.Add && after.allItems().none { it is HomeItem.Generic && it.key == key }) PhoneResult(false, PhoneResult.FAILED, error = "not on the home")
+      else if (result.done && (kind == HomeKind.Add || kind == HomeKind.AddImage) && after.allItems().none { it is HomeItem.Generic && it.key == key }) PhoneResult(false, PhoneResult.FAILED, error = "not on the home")
       else result
     }
+  }
+}
+
+/** Pictures an agent puts on the home: fetched from an https address, kept smaller than the screen like the person's own. */
+object AgentPictures {
+  private fun folder(context: Context) = java.io.File(context.filesDir, "home/pieces").apply { mkdirs() }
+
+  fun drop(context: Context, name: String) { runCatching { java.io.File(folder(context), name).takeIf { it.parentFile == folder(context) }?.delete() } }
+
+  /** Whether an address may be fetched: a plain https address with a host, nothing else. */
+  fun allowed(url: String): Boolean = runCatching {
+    val u = java.net.URI(url)
+    u.scheme.equals("https", ignoreCase = true) && !u.host.isNullOrBlank() && u.userInfo == null
+  }.getOrDefault(false)
+
+  /** Downloads [url] and keeps it as a picture of the home; the file's name, or null when it is not an https address, not an image or too big. */
+  suspend fun fetch(context: Context, url: String, settings: dev.medra.app.settings.AgentImageSettings = HomeSettings().agentImage): String? = withContext(Dispatchers.IO) {
+    if (!allowed(url)) return@withContext null
+    runCatching {
+      val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = settings.timeoutMillis
+        readTimeout = settings.timeoutMillis
+        instanceFollowRedirects = true
+        setRequestProperty("Accept", "image/*")
+      }
+      try {
+        if (connection.responseCode !in 200..299) return@runCatching null
+        if (connection.contentType?.startsWith("image/", ignoreCase = true) != true) return@runCatching null
+        val bytes = connection.inputStream.use { input ->
+          val out = java.io.ByteArrayOutputStream()
+          val buffer = ByteArray(16 * 1024)
+          while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > settings.maxBytes) return@runCatching null
+          }
+          out.toByteArray()
+        }
+        GenericPieces.keepBytes(context, bytes, settings.maxSide)
+      } finally { connection.disconnect() }
+    }.getOrNull()
   }
 }

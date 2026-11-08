@@ -86,6 +86,20 @@ object GenericPieces {
     }.getOrNull()
   }
 
+  /** The same as [keep] for a picture already in memory (one an agent had fetched): smaller than the screen, as a JPEG in the pieces' folder. */
+  suspend fun keepBytes(context: Context, bytes: ByteArray, maxSide: Int = 1600): String? = withContext(Dispatchers.IO) {
+    runCatching {
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+      val sample = generateSequence(1) { it * 2 }.takeWhile { maxOf(bounds.outWidth, bounds.outHeight) / (it * 2) >= maxSide }.last()
+      val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
+      val name = UUID.randomUUID().toString().take(8) + ".jpg"
+      File(folder(context), name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+      name
+    }.getOrNull()
+  }
+
   fun fileOf(context: Context, item: HomeItem.Generic): File? = item.values["file"]?.let { File(folder(context), it) }?.takeIf { it.exists() }
 }
 

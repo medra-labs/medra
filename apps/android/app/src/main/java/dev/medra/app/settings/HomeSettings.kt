@@ -131,6 +131,8 @@ data class HomeSettings(
   val medraPage: MedraPageSettings = MedraPageSettings(),
   /** What the review of the home (ui/home/HomeReview.kt) warns about. It only advises. */
   val review: HomeReviewSettings = HomeReviewSettings(),
+  /** The pictures an agent fetches for the home: how big they may be and how long the phone waits. */
+  val agentImage: AgentImageSettings = AgentImageSettings(),
 ) {
   /** How many cells one page has. */
   val pageCapacity: Int get() = appColumns.coerceAtLeast(1) * pageRows.coerceAtLeast(1)
@@ -163,6 +165,16 @@ fun widgetSpanFor(w: Int, h: Int, settings: WidgetSettings, columns: Int): Widge
 
 /** The sizes a widget's menu offers on a home of [columns] across: the settings' sizes that fit, in their order. */
 fun widgetSizeChoices(settings: WidgetSettings, columns: Int): List<WidgetSpan> = settings.homeSizes.filter { it.columns in 1..columns.coerceAtLeast(1) && it.rows >= 1 }.distinct()
+
+/** What the phone accepts of a picture an agent fetches from the internet for the home. */
+data class AgentImageSettings(
+  /** The most it downloads, in bytes. A bigger file is refused. */
+  val maxBytes: Int = 12 * 1024 * 1024,
+  /** How long it waits to connect and to read, in milliseconds. */
+  val timeoutMillis: Int = 10_000,
+  /** The longest side the picture is kept at, in pixels. */
+  val maxSide: Int = 1600,
+)
 
 /** The limits the review of the home measures against. A warning is advice: nothing is refused or moved. */
 data class HomeReviewSettings(

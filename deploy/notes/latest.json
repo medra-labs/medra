@@ -32,6 +32,10 @@
     {
       "icon": "layout-grid",
       "text": "Los asistentes pueden ver qué widgets ofrecen tus apps (Spotify, el calendario...) y ponerlos en tu inicio. Android te pregunta lo que siempre pregunta y el asistente espera tu respuesta."
+    },
+    {
+      "icon": "image",
+      "text": "Los asistentes pueden buscar una imagen en internet y ponerla en tu inicio como una pieza grande, siempre preguntándote antes. Se guarda en tu móvil."
     }
   ]
 }

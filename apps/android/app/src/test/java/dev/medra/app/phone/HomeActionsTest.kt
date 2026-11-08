@@ -50,12 +50,31 @@ class HomeActionsTest {
   }
 
   @Test
-  fun `taking off what is not there says no match, and an image is never taken`() {
-    val withImage = empty.copy(pages = listOf(HomePage(listOf(Placed(HomeItem.Generic("image", "i", mapOf("file" to "a.jpg", "text" to "a")), 0, 0, 2, 2)))))
-    val (layout, result) = withImage.applyHomeAction(HomeKind.Remove, null, "a", "")
-    assertFalse(result.done)
-    assertEquals(HomeWhy.NO_MATCH, result.why)
-    assertEquals(withImage, layout)
+  fun `taking off what is not there says no match, and a picture the person chose is never taken`() {
+    val theirs = empty.copy(pages = listOf(HomePage(listOf(Placed(HomeItem.Generic("image", "i", mapOf("file" to "a.jpg")), 0, 0, 2, 2)))))
+    for (words in listOf("a", "", "image")) {
+      val (layout, result) = theirs.applyHomeAction(HomeKind.Remove, null, words, "")
+      assertFalse(result.done)
+      assertEquals(HomeWhy.NO_MATCH, result.why)
+      assertEquals(theirs, layout)
+    }
+  }
+
+  @Test
+  fun `a picture an agent fetched goes on with its name, and is taken off or moved by that name`() {
+    val (put, result) = empty.applyHomeAction(HomeKind.AddImage, null, "Kirby", "p1", file = "abc.jpg")
+    assertTrue(result.done)
+    assertEquals(mapOf("file" to "abc.jpg", "text" to "Kirby"), (put.allItems().single() as HomeItem.Generic).values)
+    assertTrue(put.applyHomeAction(HomeKind.Move, null, "kirby", "", page = 1, row = 3, col = 1).second.done)
+    assertTrue(put.applyHomeAction(HomeKind.Remove, null, "KIRBY", "").first.allItems().isEmpty())
+    assertEquals(HomeWhy.INVALID, empty.applyHomeAction(HomeKind.AddImage, null, "x", "p", file = null).second.why)
+  }
+
+  @Test
+  fun `only plain https addresses are fetched`() {
+    assertTrue(AgentPictures.allowed("https://i.example.org/a/b.jpg?x=1"))
+    for (bad in listOf("http://example.org/a.jpg", "file:///sdcard/a.jpg", "content://media/1", "https:///a.jpg", "https://user:pw@example.org/a.jpg", "javascript:alert(1)", "not a url", ""))
+      assertFalse(bad, AgentPictures.allowed(bad))
   }
 
   @Test
@@ -80,7 +99,7 @@ class HomeActionsTest {
 
   @Test
   fun `the kinds are the server's and none needs Medra in front`() {
-    assertEquals(setOf("home_add", "home_remove", "home_move"), HomeKind.entries.map { it.wire }.toSet())
+    assertEquals(setOf("home_add", "home_remove", "home_move", "home_add_image"), HomeKind.entries.map { it.wire }.toSet())
     for (k in HomeKind.entries) assertFalse(PhoneAction(k.wire, kotlinx.serialization.json.JsonObject(emptyMap()), "").needsFront)
     assertNull(HomeKind.of("alarm"))
   }
