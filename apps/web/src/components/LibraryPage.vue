@@ -12,13 +12,9 @@ import LibraryResult from "./LibraryResult.vue";
 onMounted(() => {
   document.body.style.overflow = "auto";
   document.body.style.overflowX = "clip"; // the header band is as wide as the window
-  document.documentElement.style.scrollbarGutter = "stable"; // a short list must not lose the scrollbar and widen the tiles
   scrollTo({ top: 0, behavior: "instant" });
 });
-onUnmounted(() => {
-  document.body.style.overflow = "";
-  document.documentElement.style.scrollbarGutter = "";
-});
+onUnmounted(() => (document.body.style.overflow = ""));
 
 type Entry = (typeof index)["entries"][number];
 

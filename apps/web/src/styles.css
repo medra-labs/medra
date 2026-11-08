@@ -36,7 +36,8 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 /* Links to a section glide there, and slowly enough to follow with the eye. */
-html { scroll-behavior: smooth; }
+/* The scrollbar's room is kept on every page, so a page that is short for a moment, or one swapping for another, never moves the content sideways (elastic-ui). */
+html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--ground); color: var(--fg);
   font: 400 16px/1.5 var(--font); padding: 16px; overflow: hidden;
