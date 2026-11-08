@@ -23,6 +23,7 @@ const backLabel = computed(() => (lang.value === "es" ? "Volver" : "Back"));
     <nav>
       <a href="#how">{{ c.how }}</a>
       <a href="#where">{{ c.where }}</a>
+      <a href="#biblioteca">{{ c.library }}</a>
       <a class="gh" :href="repo" target="_blank" rel="noopener" aria-label="GitHub">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="siGithub.path" fill="currentColor" /></svg><span class="label">GitHub</span>
       </a>

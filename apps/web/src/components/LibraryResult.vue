@@ -20,5 +20,6 @@ const words = computed(() => (lang.value === "es" ? { before: "Antes", after: "D
 figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
 /* zoom, not a transform, so the two phones take the room they look like they take. */
 .mini { zoom: 0.55; }
+@media (max-width: 520px) { .pair { gap: 10px; } .mini { zoom: 0.42; } }
 figcaption { font-size: 13px; font-weight: 600; color: var(--fg2); }
 </style>

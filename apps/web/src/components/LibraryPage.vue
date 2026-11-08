@@ -180,7 +180,7 @@ const shown = computed(() => {
 
     <p v-if="!shown.length" class="empty">{{ c.empty }} <button v-if="kind !== 'all'" type="button" class="again" @click="setKind('all')">{{ c.showAll }}</button></p>
     <ul v-else class="grid" :class="{ out, wave }">
-      <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hueOf(e)})`, '--n': Math.min(i, 7) }">
+      <li v-for="(e, i) in shown" :key="e.id" class="piece" :class="{ wide: e.kind === 'prompt' }" :style="{ '--pv': `oklch(0.7 0.14 ${hueOf(e)})`, '--n': Math.min(i, 7) }">
         <button class="stage" type="button" @click="openSheet(e.id)">
           <LibraryResult v-if="e.kind === 'prompt'" :id="e.id" class="flowart" />
           <LibraryPhone v-else :id="e.id" class="shot" />
@@ -243,7 +243,7 @@ const shown = computed(() => {
 @keyframes arrive { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: blur(0); } }
 @media (pointer: coarse) { @keyframes arrive { from { opacity: 0; } to { opacity: 1; } } }
 @media (prefers-reduced-motion: reduce) { .grid, .grid.wave .piece { transition: none; animation: none; } }
-.piece { display: flex; flex-direction: column; gap: 10px; }
+.piece { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .stage { display: block; width: 100%; height: 440px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
 .flowart { margin-top: 0; }
 .stage:hover { transform: translateY(-3px); }
@@ -253,7 +253,7 @@ const shown = computed(() => {
 .ic { display: grid; place-items: center; color: var(--pv); }
 .meta h2 { font-size: 17px; line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
 .sum { font-size: 14px; line-height: 1.45; color: var(--fg2); margin: 0; padding: 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 22px 12px; } .stage { border-radius: 22px; height: 330px; } .shot { transform: scale(0.66); } }
+@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; } .piece.wide { grid-column: 1 / -1; } .stage { border-radius: 22px; height: 330px; } .shot { transform: scale(0.66); } }
 .veil { position: fixed; inset: 0; z-index: 50; background: transparent; transition: background-color 0.2s ease; }
 .veil.on { background: color-mix(in srgb, #000 40%, transparent); }
 .sheet { outline: none; position: fixed; overflow: hidden; background: var(--ground); opacity: 0; transform: translateY(10px) scale(0.985); transition: opacity 0.2s ease, transform 0.2s var(--ease); }
@@ -276,6 +276,7 @@ const shown = computed(() => {
 .kinds button:focus-visible { outline: 2px solid var(--logo-a); outline-offset: -2px; }
 .cnt { font-size: 12px; font-weight: 400; opacity: 0.55; font-variant-numeric: tabular-nums; }
 .again { border: 0; background: none; padding: 0; margin-left: 6px; font: inherit; color: var(--logo-a); cursor: pointer; text-decoration: underline; }
+@media (max-width: 520px) { .kinds { flex-basis: 100%; min-width: 0; } .kinds button { padding: 0 2px; gap: 4px; font-size: 13px; } .cnt { font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
 .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .facts li { font-size: 14px; line-height: 1.45; color: var(--fg2); }

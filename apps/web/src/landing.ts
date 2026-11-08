@@ -5,7 +5,7 @@ import type { Lang } from "./i18n";
 export const repo = "https://github.com/JoseEstevez520/medra";
 
 export interface LandingCopy {
-  nav: { how: string; where: string; demo: string; other: string };
+  nav: { how: string; where: string; library: string; demo: string; other: string };
   hero: { question: string; sub: string; more: string };
   what: { title: string; p: [string, string, string] };
   bets: { title: string; items: [[string, string], [string, string], [string, string]] };
@@ -53,7 +53,7 @@ export interface LandingCopy {
 }
 
 const en: LandingCopy = {
-  nav: { how: "Our bet", where: "Where it stands", demo: "Demo", other: "ES" },
+  nav: { how: "Our bet", where: "Where it stands", library: "Library", demo: "Demo", other: "ES" },
   hero: {
     question: "How would an operating system work if people and AI were meant to live together?",
     sub: "An open question, explored by building one.",
@@ -269,7 +269,7 @@ const en: LandingCopy = {
 };
 
 const es: LandingCopy = {
-  nav: { how: "Apuesta", where: "Dónde estamos", demo: "Demo", other: "EN" },
+  nav: { how: "Apuesta", where: "Dónde estamos", library: "Biblioteca", demo: "Demo", other: "EN" },
   hero: {
     question: "¿Cómo funcionaría un sistema operativo si las personas y la IA estuvieran hechas para convivir?",
     sub: "Una pregunta abierta, explorada construyéndola.",
