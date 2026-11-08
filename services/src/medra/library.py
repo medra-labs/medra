@@ -37,6 +37,14 @@ class Slot(Strict):
     options: list[str] = Field(default_factory=list)
 
 
+class Step(Strict):
+    """One step of a prompt, drawn in the library: who does it, an icon, and a few words in each language."""
+
+    by: Literal["you", "assistant"]
+    icon: str
+    text: dict[str, str]
+
+
 class LibraryEntry(Strict):
     id: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     kind: Literal["app", "widget", "prompt"]
@@ -50,6 +58,7 @@ class LibraryEntry(Strict):
     slots: list[Slot]
     needs: list[str] = Field(description="What it asks for beyond its own data: a tool, or `network:<host>`. Shown before it is added.")
     source: str = Field(description="Where it comes from: `template:<id>`, `piece:<kind>` or `prompt:<id>`.")
+    steps: list[Step] = Field(default_factory=list, description="For a prompt: the steps it takes, drawn as a diagram.")
     prompt: dict[str, str] = Field(default_factory=dict, description="For a prompt: the text to give an assistant, by language; empty for the rest.")
 
 
@@ -113,6 +122,13 @@ PROMPTS = [
         id="prompt-tidy-home", kind="prompt", name={"en": "Tidy my home", "es": "Ordena mi inicio"}, icon="layout-template", fits=["*"], reads=[], keeps=[],
         summary="Asks the assistant to propose a tidier, nicer home screen and, once you agree, to build it.",
         unlocks=["It asks what style, colours and photos you like first", "Apps grouped by what they are for or by colour", "A clock, a note or a counter where they help"], needs=["phone_home_add", "phone_home_remove"], source="prompt:tidy-home", slots=[],
+        steps=[
+            Step(by="you", icon="heart", text={"en": "You say what you like", "es": "Dices qué te gusta"}),
+            Step(by="assistant", icon="eye", text={"en": "It looks at your home", "es": "Mira tu inicio"}),
+            Step(by="assistant", icon="layout-template", text={"en": "It shows a plan", "es": "Te enseña un plan"}),
+            Step(by="you", icon="check", text={"en": "You say yes", "es": "Dices que sí"}),
+            Step(by="assistant", icon="sparkles", text={"en": "It builds it, piece by piece", "es": "Lo monta pieza a pieza"}),
+        ],
         prompt={
             "en": "Help me give my home screen a look I like. First ask me, in a couple of short questions, what style attracts me (for example calm and minimal, dark, colourful, photographic), which colours I like and whether I have photos or themes I would like to see there. Then look at my home screen and propose a plan before you change anything: which apps go together by what they are for or by colour, which pieces (a clock, a note, a counter, a picture of mine) would help, and the colours that fit. Show me the plan and wait for my yes. Then put the pieces on one at a time with the home actions, and tell me what is really there afterwards.",
             "es": "Ayúdame a darle a mi pantalla de inicio un aspecto que me guste. Primero pregúntame, en un par de preguntas cortas, qué estilo me atrae (por ejemplo tranquilo y minimalista, oscuro, colorido, fotográfico), qué colores me gustan y si tengo fotos o temas que me gustaría ver ahí. Después mira mi inicio y propón un plan antes de cambiar nada: qué apps van juntas por para qué sirven o por color, qué piezas (un reloj, una nota, un contador, una foto mía) vendrían bien y los colores que encajan. Enséñame el plan y espera mi sí. Después ve poniendo las piezas de una en una con las acciones del inicio, y dime al final lo que hay de verdad.",

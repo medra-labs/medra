@@ -5,6 +5,7 @@ import index from "@medra/contract/library/index.json";
 import { icons } from "../icons";
 import { lang } from "../i18n";
 import LibraryPhone from "./LibraryPhone.vue";
+import LibraryFlow from "./LibraryFlow.vue";
 
 // The library of what Medra can add (docs/plans/library.md), read from the same index the agent reads. It is not linked from
 // the landing: it is reached at #biblioteca while the web is not published.
@@ -105,6 +106,7 @@ const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && closeSheet();
 onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 const hues = [265, 200, 150, 25, 330, 80, 230, 10];
+const stepsOf = (e: Entry) => ((e as { steps?: { by: string; icon: string; text: Record<string, string> }[] }).steps) ?? [];
 const nameOf = (e: Entry) => (e.name as Record<string, string>)[lang.value] ?? e.name.en;
 type Kind = "all" | "app" | "widget" | "prompt";
 const kind = ref<Kind>("all");
@@ -155,7 +157,8 @@ const shown = computed(() => {
     <ul v-else class="grid">
       <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hues[i % hues.length]})` }">
         <button class="stage" type="button" @click="openSheet(e.id)">
-          <LibraryPhone :id="e.id" class="shot" />
+          <LibraryFlow v-if="e.kind === 'prompt'" :steps="stepsOf(e)" class="flowart" />
+          <LibraryPhone v-else :id="e.id" class="shot" />
         </button>
         <div class="meta">
           <span class="ic"><component :is="icons[e.icon]" :size="16" /></span>
@@ -171,7 +174,7 @@ const shown = computed(() => {
         :style="{ left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: box.radius + 'px' }"
       >
         <div class="inner" :style="{ width: box.width + 'px', height: box.height + 'px' }">
-          <div class="art" :style="{ '--pv': `oklch(0.7 0.14 ${hues[index.entries.indexOf(current) % hues.length]})` }"><LibraryPhone :id="current.id" /></div>
+          <div class="art" :style="{ '--pv': `oklch(0.7 0.14 ${hues[index.entries.indexOf(current) % hues.length]})` }"><LibraryFlow v-if="current.kind === 'prompt'" :steps="stepsOf(current)" /><LibraryPhone v-else :id="current.id" /></div>
           <div class="info">
             <div class="head"><span class="mark"><component :is="icons[current.icon]" :size="24" /></span><h2>{{ nameOf(current) }}</h2></div>
             <p class="lede">{{ current.summary }}</p>
@@ -211,6 +214,7 @@ const shown = computed(() => {
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
 .piece { display: flex; flex-direction: column; gap: 10px; }
 .stage { display: block; width: 100%; height: 440px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
+.flowart { margin-top: 18px; }
 .stage:hover { transform: translateY(-3px); }
 .stage:focus-visible { outline: 2px solid var(--pv); outline-offset: 3px; }
 .shot { transform: scale(0.82); }
@@ -232,7 +236,7 @@ const shown = computed(() => {
 .mark { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--pv) 22%, var(--surface)); color: var(--pv); }
 .head h2 { font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
 .lede { font-size: 16px; line-height: 1.55; color: var(--fg2); margin: 0; }
-.prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; }
+.prompt { margin: 0; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fg) 6%, transparent); font-size: 14px; line-height: 1.55; color: var(--fg); max-height: 190px; overflow: auto; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 25%, transparent) transparent; }
 .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .kinds { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); flex: 0 1 440px; min-width: 300px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
 .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 3px #0002; transform: translateX(calc(var(--i) * 100%)); transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1); }

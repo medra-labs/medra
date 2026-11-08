@@ -86,7 +86,9 @@ def test_a_prompt_carries_its_text_in_each_language_and_nothing_else_does():
     from medra.library import PROMPTS
 
     for entry in build_index().entries:
-        assert bool(entry.prompt) == (entry.kind == "prompt")
+        assert bool(entry.prompt) == (entry.kind == "prompt") == bool(entry.steps)
     for e in PROMPTS:
         assert e.source == f"prompt:{e.id.removeprefix('prompt-')}" and set(e.prompt) >= {"en", "es"}
         assert all(t.strip() for t in e.prompt.values())
+        assert e.steps and all(set(st.text) >= {"en", "es"} for st in e.steps), "every step is said in each language"
+        assert any(st.by == "you" for st in e.steps), "a prompt has a step that is the person's"
