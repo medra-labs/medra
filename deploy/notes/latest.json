@@ -24,6 +24,10 @@
     {
       "icon": "library",
       "text": "El asistente puede mirar en la biblioteca de plantillas antes de construir una app desde cero."
+    },
+    {
+      "icon": "layout-template",
+      "text": "Los asistentes pueden poner un reloj, una nota o un contador en tu inicio, o quitarlos, siempre preguntándote antes."
     }
   ]
 }

@@ -84,7 +84,7 @@ data class PhoneAction(val kind: String, val params: JsonObject, val title: Stri
    * Whether it needs a Medra screen in front: an intent does, since Android starts another app's screen only from there; a
    * screen action does not, since it acts on whatever app is in front, which is the point.
    */
-  val needsFront: Boolean get() = dev.medra.app.phone.screen.ScreenKind.of(kind) == null
+  val needsFront: Boolean get() = dev.medra.app.phone.screen.ScreenKind.of(kind) == null && HomeKind.of(kind) == null
 
   companion object {
     /**
@@ -402,7 +402,8 @@ fun interface PhoneActor {
      */
     fun of(context: Context, settings: PhoneActionSettings = PhoneActionSettings()): PhoneActor =
       PhoneActor { action ->
-        dev.medra.app.phone.screen.ScreenKind.of(action.kind)?.let { dev.medra.app.phone.screen.ScreenActions.of(context.applicationContext).perform(it, action) }
+        HomeKind.of(action.kind)?.let { HomeActions.perform(context.applicationContext, action) }
+          ?: dev.medra.app.phone.screen.ScreenKind.of(action.kind)?.let { dev.medra.app.phone.screen.ScreenActions.of(context.applicationContext).perform(it, action) }
           ?: Capability.of(action.kind)?.let { PhoneCapabilities.perform(context, it, action) }
           ?: PhoneActions.perform(context, action, { dev.medra.app.data.PackageManagerApps(context).launchable() }, settings)
       }

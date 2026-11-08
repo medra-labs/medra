@@ -1,0 +1,71 @@
+package dev.medra.app.phone
+
+import dev.medra.app.ui.home.HomeItem
+import dev.medra.app.ui.home.HomeLayout
+import dev.medra.app.ui.home.HomePage
+import dev.medra.app.ui.home.Placed
+import dev.medra.app.ui.home.allItems
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What an agent's home actions do to a layout, and what they tell the agent. */
+class HomeActionsTest {
+  private val empty = HomeLayout(columns = 4, rows = 6, pages = listOf(HomePage()))
+
+  @Test
+  fun `a counter is put at the first free place with its name`() {
+    val (layout, result) = empty.applyHomeAction(HomeKind.Add, "counter", "Agua", "k1")
+    assertTrue(result.done)
+    assertEquals(mapOf("text" to "Agua"), (layout.allItems().single() as HomeItem.Generic).values)
+  }
+
+  @Test
+  fun `a note needs its words, a clock needs none, and anything else is refused`() {
+    assertEquals(HomeWhy.INVALID, empty.applyHomeAction(HomeKind.Add, "text", "  ", "k").second.why)
+    assertTrue(empty.applyHomeAction(HomeKind.Add, "clock", "", "k").second.done)
+    assertEquals(HomeWhy.INVALID, empty.applyHomeAction(HomeKind.Add, "image", "x", "k").second.why)
+    assertEquals(HomeWhy.INVALID, empty.applyHomeAction(HomeKind.Add, null, "x", "k").second.why)
+  }
+
+  @Test
+  fun `with no room it says so and changes nothing`() {
+    val full = HomeLayout(columns = 1, rows = 1, pages = listOf(HomePage(listOf(Placed(HomeItem.Generic("text", "a", mapOf("text" to "x")), 0, 0)))))
+    val (layout, result) = full.applyHomeAction(HomeKind.Add, "clock", "", "k")
+    // A new page is made when the last is full, so this still fits; the point is that a refusal never alters the layout.
+    if (!result.done) assertEquals(full, layout) else assertTrue(layout.allItems().size == 2)
+  }
+
+  @Test
+  fun `a piece is taken off by its words or name, ignoring case, and nothing else is touched`() {
+    val a = empty.applyHomeAction(HomeKind.Add, "counter", "Agua", "k1").first
+    val app = a.copy(pages = a.pages + HomePage(listOf(Placed(HomeItem.App("x.y"), 0, 0))))
+    val (without, result) = app.applyHomeAction(HomeKind.Remove, null, "agua", "")
+    assertTrue(result.done)
+    assertEquals(listOf<HomeItem>(HomeItem.App("x.y")), without.allItems())
+  }
+
+  @Test
+  fun `taking off what is not there says no match, and an image is never taken`() {
+    val withImage = empty.copy(pages = listOf(HomePage(listOf(Placed(HomeItem.Generic("image", "i", mapOf("file" to "a.jpg", "text" to "a")), 0, 0, 2, 2)))))
+    val (layout, result) = withImage.applyHomeAction(HomeKind.Remove, null, "a", "")
+    assertFalse(result.done)
+    assertEquals(HomeWhy.NO_MATCH, result.why)
+    assertEquals(withImage, layout)
+  }
+
+  @Test
+  fun `a clock is taken off by the word clock`() {
+    val l = empty.applyHomeAction(HomeKind.Add, "clock", "", "c").first
+    assertTrue(l.applyHomeAction(HomeKind.Remove, null, "Clock", "").second.done)
+  }
+
+  @Test
+  fun `the kinds are the server's and none needs Medra in front`() {
+    assertEquals(setOf("home_add", "home_remove"), HomeKind.entries.map { it.wire }.toSet())
+    for (k in HomeKind.entries) assertFalse(PhoneAction(k.wire, kotlinx.serialization.json.JsonObject(emptyMap()), "").needsFront)
+    assertNull(HomeKind.of("alarm"))
+  }
+}

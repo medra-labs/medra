@@ -146,7 +146,19 @@ class HomeViewModel(
   /** Apps deleted since the phone started: their widgets go once the server's list no longer has them ([retirePieces]). */
   private var deletedApps: Set<String> = emptySet()
 
+  private val editor = dev.medra.app.phone.HomeEditor { change ->
+    withContext(Dispatchers.Main) {
+      val l = layout ?: return@withContext null
+      val next = change(l)
+      if (next != l) update(next)
+      layout
+    }
+  }
+
+  override fun onCleared() { dev.medra.app.phone.HomeActions.detach(editor); super.onCleared() }
+
   init {
+    dev.medra.app.phone.HomeActions.attach(editor)
     refresh()
     scope.launch { apps.changes().collect { refresh() } }
     scope.launch { recovered.collect { refreshMinis(); refreshFeed(); refreshPieces() } }
