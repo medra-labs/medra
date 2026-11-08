@@ -106,6 +106,15 @@ const onKey = (ev: KeyboardEvent) => ev.key === "Escape" && closeSheet();
 onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 const hues = [265, 200, 150, 25, 330, 80, 230, 10];
+// A tile keeps its colour whichever filter is on, so changing the filter moves tiles and never repaints them.
+const hueOf = (e: Entry) => hues[index.entries.indexOf(e) % hues.length];
+// A tile that leaves keeps its place while it fades, so the ones that stay can glide to theirs.
+const holdLeaving = (el: Element) => {
+  const t = el as HTMLElement;
+  t.style.width = `${t.offsetWidth}px`;
+  t.style.left = `${t.offsetLeft}px`;
+  t.style.top = `${t.offsetTop}px`;
+};
 const nameOf = (e: Entry) => (e.name as Record<string, string>)[lang.value] ?? e.name.en;
 type Kind = "all" | "app" | "widget" | "prompt";
 const kind = ref<Kind>("all");
@@ -153,8 +162,8 @@ const shown = computed(() => {
     </section>
 
     <p v-if="!shown.length" class="empty">{{ c.empty }} <button v-if="kind !== 'all'" type="button" class="again" @click="kind = 'all'">{{ c.showAll }}</button></p>
-    <ul v-else class="grid">
-      <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hues[i % hues.length]})` }">
+    <TransitionGroup v-else tag="ul" name="tile" class="grid" @before-leave="holdLeaving">
+      <li v-for="e in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hueOf(e)})` }">
         <button class="stage" type="button" @click="openSheet(e.id)">
           <LibraryResult v-if="e.kind === 'prompt'" :id="e.id" class="flowart" />
           <LibraryPhone v-else :id="e.id" class="shot" />
@@ -165,7 +174,7 @@ const shown = computed(() => {
         </div>
         <p class="sum">{{ e.summary }}</p>
       </li>
-    </ul>
+    </TransitionGroup>
 
     <div v-if="current" class="veil" :class="{ on: live }" @click.self="closeSheet">
       <section
@@ -210,7 +219,13 @@ const shown = computed(() => {
 .find input::placeholder { color: var(--muted); }
 .n { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .empty { color: var(--fg2); padding: 40px 0; }
-.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
+.grid { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
+.tile-move { transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.tile-enter-active { transition: opacity 0.26s ease 0.1s, transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.1s; }
+.tile-enter-from { opacity: 0; transform: translateY(12px) scale(0.97); }
+.tile-leave-active { position: absolute; transition: opacity 0.14s ease; pointer-events: none; }
+.tile-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .tile-move, .tile-enter-active, .tile-leave-active { transition: none; } }
 .piece { display: flex; flex-direction: column; gap: 10px; }
 .stage { display: block; width: 100%; height: 440px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
 .flowart { margin-top: 0; }
