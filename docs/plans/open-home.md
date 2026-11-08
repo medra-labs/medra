@@ -79,3 +79,7 @@ The path that fits is a phone action, as `phone_alarm` and the screen actions ar
 - The review (step 3) runs on the result and its warnings travel back in the answer.
 
 Order: the review first, then these actions, with a test on each side over the whole table of verbs.
+
+## Asked for (2026-11-08): the phone organised in a good-looking way
+
+Jose wants the phone to organise itself in a way that looks cared for, in the spirit of the Pinterest home screens, with a decorative image, apps grouped by function or by colour. It is the agent composing the home (step 4) with a goal of taste, so it comes after the actions that place pieces. What it needs, in order: the actions to place, move and group; grouping apps into folders by function or by colour (the folders exist); a decorative image piece or wallpaper chosen by the person; and the review, which already exists, to keep the result legible. The references stay outside the repository. It is optional and off by default, like the rest of the home's changes (feedback-home-changes-optional).
