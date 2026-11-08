@@ -27,12 +27,10 @@ TABLE = {
     "email": ("phone_email", {"to": ["ana@example.org"], "subject": "La cena", "body": "¿Te va el viernes?"}, "Medra quiere escribir un correo a ana@example.org", Permission.ASK, "Escribir un correo a ana@example.org"),
     "sms": ("phone_sms", {"to": "600123456", "body": "Llego en 10 minutos"}, "Medra quiere escribir un SMS a 600123456", Permission.ASK, "Escribir un SMS a 600123456"),
     "url": ("phone_open_url", {"url": "https://www.vitrasa.es/horarios"}, "Medra quiere abrir vitrasa.es", Permission.ASK, "Abrir vitrasa.es"),
-    "home_add": ("phone_home_add", {"piece": "counter", "name": "Agua"}, "Medra quiere poner un contador «Agua» en tu inicio", Permission.ASK, "Poner un contador «Agua» en tu inicio"),
+    "home_find": ("phone_home_find", {"query": "spotify"}, "Medra quiere mirar qué se puede poner en tu inicio", Permission.ALLOW, "Mirar qué se puede poner en tu inicio"),
+    "home_place": ("phone_home_place", {"addon": "piece:counter", "params": {"name": "Agua"}}, "Medra quiere añadir Agua a tu inicio", Permission.ASK, "Añadir Agua a tu inicio"),
+    "home_move": ("phone_home_move", {"name": "Agua", "page": 2}, "Medra quiere mover «Agua» en tu inicio", Permission.ASK, "Mover «Agua» en tu inicio"),
     "home_remove": ("phone_home_remove", {"name": "Agua"}, "Medra quiere quitar «Agua» de tu inicio", Permission.ASK, "Quitar «Agua» de tu inicio"),
-    "home_move": ("phone_home_move", {"name": "Agua", "page": 2}, "Medra quiere mover «Agua» a la página 2", Permission.ASK, "Mover «Agua» a la página 2"),
-    "home_widgets": ("phone_home_widgets", {"app": "Spotify"}, "Medra quiere mirar los widgets que ofrece Spotify", Permission.ALLOW, "Mirar los widgets que ofrece Spotify"),
-    "home_add_widget": ("phone_home_add_widget", {"app": "Spotify", "widget": "Player"}, "Medra quiere poner el widget «Player» de Spotify en tu inicio", Permission.ASK, "Poner el widget «Player» de Spotify en tu inicio"),
-    "home_add_image": ("phone_home_add_image", {"url": "https://example.org/kirby.jpg", "name": "Kirby"}, "Medra quiere poner la imagen «Kirby» de example.org en tu inicio", Permission.ASK, "Poner la imagen «Kirby» de example.org en tu inicio"),
     "settings": ("phone_settings", {"page": "wifi"}, "Medra quiere abrir los ajustes de wifi", Permission.ASK, "Abrir los ajustes de wifi"),
 }
 
@@ -80,11 +78,10 @@ def test_every_action_goes_to_the_phone_and_says_what_really_showed(tools, kind,
         finally:
             CALLING.reset(token)
 
-    if kind == "home_widgets":  # a read: it gives back what the phone has, not "shown on screen"
-        listing = run({"done": True, "result": {"widgets": [{"app": "Spotify", "widget": "Player", "columns": 4, "rows": 2}]}})
+    if kind == "home_find":  # a read: it gives back what the phone has, not "shown on screen"
+        listing = run({"done": True, "result": {"addons": [{"id": "piece:counter", "name": "Counter", "takes": "name (optional)", "options": []}, {"id": "widget", "name": "Widget of another app", "takes": "app", "options": ["Spotify: Player (4x2)"]}], "onHome": ["Agua"]}})
         assert sent[-1][1]["action"] == kind and sent[-1][1]["params"] == args and sent[-1][1]["title"] == line
-        assert "Spotify: Player (4x2)" in listing
-        assert "offers a widget" in run({"done": True, "result": {"widgets": []}})
+        assert "- piece:counter: Counter. Takes: name (optional)." in listing and "Offered now: Spotify: Player (4x2)" in listing and "Agua" in listing
         return
     done = run({"done": True, "app": "Reloj"})
     assert sent[-1][0] == "phone"
@@ -162,14 +159,26 @@ def test_the_phone_can_ask_whether_an_action_still_waits():
     assert asyncio.run(go()) == (True, False)
 
 
-def test_a_widget_that_is_not_there_or_not_finished_is_said_plainly(tools, monkeypatch):
-    def reply(answer):
+def test_what_the_phone_could_not_place_is_said_plainly(tools, monkeypatch):
+    def reply(answer, tool="phone_home_place", args=None):
         async def ask(kind, body, seconds, holding=None):
             return answer
 
         monkeypatch.setattr(phone, "ask", ask)
-        return asyncio.run(tools["phone_home_add_widget"].run({"app": "Spotify"}))
+        return asyncio.run(tools[tool].run(args or {"addon": "widget", "params": {"app": "Spotify"}}))
 
-    assert "No widget matches" in reply({"done": False, "why": "no_match", "name": "Spotify", "candidates": ["Player"]})
-    assert "Several widgets match" in reply({"done": False, "why": "several", "name": "Spotify", "candidates": ["Player", "Queue"]})
-    assert "did not finish placing it" in reply({"done": False, "why": "cancelled"})
+    assert "Nothing matches" in reply({"done": False, "why": "no_match", "name": "Spotify", "candidates": ["Player"]})
+    assert "Several match" in reply({"done": False, "why": "several", "name": "Spotify", "candidates": ["Player", "Queue"]})
+    assert "did not finish it" in reply({"done": False, "why": "cancelled"})
+    assert "no free place" in reply({"done": False, "why": "no_room", "error": "no free place on page 2"}, "phone_home_move", {"name": "Agua", "page": 2})
+    assert "refused the call: a note needs its words" in reply({"done": False, "why": "invalid", "error": "a note needs its words"}, args={"addon": "piece:text"})
+
+
+def test_the_question_says_what_is_added_from_what_the_call_carries(tools):
+    from medra.settings import Settings
+
+    said = phone.home_place_said
+    assert said(Settings(), {"addon": "image", "params": {"url": "https://i.example.org/a.jpg", "name": "Kirby"}}, "en").fields["detail"] == "Kirby"
+    assert said(Settings(), {"addon": "image", "params": {"url": "https://i.example.org/a.jpg"}}, "en").fields["detail"] == "i.example.org"
+    assert said(Settings(), {"addon": "widget", "params": {"app": "Spotify", "widget": "Player"}}, "en").fields["detail"] == "Spotify / Player"
+    assert said(Settings(), {"addon": "piece:clock"}, "en").what == "phone_home_place"

@@ -6,24 +6,6 @@ import dev.medra.app.settings.HomeSettings
 import dev.medra.app.widgets.MedraWidgetHost
 import dev.medra.app.widgets.WidgetAsk
 import dev.medra.app.widgets.spanFor
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-
-/**
- * The actions an agent can send about other apps' widgets (services/src/medra/tools/phone.py, `phone_home_widgets` and
- * `phone_home_add_widget`): look at what the apps offer, and put one on the home. Looking needs no screen; placing may make
- * Android ask the person, so it needs Medra in front ([PhoneAction.needsFront]).
- */
-enum class WidgetKind(val wire: String) {
-  List("home_widgets"),
-  Add("home_add_widget");
-
-  companion object {
-    fun of(wire: String): WidgetKind? = entries.firstOrNull { it.wire == wire }
-  }
-}
 
 /** One widget an app offers, as the agent is told of it. */
 data class OfferedWidget(val app: String, val widget: String, val provider: android.content.ComponentName, val columns: Int, val rows: Int)
@@ -88,30 +70,14 @@ object WidgetActions {
     }
   }
 
-  suspend fun perform(context: Context, action: PhoneAction): PhoneResult {
-    val kind = WidgetKind.of(action.kind) ?: return PhoneResult(false, PhoneResult.FAILED, error = "unknown action ${action.kind}")
-    val app = (action.params["app"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-    val widget = (action.params["widget"] as? JsonPrimitive)?.contentOrNull
-    val all = offered(context)
-    return when (kind) {
-      WidgetKind.List -> {
-        val shown = if (app.isBlank()) all else all.filter { fold(it.app).contains(fold(app).trim()) }
-        PhoneResult(true, result = JsonObject(mapOf("widgets" to JsonArray(shown.map { w ->
-          JsonObject(mapOf("app" to JsonPrimitive(w.app), "widget" to JsonPrimitive(w.widget), "columns" to JsonPrimitive(w.columns), "rows" to JsonPrimitive(w.rows)))
-        }))))
-      }
-      WidgetKind.Add -> when (val m = matchWidget(all, app, widget)) {
-        is WidgetMatch.None -> PhoneResult(false, PhoneResult.NO_MATCH, name = widget ?: app, candidates = m.candidates)
-        is WidgetMatch.Several -> PhoneResult(false, PhoneResult.SEVERAL, name = widget ?: app, candidates = m.candidates)
-        is WidgetMatch.One -> {
-          val placed = WidgetRequests.place(WidgetAsk(m.widget.provider, dev.medra.app.settings.WidgetSpan(m.widget.columns, m.widget.rows)))
-          when (placed) {
-            true -> PhoneResult(true, app = m.widget.app)
-            false -> PhoneResult(false, "cancelled")
-            null -> PhoneResult(false, PhoneResult.FAILED, error = "Medra's home is not on screen")
-          }
-        }
-      }
+  /** Puts the widget of [app] (and [widget], when the app has several) on the home, asking the person what Android asks. */
+  suspend fun place(context: Context, app: String, widget: String?): PhoneResult = when (val m = matchWidget(offered(context), app, widget)) {
+    is WidgetMatch.None -> PhoneResult(false, PhoneResult.NO_MATCH, name = widget ?: app, candidates = m.candidates)
+    is WidgetMatch.Several -> PhoneResult(false, PhoneResult.SEVERAL, name = widget ?: app, candidates = m.candidates)
+    is WidgetMatch.One -> when (WidgetRequests.place(WidgetAsk(m.widget.provider, dev.medra.app.settings.WidgetSpan(m.widget.columns, m.widget.rows)))) {
+      true -> PhoneResult(true, app = m.widget.app)
+      false -> PhoneResult(false, "cancelled")
+      null -> PhoneResult(false, PhoneResult.FAILED, error = "Medra's home is not on screen")
     }
   }
 }

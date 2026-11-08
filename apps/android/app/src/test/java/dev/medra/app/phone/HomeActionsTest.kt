@@ -96,11 +96,4 @@ class HomeActionsTest {
     val l = empty.applyHomeAction(HomeKind.Add, "clock", "", "c").first
     assertTrue(l.applyHomeAction(HomeKind.Remove, null, "Clock", "").second.done)
   }
-
-  @Test
-  fun `the kinds are the server's and none needs Medra in front`() {
-    assertEquals(setOf("home_add", "home_remove", "home_move", "home_add_image"), HomeKind.entries.map { it.wire }.toSet())
-    for (k in HomeKind.entries) assertFalse(PhoneAction(k.wire, kotlinx.serialization.json.JsonObject(emptyMap()), "").needsFront)
-    assertNull(HomeKind.of("alarm"))
-  }
 }

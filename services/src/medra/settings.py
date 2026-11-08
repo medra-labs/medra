@@ -2381,15 +2381,7 @@ class PhoneActions(Strict):
         default_factory=lambda: {"en": "%Y-%m-%d", "es": "%d/%m/%Y"},
         description="How a date is written in the question for an event, by language (Python strftime).",
     )
-    widget_rows: int = Field(40, ge=1, le=200, description="How many widgets a listing tells an agent about at most.")
-    home_pieces: dict[str, dict[str, str]] = Field(
-        default_factory=lambda: {
-            "clock": {"en": "a clock", "es": "un reloj"},
-            "text": {"en": "a note", "es": "una nota"},
-            "counter": {"en": "a counter", "es": "un contador"},
-        },
-        description="The pieces an agent may put on the home (the generic ones that need no file), by the phone's kind, and how a question names them.",
-    )
+    find_rows: int = Field(40, ge=1, le=200, description="How many add-ons, and how many choices of one, a listing tells an agent about at most.")
     settings_pages: dict[str, dict[str, str]] = Field(
         default_factory=lambda: {
             "wifi": {"en": "Wi-Fi", "es": "wifi"},
@@ -2427,11 +2419,12 @@ class PhoneActions(Strict):
             "unanswered": "The phone did not say within {seconds} seconds whether it worked. Do not say it is done.",
             "queued": "The phone is not on screen now, so the action waits ({action}). It is done as soon as the person opens Medra, until {until}, and dropped after that. Say it waits; do not say it is done.",
             "own_app": "Opened the person's app {app} inside Medra.",
-            "widgets": "The widgets the apps on this phone offer (app: widget, size in cells):\n{list}",
-            "widgets_none": "No installed app offers a widget{filter}.",
-            "no_widget": "No widget matches \u201c{name}\u201d, so nothing was placed. What is offered: {candidates}.",
-            "several_widgets": "Several widgets match \u201c{name}\u201d: {candidates}. Nothing was placed. Ask which one, or call again with the widget's name.",
-            "cancelled_widget": "The person did not finish placing it (they closed the system's question or the widget's settings), so nothing was placed.",
+            "find": "What can go on the home (id: name. Takes: what it needs):\n{list}\nOn the home now, by name: {placed}.",
+            "home_no_match": "Nothing matches \u201c{name}\u201d. What there is: {candidates}. Nothing changed.",
+            "home_several": "Several match \u201c{name}\u201d: {candidates}. Nothing changed. Ask which one, or call again with its whole name.",
+            "home_cancelled": "The person did not finish it (they closed the system's question or the widget's settings), so nothing was placed.",
+            "home_no_room": "There is no free place for it, so nothing changed: {error}.",
+            "home_invalid": "The phone refused the call: {error}. Correct it or say so.",
         },
         description="What the agent is told after the phone acted, by result. {action}, {app}, {name}, {candidates}, {error}, {seconds} and {until} are filled in.",
     )
@@ -4529,15 +4522,10 @@ class Settings(Strict):
             "phone_sms": {"en": "write a message to {to}", "es": "escribir un SMS a {to}"},
             "phone_send.confirm": {"en": "It opens written; you send it.", "es": "Se abre ya escrito; lo envías tú."},
             "phone_open_url": {"en": "open {host}", "es": "abrir {host}"},
-            "phone_home_add": {"en": "put {piece} on your home", "es": "poner {piece} en tu inicio"},
-            "phone_home_add.name": {"en": "put {piece} “{name}” on your home", "es": "poner {piece} «{name}» en tu inicio"},
-            "phone_home_move": {"en": "move “{name}” to page {page}", "es": "mover «{name}» a la página {page}"},
-            "phone_home_widgets": {"en": "look at the widgets your apps offer", "es": "mirar los widgets que ofrecen tus apps"},
-            "phone_home_widgets.app": {"en": "look at the widgets {app} offers", "es": "mirar los widgets que ofrece {app}"},
-            "phone_home_add_widget": {"en": "put the widget of {app} on your home", "es": "poner el widget de {app} en tu inicio"},
-            "phone_home_add_widget.widget": {"en": "put the widget “{widget}” of {app} on your home", "es": "poner el widget «{widget}» de {app} en tu inicio"},
-            "phone_home_add_image": {"en": "put a picture from {host} on your home", "es": "poner una imagen de {host} en tu inicio"},
-            "phone_home_add_image.name": {"en": "put the picture “{name}” from {host} on your home", "es": "poner la imagen «{name}» de {host} en tu inicio"},
+            "phone_home_find": {"en": "look at what can go on your home", "es": "mirar qué se puede poner en tu inicio"},
+            "phone_home_place": {"en": "add {addon} to your home", "es": "añadir {addon} a tu inicio"},
+            "phone_home_place.detail": {"en": "add {detail} to your home", "es": "añadir {detail} a tu inicio"},
+            "phone_home_move": {"en": "move “{name}” on your home", "es": "mover «{name}» en tu inicio"},
             "phone_home_remove": {"en": "take “{name}” off your home", "es": "quitar «{name}» de tu inicio"},
             "phone_settings": {"en": "open the {page} settings", "es": "abrir los ajustes de {page}"},
             "phone_settings.all": {"en": "open the phone's settings", "es": "abrir los ajustes del tel\u00e9fono"},

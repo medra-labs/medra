@@ -22,20 +22,8 @@ import kotlinx.serialization.json.intOrNull
 import java.util.UUID
 import dev.medra.app.settings.HomeSettings
 
-/**
- * The actions an agent can send to change the person's home, as the server's tools name them (services/src/medra/tools/phone.py,
- * `phone_home_add`, `phone_home_remove`). Only the generic pieces that need no file are offered: a clock, a note, a counter.
- */
-enum class HomeKind(val wire: String) {
-  Add("home_add"),
-  Remove("home_remove"),
-  Move("home_move"),
-  AddImage("home_add_image");
-
-  companion object {
-    fun of(wire: String): HomeKind? = entries.firstOrNull { it.wire == wire }
-  }
-}
+/** What a change to the home is, for [applyHomeAction]: the one rule behind every way an agent puts a piece on, moves it or takes it off. */
+enum class HomeKind { Add, Remove, Move, AddImage }
 
 /** Why a home action did not change anything, as the server tells the model. */
 object HomeWhy {
@@ -101,9 +89,9 @@ fun interface HomeEditor {
 }
 
 /**
- * Does an agent's home action. With the home on screen it goes through the view model like a person's change (so the view
- * does not overwrite it later); without one, it reads and writes the home's file, which the view model loads next time. The
- * answer is given after the layout is read back, so the agent is told what is really there.
+ * The one door through which an agent changes the home. With the home on screen the change goes through the view model like
+ * a person's (so the view does not overwrite it later); without one, it reads and writes the home's file, which the view model
+ * loads next time. Pictures no piece uses afterwards are deleted. One change at a time.
  */
 object HomeActions {
   @Volatile private var editor: HomeEditor? = null
@@ -112,45 +100,23 @@ object HomeActions {
   fun attach(e: HomeEditor) { editor = e }
   fun detach(e: HomeEditor) { if (editor === e) editor = null }
 
-  suspend fun perform(context: Context, action: PhoneAction): PhoneResult {
-    val kind = HomeKind.of(action.kind) ?: return PhoneResult(false, PhoneResult.FAILED, error = "unknown action ${action.kind}")
-    val piece = (action.params["piece"] as? JsonPrimitive)?.contentOrNull
-    val name = (action.params["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-    val page = (action.params["page"] as? JsonPrimitive)?.intOrNull
-    val row = (action.params["row"] as? JsonPrimitive)?.intOrNull
-    val col = (action.params["col"] as? JsonPrimitive)?.intOrNull
-    return lock.withLock {
-      var result = PhoneResult(false, PhoneResult.FAILED, error = "no home")
-      val key = UUID.randomUUID().toString().take(8)
-      val live = editor
-      // A picture is fetched first, so a bad address is told before the home is touched; it is kept only if it ends up on the home.
-      var file: String? = null
-      if (kind == HomeKind.AddImage) {
-        val url = (action.params["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        file = AgentPictures.fetch(context.applicationContext, url)
-        if (file == null) return@withLock PhoneResult(false, PhoneResult.FAILED, error = "the picture could not be downloaded from that address")
-      }
-      fun apply(l: HomeLayout): HomeLayout {
-        val (next, said) = l.applyHomeAction(kind, piece, name, key, page, row, col, file)
-        result = said
-        // Pictures no piece uses any more (one taken off, or one that did not fit) go with it.
-        val kept = next.allItems().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }.toSet()
-        val had = l.allItems().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }
-        (had + listOfNotNull(file)).filter { it !in kept }.forEach { AgentPictures.drop(context.applicationContext, it) }
-        return next
-      }
-      val after = if (live != null) {
-        live.edit { l -> apply(l) }
-      } else withContext(Dispatchers.IO) {
-        val store = JsonHomeStore(context.applicationContext)
-        store.load()?.let { l -> apply(l).also { store.save(it) } }
-      }
-      // Told as done only when the layout read back has (or, for a remove, no longer has) the piece.
-      if (after == null) PhoneResult(false, PhoneResult.FAILED, error = "no home")
-      else if (result.done && (kind == HomeKind.Add || kind == HomeKind.AddImage) && after.allItems().none { it is HomeItem.Generic && it.key == key }) PhoneResult(false, PhoneResult.FAILED, error = "not on the home")
-      else result
+  private fun files(l: HomeLayout) = l.allItems().mapNotNull { (it as? HomeItem.Generic)?.values?.get("file") }
+
+  /** Applies [change] and returns the layout as it is afterwards (what is really there), or null when there is no home. */
+  suspend fun edit(context: Context, change: (HomeLayout) -> HomeLayout): HomeLayout? = lock.withLock {
+    fun tidy(l: HomeLayout): HomeLayout {
+      val next = change(l)
+      val kept = files(next).toSet()
+      files(l).filter { it !in kept }.forEach { AgentPictures.drop(context.applicationContext, it) }
+      return next
     }
+    val live = editor
+    if (live != null) live.edit { tidy(it) }
+    else withContext(Dispatchers.IO) { JsonHomeStore(context.applicationContext).let { store -> store.load()?.let { l -> tidy(l).also { store.save(it) } } } }
   }
+
+  /** The home as it is now, without changing it. */
+  suspend fun current(context: Context): HomeLayout? = edit(context) { it }
 }
 
 /** Pictures an agent puts on the home: fetched from an https address, kept smaller than the screen like the person's own. */

@@ -152,13 +152,11 @@ UNTIL = {
     "email": ({"to": ["a@b.es"]}, NIGHT, NIGHT + LATER),
     "sms": ({"to": "600123456", "body": "hola"}, NIGHT, NIGHT + LATER),
     "url": ({"url": "https://vigo.org"}, NIGHT, NIGHT + LATER),
-    "home_add": ({"piece": "clock"}, NIGHT, NIGHT + LATER),
-    "home_move": ({"name": "Agua", "page": 2}, NIGHT, NIGHT + LATER),
-    "home_widgets": ({"app": "Spotify"}, NIGHT, NIGHT + LATER),
-    "home_add_widget": ({"app": "Spotify"}, NIGHT, NIGHT + LATER),
-    "home_add_image": ({"url": "https://example.org/a.jpg"}, NIGHT, NIGHT + LATER),
-    "home_remove": ({"name": "Agua"}, NIGHT, NIGHT + LATER),
     "settings": ({"page": "wifi"}, NIGHT, NIGHT + LATER),
+    "home_find": ({}, NIGHT, NIGHT + LATER),
+    "home_place": ({"addon": "piece:clock"}, NIGHT, NIGHT + LATER),
+    "home_move": ({"name": "Agua", "page": 2}, NIGHT, NIGHT + LATER),
+    "home_remove": ({"name": "Agua"}, NIGHT, NIGHT + LATER),
 }
 
 

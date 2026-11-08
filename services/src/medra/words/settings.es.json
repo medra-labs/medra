@@ -2735,6 +2735,10 @@
     "title": "Espera a que responda el móvil",
     "description": "Cuánto espera una acción a que el móvil la haga y diga cómo fue antes de decirle al agente que queda en la cola. Con la conversación en pantalla el móvil responde en un par de segundos."
   },
+  "phone_actions.find_rows": {
+    "title": "Cuánto cuenta al mirar el inicio",
+    "description": "Cuántas cosas que se pueden poner en el inicio, y cuántas opciones de cada una (los widgets que ofrecen tus apps), le cuenta como máximo al agente cuando mira qué hay."
+  },
   "phone_actions.queue_minutes": {
     "title": "Tiempo en la cola",
     "description": "Cuánto tiempo sigue en la cola una acción que el móvil no pudo hacer en el momento, para hacerla en cuanto abras Medra. Después se descarta, así una alarma pedida por la noche no se pone a la tarde siguiente. Una acción con hora propia (una alarma que no se repite, un evento) también se descarta cuando llega esa hora."

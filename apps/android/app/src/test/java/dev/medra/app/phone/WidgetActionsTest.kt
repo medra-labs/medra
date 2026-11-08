@@ -35,12 +35,4 @@ class WidgetActionsTest {
     assertEquals(WidgetMatch.One(offered[4]), matchWidget(offered + w("Calendario Lunar", "Fase"), "CALENDARIO", null))
     assertEquals(WidgetMatch.One(offered[4]), matchWidget(offered, "calendário", "mes"))
   }
-
-  @Test
-  fun `only placing needs Medra in front`() {
-    val none = kotlinx.serialization.json.JsonObject(emptyMap())
-    assertFalse(PhoneAction(WidgetKind.List.wire, none, "").needsFront)
-    assertTrue(PhoneAction(WidgetKind.Add.wire, none, "").needsFront)
-    assertEquals(setOf("home_widgets", "home_add_widget"), WidgetKind.entries.map { it.wire }.toSet())
-  }
 }

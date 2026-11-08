@@ -135,15 +135,11 @@ def settings_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
     return Said("phone_settings", {"page": page})
 
 
-def home_add_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
-    piece = in_language(s.phone_actions.home_pieces.get(a["piece"]) or {}, language) or a["piece"]
-    name = short(s, a.get("name", "")) if a.get("name") else ""
-    return Said("phone_home_add.name" if name else "phone_home_add", {"piece": piece, "name": name})
-
-
-def home_widget_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
-    widget = short(s, a.get("widget", "")) if a.get("widget") else ""
-    return Said("phone_home_add_widget.widget" if widget else "phone_home_add_widget", {"app": short(s, a["app"]), "widget": widget})
+def home_place_said(s: Settings, a: dict[str, Any], language: str | None) -> Said:
+    """What is being added, from what the call carries: its name, its app and widget, or the host of its picture, else its id."""
+    given = a.get("params") or {}
+    detail = given.get("name") or " / ".join(x for x in (given.get("app"), given.get("widget")) if x) or (host_of(given["url"]) if given.get("url") else "")
+    return Said("phone_home_place.detail" if detail else "phone_home_place", {"addon": a["addon"], "detail": short(s, detail)})
 
 
 def actions(settings: Settings) -> list[Action]:
@@ -243,52 +239,36 @@ def actions(settings: Settings) -> list[Action]:
             lambda s, a, lang: Said("phone_open_url", {"host": host_of(a["url"])}, [short(s, a["url"])]),
         ),
         Action(
-            "phone_home_add", "home_add", {"en": "Adding to your home", "es": "Añadiendo a tu inicio"},
-            "Put a piece on the person's home screen, at the first free place of the page. The pieces are the ones that need no file: a clock, a note with words, a counter. The phone says where it went, or that there was no room.",
+            "phone_home_find", "home_find", {"en": "Looking at what can go on your home", "es": "Mirando qué se puede poner en tu inicio"},
+            "List what can be put on the person's home screen, and what is on it now by a name that can be moved or taken off. Each add-on has an id, a name, what it takes, and the choices it has now (the widgets other apps offer). Read this before placing something; give a word in query to narrow it.",
+            {"query": {**name, "description": "A word to narrow the list (an app's name, a kind). Left out, everything."}}, [], Effect.READ,
+            lambda s, a, lang: Said("phone_home_find"),
+        ),
+        Action(
+            "phone_home_place", "home_place", {"en": "Adding to your home", "es": "Añadiendo a tu inicio"},
+            "Put an add-on from home_find on the person's home, at the first free place. Give its id as addon and what it takes as params (for example {\"name\": \"Water\"}). Android may ask the person to allow it, or a widget may open its own settings: they finish that on the phone, and the answer says whether they did. The answer says where it really is, or why not.",
             {
-                "piece": {"type": "string", "enum": list(settings.phone_actions.home_pieces)},
-                "name": {**name, "description": "For a note, its words; for a counter, the name shown over the number. A clock has none."},
+                "addon": {**name, "description": "The add-on's id, as home_find gives it."},
+                "params": {"type": "object", "additionalProperties": {"type": "string", "maxLength": p.text_chars}, "description": "What the add-on takes, as home_find says."},
             },
-            ["piece"], Effect.EXTERNAL, home_add_said,
+            ["addon"], Effect.EXTERNAL, home_place_said,
         ),
         Action(
             "phone_home_move", "home_move", {"en": "Moving on your home", "es": "Moviendo en tu inicio"},
-            "Move a clock, a note or a counter on the person's home to another page, or to a cell of it. Without a cell it goes to the first free place of that page; the phone says if there is no room.",
+            "Move a piece the assistant put on the person's home (a note, a counter, a clock, a picture) to another page or to a cell of it, by the name home_find lists. Without a cell it goes to the first free place of that page; the phone says if there is no room.",
             {
-                "name": {**name, "description": "The note's words, the counter's name, or the kind (clock)."},
+                "name": {**name, "description": "The name home_find lists under what is on the home."},
                 "page": {"type": "integer", "minimum": 1, "maximum": 20, "description": "The page to go to, counting from 1. Left out, it stays on its page."},
                 "row": {"type": "integer", "minimum": 1, "maximum": 12, "description": "The row of the cell, from the top, counting from 1. Give it with col."},
                 "col": {"type": "integer", "minimum": 1, "maximum": 12, "description": "The column of the cell, from the left, counting from 1."},
             },
             ["name"], Effect.EXTERNAL,
-            lambda s, a, lang: Said("phone_home_move", {"name": short(s, a["name"]), "page": a.get("page", "")}),
-        ),
-        Action(
-            "phone_home_add_image", "home_add_image", {"en": "Adding a picture", "es": "Añadiendo una imagen"},
-            "Put a picture on the person's home as a big piece, at the first free place. Give the address of an image (https): one found with the image search, or one the person gave. The phone downloads it, keeps it on the phone and shows it; say where it came from if it is not the person's own.",
-            {
-                "url": {"type": "string", "minLength": 8, "maxLength": 2000, "pattern": "^https://", "description": "The address of the image itself, not of a page that holds it."},
-                "name": {**name, "description": "A short name for it (what it shows), so it can be moved or taken off later."},
-            },
-            ["url"], Effect.EXTERNAL,
-            lambda s, a, lang: Said("phone_home_add_image.name" if a.get("name") else "phone_home_add_image", {"host": host_of(a["url"]), "name": short(s, a.get("name", ""))}, [short(s, a["url"])]),
-        ),
-        Action(
-            "phone_home_widgets", "home_widgets", {"en": "Looking at the widgets", "es": "Mirando los widgets"},
-            "List the widgets the person's other apps offer (Spotify, the calendar...), with their size in cells. Give an app's name to see only its widgets. Read this before putting one on the home.",
-            {"app": {**name, "description": "An app's name, to list only its widgets. Left out, every app's."}}, [], Effect.READ,
-            lambda s, a, lang: Said("phone_home_widgets.app" if a.get("app") else "phone_home_widgets", {"app": short(s, a.get("app", ""))}),
-        ),
-        Action(
-            "phone_home_add_widget", "home_add_widget", {"en": "Adding a widget", "es": "Añadiendo un widget"},
-            "Put another app's widget (Spotify's player, a calendar...) on the person's home, at the first free place. Android may ask the person to allow it, or the widget may open its own settings: they finish that on the phone, and the answer says whether they did. Use home_widgets first to know what exists.",
-            {"app": {**name, "description": "The app's name as the phone shows it."}, "widget": {**name, "description": "The widget's name, when the app offers more than one."}},
-            ["app"], Effect.EXTERNAL, home_widget_said,
+            lambda s, a, lang: Said("phone_home_move", {"name": short(s, a["name"])}),
         ),
         Action(
             "phone_home_remove", "home_remove", {"en": "Taking off your home", "es": "Quitando de tu inicio"},
-            "Take a piece off the person's home screen by the words or name it shows: only a clock, a note or a counter put there, never an app. Nothing is deleted from the phone.",
-            {"name": {**name, "description": "The note's words, the counter's name, or the piece's kind (clock) when it has no words."}},
+            "Take a piece the assistant put on the person's home off it, by the name home_find lists. Never an app, a folder or a picture the person chose. Nothing is deleted from the phone but the piece.",
+            {"name": {**name, "description": "The name home_find lists under what is on the home."}},
             ["name"], Effect.EXTERNAL,
             lambda s, a, lang: Said("phone_home_remove", {"name": short(s, a["name"])}),
         ),
@@ -327,12 +307,17 @@ def told(settings: Settings, action: Action, line: str, answer: Any, target: dic
         return t["queued"].format(action=line, until=clock(until.hour, until.minute) if until else "")
     if not isinstance(answer, dict):
         return t["unanswered"].format(seconds=int(settings.phone_actions.answer_seconds))
-    if answer.get("done") is True and action.kind == "home_widgets":
-        rows = (answer.get("result") or {}).get("widgets") or []
-        if not rows:
-            return t["widgets_none"].format(filter="")
-        lines = "\n".join(f"- {r.get('app', '')}: {r.get('widget', '')} ({r.get('columns', '?')}x{r.get('rows', '?')})" for r in rows[: settings.phone_actions.widget_rows])
-        return t["widgets"].format(list=lines)
+    if answer.get("done") is True and action.kind == "home_find":
+        found = answer.get("result") or {}
+        rows = found.get("addons") or []
+        lines = []
+        for r in rows[: settings.phone_actions.find_rows]:
+            lines.append(f"- {r.get('id', '')}: {r.get('name', '')}. Takes: {r.get('takes', 'nothing')}.")
+            options = r.get("options") or []
+            if options:
+                lines.append("  Offered now: " + "; ".join(str(o) for o in options[: settings.phone_actions.find_rows]))
+        placed = ", ".join(str(n) for n in found.get("onHome") or []) or "nothing"
+        return t["find"].format(list="\n".join(lines) or "- nothing", placed=placed)
     if answer.get("done") is True:
         if target and target.get("kind") == OWN:
             return t["own_app"].format(app=target.get("name") or "", action=line)
@@ -341,9 +326,9 @@ def told(settings: Settings, action: Action, line: str, answer: Any, target: dic
         return said + (t["finish"] if action.finish else "")
     why = str(answer.get("why") or "failed")
     candidates = ", ".join(str(c) for c in answer.get("candidates") or []) or "none"
-    if action.kind == "home_add_widget" and why in ("no_match", "several", "cancelled"):
-        why = {"no_match": "no_widget", "several": "several_widgets", "cancelled": "cancelled_widget"}[why]
-    key = why if why in ("no_app", "no_match", "several", "not_shown", "no_widget", "several_widgets", "cancelled_widget") else "failed"
+    if action.kind in ("home_place", "home_move", "home_remove") and why in ("no_match", "several", "cancelled", "no_room", "invalid"):
+        why = "home_" + why
+    key = why if why in ("no_app", "no_match", "several", "not_shown", "home_no_match", "home_several", "home_cancelled", "home_no_room", "home_invalid") else "failed"
     return t[key].format(action=line, name=answer.get("name") or "", candidates=candidates, error=str(answer.get("error") or why)[:200])
 
 
