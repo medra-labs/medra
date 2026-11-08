@@ -12,9 +12,13 @@ import LibraryResult from "./LibraryResult.vue";
 onMounted(() => {
   document.body.style.overflow = "auto";
   document.body.style.overflowX = "clip"; // the header band is as wide as the window
+  document.documentElement.style.scrollbarGutter = "stable"; // a short list must not lose the scrollbar and widen the tiles
   scrollTo({ top: 0, behavior: "instant" });
 });
-onUnmounted(() => (document.body.style.overflow = ""));
+onUnmounted(() => {
+  document.body.style.overflow = "";
+  document.documentElement.style.scrollbarGutter = "";
+});
 
 type Entry = (typeof index)["entries"][number];
 
@@ -108,16 +112,29 @@ onUnmounted(() => removeEventListener("keydown", onKey));
 const hues = [265, 200, 150, 25, 330, 80, 230, 10];
 // A tile keeps its colour whichever filter is on, so changing the filter moves tiles and never repaints them.
 const hueOf = (e: Entry) => hues[index.entries.indexOf(e) % hues.length];
-// A tile that leaves keeps its place while it fades, so the ones that stay can glide to theirs.
-const holdLeaving = (el: Element) => {
-  const t = el as HTMLElement;
-  t.style.width = `${t.offsetWidth}px`;
-  t.style.left = `${t.offsetLeft}px`;
-  t.style.top = `${t.offsetTop}px`;
-};
 const nameOf = (e: Entry) => (e.name as Record<string, string>)[lang.value] ?? e.name.en;
 type Kind = "all" | "app" | "widget" | "prompt";
-const kind = ref<Kind>("all");
+const kind = ref<Kind>("all"); // what the selector says
+const listKind = ref<Kind>("all"); // what the grid shows: it follows after the old tiles have faded
+const out = ref(false);
+const wave = ref(false);
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let fading = 0;
+// elastic-ui: what leaves fades where it stands, all at once; what arrives comes into focus where it lands, one after another.
+const setKind = (k: Kind) => {
+  if (k === kind.value) return;
+  kind.value = k;
+  clearTimeout(fading);
+  if (still()) { listKind.value = k; return; }
+  wave.value = false;
+  out.value = true;
+  fading = window.setTimeout(() => {
+    listKind.value = k;
+    out.value = false;
+    wave.value = true;
+    fading = window.setTimeout(() => (wave.value = false), 900);
+  }, 150);
+};
 const kindList: Kind[] = ["all", "app", "widget", "prompt"];
 const matches = (e: Entry, words: string[]) => {
   const text = [...Object.values(e.name), e.summary, ...e.unlocks, ...e.fits].join(" ").toLowerCase();
@@ -132,11 +149,11 @@ const onKinds = (ev: KeyboardEvent) => {
   const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
   if (!step) return;
   ev.preventDefault();
-  kind.value = kindList[(kindList.indexOf(kind.value) + step + kindList.length) % kindList.length];
+  setKind(kindList[(kindList.indexOf(kind.value) + step + kindList.length) % kindList.length]);
   (ev.currentTarget as HTMLElement).querySelector<HTMLElement>("[aria-checked=true]")?.focus();
 };
 const shown = computed(() => {
-  const pool = kind.value === "all" ? index.entries : index.entries.filter((e) => e.kind === kind.value);
+  const pool = listKind.value === "all" ? index.entries : index.entries.filter((e) => e.kind === listKind.value);
   return words.value.length ? pool.filter((e) => matches(e, words.value)) : pool;
 });
 </script>
@@ -154,16 +171,16 @@ const shown = computed(() => {
       </label>
       <div class="kinds" role="radiogroup" :aria-label="c.title" :style="{ '--i': kindList.indexOf(kind) }" @keydown="onKinds">
         <i class="thumb" aria-hidden="true" />
-        <button v-for="k in kindList" :key="k" type="button" role="radio" :aria-checked="kind === k" :tabindex="kind === k ? 0 : -1" :class="{ on: kind === k }" @click="kind = k">
+        <button v-for="k in kindList" :key="k" type="button" role="radio" :aria-checked="kind === k" :tabindex="kind === k ? 0 : -1" :class="{ on: kind === k }" @click="setKind(k)">
           {{ c.kinds[k] }}<span class="cnt">{{ counts[k] }}</span>
         </button>
       </div>
       </div>
     </section>
 
-    <p v-if="!shown.length" class="empty">{{ c.empty }} <button v-if="kind !== 'all'" type="button" class="again" @click="kind = 'all'">{{ c.showAll }}</button></p>
-    <TransitionGroup v-else tag="ul" name="tile" class="grid" @before-leave="holdLeaving">
-      <li v-for="e in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hueOf(e)})` }">
+    <p v-if="!shown.length" class="empty">{{ c.empty }} <button v-if="kind !== 'all'" type="button" class="again" @click="setKind('all')">{{ c.showAll }}</button></p>
+    <ul v-else class="grid" :class="{ out, wave }">
+      <li v-for="(e, i) in shown" :key="e.id" class="piece" :style="{ '--pv': `oklch(0.7 0.14 ${hueOf(e)})`, '--n': Math.min(i, 7) }">
         <button class="stage" type="button" @click="openSheet(e.id)">
           <LibraryResult v-if="e.kind === 'prompt'" :id="e.id" class="flowart" />
           <LibraryPhone v-else :id="e.id" class="shot" />
@@ -174,7 +191,7 @@ const shown = computed(() => {
         </div>
         <p class="sum">{{ e.summary }}</p>
       </li>
-    </TransitionGroup>
+    </ul>
 
     <div v-if="current" class="veil" :class="{ on: live }" @click.self="closeSheet">
       <section
@@ -220,12 +237,12 @@ const shown = computed(() => {
 .n { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .empty { color: var(--fg2); padding: 40px 0; }
 .grid { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 20px; align-items: start; }
-.tile-move { transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1); }
-.tile-enter-active { transition: opacity 0.26s ease 0.1s, transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1) 0.1s; }
-.tile-enter-from { opacity: 0; transform: translateY(12px) scale(0.97); }
-.tile-leave-active { position: absolute; transition: opacity 0.14s ease; pointer-events: none; }
-.tile-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .tile-move, .tile-enter-active, .tile-leave-active { transition: none; } }
+.grid { transition: opacity 0.15s ease; }
+.grid.out { opacity: 0; pointer-events: none; }
+.grid.wave .piece { animation: arrive 0.45s ease both; animation-delay: calc(var(--n) * 40ms); }
+@keyframes arrive { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: blur(0); } }
+@media (pointer: coarse) { @keyframes arrive { from { opacity: 0; } to { opacity: 1; } } }
+@media (prefers-reduced-motion: reduce) { .grid, .grid.wave .piece { transition: none; animation: none; } }
 .piece { display: flex; flex-direction: column; gap: 10px; }
 .stage { display: block; width: 100%; height: 440px; overflow: hidden; padding: 28px 0 0; border: 0; border-radius: 28px; cursor: pointer; background: color-mix(in srgb, var(--pv) 13%, var(--surface)); transition: transform 0.18s ease; }
 .flowart { margin-top: 0; }
