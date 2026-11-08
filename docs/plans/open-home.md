@@ -66,3 +66,16 @@ Each step has its settings with defaults and a test over every kind of piece. No
 
 - The home's look is offered to the free-form pieces as `--medra-*` values (`ui/home/SharedLook.kt`): the icon style, the tint when there is one, whether labels and large icons are on, and the kind of wallpaper. `SandboxDocument.wrap` adds them after the stylesheet and the app's own colour. Nothing in the stylesheet reads them yet, so no piece changes until one is written to use them. The look is still one for the whole home; reading it per page or per piece is not decided.
 - The generic piece (`HomeItem.Generic`: a kind and named values, `ui/home/GenericPieces.kt`). A new kind is one entry in that registry with a view, a size, an icon and a name; the layout, the hold menu, resizing and the picker go through the one path. The image is the first kind: it is chosen with the system's photo picker (no permission), copied into the app smaller than the screen, and its file goes when no piece uses it. It sits in the picker's Medra group. The clock (the time, large, following the phone's 12 or 24 hour setting) and the text (the person's own words, asked for in a dialog) are the next two kinds; holding a text or an image offers Edit (the words again, or another picture); a text piece takes an optional `color` (`#RRGGBB`) and `align`. A group (`HomeItem.Group`) holds generic pieces and Medra's own: dropping one on another makes it, one shows at a time and a swipe changes it, the hold menu takes the shown one out, and one left alone is that piece again. It is separate from folders and stacks, so nothing already saved changes. The counter is a fourth kind: a tap adds one, Edit names it, hold offers to reset it. Still to do: whether folders and stacks become kinds of group.
+
+## Step 4 worked out: how an agent places a piece (2026-11-08)
+
+Checked first, as the plan asked: nothing on the server touches the home. `layout.json` lives on the phone only, and `HomeViewModel` holds the layout in memory without watching the file, so the server cannot write it and the phone cannot be changed behind the view model's back.
+
+The path that fits is a phone action, as `phone_alarm` and the screen actions are (`tools/phone.py`, `phone/PhoneActions.kt`): a tool per verb, each with its own Siempre, Preguntar or Nunca, off until the person grants it.
+
+- Server: `home_add` (a kind of generic piece, its words or name, optionally a page), `home_remove` (a piece by its name) and `home_move`, each a row in the table of phone actions with a question that says what will change ("Put a counter called Water on your home").
+- Phone: a small bridge (`HomeCommands`) that the view model listens to, so the change goes through `HomeViewModel.change` like a person's. The answer is sent after the layout is read back: `{done, page, row, col}` or `{done: false, why}` (no room, unknown kind), so the agent is told the truth about what the person will see.
+- Only generic pieces that need no file are offered (clock, text, counter); an image needs a photo the agent does not have.
+- The review (step 3) runs on the result and its warnings travel back in the answer.
+
+Order: the review first, then these actions, with a test on each side over the whole table of verbs.
