@@ -2,7 +2,7 @@
   "id": "miniapp",
   "title": "A mini-app",
   "icon": "layout-grid",
-  "summary": "The system sees you write the same kind of note again and again, and offers a small app for it, built from a template.",
+  "summary": "The system sees you write the same kind of note again and again, and offers a small app for it, built for what the notes show.",
   "tour": [
     0,
     1,
@@ -12,10 +12,10 @@
     {
       "time": "20:10",
       "caption": "Six notes in three weeks, all in the same shape. It offers a tracker.",
-      "why": "The notes look like a log. A small app can keep the log for you and still write it into Notes.",
+      "why": "The notes look like a log. A small app can keep the log for you, with its own data.",
       "trace": [
         "Seen: six notes like \"Mon: legs, 45 min\".",
-        "Template: Tracker, a list with a week chart.",
+        "Plan: a list with a week chart.",
         "Nothing built yet. This is an offer."
       ],
       "page": {
@@ -76,8 +76,8 @@
     },
     {
       "time": "20:11",
-      "caption": "The mini-app exists, made from the Tracker template. Your notes are still where the data lives.",
-      "why": "Mini-apps start from a template, so nothing is built from nothing, and the data stays in a note you can read.",
+      "caption": "The mini-app exists, made for your workouts. Your notes stay as they are.",
+      "why": "An app is designed for what it is, and keeps its own data.",
       "page": {
         "type": "page",
         "blocks": [
@@ -132,7 +132,7 @@
               },
               {
                 "type": "badge",
-                "text": "Made from the Tracker template"
+                "text": "Made for your workouts"
               }
             ]
           }
@@ -141,8 +141,8 @@
     },
     {
       "time": "20:12",
-      "caption": "Logged. The bar grows, and the note gets a line in your own format.",
-      "why": "The app and the note say the same thing. Edit either and the other follows.",
+      "caption": "Logged. The bar grows.",
+      "why": "One tap logs it, and Undo takes it back.",
       "page": {
         "type": "page",
         "blocks": [
@@ -182,19 +182,6 @@
                   "S"
                 ],
                 "highlight": 5
-              },
-              {
-                "type": "note",
-                "title": "Notes / gym.md",
-                "lines": [
-                  {
-                    "text": "Fri: legs, 50 min"
-                  },
-                  {
-                    "text": "Sat: back, 40 min",
-                    "changed": true
-                  }
-                ]
               }
             ]
           },

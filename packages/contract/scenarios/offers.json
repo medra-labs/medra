@@ -1080,11 +1080,11 @@
             "facts": [
               {
                 "icon": "layout-grid",
-                "text": "Made from the Tracker template"
+                "text": "Made for what you track"
               },
               {
                 "icon": "file-text",
-                "text": "Your notes stay where the data lives"
+                "text": "Keeps its own data"
               },
               {
                 "icon": "lock",
@@ -1129,7 +1129,7 @@
     },
     {
       "time": "12:09",
-      "caption": "A mini-app made from a template, for something you ask about again and again.",
+      "caption": "A mini-app made for something you ask about again and again.",
       "why": "What an agent offers is a card with two answers. Taking it or not is one tap, and an offer that is turned down is not repeated.",
       "page": {
         "type": "page",
@@ -1462,7 +1462,7 @@
             "type": "callout",
             "id": "offer6",
             "title": "Sleep is an app now",
-            "text": "Made from the Tracker template. It is on your home.",
+            "text": "Made for what you track. It is on your home.",
             "tone": "ok"
           },
           {

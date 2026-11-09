@@ -105,7 +105,7 @@ const en: LandingCopy = {
     agents: ["Agents", "Agents with a job, tools and memory. You hire one for a period, and it asks before it acts."],
     skills: ["Skills", "Routines the system learns from what you repeat. They act and tell you afterwards."],
     teams: ["Teams of agents", "Agents working together while you watch. You can step in."],
-    mini: ["Mini-apps", "Small apps made from a template, with their data in a note you can read."],
+    mini: ["Mini-apps", "Small apps made for what you ask, each with its own data. An agent plans one with you and builds it, and it shows up on your home."],
     connections: ["Connections", "What you choose to connect: a watch, a messaging app, the calendar. It works with none."],
   },
   adapts: {
@@ -321,7 +321,7 @@ const es: LandingCopy = {
     agents: ["Agentes", "Agentes con una tarea, herramientas y memoria. Contratas uno por un periodo y pregunta antes de actuar."],
     skills: ["Skills", "Rutinas que el sistema aprende de lo que repites. Actúan y te avisan después."],
     teams: ["Equipos de agentes", "Agentes que trabajan juntos mientras tú miras. Puedes intervenir."],
-    mini: ["Mini-apps", "Apps pequeñas hechas desde una plantilla, con sus datos en una nota que puedes leer."],
+    mini: ["Mini-apps", "Apps pequeñas hechas para lo que pides, cada una con sus propios datos. Un agente lo planea contigo y la construye, y aparece en tu inicio."],
     connections: ["Conexiones", "Lo que eliges conectar: un reloj, una app de mensajería, el calendario. Funciona sin ninguna."],
   },
   adapts: {

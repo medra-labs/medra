@@ -644,11 +644,11 @@
             "facts": [
               {
                 "icon": "layout-grid",
-                "text": "Made from the Tracker template"
+                "text": "Made for what you track"
               },
               {
                 "icon": "file-text",
-                "text": "Your notes stay where the data lives"
+                "text": "Keeps its own data"
               },
               {
                 "icon": "lock",
