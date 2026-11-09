@@ -2,13 +2,13 @@
 @property --n{syntax:"<integer>";initial-value:0;inherits:false}
 @property --m{syntax:"<percentage>";initial-value:-25%;inherits:false}
 *{margin:0;box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden;font-family:Geist,sans-serif}
-.stage{position:fixed;inset:0;overflow:hidden;--ease:cubic-bezier(.32,.72,0,1);font-size:1vmin;background:var(--bg);color:var(--ink);font-weight:400}
+.stage{position:fixed;inset:0;overflow:hidden;--ease:cubic-bezier(.22,1,.36,1);--soft:cubic-bezier(.25,.1,.25,1);font-size:1vmin;background:var(--bg);color:var(--ink);font-weight:400}
 .paper{--bg:#f6f4f1;--ink:#1d1b22;--mute:#7a7684;--hair:#e4e0d9}.night{--bg:#0e0a1e;--ink:#f6f4f1;--mute:#8f8aa3}
 .logo svg{display:block;width:100%;height:100%}
 
 .cam{position:absolute;inset:0;}
 /* soft-edged wipe: a gradient edge travels top to bottom instead of a uniform fade */
-.wipe{-webkit-mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%));mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%))}
+
 @keyframes wipein{from{--m:-25%}to{--m:100%}}
 /* the week-of-water figure: grey grounds, the scale only on the bars, the goal marked, margins inside the card */
 .wc{width:48vmin;color:var(--ink)}
@@ -25,9 +25,9 @@
 .c{position:absolute;left:50%;top:46%;width:34vmin;height:34vmin;margin:-17vmin;border-radius:50%;background:#dcd8e2;animation:ring 10s var(--ease) both}
 @keyframes ring{0%{transform:scale(.2);background:#dcd8e2;box-shadow:inset 0 0 0 17vmin #dcd8e2}14%{transform:scale(1);background:#dcd8e2;box-shadow:inset 0 0 0 17vmin #dcd8e2}36%{background:transparent;box-shadow:inset 0 0 0 17vmin #dcd8e2}52%,100%{background:transparent;box-shadow:inset 0 0 0 .5vmin #1d1b22}}
 .tick{position:absolute;left:50%;top:46%;width:.4vmin;height:2.2vmin;margin-left:-.2vmin;margin-top:-17vmin;background:#1d1b22;transform-origin:50% 17vmin}
-.tk{animation:wipein 1s var(--ease) 5s both}
+.tk{animation:win .45s var(--soft) 5s backwards}
 .hand{position:absolute;left:50%;top:46%;width:.7vmin;height:12vmin;margin-left:-.35vmin;margin-top:-12vmin;background:#1d1b22;border-radius:1vmin;transform-origin:50% 100%;animation:sw 10s var(--ease) both}
 @keyframes sw{0%,48%{transform:rotate(-100deg)}84%{transform:rotate(225deg)}100%{transform:rotate(236deg)}}
 .pin{position:absolute;left:50%;top:46%;width:2vmin;height:2vmin;margin:-1vmin;border-radius:50%;background:#1d1b22}
-.time{position:absolute;left:0;right:0;top:74%;text-align:center;font-size:5.4vmin;font-weight:600;letter-spacing:-.02em;animation:wipein 1.2s var(--ease) 7.4s both;-webkit-mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%));mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%))}
-.face{position:absolute;inset:0;animation:wipein 1.2s var(--ease) 5s both;-webkit-mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%));mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%))}</style><div class="stage paper"><div class="cam"><div class="c"></div><div class="face"><i class="tick" style="transform:rotate(0deg)"></i><i class="tick" style="transform:rotate(30deg)"></i><i class="tick" style="transform:rotate(60deg)"></i><i class="tick" style="transform:rotate(90deg)"></i><i class="tick" style="transform:rotate(120deg)"></i><i class="tick" style="transform:rotate(150deg)"></i><i class="tick" style="transform:rotate(180deg)"></i><i class="tick" style="transform:rotate(210deg)"></i><i class="tick" style="transform:rotate(240deg)"></i><i class="tick" style="transform:rotate(270deg)"></i><i class="tick" style="transform:rotate(300deg)"></i><i class="tick" style="transform:rotate(330deg)"></i><div class="hand"></div><div class="pin"></div></div><div class="time">07:30</div></div></div><script></script>
+.time{position:absolute;left:0;right:0;top:74%;text-align:center;font-size:5.4vmin;font-weight:600;letter-spacing:-.02em;animation:win .45s var(--soft) 7.4s backwards;}
+.face{position:absolute;inset:0;animation:win .45s var(--soft) 5s backwards;}@keyframes win{from{opacity:0;filter:blur(.28vmin)}}</style><div class="stage paper"><div class="cam"><div class="c"></div><div class="face"><i class="tick" style="transform:rotate(0deg)"></i><i class="tick" style="transform:rotate(30deg)"></i><i class="tick" style="transform:rotate(60deg)"></i><i class="tick" style="transform:rotate(90deg)"></i><i class="tick" style="transform:rotate(120deg)"></i><i class="tick" style="transform:rotate(150deg)"></i><i class="tick" style="transform:rotate(180deg)"></i><i class="tick" style="transform:rotate(210deg)"></i><i class="tick" style="transform:rotate(240deg)"></i><i class="tick" style="transform:rotate(270deg)"></i><i class="tick" style="transform:rotate(300deg)"></i><i class="tick" style="transform:rotate(330deg)"></i><div class="hand"></div><div class="pin"></div></div><div class="time">07:30</div></div></div><script></script>
