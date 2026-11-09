@@ -64,8 +64,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const groupNames: [string, string[]][] = [
   ["Conversations", ["conversations", "answers", "tap", "offers"]],
   ["Talk to it", ["ask", "genui", "clarify", "handoff", "steer", "cant"]],
-  ["It helps", ["rain", "deadline", "bedtime", "away"]],
-  ["It makes things", ["habit", "miniapp", "hire", "library"]],
+  ["It helps", ["rain", "deadline", "bedtime", "morning", "away"]],
+  ["It makes things", ["habit", "miniapp", "makeapp", "inapp", "hire", "library"]],
   ["You decide", ["memory", "connections", "adapts"]],
 ];
 const groups = computed(() =>

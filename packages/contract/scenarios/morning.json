@@ -1,0 +1,130 @@
+{
+  "id": "morning",
+  "title": "The morning summary",
+  "icon": "sun",
+  "summary": "At the time you choose, after the quiet hours, one card gathers the weather, the calendar, your apps' goals and what the agents did.",
+  "tour": [
+    0,
+    1
+  ],
+  "steps": [
+    {
+      "time": "07:30",
+      "caption": "One card for the day, and one notification. Nothing arrived before your quiet hours ended.",
+      "why": "It reads only what you have connected. Without a calendar the card simply has no calendar line.",
+      "trace": [
+        "Quiet hours ended at 07:30.",
+        "Read: the forecast, the calendar, the apps' goals.",
+        "Sent: one notification, within the daily cap."
+      ],
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Today"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "Rain from 17:00",
+                "text": "Take a jacket for the walk home",
+                "icon": "cloud-rain"
+              },
+              {
+                "type": "row",
+                "title": "Two classes",
+                "text": "Free from 16:00",
+                "icon": "calendar"
+              },
+              {
+                "type": "row",
+                "title": "Water",
+                "text": "3 of 8 glasses by now",
+                "icon": "droplet"
+              },
+              {
+                "type": "row",
+                "title": "Planner moved your study",
+                "text": "To 16:00, after the classes",
+                "icon": "calendar-clock",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Change when it comes",
+                "to": 1,
+                "kind": "soft"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "07:31",
+      "caption": "You choose when it comes and whether it comes at all.",
+      "why": "The summary is a setting like everything else: its time, its switch, and the quiet hours it respects.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Morning summary"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "choice",
+                "label": "Arrives at",
+                "options": [
+                  "07:00",
+                  "07:30",
+                  "08:30"
+                ],
+                "selected": 1
+              },
+              {
+                "type": "choice",
+                "label": "Notification",
+                "options": [
+                  "On",
+                  "Off"
+                ],
+                "selected": 0
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Back to the card",
+                "to": 0,
+                "kind": "soft"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

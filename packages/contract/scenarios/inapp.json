@@ -1,0 +1,191 @@
+{
+  "id": "inapp",
+  "title": "Medra inside an app",
+  "icon": "message-circle",
+  "summary": "Inside any app, the agent's face opens Medra with that app in context. It asks before it changes the app, in the person's words.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "18:20",
+      "caption": "Inside Water, the face opens Medra with the app in context.",
+      "why": "Nothing sits between you and your agents: it is the same Medra, and it already knows this app's figures and what it can do there.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Water"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "stat",
+                "label": "Today",
+                "value": "1.5 L",
+                "note": "Goal 2 L"
+              },
+              {
+                "type": "bars",
+                "values": [
+                  1.8,
+                  2,
+                  1.2,
+                  2.1,
+                  1.5,
+                  0,
+                  0
+                ],
+                "labels": [
+                  "M",
+                  "T",
+                  "W",
+                  "T",
+                  "F",
+                  "S",
+                  "S"
+                ],
+                "highlight": 4
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Ask Medra",
+                "to": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:21",
+      "caption": "It asks in your words, not in the call's raw arguments.",
+      "why": "A change to an app is a question you can read at a glance. Always, Ask or Never is set per agent and per app.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Medra"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "chat",
+                "messages": [
+                  {
+                    "from": "you",
+                    "text": "Put 250 ml for the glass I just had"
+                  },
+                  {
+                    "from": "other",
+                    "agent": true,
+                    "name": "Medra",
+                    "text": "Medra wants to log 250 ml in Water.",
+                    "icon": "sparkles"
+                  }
+                ]
+              },
+              {
+                "type": "group",
+                "id": "act",
+                "layout": "row",
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "Allow",
+                    "to": 2
+                  },
+                  {
+                    "type": "button",
+                    "label": "Not now",
+                    "to": 0,
+                    "kind": "soft"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "18:21",
+      "caption": "Done, and what you see is what changed.",
+      "why": "A tool that changes something checks that the change is what you will see before it says it worked.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Water"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "stat",
+                "label": "Today",
+                "value": "1.75 L",
+                "note": "Goal 2 L"
+              },
+              {
+                "type": "bars",
+                "values": [
+                  1.8,
+                  2,
+                  1.2,
+                  2.1,
+                  1.75,
+                  0,
+                  0
+                ],
+                "labels": [
+                  "M",
+                  "T",
+                  "W",
+                  "T",
+                  "F",
+                  "S",
+                  "S"
+                ],
+                "highlight": 4
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Undo",
+                "to": 0,
+                "kind": "soft"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

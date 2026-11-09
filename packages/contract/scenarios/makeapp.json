@@ -1,0 +1,186 @@
+{
+  "id": "makeapp",
+  "title": "Making an app",
+  "icon": "layout-grid",
+  "summary": "Someone asks for an app. A planner asks only what is theirs to decide and shows a plan; a builder makes it only once it is approved.",
+  "tour": [
+    0,
+    1,
+    2
+  ],
+  "steps": [
+    {
+      "time": "21:05",
+      "caption": "You asked for an app for the books you read. The planner asks one thing that is yours to decide.",
+      "why": "It has already read your notes and apps, so it asks only what it cannot know. Each answer is a tap, and you can skip with Make it your way.",
+      "trace": [
+        "Read: your notes, your apps, the last exchanges.",
+        "Known: you read in Spanish and English.",
+        "Not known: whether pages matter to you."
+      ],
+      "aurora": true,
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Books"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "profile",
+                "id": "p",
+                "name": "Planner",
+                "role": "Plans your app",
+                "status": "idle",
+                "voice": "Do you want to log pages, or only the books you finish?",
+                "icon": "calendar-clock"
+              },
+              {
+                "type": "chips",
+                "options": [
+                  {
+                    "label": "Only finished books",
+                    "to": 1
+                  },
+                  {
+                    "label": "Pages too",
+                    "to": 1
+                  },
+                  {
+                    "label": "Make it your way",
+                    "to": 1
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "21:06",
+      "caption": "Before anything is built, it shows a plan you can approve or change.",
+      "why": "The plan says what the app will feel like, not only what it holds. The builder never asks anything, so the questions all happen here.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "The plan"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "row",
+                "title": "A shelf of covers",
+                "text": "Real pictures of each book you finish",
+                "icon": "library"
+              },
+              {
+                "type": "row",
+                "title": "One tap to finish a book",
+                "text": "Then a star rating, in place",
+                "icon": "star"
+              },
+              {
+                "type": "row",
+                "title": "Its own data",
+                "text": "Kept on your server, not in a note",
+                "icon": "lock"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Make it",
+                "to": 2
+              },
+              {
+                "type": "button",
+                "label": "Keep planning",
+                "to": 0,
+                "kind": "soft"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "time": "21:07",
+      "caption": "The builder checks it in light and dark and at each widget size before it hands it over.",
+      "why": "An app is delivered only when the checks pass and it has been looked at. If a build fails, it says what failed and offers to try again.",
+      "page": {
+        "type": "page",
+        "blocks": [
+          {
+            "type": "heading",
+            "id": "title",
+            "text": "Books is ready"
+          },
+          {
+            "type": "card",
+            "id": "main",
+            "children": [
+              {
+                "type": "checklist",
+                "id": "trace",
+                "items": [
+                  {
+                    "text": "Checked in light and dark",
+                    "done": true
+                  },
+                  {
+                    "text": "Checked at each widget size",
+                    "done": true
+                  },
+                  {
+                    "text": "Tried with sample data",
+                    "done": true
+                  },
+                  {
+                    "text": "Looked at, and nothing cut off",
+                    "done": true
+                  }
+                ]
+              },
+              {
+                "type": "callout",
+                "id": "ok",
+                "title": "Books is on your home",
+                "text": "Ask Medra from inside it to change anything.",
+                "tone": "ok"
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "id": "act",
+            "layout": "row",
+            "children": [
+              {
+                "type": "button",
+                "label": "Show it again",
+                "to": 0,
+                "kind": "soft"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
