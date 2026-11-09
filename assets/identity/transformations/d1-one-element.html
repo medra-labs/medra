@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8><title>d1-one-element</title><style>@font-face{font-family:Geist;src:url(a/Geist.ttf);font-weight:100 900}
+@property --n{syntax:"<integer>";initial-value:0;inherits:false}
+@property --m{syntax:"<percentage>";initial-value:-25%;inherits:false}
+*{margin:0;box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden;font-family:Geist,sans-serif}
+.stage{position:fixed;inset:0;overflow:hidden;--ease:cubic-bezier(.32,.72,0,1);font-size:1vmin;background:var(--bg);color:var(--ink);font-weight:400}
+.paper{--bg:#f6f4f1;--ink:#1d1b22;--mute:#7a7684;--hair:#e4e0d9}.night{--bg:#0e0a1e;--ink:#f6f4f1;--mute:#8f8aa3}
+.logo svg{display:block;width:100%;height:100%}
+/* the camera only travels, never scales: text never scales */
+.cam{position:absolute;inset:0;animation:camd var(--T,10s) var(--ease) both}@keyframes camd{from{transform:translateY(1.6vmin)}to{transform:translateY(-1.6vmin)}}
+/* soft-edged wipe: a gradient edge travels top to bottom instead of a uniform fade */
+.wipe{-webkit-mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%));mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%))}
+@keyframes wipein{from{--m:-25%}to{--m:100%}}
+/* the week-of-water figure: grey grounds, the scale only on the bars, the goal marked, margins inside the card */
+.wc{width:48vmin;color:var(--ink)}
+.wt{display:block;font-size:5.4vmin;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.wn{margin-top:1.8vmin;display:flex;align-items:baseline;gap:1vmin;font-size:3.86vmin;font-weight:600;line-height:1.2}.wn i{font-style:normal;font-weight:500;color:var(--mute)}.wn span{margin-left:auto;font-size:2.3vmin;font-weight:400;color:var(--mute)}
+.wp{position:relative;height:19.5vmin;margin-top:3.6vmin}
+.goal{position:absolute;left:0;right:0;bottom:16.83vmin;height:0;border-top:.2vmin dashed #b9b4c4}.goal em{position:absolute;right:0;top:-3.1vmin;font-style:normal;font-size:2.3vmin;color:var(--mute)}
+.cols{position:absolute;inset:0;display:flex;gap:2vmin}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.col u{display:block;width:100%;height:var(--h);background:var(--c);border-radius:1vmin 1vmin .3vmin .3vmin;transform-origin:bottom;animation:grow 1.4s var(--ease) both;animation-delay:var(--s)}
+.col u.fut{background:#e1dde6;height:.6vmin}
+.col em{margin-top:1.2vmin;font-style:normal;font-size:2.3vmin;color:var(--mute);height:2.3vmin;line-height:1}.col.today em{color:var(--ink);font-weight:600}
+@keyframes grow{from{transform:scaleY(0)}}
+.el{position:absolute;left:50%;top:50%;background:#c4b5fa;animation:morph 11s var(--ease) both}
+@keyframes morph{
+0%{width:5vmin;height:5vmin;margin:-2.5vmin;border-radius:50%;background:#c4b5fa;transform:translate(-30vmin,0)}
+14%{width:5vmin;height:5vmin;margin:-2.5vmin;border-radius:50%;background:#c4b5fa;transform:translate(0,0)}
+26%{width:20vmin;height:20vmin;margin:-10vmin;border-radius:50%;background:#7c5cf0;transform:translate(0,0)}
+38%{width:20vmin;height:20vmin;margin:-10vmin;border-radius:50%;background:#7c5cf0;transform:translate(-22vmin,-22vmin)}
+48%,60%{width:64vmin;height:12vmin;margin:-6vmin 0 0 -32vmin;border-radius:6vmin;background:#201a33;transform:translate(0,-22vmin)}
+72%,86%{width:58vmin;height:46vmin;margin:-23vmin 0 0 -29vmin;border-radius:4vmin;background:#f6f4f1;transform:translate(0,2vmin)}
+96%,100%{width:20vmin;height:20vmin;margin:-10vmin;border-radius:22%;background:#7c5cf0;transform:translate(0,-6vmin)}}
+.in{position:absolute;left:50%;top:50%}
+.say{font-size:3.1vmin;width:64vmin;margin:-28vmin 0 0 -32vmin;padding-left:5vmin;height:12vmin;display:flex;align-items:center;animation:sayk 11s var(--ease) both}
+@keyframes sayk{0%,43%{--m:-25%}48%,58%{--m:100%}62%,100%{--m:-25%}}
+.chartbox{--ink:#1d1b22;--mute:#7a7684;margin:-16vmin 0 0 -24vmin;animation:chk 11s var(--ease) both;color:#1d1b22}
+@keyframes chk{0%,70%{--m:-25%}76%,83%{--m:100%}87%,100%{--m:-25%}}
+.ic{width:10vmin;height:10vmin;margin:-15vmin 0 0 -5vmin;animation:vis2 11s var(--ease) both}
+.name{margin:5vmin 0 0 -20vmin;width:40vmin;text-align:center;font-size:5.4vmin;font-weight:600;letter-spacing:-.02em;animation:vis2 11s var(--ease) both}
+@keyframes vis2{0%,93%{--m:-25%}100%{--m:100%}}</style><div class="stage night"><div class="cam" style="--T:11s"><div class="el"></div><div class="in say wipe">Quiero una app para el agua</div><div class="in chartbox wipe"><div class="wc"><span class="wt">Agua</span><div class="wn">1,5<i>L</i><span>de 2 L al día</span></div><div class="wp"><div class="goal"><em>2 L</em></div><div class="cols"><div class="col"><u style="--h:12.00vmin;--c:#aabc7a;--s:7.00s"></u><em>L</em></div><div class="col"><u style="--h:13.33vmin;--c:#78b896;--s:7.10s"></u><em>M</em></div><div class="col"><u style="--h:8.00vmin;--c:#e8af63;--s:7.20s"></u><em>X</em></div><div class="col"><u style="--h:14.00vmin;--c:#78b896;--s:7.30s"></u><em>J</em></div><div class="col today"><u style="--h:10.00vmin;--c:#e0bb5f;--s:7.40s"></u><em>V</em></div><div class="col"><u class="fut"></u><em>S</em></div><div class="col"><u class="fut"></u><em>D</em></div></div></div></div></div><div class="in logo ic wipe"><svg viewBox="0 0 512 512"><path fill="#ffffff" d="M192.5 458.3A212.0 212.0 0 1 1 446.9 163.7A44.0 44.0 0 0 1 390.1 223.4A118.0 118.0 0 0 0 243.2 393.4A44.0 44.0 0 0 1 192.5 458.3Z"/><path fill="#d9cffb" d="M252.7 361.7A96 90 -18 1 1 435.3 302.3A96 90 -18 1 1 252.7 361.7Z"/></svg></div><div class="in name wipe">Medra</div></div></div><script></script>
