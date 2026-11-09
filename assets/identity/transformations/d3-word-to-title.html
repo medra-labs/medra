@@ -5,8 +5,8 @@
 .stage{position:fixed;inset:0;overflow:hidden;--ease:cubic-bezier(.22,1,.36,1);--soft:cubic-bezier(.25,.1,.25,1);font-size:1vmin;background:var(--bg);color:var(--ink);font-weight:400}
 .paper{--bg:#f6f4f1;--ink:#1d1b22;--mute:#7a7684;--hair:#e4e0d9}.night{--bg:#0e0a1e;--ink:#f6f4f1;--mute:#8f8aa3}
 .logo svg{display:block;width:100%;height:100%}
-/* the camera only travels, never scales: text never scales */
-.cam{position:absolute;inset:0;animation:camd var(--T,10s) var(--ease) both}@keyframes camd{from{transform:translateY(1.6vmin)}to{transform:translateY(-1.6vmin)}}
+
+.cam{position:absolute;inset:0;}
 /* soft-edged wipe: a gradient edge travels top to bottom instead of a uniform fade */
 .wipe{-webkit-mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%));mask-image:linear-gradient(#000 var(--m),transparent calc(var(--m) + 22%))}
 @keyframes wipein{from{--m:-25%}to{--m:100%}}
