@@ -37,6 +37,16 @@ Each piece beyond the basics is optional: it has a setting, and with it off Medr
 
 Some models run in shadow: they record what they would decide while the rules still decide. These are a model of when an agent should wake, sleep read as a small hidden Markov model, and an alarm clock that works out tomorrow's wake each evening.
 
+## The look
+
+The logo is a violet crescent holding a small light ellipse: two soft companions, a large one and a small one, with no eyes. Violet is the only brand colour and it means an agent is present. The agents' avatars are made from the same two shapes, each with its own silhouette and one detail.
+
+<img src="assets/readme/companion-walk.webp" alt="A person walking down a path through a watercolour landscape, with a pale lavender light floating beside them" width="100%">
+
+The companion light is the other half of the identity: a pale lavender light that walks next to a person and guides them, drawn here in watercolour. Pages for the brand, the agents' avatars and the directions that were tried are in [assets/identity](assets/identity/), and the rules are in [docs/DESIGN.md](docs/DESIGN.md). Open `brand.html` and `agents.html` in a browser.
+
+<img src="assets/readme/banner.webp" alt="A violet and pink gradient with the question: How should we relate to technology?" width="100%">
+
 ## Try it
 
 You need Node 22 and pnpm.
