@@ -39,13 +39,16 @@ Algunos modelos corren en sombra: anotan lo que decidirían mientras siguen deci
 
 ## El aspecto
 
-El logo es una media luna violeta que sostiene una pequeña elipse clara: dos compañeros suaves, uno grande y otro pequeño, sin ojos. El violeta es el único color de marca y significa que hay un agente presente. Los avatares de los agentes salen de esas mismas dos formas, cada uno con su silueta y un detalle propio.
+El logo es una media luna violeta que sostiene una pequeña elipse clara, dos compañeros suaves sin ojos. El violeta es el único color de marca y significa que hay un agente presente. Estos bucles están dibujados con código. Las páginas de la marca y las reglas están en [assets/identity](assets/identity/) y [docs/DESIGN.md](docs/DESIGN.md) (en inglés).
 
-<img src="assets/readme/companion-walk.webp" alt="Una persona camina por un sendero en un paisaje de acuarela, con una luz lavanda pálida flotando a su lado" width="100%">
-
-La luz compañera es la otra mitad de la identidad: una luz lavanda pálida que camina junto a la persona y la guía, aquí dibujada en acuarela. Las páginas de la marca, de los avatares de los agentes y de las direcciones que se probaron están en [assets/identity](assets/identity/), y las reglas en [docs/DESIGN.md](docs/DESIGN.md) (en inglés). Abre `brand.html` y `agents.html` en un navegador.
-
-<img src="assets/readme/banner.webp" alt="Un degradado violeta y rosa con la pregunta: How should we relate to technology?" width="100%">
+<table>
+<tr>
+<td width="25%"><img src="assets/readme/logo-opens.gif" alt="Dos círculos pálidos que se funden en el logo de Medra, una media luna violeta con una pequeña elipse" width="100%"></td>
+<td width="25%"><img src="assets/readme/person-and-robot.gif" alt="Una persona con un pequeño robot al lado, saludando, hasta que los dos se pliegan en dos círculos" width="100%"></td>
+<td width="25%"><img src="assets/readme/head-to-logo.gif" alt="Una cara con dos ojos que se vacía en un círculo liso y se convierte en el logo de Medra" width="100%"></td>
+<td width="25%"><img src="assets/readme/phone-builds.gif" alt="Una pantalla de móvil que se construye pieza a pieza: un contador, una tarjeta del tiempo y una del día" width="100%"></td>
+</tr>
+</table>
 
 ## Probarlo
 

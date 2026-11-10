@@ -39,13 +39,16 @@ Some models run in shadow: they record what they would decide while the rules st
 
 ## The look
 
-The logo is a violet crescent holding a small light ellipse: two soft companions, a large one and a small one, with no eyes. Violet is the only brand colour and it means an agent is present. The agents' avatars are made from the same two shapes, each with its own silhouette and one detail.
+The logo is a violet crescent holding a small light ellipse, two soft companions with no eyes. Violet is the only brand colour and it means an agent is present. These loops are drawn in code. The brand pages and the rules are in [assets/identity](assets/identity/) and [docs/DESIGN.md](docs/DESIGN.md).
 
-<img src="assets/readme/companion-walk.webp" alt="A person walking down a path through a watercolour landscape, with a pale lavender light floating beside them" width="100%">
-
-The companion light is the other half of the identity: a pale lavender light that walks next to a person and guides them, drawn here in watercolour. Pages for the brand, the agents' avatars and the directions that were tried are in [assets/identity](assets/identity/), and the rules are in [docs/DESIGN.md](docs/DESIGN.md). Open `brand.html` and `agents.html` in a browser.
-
-<img src="assets/readme/banner.webp" alt="A violet and pink gradient with the question: How should we relate to technology?" width="100%">
+<table>
+<tr>
+<td width="25%"><img src="assets/readme/logo-opens.gif" alt="Two pale circles that merge into the Medra logo, a violet crescent holding a small ellipse" width="100%"></td>
+<td width="25%"><img src="assets/readme/person-and-robot.gif" alt="A person with a small robot beside them, waving, until both fold back into two circles" width="100%"></td>
+<td width="25%"><img src="assets/readme/head-to-logo.gif" alt="A face with two eyes that empties into a plain circle and becomes the Medra logo" width="100%"></td>
+<td width="25%"><img src="assets/readme/phone-builds.gif" alt="A phone screen that builds itself piece by piece: a counter, a weather card and a day card" width="100%"></td>
+</tr>
+</table>
 
 ## Try it
 
